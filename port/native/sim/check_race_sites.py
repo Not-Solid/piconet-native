@@ -6,6 +6,11 @@ rule-sites table on the same function of the game: C at the same place of the ga
 runs, whoever calls it. A stand-in called by hand from the step (sim_frame.c) does not: the effects' clear `eo_clear`
 was one, called only where the effects task was NOT run, so the program, which runs the task, never reached it and
 two games of one online race split (2026-11-17, sim_rules_mines.c). Exit 1 names each row that is not so.
+
+A function that shares its decompilation unit's file with others (fn_1_68284 is in fn_1_680F8.c) is found through
+race-site-units.tsv, a table in this folder, so the gate runs with no decompilation checkout (a hosted runner). Where
+the decompilation is present (DECOMP, or the project machine's pinned checkout) the table is held against its
+units.json: a wrong or missing row fails the gate.
 Run with python3 -I."""
 import csv
 import json
@@ -16,21 +21,36 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-def unit_files():
-    """function -> the file of the decomp unit that holds it (units.json "symbols": since the d81aab3f0 pin a unit
-    can hold several functions of one TU, effect_car's fn_1_68284 is in fn_1_680F8.c); none: each its own file"""
-    d = pathlib.Path(os.environ.get("DECOMP", os.path.expanduser("~/build/fzgx-native-src-d81aab3f0"))) / "config/GFZE01/units.json"
+UNITS_TABLE = "race-site-units.tsv"
+
+
+def table_units():
+    """function -> the file of the decompilation unit that holds it, from race-site-units.tsv (function, file)"""
     out = {}
-    if d.is_file():
-        for u in json.loads(d.read_text()):
-            for s in u.get("symbols") or []:
-                out.setdefault(s, u["source"].rsplit("/", 1)[-1])
+    for line in (HERE / UNITS_TABLE).read_text().splitlines():
+        cells = line.split("\t")
+        if line and not line.startswith("#") and len(cells) >= 2:
+            out[cells[0]] = cells[1]
+    return out
+
+
+def decomp_units():
+    """the same from the decompilation's units.json ("symbols": since the d81aab3f0 pin a unit can hold several
+    functions of one TU), or None where no decompilation is here"""
+    d = pathlib.Path(os.environ.get("DECOMP", os.path.expanduser("~/build/fzgx-native-src-d81aab3f0"))) / "config/GFZE01/units.json"
+    if not d.is_file():
+        return None
+    out = {}
+    for u in json.loads(d.read_text()):
+        for s in u.get("symbols") or []:
+            out.setdefault(s, u["source"].rsplit("/", 1)[-1])
     return out
 
 
 def main():
     bad, n = [], 0
-    unit_of = unit_files()
+    unit_of = table_units()
+    decomp = decomp_units()
     tables = {}
     with open(HERE / "image-sites.tsv", newline="") as f:
         for row in csv.DictReader((l for l in f if not l.startswith("#")), delimiter="\t"):
@@ -38,6 +58,11 @@ def main():
                 continue
             n += 1
             what, fn, native = row["what"], row["function"].split()[0], row["native"]
+            if decomp is not None:
+                # the table's row for this function is the decompilation's: none where the function has its own file
+                real = decomp.get(fn) if decomp.get(fn) != fn + ".c" else None
+                if unit_of.get(fn) != real:
+                    bad.append(f"{what} ({fn}): {UNITS_TABLE} says {unit_of.get(fn) or 'no row'}, the decompilation's units.json says {real or 'its own file'}")
             table = native.split()[0] if native.split() else ""
             if not (table.startswith("rule-sites") and table.endswith(".tsv") and (HERE / table).is_file()):
                 bad.append(f"{what} ({fn}): its native place \"{native[:60]}\" names no rule-sites table")

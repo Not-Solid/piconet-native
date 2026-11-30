@@ -1,0 +1,4 @@
+# race-site-units.tsv: a race function that shares its decompilation unit's file with others, and that file.
+# Read by check_race_sites.py, which holds every row against the decompilation's units.json where one is present.
+# function	file
+fn_1_68284	fn_1_680F8.c
