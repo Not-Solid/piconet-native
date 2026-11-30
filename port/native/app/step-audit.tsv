@@ -1,0 +1,8 @@
+# The program's own words (not the step's objects': port/native/sim/step-host-data.tsv has those) that a rollback
+# worker's step reads on its way, for tools/stepaudit.py: symbol (* any run of characters), access (r read only, w
+# written too), reason. A word here is the worker's own or the same for every thread while a job runs; anything a
+# worker's step touches that is neither here, nor a frozen table there, nor thread-local fails the audit.
+(anonymous namespace)::s_s	r	the worker's own slot (app_worker.cpp): its arena, which app_arena points at while its job runs
+(anonymous namespace)::s_front	r	the replay's front edge's own slot (app_worker.cpp): its arena, which app_arena points at while its steps run, and the race's ARAM as it started
+app_the_disc	r	the disc's table (app_disc.h: entries, names, the kept files' handle): written at the disc's open; its current directory is the game thread's and a worker's lookups pass their own (app_dvd.c)
+fzgx_pool_native_lbl_1_data_6730_path	r	a constant of load.c's pool ("/", which the loader appends to a path): never written; in SIM_INST's section only for want of a retail place (sim/step-host-data.tsv)

@@ -1,0 +1,45 @@
+pointer	(6, 4)	(9, 6)	(12, 8)	the main pointer (direction A, chevron)
+pointer_active	(6, 4)	(9, 6)	(12, 8)	pointer over something pressable / held
+cross	(32, 32)	(48, 48)	(64, 64)	precise cross: emblem pixels
+cross_ticks	(32, 32)	(48, 48)	(64, 64)	precise cross with coordinate ticks: track editor
+eyedropper	(5, 59)	(7, 88)	(10, 118)	eyedropper, the bulb holds the colour under the tip
+grab	(32, 34)	(48, 51)	(64, 68)	grab: the claw open
+grabbing	(32, 34)	(48, 51)	(64, 68)	grabbing: the claw shut on its load
+rotate	(32, 32)	(48, 48)	(64, 64)	rotate about the green pivot
+scale_ew	(32, 32)	(48, 48)	(64, 64)	scale handle, left-right
+scale_ns	(32, 32)	(48, 48)	(64, 64)	scale handle, up-down
+scale_nwse	(32, 32)	(48, 48)	(64, 64)	scale handle, corner
+scale_nesw	(32, 32)	(48, 48)	(64, 64)	scale handle, corner
+text	(32, 32)	(48, 48)	(64, 64)	text bar
+not_allowed	(6, 4)	(9, 6)	(12, 8)	not allowed
+busy	(6, 4)	(9, 6)	(12, 8)	working: animated, 4 frames
+brush_square_1	(32, 32)	(48, 48)	(64, 64)	brush footprint 1 px square (6 px per emblem pixel at 1x)
+brush_square_3	(32, 32)	(48, 48)	(64, 64)	brush footprint 3 px square (6 px per emblem pixel at 1x)
+brush_square_5	(32, 32)	(48, 48)	(64, 64)	brush footprint 5 px square (6 px per emblem pixel at 1x)
+brush_round_3	(32, 32)	(48, 48)	(64, 64)	brush footprint 3 px round (6 px per emblem pixel at 1x)
+brush_round_5	(32, 32)	(48, 48)	(64, 64)	brush footprint 5 px round (6 px per emblem pixel at 1x)
+add_point	(22, 24)	(33, 36)	(44, 48)	insert a point on the course line
+remove_point	(22, 24)	(33, 36)	(44, 48)	remove the point under the cursor
+move_axis_x	(32, 32)	(48, 48)	(64, 64)	drag along the ground's x
+move_axis_y	(32, 32)	(48, 48)	(64, 64)	drag along the ground's depth (y)
+move_height	(32, 32)	(48, 48)	(64, 64)	drag up off the ground
+curve_handle	(48, 16)	(72, 24)	(96, 32)	bend the course between points
+orbit	(32, 32)	(48, 48)	(64, 64)	turn the camera round a target
+pan	(32, 32)	(48, 48)	(64, 64)	slide the view (not an object)
+zoom_in	(32, 32)	(48, 48)	(64, 64)	zoom in (both editors)
+zoom_out	(32, 32)	(48, 48)	(64, 64)	zoom out (both editors)
+select_box	(12, 12)	(18, 18)	(24, 24)	drag a selection box
+select_add	(12, 12)	(18, 18)	(24, 24)	add to the selection
+select_remove	(12, 12)	(18, 18)	(24, 24)	take out of the selection
+snap	(32, 32)	(48, 48)	(64, 64)	the point will snap (grid or road)
+measure	(8, 8)	(12, 12)	(16, 16)	measure a distance
+scrub	(32, 40)	(48, 60)	(64, 80)	drag the playhead
+trim_in	(26, 32)	(39, 48)	(52, 64)	drag the in bracket
+trim_out	(38, 32)	(57, 48)	(76, 64)	drag the out bracket
+split	(32, 32)	(48, 48)	(64, 64)	cut the clip here
+keyframe_add	(22, 22)	(33, 33)	(44, 44)	add a camera keyframe
+target_pick	(32, 32)	(48, 48)	(64, 64)	pick a racer to follow (3D or minimap)
+free_cam	(32, 32)	(48, 48)	(64, 64)	game-drawn centre reticle while mouse-look flies
+speed_drag	(32, 32)	(48, 48)	(64, 64)	drag to change the play rate
+bookmark	(32, 56)	(48, 84)	(64, 112)	mark a moment
+slip	(32, 32)	(48, 48)	(64, 64)	slide a clip in time

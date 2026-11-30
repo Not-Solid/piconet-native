@@ -1,0 +1,954 @@
+# App: the native program around the game
+
+Current truth for `port/native/app` (plus `port/native/disc` and `port/native/net`). The dated history is
+`port/native/app/README.md`: open a section there only when this page points at it. Rules: `handbook/README.md`.
+Drawing: `gfx.md`. Menu: `menu.md`. Step, rollback and proofs: `sim.md`.
+
+## What it is
+
+`piconet-native` is the game's own boot and main loop, compiled from the decomp, running on the player's disc.
+`app_main.c` `main` parses the words, loads the arena from the disc (`app_boot.c`), then `game_main` runs main.dol's
+init `fn_80005660` and main.rel's `_prolog`, which never returns. The app layer is the console's SDK answered natively
+(OS, DVD, VI, PAD/SI, CARD, AR/ARQ, AI), the recomp's core (`port/core`) as the race's host, and the program's own parts
+(window, input, paths, music, replays, the menu's hooks).
+
+Build: `port/native/build-fast.sh linux|win|both [--to DIR]` under the house locks (its header; README "Fast build").
+The unit lists live once in `app/build.sh` (`APP_SRC`, `GFX_SRC`, `MENU_SRC`); `build-win.sh` reads them. The C++ host
+units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_partial.cpp`, `app_worker.cpp`,
+`app_dialog.cpp`) are compiled in `build.sh` with the core's sources.
+
+## The start
+
+- A player's start: no words (a double-click) or only player words (`--lobby --log --mute --frames --hfr` ...), none of
+  the test words (`entry_cpu.c` `app_start_is_player`: `--disc --game --demo --menu --race-from --config --bundle --rows
+  --trace --dump --show ...`). `app_main.c` makes it the menu over the demo race, shown, no frame limit (unless
+  `--frames`), fonts in `<program dir>/fonts`, `aurora-present.dll` beside the program, the installed paths, the disc
+  from settings.json `discPath`. No race.win, no bundle: the demo race is the program's own (`app_core_demo_blocks`, a
+  replay header read by the core's `MatchOfHeader`; states equal the exact gate's demo), so is the image
+  (`Host::OwnImage`, the 72 slot bytes; a launch text without `"bundle"` takes it). A server only from `--lobby` /
+  `PICONET_SERVER`. README "A player's start".
+- `--driver PORT` (a player's word; `PICONET_DRIVER_KEY` latched and removed at the entry beside the hidden switches,
+  `entry_cpu.c`): `app_driver_start`, right after `app_crash_begin`, dials 127.0.0.1:PORT and does the handshake, or
+  says why and ends with exit 78. Without the word and the key nothing of the driver exists (no socket, no thread, the
+  tree off). handbook/driver.md, port/native/driver/PROTOCOL.md.
+- The start report (`app_report.c/.h`): every unit says what it decided and why, where it decides, as one row
+  (`app_report(unit, decided, why_fmt, ...)`; C++ units `app_report_text`, sysv_abi on Windows) and one log line
+  `start: UNIT: DECIDED: WHY` in every run: run, paths, layout, driver, window, disc, mods, lobby (`app_main.c` and the
+  units' own files), discord and updates (their `decide`), pads (the first poll), sound (the device's open). A fixed
+  table of 48 rows, safe from any thread, nothing allocated; rows said before the log has its place
+  (`app_start_output`) are written by `app_report_log_ready`. A row never holds a secret or a whole settings value. The
+  driver's `report` reads it as JSON. handbook/driver.md "The start report".
+- Hidden or a player's start is the START's: `entry_cpu.c` reads `RECOMP_NO_SHOW` and `AURORA_HIDDEN_WINDOW` once, at
+  the process's entry (before the C library), and answers from then on (`app_start_hidden_env`; the window's own rule
+  `app_start_no_show_env`). Never the live environment: `gfx_aurora.c` sets `AURORA_HIDDEN_WINDOW=1` in every run at
+  GXInit for Aurora's own window, and a later read took every player's start for a hidden one (no updates, no Discord
+  status: native/r070-fix-a; the controllers: 0ba97c07). With it `gfx_aurora.c` sets `PICONET_AURORA_HIDDEN_OWN=1`
+  when the start had no `AURORA_HIDDEN_WINDOW`, so a child that inherits the environment (Update.exe's restart into the
+  new version) takes the variable as Aurora's switch, not a hidden run's. Tests: `APP_TEST_START_LOG=1` says the latch
+  and each decision (updates, Discord status) in the log; `APP_TEST_START_AS_PLAYER=1` (with `RECOMP_NO_SHOW=1` only)
+  makes the decisions a player's start's while the window stays hidden: no real controller, no box, never the real
+  update feed (it needs `PICONET_UPDATE_FEED`), Discord status never linked (README "The start's hidden switches").
+- The first start (`app_setup.c`/`.h`, `disc/disc_accept.c`; README "The first start"). A launcher player
+  (`app_setup_take_launcher`, before settings.json is read): installed layout (or Velopack's portable zip), no
+  take-over marker of ours (`launcher-taken.txt` beside settings.json), and a 0.6.x launcher's data folder
+  (`app_paths_launcher_data`: `%LOCALAPPDATA%\fzgx-launcher`, Linux `XDG_DATA_HOME` or `~/.local/share`; under
+  `PICONET_LOCALAPPDATA` in a test) with a settings.json: before the window, its settings.json (when we have none:
+  name, racer, picture, sound, `discPath`), `recomp-user/Config` Dolphin.ini and GCPadNew.ini, the card's ghosts and
+  game replays; the card's newest save and emblem are imported only when the native program has no record
+  (`Saves/8P-GFZE-f_zero.dat.gci`) and no emblem (`Emblems/emblem.gci`) of its own; after the window is up and the
+  start's Mods list is read, `replays` and the Mods library on a thread of their own (`app_setup_take_files`). All by
+  `app_copy_now` (compared, never over a file, links left out); the launcher's folder is only read. `launcher-taking.txt`
+  is written first (what it takes: the Mods library only when we had no `mods.json` then), `launcher-taken.txt` last,
+  when every file is in: until then every start takes over again where it stopped, and nothing in is copied twice;
+  deleting settings.json takes nothing over again. A Mods library taken over is the Mods page's from the next start.
+  Test: `APP_TEST_TAKEOVER_HOLD_MS=N` (the thread waits after the replays: an end in the middle). The launcher kept no
+  Modes folder. The disc (`app_setup_disc`, before the
+  game boots and before Aurora): `discPath` when `app_disc_probe` still reads it, else the disc screen, a software
+  picture the program draws into its own window (GDI), shown at once: the automatic look (the Disc folder, the
+  launcher's, Dolphin's game folders) on a thread of its own from the first picture, never before it (README "The
+  disc look behind the screen"), its line saying where it looks; the disc found, CHOOSE
+  FILE (`app_dialog.cpp`), a path typed or pasted, a file dropped; the whole check on a thread (`disc_job_*`), a
+  refusal with its reason; accepted: `discPath` written and the boot goes on in the same process. A kept disc that is
+  gone leads to the same screen. A start with `--disc` or `--disc-default` never sees any of it. Not asked: a hidden
+  window with no `--setup-script`, and Linux (its window draws no such picture yet: script only): those end with the
+  last resort's "no F-Zero GX disc is chosen yet".
+- Windows: a GUI program (`/subsystem:windows /entry:app_cpu_entry`): no console window. Given output (a redirect, a
+  pipe, `--fzgx-log`) is kept; a console parent with nothing redirected is attached; with nowhere to write (a
+  double-click, `>NUL`) the log is `APP_PATH_LOGS/piconet.log`, 19 before it kept (`app_start.c` `app_start_output`, the
+  core's `LogFileToWrite` via `app_launch.c`). No folders (a hidden run without `PICONET_DOCUMENTS`/`_LOCALAPPDATA`):
+  no log.
+- The original game (`app_original.c`; README "The original game"): `--original-game`, a player word, boots F-Zero GX as
+  it shipped (no demo, no menu, MODE and session words 0, no stat pack, ground fix off; high refresh, picture settings,
+  controllers, volume kept). It is Classic: the main page's CLASSIC ends this program and starts it again with the
+  word (and the start's environment, `keep_env`); the game's reset (X+B+START, Esc as the Reset button, or B at the
+  title screen, Classic's one change) ends it and starts Piconet again. `app_original.h` `app_original_on`: 1 in
+  Classic's process; anything of ours that changes the game stays out when it is 1, but the player's mods: Classic lays
+  the offline set of the mods that are on (every data file, the cards' "Single player" ones among them; code never),
+  Piconet's own process the guarded set (`app_mods.h`; "Known open"). The CLASSIC row waits for the Mods list's last
+  write (`app_mods_settle`) and Classic reads the list at its own start. Every module it loads is generated, the
+  Sofdec movies (5 and 12, README "The movies") among them; one with no native code would tell the player and go back
+  to Piconet. Its save is menu_progress's record; garage data and emblems are files beside it.
+- Every log's first line is the build line; `--version` prints it and the commit: `Piconet 0.7.0 (build 39d8434c6b26,
+  Windows x86-64-v3)`. `app_version.h`: `APP_NAME`, `APP_VERSION`, `APP_LINE`, `APP_ENGINE`; the commit stamped by
+  `tools/fastbuild.py` `build_stamp` into `gen/app_build.g.h` (`+changes` for an edited tree).
+- Last resort: `app_last_resort` (`app_start.c`), one short message a run for main's refusals, `app_fail`'s stops and a
+  crash (`app_start_why` sets the words, e.g. "Piconet can't start: no F-Zero GX disc is chosen yet."; a crash:
+  "Piconet stopped because of an error.") and where the log is. A box only when `app_start_no_box` (`entry_cpu.c`) gives
+  no reason: not hidden or headless (`RECOMP_NO_SHOW`, `AURORA_HIDDEN_WINDOW` at the start, neither `--show` nor a player's start,
+  Linux with no display), not WSL's desktop display (`app_start_wsl_desktop`, the window's own guard). Else only the
+  log: `last resort: "..." (no message box: REASON)`. The box: Windows `MessageBoxW`; Linux SDL's simple message box in
+  a process of its own (the program again with `--last-resort-box LIBRARY TEXT`: SDL's box on a second thread races
+  Aurora's event pump), before aurora-present is loaded the desktop's zenity, kdialog or xmessage (on PATH, never
+  installed; none: the log).
+- A crash (`app_crash.c`): the fault reporter (`sim/sim_os_win.c`, `sim_os_posix.c`) writes its line (what, pc,
+  address, stack), then calls `sim_os_crash_hook`: `crash: the program stopped on the fault above, on the game's thread
+  | on thread N (not the game's), frame F`; Windows a minidump beside the log (dbghelp `MiniDumpWriteDump`,
+  `APP_PATH_LOGS/piconet-crash YYYY-MM-DD HH.MM.SS.dmp`, 0.3-2.5 MB, newest five kept: `crash: the dump is PATH (N
+  bytes, written by the writer made at the start in T ms)`), written by the program started again: at the start,
+  suspended, in a job that ends it with the program (`--crash-dump PID ASK`, `writer_start`; the tools' process
+  listings leave it out), resumed at the crash with the ask filled, so the crash allocates nothing (a crash inside the
+  heap still gets its dump: `APP_TEST_CRASH=F,heaplock`); without it, started at the crash (`--crash-dump PID TID EP
+  FILE`). `app_crash_dump_main` is main's first call; the writer gets 20 s, the crashed thread waits 25 s; then the last resort.
+  The end is TerminateProcess (`sim_os_exit`), never ExitProcess, so no other thread or DLL detach keeps the process
+  alive. A crash whose own thread is gone (an exit that ended it) waits for neither the dump nor the box (`crash: no
+  dump and no box: the crash's thread is gone`); the waits on it end with the thread too. Exit codes stay the
+  reporter's (70; 73 a Windows division trap). The hook takes no
+  lock and allocates nothing (words made in `app_crash_begin`); the dump's start and the box run on the crash's own
+  thread. Until 2026-11-19 the dump was written in-process: the writer suspended every thread and then waited on a
+  lock one held (0-byte dump, the process alive to its cap: 3 of 8 faults of a test, native/crash-path).
+  Faults handled in front of the reporter (worker and replay front `OnFault`, page guards, app_partial.cpp) never reach
+  it. Test: `APP_TEST_CRASH=FRAME[,game|thread|trap|nested|heaplock]`, `APP_TEST_CRASH=end[,gone]` (at the program's
+  end, after its handlers; `gone`: the crash's thread ended first) (logged). README "A crash, and the last resort on Linux".
+- A hang (`app_hang.c`): 5 s without a pump (no frame), outside a crash, the last resort, the program's end and work
+  that names itself (`app_watch_doing`): `piconet-hang YYYY-MM-DD HH.MM.SS.dmp` beside the crash dumps, by the same
+  writer, asked from the crash's unit's own hang thread (every thread's stack, the handles, a comment; ~1.7 MB; newest
+  five kept), once a hang: `hang: the dump is PATH (...)`; the pumps back: `hang: the game's thread runs again after N
+  ms without a frame`. Linux: the line, no dump. A close (Windows WM_CLOSE: the window's thread's timer; Linux
+  WM_DELETE_WINDOW, peeked off the program's X connection by the watch) not taken by the game's thread in 2 s, or asked
+  during a hang: the dump if none, `hang: the program ends now: WHY`, TerminateProcess (`sim_os_exit(0)`; Linux
+  `_exit`), exit code 0 and nothing shown. The clean end (`app_hang_ending`, at "the program ends") gets 5 s without a pump
+  (30 s in all), then the same; a close taken whose end has not begun in 15 s too. A healthy close is unchanged.
+- Linux signals (`app_window_sdl.c` `app_window_signals`, set at the start of every run): SIGTERM (a logout, a
+  shutdown, `kill`), SIGINT and SIGHUP are a close: the handler notes the signal and tells the hang's clock, the
+  game's thread closes at its next `app_window_pump` / `app_window_frame` (`window: frame N: closed (SIGTERM: ...)`,
+  a hidden run's too), then the same clean end and exit 0. SDL installs no handlers (`SDL_NO_SIGNAL_HANDLERS`: its own
+  made the signal SDL's quit, which stopped only Aurora's drawing while the game ran on). The same signal a second
+  time is the system's own end, at once; a signal ignored at the start (nohup, a background job) stays ignored.
+  Check: `tools/signal-check-linux.sh PROGDIR` (each of TERM, INT, HUP to a started game's own PID: exit 0, its lines).
+  Every end of ours (the window's close, EXIT, a frame limit, a stop, `app_fail`, main's return) is `app_exit`
+  (`app_launch.h`): exit's handlers run (the updates' apply, the sound, the drawing, the core's session), then the
+  last of them (`app_launch_exit_code_at_end`, the first registered) ends the process at once, TerminateProcess /
+  `_exit` with the core's exit code or the status (`app: the end: every handler has run; the process ends now (exit
+  code N)`): no DLL detach and no C++ static's teardown after our handlers (until native/r070-fix-a ExitProcess ran
+  them with every other thread killed, unbounded: a windowless process that never ended, Update.exe waiting on its PID). Test:
+  `APP_TEST_HANG=FRAME|Ns|end[,MS]` (logged). README "A hang: its dump, and the close that always closes".
+- The processor: `entry_cpu.c` is compiled for plain x86-64 and runs before any x86-64-v3 instruction (Windows: the
+  entry point, then `mainCRTStartup`; Linux: `.preinit_array`). Without x86-64-v3 it says "Piconet can't run on this
+  PC: its processor doesn't have AVX2." and exits 75 (the box by the rule above; on Linux only the helpers:
+  aurora-present is v3 code). `APP_TEST_NO_AVX2=1` forces it (logged).
+- Recordings name the program: engine `decomp 0.7.0 COMMIT12`, `module_sha1` the program file's SHA-1; with no bundle
+  `mod_sha1` f5e1d70c (the own image), `mod_commit` the build's commit.
+
+## The frame loop
+
+- The game's loop ends each frame in `VIWaitForRetrace` (`fn_8006FEFC`): the host's turn, `app_frame` (`app_main.c`).
+- `app_frame` for the shown race, in order: frame times, `s_frames++`, `app_frame_unshown` (no new XFB copy: a load),
+  `app_core_field`, `app_lobby_frame`, `race_field`, the start hold, `app_races_cut`, `app_races_frame(races_budget())`
+  (a background race in the spare time), the driver's requests (`app_driver_frame`, one branch without a driver: the
+  held clock stands here, pumping the window, its time left out of the frame times), `app_window_frame` (messages,
+  then the 59.94 pace: Windows a high-resolution timer to 1 ms before the field, then Sleep(0) to it; Linux one
+  nanosleep; `app_pace.h` says why, its end line `window: the pace: ...` how late and how much spun), then the frame limit / the driver's link ended /
+  window closed exit (`app_hang_ending`: 5 s without a pump from here, 30 s in all; sound end, `app_step_finish`, `app_gfx_end`, `exit(0)`).
+- `race_field` (both races): CRI's main server (`app_cri_wait`), the game's one-shot workers (`app_os_run_workers`),
+  `app_os_frame`, card callbacks, `app_vi_retrace`, the virtual clock (`app_time_advance`), CRI field servers, the AI
+  DMA ticks (`app_sound_field`). A background race's field: only `app_core_screen_field`, `race_field`,
+  `app_races_field_end`.
+- Long frames (`app_main.c` "Long frames", 2026-11-20): a shown frame over 50 ms from the one before gets one line,
+  at most 4 a second: `app: a long frame: N ms since the frame before (frame F at T ms of the process): the game's frame
+  (its steps, its draw, our overlay), the host's turn (a background race's slice), the pace; in it: PARTS; the disc;
+  the course switch: PHASE; the scene load: PHASE; Aurora: K frames waiting` (handed over, not yet decoded). PARTS are `app_seam_part`'s (app_seam.h:
+  the cut, the new race's first words and shadows, the old race's fading field, the old race freed, the Garage's job,
+  the next race's textures, our locks' waits); the times are APP_FRAME_TIMES's measures, now taken always. Aurora's own
+  threads (compiles, presents) are not in it: a picture-side stutter shows as Aurora's catch-up and slow-picture lines.
+- Paced or not: `app_frames_on_clock` (window, sound or lobby, and not `--no-pace` or `AURORA_TEST_LOCKSTEP=1`);
+  `app_window_frame` has its own copy of that test (Known open).
+- The race step is inside the game's frame: `app_step_site` at `fn_1_37AA8`'s call of the simulation manager
+  (app-sites.tsv): the session words as the core writes them, the input ring, then stage 2's step (`sim_frame_site`).
+- High refresh is the core's run-ahead with no step ahead (`app_core.cpp` "high refresh", `app_core_hfr_site`);
+  `AURORA_RUNAHEAD_AFTER=0` is refused. The picture side: `gfx.md`.
+
+## Threads
+
+| Thread | Made in | Runs |
+|---|---|---|
+| game thread | `main` | all of the game's code; the shown race, the background race and the Garage are contexts (`sim_ctx`) on their own sim stacks, switched on this thread (`app_races.c`); with `APP_RACE_THREAD=1`, after a course switch's cut the shown race's role is a race thread's (below) and this thread runs the old race there. A shown window: the process above normal priority and this thread in MMCSS's "Games" task (`app_window.c`); a hidden run (agents' tests) normal priority, no MMCSS, unless `APP_PRIORITY=1` (cost measurements); `APP_PRIORITY=0` / `APP_MMCSS=0` off |
+| race threads | `app_races.c` "Race threads" (`rt_start`; off by default: `APP_RACE_THREAD=1`, or `garage`: the Garage's alone; at 240 Hz the cut drops frames, README) | the Garage's instance (its requests waited for), and the menu's course-switch race from its boot to its free: it loads beside the shown frame in goes of 0.25 s, and at the cut the shown race's role (the shown stream, the game thread's words, the watchdog) passes to its thread (`rt_pass`). One thread shows the race at a time; instances never move between threads. README "The course switch's race on a thread of its own" |
+| rollback workers W, W2 | `app_worker.cpp` `StartThreaded` (`std::thread ThreadMain`) | a deep rollback's steps in an arena of their own (S2 "on", "async-check"); `sim_on_worker` is 1 there |
+| replay front edge | `app_worker.cpp` "The replay's front edge" | a replay's steps ahead of the picture, its own arena (Replays) |
+| races' I/O thread | `app_races.c` `io_start` | a background race's host work (disc reads, the boot's hash and decode) via `app_races_off`; its long host copies (a disc read's bytes, ARAM DMA) go in 256 KiB parts with the thread given back between (`app_races_copy`). `APP_RACES_LOG=1` + `APP_RACES_OVER_MS=N`: slices N ms past their budget, with their fields and I/O wait |
+| music reads | `app_music.c` `job_ask` (detached, one per read) | a track's bytes through `app_disc_read` |
+| network | `net/net_thread.cpp` | curl WebSocket to the coordinator, relay UDP; lock-free queues to the frame thread |
+| the window's (Windows) | `app_window.c` `window_thread` (`APP_WINDOW_THREAD=0`: none, the game thread's as before) | makes the program's window and takes its messages (GetMessage: Windows' drag/resize loop runs here, the game goes on); answers what Windows needs at once (cursor look, capture, min size, DPI frame, IME context and strings, drop paths, close, erase) and queues the rest with the modifier keys as they stood, handled on the game thread at `app_window_pump` (`handle_msg`). It never waits for the game; the game asks it for the cursor's look and the IME's state by posted messages. `APP_TEST_WINDOW_MODAL=F:MS`, `APP_TEST_WINDOW_CLOSE=F` (tests) |
+| watchdog (Windows) | `app_watch.c` | logs the game thread's stack when the window's messages wait > 1 s; each 200 ms runs `app_hang_watch` (the hang's dump at 5 s, the close's 2 s and the end's 5 s bounds) |
+| the hang's watch (Linux, shown) | `app_hang.c` `app_hang_linux_start` | the same watch every 200 ms; peeks the program's X connection for a WM_DELETE_WINDOW the game's thread has not taken |
+| the crash's thread | `app_crash.c` `app_crash_begin` (Windows: a Logs folder or a box; Linux: a box) | waits from the start; at a crash writes the dump, shows the box (Linux: starts its process) |
+| the hang dump's thread (Windows) | `app_crash.c` `hang_thread` (with a Logs folder) | waits from the start; writes a hang's dump through the crash's writer when asked (`app_crash_hang_dump`) |
+| model re-reads | `app_dvd.c` `app_dvd_models_again` | the disc's model files read again (detached) |
+| graphics prep | `app_prepgfx.c` `app_prepgfx_begin` | feeds Aurora's pipeline planner while the menu runs |
+| updates | `app_update.c` `thread_start` (one; below normal priority on Windows) | Velopack's library (`net/net_update.cpp`: loaded here, its look, download, patch and checksum) over our fetch (`net/net_feed.cpp` on libcurl); the game thread only reads the race state and logs its lines under a lock it tries ("Updates and the package") |
+| the driver's socket (only with `--driver`) | `app_driver.c` `reader_thread` (Linux name `piconet-driver`) | reads the client's lines into a ring of 256 under a lock; never runs a request (the game thread does, at `app_driver_frame`) and never writes but the line framing's end |
+| Discord status | `app_presence.c` `link_start` (below normal priority on Windows) | the local IPC to Discord; the game thread hands it a card under a lock it tries and wakes it (`link_wake`); it sleeps until a card, Discord's bytes (Windows: an overlapped read of the pipe; Linux: poll), the stop or its next try |
+| the session's end aside | `app_core.cpp` `ArenaHost::Aside` (core host.h `Host::Aside`; one at a time, joined at the next `EnterCore` and in `app_core_shutdown`) | the replay made compact (core replay.cpp `CompactReplay`, an xz of the recording: ~0.2 s for 30 seats), off the hand-back |
+| small detached jobs | `app_core.cpp` (swatches), `app_minimap.inc`, `app_replays_list.inc` (`Work`), `app_modes.cpp` (`s_worker`), `app_paths_move.c`, `app_input_helper.c`, `app_pipebuild.c`, `menu_trackmap.c`, `menu_emblem_import.c` | file reads, compiles, pictures; results handed back by atomics |
+| Aurora's own | aurora-present | the GPU stream and present (`gfx.md`) |
+| SDL's video thread (Linux, shown) | Aurora's present thread | SDL's event pump at each present; `app_window_sdl.c`'s calls through `SDL_RunOnMainThread` and its event watch, which queues the window's events for the game thread |
+
+- The game's own threads (`OSCreateThread`) are recorded and never run (`app_os.c`), except the one-shot worker
+  `fn_1_106CAC` (the countdown monitors' JPEG), run to its end in `app_os_run_workers` (`APP_NO_WORKERS=1`: off).
+- Interrupts: one game thread, nothing comes between; disable/restore only keep the word (`app_os.c`).
+- A thread other than the game's that reads the disc uses `app_disc_read_here` or `_aside` (`app_disc.h`), never
+  `app_disc_read` (it goes through `app_disc_work`, which hands work to the races' switcher).
+
+### How a thread waits (the rule for every thread, new ones too)
+
+- A thread with no work sleeps on what its producer signals: an event, a condition variable, a socket or pipe with a
+  wake handle beside it (Discord's link: `app_presence.c` `link_wake`). No poll loop with a sleep, no spin. A timed
+  wait only for a moment of its own (a retry, a limit), never to look again. A precise moment: a high-resolution
+  waitable timer (Windows `CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`, Linux `clock_nanosleep`/`nanosleep`) and a final
+  spin only as long as this PC's measured timer lateness needs (the pace: `app_pace.h`, 1 ms, why there).
+- Measured (2026-11-21, app/README.md "Threads that sleep when they have no work"): `app/tools/threadcpu.exe PID SECONDS` (Windows: each
+  thread's CPU by cycles, wakes, state and wait reason every 25 ms, the PC's load) and `app/tools/threadcpu-linux.py`
+  (/proc); the driver tests `driver/tests/perf/test_idle_threads.py` and `test_idle_online.py` put the game in each
+  state. Name every thread (`SetThreadDescription`, `pthread_setname_np`): unnamed ones show only as a start address.
+- Left as they are, with the reason: the pace's ~0.7 ms spin a field (the timer's p99.9); the watchdog's 200 ms check
+  (`app_watch.c`, its period is its job); the race threads' 0.5 ms spin before a blocking wait and run_sync's spin to
+  25 ms (measured in `app_races.c`); the updates thread's 200 ms look for an ask (`app_update.c` `run`: a player's
+  installed copy only, not testable hidden; Known open).
+
+## Races and instances
+
+- Up to three instances (`app_races.c` `s_r[SLOTS]`): two race slots (the shown race and the next course's) and the
+  Garage's. Each has an arena (`sim_arena`), its host state while not running (`sim_inst.h` SIM_INST section), a
+  context, an id never reused, and an epoch moved on at each reset in place.
+- Seamless course switch: when the shown demo race ends (`app_races_want_next`), a background race boots from the
+  host-state template (`app_races_template`), sets the next course up, loads it in the shown race's spare time, waits
+  at its gate, and `app_races_cut` makes it the shown race. The old race is freed by `free_dying` the frame after: its host
+  state at once, its arena once Aurora has decoded past its last frame (`free_race`, gfx.h `gfx_retire`).
+  `APP_SEAMLESS=0` turns it off (`app_races_on`).
+- A race of the menu's loads behind the demo (Solo, Practice, a race of the lobby, a replay; `app_direct.c` "A race of
+  the menu's behind the demo", `app_races_want_race`): the ask boots a background race (or takes the one waiting at its
+  title request), which at its title request enters the core itself with the race's launch text (`race_enter`), is set
+  up there from its own fresh boot's state, loads in slices and waits at its first picture (`race_field_end`); the
+  shown demo asks for the cut each frame (`race_behind_frame`), and at the cut the race is the shown one
+  (`app_direct_race_cut`) and the demo is freed. No field shows nothing. The old way stays as the fallback (no second
+  race possible, or the last cut's race still being let go): the demo hands back and `next_race` sets the race up in
+  its arena.
+- The way back from a race of the menu's (`app_direct.c` "The way back loads the demo behind the race's fade",
+  `app_races_want_back`): at the race's hand-back (`app_step.c`) the demo's next race boots as a background race
+  (`FOR_BACK`: the window main() left for the demo, its course drawn at its own title request), loads in the fading
+  race's spare time and waits at its gate. At the race's title request the core's race is ended, the menu told, and
+  the cut asked (`app_races_back_cut`); until the demo's race is ready the request stands and the race's frames are
+  held black (`app_mode_hold`: the mode machine's entry returns at once, an app-sites row; with no mode and no request
+  it would call through its table's entry -1). No field shows nothing. A warm-up is taken only if its frame went
+  while the race still drew. After 240 held fields, or with no second race possible, or after a track shuffle: the
+  old way, the demo set up in the race's arena (`next_race`).
+- A race prepared before START (`app_direct.c` "A race prepared before START"; `app_menu.c` `race_ask`): while a page
+  that starts a race stands at rest (`menu_race_peek`, `menu_practice_peek`: the RACE page, the Practice page, the
+  choices after a race with RETRY or NEXT COURSE under the cursor; no transition, no picker, 21 frames with the same rows) its race is asked
+  with `app_race_prepare`: set up and loaded behind the demo as any race of the menu's, its seeds drawn then, warmed
+  as soon as it waits at its first picture (`app_races_race_warm`), its cut not asked. START (`app_race_go`) asks the
+  cut: it comes at that frame's end. A row changed, a picker opened, the page left, the lobby's race or an opened
+  replay file lets it go (`app_race_unprepare`): one not yet set up is freed at once; one set up ends its core itself
+  in its own arena at its next field's end (`app_races_race_drop`, `race_leave_here`, `app_core_race_drop`: it took
+  its go behind the demo, so a recording of its first steps is removed there) and is freed the frame after; no race can be asked meanwhile (`app_race_prepared` 2: START waits those frames). While one
+  stands `app_menu_racing` is 1 and the demo's own course switch is off. Not a track shuffle's practice, not the
+  lobby's race (its seeds come with the match start). `APP_PRELOAD=0` turns it off.
+- A replay of the Replays page waits at its GO (`app_direct_race_to_go`, `app_races.c` `race_field_end`): its
+  background race does not stop at its first picture but races on through its course intro and countdown in the
+  demo's spare time, its frames not drawn (`app_races_bg_unseen`: the core's present sites and the game's worker, as
+  under the old cover; drawn on a course whose drawing feeds the step), until the core says its GO has come
+  (`app_direct_race_at_go`: the replay's board has left LOADING); its next whole frame is the warm-up's and it waits
+  there. The demo stays shown and moving, the Replays page over it. The menu's camera is never put into a race of the
+  menu's still behind the demo (`app_step.c` `presentation_task`). The hold is general: any race `app_direct_race_to_go`
+  names (a race of the lobby started straight at its GO would be one more).
+- A race of the lobby waits for the relay's go behind the demo (`app_direct_race_to_gate`; README "A race of the lobby
+  waits for its go behind the demo"): it runs its (cut) intro in the background, says ready at its gate, and the
+  gate's loop (`app_step.c` `core_session`) gives the thread back each turn (`app_races_gate_wait`: one relay call a
+  frame's slice). It says ready to the relay only once warm (`app_races_gate_warm`: textures sent, warm-up done, or
+  its cap), so at the go (`app_races_gate_went`) `app_races_frame` cuts in that same frame; its first step and the
+  countdown are its first frame shown. The lobby's page takes no leave once its race has started (but for a race the
+  player left with the pause menu's LEAVE RACE: REJOIN is offered meanwhile, app/README.md "Leaving a running race and
+  rejoining it"; a rejoin catches up behind the demo as a watcher does, s_gate 3/4).
+- A race of the lobby that runs already (a watcher's start of a running race) catches up behind the demo
+  (README "Watching a running race"): at its go the core still holds LOADING (`app_core_catching_up`), so
+  `app_races_gate_went` leaves it running in the background (s_gate 3), its frames not drawn (`app_races_bg_unseen`),
+  the thread given back between its catch-up steps once the slice is used (`app_races_catch_up_step`); when the core
+  says it has caught up, its next whole frame is cut to as at a go. A race of the lobby the lobby lets go before its cut
+  (`app_lobby_race_stop`) is dropped as a prepared race, the lobby told (`app_core_race_drop` -> OnlineOver).
+- The live lobby view (APP_HERO=1, off by default; app/README-views.md "The live lobby view"): view 1 watches another
+  lobby's running race as the core's spectator for the Quick Play page's hero card (`app_core_view_watch_begin`,
+  `app_views.c` `app_hero_*`, menu `menu_hero_frame`), hurried unseen through its catch-up on its runner, never waiting
+  for the relay inside the core (`Host::WaitsForTheRelay`). Its start is the server's preview (PreviewRace /
+  PreviewStart, net_lobby.h `app_lobby_preview*`; net/lobby-preview-proposal.md), refusals never said, a silent relay
+  let go to the course's still; APP_HERO_MATCH plays a file instead (a test). JOIN calls `app_hero_handover`: the
+  scene load's hook.
+- A replay opens paused on its first step and fades in (`app_replays.c` "The replay's start", `menu.c` "A replay's
+  start"). At its GO the scrubber is asked to stand on the race's first step (`app_replays_at_go`: KeyPause |
+  KeyFirst), so the frame it waits on is the picture it opens with. While it readies itself the page says so
+  (`MR_START_READYING`: `menu_replays.c` `starting`), and Back lets it go as a prepared race is let go
+  (`MR_CANCEL`, `app_replay_cancel`). Once it waits, warmed (`app_races_race_warmed`), the menu keeps the picture on
+  the screen and lays it whole (`MR_START_HELD`, `app_replays_cut_ok`); then the cut, and the kept picture blends
+  away over the standing replay and its bar (`rs_end`, RS_BLEND). Reduced motion: no picture kept, a plain cut. A
+  replay set up in the demo's place (no second race possible) is covered by the kept picture from PLAY, its frames
+  unseen, and opens the same way. Tests press play themselves (`APP_REPLAYS_SCRIPT=F:keys:1`);
+  `APP_REPLAY_OPEN=playing` opens a replay playing, as before.
+- Emblems of a race whose cars are made in the background (that replay, a race of the lobby; the track shuffle's next course): the
+  set-up's words are kept (`menu_emblems_setup`) and it runs in the race's first frame as the shown one
+  (`menu_emblems_shown`, from the mode hook).
+- The core beside the demo (`app_core.cpp` "A race prepared beside the shown game"; `fzgx/core.h` `Beside`): from the
+  background race's entry to its cut the core's race is that instance's (`s_owner`); `run()` tells the core at every
+  switch whose calls come next (`app_core_inst_runs`). The owner's calls are the race's (frame tick, the session's
+  hook, over its own arena); every other instance's are a plain game's, so the shown demo keeps its screen words and
+  high refresh. A core call made in a background race never gives the thread back (`ReadsHere`: its disc reads on the
+  game thread), or the shown race's core calls would run inside it.
+- Views run on threads of their own (runners, `app_races.c` "Runners"; README-views.md "Threads"): one view's
+  instance a runner from boot to free (never moved: TLS addresses stay in registers across a yield). Every
+  `app_core_*` entry and the program's hooks into the core take one recursive lock (`APP_CORE_ENTRY`) and put the
+  thread's own side back; never wait for a runner inside the core (`app_core_unlock_all`). A shared counter a
+  background race only reads must never be written by it (`gfx_shown_written += !gfx_background` lost the game thread's
+  adds: high refresh stopped). `APP_VIEW_THREAD=0|serial` for checks; serial (the game thread waits for each field:
+  in step) is the default in a run not paced on the clock (lockstep, `--exact`, `--no-pace`): a view's thread is free only
+  in paced play.
+- The demo's stat pack (`app_direct.c` `app_demo_pack`): the main page's Stats is every offline race's. A race of the
+  menu's carries it in its match start (`app_race_ask`'s `stats_json`: the mode's own pack, else the setting's). The
+  demo race and a track shuffle's next course are no match's: at their set-up, and in the shown demo's frames after
+  the setting changed, the car data is put back to the disc's (`app_fresh_put_cars`) and the core lays the pack as a
+  plain game's (`app_core_plain_pack`, `fzgx/core.h` `LayPlainPack`: the car data's values and every seat's constants
+  record, as a race whose seats all race one pack has them). Each instance remembers its own lay.
+- A real race runs alone (`app_alone.h`; the owner's rule, 2026-11-17): every race from the menu becomes the shown
+  race in ONE place, `app_direct.c` `race_shown` (the cut to it, or the old way in the demo's place), which ends
+  everything else (`app_alone_begin`): the menu off, its music (the Garage's Feather, the engine's decks and preview)
+  silent in a quarter of a second and the decks' tracks given back, the engine's source and reads ended; other races
+  are dropped where the race is asked; a Garage job still out is held from the ask until the menu is back
+  (`app_races_alone`) and the Garage's instance stays parked (its memory is not freed). Never end something for a race
+  page by page: add it to `app_alone_begin` and to the census. The census (`app_alone_frame`) says once a race, past
+  its GO, `alone: WHAT: at its GO nothing else runs (...)`, and `alone: BROKEN: ...` for anything alive that may not
+  be. The one exception: from the race's hand-back the demo's next race loads behind its end fade, with the menu's
+  music. `race_over` is the race's one end.
+- `app_demo_on` is each race's own word (`SIM_INST`): the race behind the demo has 0, the demo beside it 1.
+- Track shuffle (Practice, experimental; `app_shuffle.c`, README "The track shuffle"): the next course boots as a
+  `FOR_SHUFFLE` background race, its intro cut unseen, its CPU drives it past its line and it waits there; at each lap
+  line the cut carries the window and the player's machine (`shuffle_carry`) and fades live in 0.3 s.
+- While a background race runs `app_race_background` (and `gfx_background`) is 1: it draws nothing, plays nothing,
+  reads no pads, never reaches the core or the menu (`app_races.h`).
+- An online race (a match with a relay: racers, watchers, a game started again) starts at the countdown: the core cuts
+  its course intro short as the game's own skip does (`port/core/src/core.cpp` `FrameTick`, `CutTheIntro`: the intro's
+  countdown put at its last 30 fields once the game would take START). The intro is before the race's first step (the
+  gate is its last frame), so the race and its recording are unchanged; `tools/seam-online.sh` checks the cut, that the
+  intro ends in the shown race (its cars' emblems are set up there) and that the recording plays equal in a program
+  that runs the intro whole. Since native/race-start (2026-11-19) every race of the menu's skips it too, by the game's own skip as a site row (app-sites.tsv fn_1_391F0, `app_intro_skip`; Options' Skip course intro, settings.json `skipCourseIntro`, on) and waits behind the demo at its gate (`app_races_bg_countdown`): the cut shows the countdown (menu/README.md "The race start"). The original game keeps it.
+- Solo's TIME ATTACK is the game's own Time Attack as a plain game (`app_timeattack.c`; README "Time Attack"): the old
+  way (the demo hands back), the boot's state, the window with the image's MODE and session words at 0, the player's
+  save loaded by the game's card task at the title request (held by `app_mode_hold`), sel.rel's set-up for type 2,
+  then the race, its pause, results and save are the game's. Quit or Select Course: the demo again (next_race) and the
+  menu on the TIME ATTACK page. No core, no session, no image routines. The GHOST row's choice is loaded as the
+  course select loads it (fn_1_EB330/EB4BC, fn_1_F1ED0, fn_1_EC910); the game's replay files are .gci files in the
+  Saves folder (app_card.c). Ghosts are a store (`app_card.h`, README "Landing 4: the ghost store"): the Ghosts folder,
+  each ghost the exact .gci the game writes (an export is the file), the card showing the game only a view (the
+  raced course's ghosts at the set-up, at most 8, else none: a save always has room); a finished run faster than the
+  course's stored ghosts is saved by the game's own Save Ghost with its card screens passed over and the write run as
+  the game's quiet automatic save, into `Ghosts/Best` (one per course, the earlier removed); Save Ghost's files and
+  dropped-in files are never touched. Test switches APP_TA_AI_DRIVES=1 (the CPU drives seat 0 to a finish),
+  TIMEATTACK_TEST_EXPORT=FOLDER (EXPORT GHOST writes there, no dialog). The ghost list is a polled step of the
+  mode's set-up. The visit is shared (`app_solo.c/.h`: a mode struct of set-up, racing, ending and page; the opt-in
+  to the game's results save, the hand-back's wait for a card task, the test switch APP_TA_AI_DRIVES=1 /
+  APP_GP_TEST=drive `app_solo_cpu_drives`); Solo's GRAND PRIX is the second user (`app_grandprix.c`; README "Grand
+  Prix"): type 1, the game's intros, setting screen, results and standings. Each race of the cup runs in a race
+  instance of its own (README "Landing 4"): set up behind the demo, or behind the results of the race before, up to
+  MD_GAME's start, waiting at the phase machine's site (`app_phase_site`, an app-sites row in fn_1_36B10) and cut to
+  in the frame the game's own flow would start the next race (0x2A -> 0x25); the cup's state goes across as data in
+  the game's layout (`gp_carry`: the race block's cup fields and 30 seat records, the game data and its card image,
+  the generators and frame count; the console's clock runs on, `app_time_set`). The visit's state is each
+  instance's own (SIM_INST), what is asked is the process's. Then, in the last race's instance,
+  the game's own mode 14, the cup's ceremony (fze.winning.rel, module 15, a default module of the generator): the
+  visit's `ending` returns APP_SOLO_RUN, the game's mode machine loads and runs it (state OWN), and at its exit the
+  next request is the mode's again. A cup not won: the ceremony's reward messages add the tickets and items and its
+  autosave writes them. A won cup: the ceremony asks for mode 16, the winner's interview (fze.interview.rel, module
+  17, run the same way): its questions, the reward messages (tickets, part, the Diamond / Master banners) and its
+  autosave, then the title. For Master the interview asks for the ending movie (mode 8), not in the program: ONE
+  marked stand-in in gp_ending writes the state the movie leaves and the interview runs again, the game's own.
+  README "Landing 3" lists every reward a cup gives, its writer and save field.
+  The Garage's build races as itself in both (`app_solo_machine.c`): a custom's garage record in port 0's profile
+  as sel.rel's machine select leaves it (parts, colours, pilot, emblems), the entry's machine 50 + port.
+- A race in this process starts as a fresh boot's (`app_fresh.c`; README "A race in this process starts as a fresh
+  boot's"). Races from the menu go through `app_direct.c` (the image's direct.py in C, at the mode hook `fn_1_ECC`) and
+  the core (`app_core_race_begin`, `app_core_online_begin`, `app_core_replay_begin`).
+- A race ends where its results are left (the core's stop: `app_step.c`, the results' state 8) and hands back to the
+  title; the game's own next step, its save after the results (state 9, `fn_1_14C9A0`), waits there
+  (`app_card_save_held`, a row of app-sites.tsv): a race's game data is the save's defaults, not the player's save,
+  and the game's save task refuses it with its card message. `app_card_race_saves(1)` lets it run for a race whose
+  set-up loaded the player's save through the game's card code (none does yet: `app_card.c` "The game's save after a
+  race's results").
+- Handles with owners: the menu keeps guest addresses as `inst_ref` (`menu/menu_inst.h`); one used through the wrong
+  instance is refused and logged; `APP_INST_STRICT=1` stops the program (the start check sets it).
+
+## Input and the adapter
+
+- One input module, `app_input.c` (`app_input.h` lists what each file ports from the recomp's Dolphin); the game's PAD
+  reads (`app_pad.c`) and the menu both read it. Ports: `Config/Dolphin.ini` `[Core] SIDevice0..3` (0 none, 6 a mapped
+  controller, 12 the adapter; no file gives the launcher's first-start layout). Mapping: `Config/GCPadNew.ini [GCPadN]`, Dolphin's expressions, gate, calibration, dead
+  zone, triggers, motor (`app_input_map.c`); Piconet's analog accelerator: `Piconet/Accelerator`.
+- The adapter (`app_input_adapter.c`, 057e:0337) over SDL's hidapi. Its USB work that can take time is THE ADAPTER'S OWN
+  THREAD's (nogxF, 2026-11-22; log line `input: the GameCube adapter's USB work ... on a thread of its own`): the scan's open
+  every 0.5 s while a port wants it and it is closed (two whole HID enumerations when it is not there: 45-57 ms of the game's
+  frame twice a second before), the start byte, every rumble write (a transfer that is waited for: a motor changing frame
+  after frame against a wall) and the close with its stop of the motors. The game thread asks (wanted, the latest four motor
+  bytes, a close) and takes the open device; it still READS the device itself, non-blocking as before (`hid_read_timeout`
+  with 0): the pad's input is the same payload in the same frame. The thread sleeps on a condition when nothing is to do.
+  NOT PROVEN BY AN AGENT (no test may touch the adapter): the owner's live check. Agents' runs set
+  `SDL_JOYSTICK_HIDAPI_GAMECUBE=0` (the adapter forbidden: no thread is made).
+- SDL is aurora-present's, called through `SIM_HOSTCALL` pointers (`app_input_int.h`). Rumble: the core's
+  `RumbleAllowed` (`app_core_rumble_allowed`).
+- The shown window's keys and pointer: Windows `app_window.c` (`window_proc` on the window's thread queues, `handle_msg` on the game thread handles), Linux `app_window_sdl.c` (SDL's events on
+  the program's own X window, the same handlers: menu keys, DirectInput codes via `app_window_key`, typed text
+  `menu_text_input`, F1, F12, the replay keys in VK codes, Ctrl+V); with it shown `sdl_menu_keys` reads nothing.
+- The driver's inputs (with `--driver` only): pads are SDL virtual gamepads ("Piconet Driver Pad N", `app_input.c`
+  `driver_pads_frame` in `app_input_poll`, beside `APP_INPUT_VIRTUAL`'s, which is unchanged): listed, opened and
+  mapped as a USB pad. Keys, text, pointer, focus and close go straight into the queue the window's thread fills
+  (Windows `window_queue`, Linux the event watch's queue), taken at the next pump: never OS input. A hidden window
+  reads keys: the key reads are gated on the foreground window OR the focus its messages gave (`WM_SETFOCUS` /
+  `WM_KILLFOCUS`), and a driver gives the window `WM_SETFOCUS` once it is up.
+- Display mode (Options > DISPLAY, settings.json `displayMode`, Alt+Enter): Borderless (`WS_POPUP` over the screen, the
+  default) or Windowed (`WS_OVERLAPPEDWINDOW` at `windowPlace`, else 2/3 of the screen centred). `app_window_set_mode`
+  switches at once (style + SetWindowPos); Aurora follows the client area at its next frame (`follow_window`). Alt+Enter
+  goes through `app_menu.c` `app_display_mode_toggle` (setting written, `apply_now`). `WM_SIZE` keeps
+  `app_window_width/height` (the pointer, the menu's picture width via `app_window_size_serial`); the place is written
+  at `WM_EXITSIZEMOVE`, a maximise, the switch and the close, and sets `display` (Monitor follows the window). Windowed
+  turns VRR and CRT simulation off in Aurora's settings (`app_settings_picture`, `AURORA_VRR/CRT` at the start), the
+  rows say "Only in Borderless display mode". A drag or resize runs Windows' modal loop on the window's own thread
+  (below): the game goes on meanwhile. Linux: `_NET_WM_STATE_FULLSCREEN` by EWMH message + Motif decorations + move/resize
+  (unverified: the test Xvfb has no window manager). Tests: `APP_WINDOW_MODE=0|1` at the start, `APP_TEST_WINDOW_TOGGLE=F1,F2`.
+- Options > CONTROLLERS is `app_input_ctl.inc` (in `app_input.c`); the game's own controller screen `app_gameopts.c` (the game's `fze.option.rel`, linked by `app_module.c`).
+- Which pads work the menus: offline, any pad (and the keyboard). Online (`menu_on_online`: an online page or the
+  custom lobby, or `app_core_online_shown`: an online race or watch), only the ports' pads
+  (`app_input_menu_ports_only`, set by app_menu.c each frame): another pad's press is left out (one log line a press,
+  "is no port's pad"), so its Start opens no live pause menu. The pointer's glyph touches follow the same rule.
+- Port 1 with no controller (`port1_absent`, app_input_ctl.inc: off, an adapter port with no controller, or a mapped
+  port whose named device is not plugged in, even when its mapping says Always Connected; never under `FZGX_PAD`): in Solo and Practice the first pad's press, or
+  the keyboard's Enter or Space, takes port 1 (`app_input_take_port1`), with the same drawn chip
+  ("input: port 1 had no controller: ... it takes port 1").
+
+## Paths
+
+- Every user or program path goes through `app_paths.h`: `app_path(kind)`, `app_path_make(kind)`,
+  `app_path_file(kind, name, make, out, n)`. Kinds: user `APP_PATH_REPLAYS, GHOSTS, EMBLEMS, MACHINES, MODES, MODS,
+  COURSES, SCREENSHOTS, IMPORT, SAVES, BALANCE, TEXTURES, PRESETS` (never build a user path yourself; Presets: a folder a
+  page, `Lobby` and `Practice`, of `NAME.fzpreset` files, app_presets.h); program `APP_PATH_PROGRAM` (settings.json), `APP_PATH_INPUT` (recomp-user),
+  `APP_PATH_CACHE`, `APP_PATH_AURORA`, `APP_PATH_LOGS`.
+- The layout, once in `app_paths_init`: `--data DIR` > portable > installed (a shown, not hidden window:
+  Documents\Piconet and %LOCALAPPDATA%\Piconet; XDG on Linux) > none. Hidden or headless runs get no folders unless
+  `PICONET_DOCUMENTS` and `PICONET_LOCALAPPDATA` point at throwaway roots. Portable (`app_paths_portable`, any window,
+  hidden too: everything by the usual names in the copy's own folder, settings.json, Cache, Logs, recomp-user there):
+  `portable.txt` beside the program (its folder; never updated); Velopack's portable zip, the program in `current`
+  with `.portable` beside it (the zip's folder, beside `current`, which every update replaces; updated as installed;
+  a 0.6.x portable launcher's `data` there is `app_paths_launcher_data`, taken over at the first start); Linux, an
+  AppImage with the runtime's `NAME.AppImage.home` folder beside it (`$APPIMAGE`, the program inside `$APPDIR`): that
+  folder, with XDG_CONFIG/CACHE/DATA/STATE_HOME pointed inside it for the other libraries (the runtime sets HOME there
+  when it mounts; not in extract-and-run). Options > Storage and About show the layout (Layout: Installed, Portable,
+  Data folder).
+- Paths are in the system's narrow encoding: `app_path_from_utf8` in, `app_path_to_utf8` out (Aurora's screenshot). On
+  Windows that encoding is UTF-8 (the manifest `app/piconet-native.manifest`, `activeCodePage`, Windows 10 1903+), so
+  non-ASCII user names stay whole (README "A player's start").
+- Screenshots: F12 on the shown window writes `Piconet YYYY-MM-DD HH.MM.SS.png` (`" (2)"` in the same second) through
+  `gfx_screenshot` (`gfx.md` "Captures"); never hidden, where tests use `APP_TEST_SCREENSHOT_AT=FRAME`. Log:
+  `screenshot N: F12 at frame F: PATH`, `screenshot N: saved PATH`; `app_screenshot_saved` for the menu. An Aurora
+  without `AURORA_FEATURE_SCREENSHOT`: the key does nothing, one line.
+- The lobby link's files (named in app_main.c, handed to the link: `app_lobby_set_emblem_files`): the emblems' disk
+  cache `CACHE/emblems/emblems.slots` (one file of 1024 slots) and the hide list `PROGRAM/hidden-emblems.txt`; settings.json `playerKey`
+  (the player's key for the server's tag, `app_settings_player_key`).
+- Moving a folder: `app_paths_move.c` (`app_move_start`, `app_move_now`): copy, read back, compare, remove; links never
+  entered, copied or removed. `app_copy_now`: the same copy with nothing removed (the first start's take-over).
+
+## Disc
+
+- `app_disc_open` takes an ISO/GCM read in place or an extracted folder (DIR/sys, DIR/files), including a 0.6.5
+  launcher's prepared folder read back as the stock disc (`disc/disc_prepared.c`). Nothing is written.
+- `port/native/disc` is the launcher's disc checks in C (`disc_check.c`, `disc_image.c`, `disc_table.c`,
+  `disc_folder.c`, `disc_record.cpp`, `disc_sha256.c`, pins in `DiscPins.json`). `--disc-probe P`: "usable" or why not.
+- main.dol and main.rel are checked by SHA-1 (`app_boot.c`, `app_sha1.c`); main.rel comes from
+  `files/enemy_line/line__.bin`, decoded and linked at its pinned place. DVD reads complete before the call returns
+  (`app_dvd.c`); the disc's files stay open. Disc choice: `--disc` > settings.json `discPath` > `--disc-default`.
+
+## Replays
+
+- Recording is the core's (`match.record`); online races record by default, practice with settings
+  `recordPractice`. Names: `ReplayFileName` (the launcher's `RecompLaunch.ReplayFileName`). Folder: `APP_PATH_REPLAYS`. List: `app_replays_list.inc` (off the game
+  thread, index CACHE/replay-index-native.json). PLAY: `app_direct.c` `app_replay_ask`, `app_core_replay_begin`.
+- Playback controls are the core's scrubber and spectator: `app_replays.c` hands the bar to `menu_replaybar.c` and its
+  asks back (`app_core_replay_keys`, `_click`, `_scrub`). Pad (`app_pad.c`): A pause/play, the stick scrub, L/R four
+  times, D-pad racer and camera. Keys (Space, arrows, Home, End, comma, full stop, brackets) via `app_replays_key`. B,
+  Esc or the right button hand back. A `.fzrp` opened with the program: `app_replays_open_file`. The log says each
+  racer followed and each pointer ask.
+- Buffering is the core's scrubber (`port/core/src/scrub.cpp`: the race simulated ahead and kept, packed undo log, a
+  key every 128 steps, 512 MiB). The front edge runs on its own thread in its own arena (`scrub_front.cpp`,
+  `fzgx/replay_front.h`; host side `app_worker.cpp` "The replay's front edge"), so a whole replay is buffered seconds
+  after its first picture.
+  - Only the front's thread touches its arena, log and keys. A frame copies what it published only if the copy's lock
+    is free; a jump asks the thread aside between two steps (3 ms, else next frame).
+  - The lock order (`scrub_front.cpp` "The lock order"): the game's thread calls the core holding the core lock
+    (`app_core.cpp` CoreEntry), so the front's thread never waits for a host lock: it calls only TheHostAnyThread's
+    log, page hash and packer, and what its steps' reading would ask of the host is asked at the start on the game's
+    thread (the timeline's set-up, a CPU's swatch: `TimelineSetup`). The game's thread only tries the copy's lock (3
+    ms at most at rest). Before 2026-11-20 a replay with CPU seats hung at its start (app/README.md "A replay with
+    CPUs hung at its start").
+  - Below the game's priority (Windows BELOW_NORMAL, Linux nice 5), from 4 hardware threads; below that and with
+    `APP_REPLAY_FRONT=off` it runs in the game's frames (`scrub_budget.cpp`'s rule, the game thread's waits from
+    `Host::ThreadClocks`).
+  - Each log has its own page guard (`page_guard.h`: the game's memory's, the front arena's).
+  - What a front step reaches outside its arena is a worker's (sim/README.md "A step's host data"): its own clock,
+    disc directory and read buffer, the race's ARAM read only, no pad motor, no thread record. Audit:
+    `APP_REPLAY_FRONT=sync` with `APP_RERUN_AUDIT_WORKER=1`.
+  - A give-up (a fault in the front's arena, a game-thread host entry) ends the scrubber: the replay plays on without
+    the bar, and the log says why.
+  - Log: "replays: buffering: ..." once a second, "the whole replay is buffered", the core's "the front edge stands at
+    step N ...". Measures: menu/README.md "Replays".
+- Tests: `APP_REPLAYS_SCRIPT`, the core's `APP_REPLAY_END_QUITS`, `APP_REPLAY_SCRIPT`, `APP_REPLAY_BUFFER_STEPS`.
+  Replays from every earlier build must play; the format is the core's (`sim.md`).
+
+## Rollback worker and per-machine rollback (host side)
+
+- `app_worker.cpp` is the core's `fzgx/rollback_worker.h` on the native host: a job's steps in an arena of their own
+  (W, W2) through the thread's `ppc_mem_bias`, on that arena's sim stack. S1 ("compare", "check") on the game thread;
+  S2 ("on", "async-check") on a worker thread per slot.
+- What a step reaches outside the arena is the worker's own or never reached there (`sim_on_worker`); `app_audit.c`
+  finds such places (Linux). A fault on W gives the job up (`OnFault` resumes at `FaultExit`); it runs on the game
+  thread instead. Never a crash: it never reaches the fault reporter.
+- `app_partial.cpp`: per-machine rollback (only machines a late input can change re-run), the recomp's `lanes_partial*`.
+- The stop path reads only namespace statics (README-rollback.md). Rules and proofs: `sim.md`.
+
+## The site table (app-sites.tsv)
+
+- The program's few places in the game's code, in stage 0's `site-overrides.tsv` format (decomp commit, file,
+  occurrence, find, replace, why), checked by `port/native/portable/sites.py`. `gen_tree.sh` appends gfx-sites.tsv's new
+  rows and app-sites.tsv to a copy of the portable table, then runs `sim/gen_tree.sh --presentation`, printing the app
+  row count.
+- Kinds: host hooks (`app_mode_hook` in `fn_1_ECC`, `app_step_site` in `fn_1_37AA8`, `app_gx_ready` after `GXInit`,
+  music, views) and fixes for what the generator gets wrong (arity, returns, `%s` arguments, va_list, switch indexes).
+  A change to what the game does is a row here, in site-overrides.tsv or simset.py, with its why.
+
+## ABI rules (Windows)
+
+- `tools/winabi.py` rewrites every program unit's Windows IR so the program's functions, direct calls and calls through
+  pointers use SysV (`x86_64_sysvcc`), as on Linux. Windows' convention stays for main, variadic definitions, functions
+  handed to the host (atexit, exception handlers), memcpy/ldexp-style names, host functions, and pointers marked
+  `SIM_HOSTCALL` (`sim/sim_os.h`, `__vectorcall` as a mark). `README-windows.md` "Calls".
+- Never hand our function to a C library callback (qsort, bsearch): the call can reach the CRT's, which calls the
+  comparator with Windows' convention (it crashed every Windows run once). Write the loop.
+- A C++ host unit (outside winabi) keeps Windows' convention: never store its function's address in a hook pointer of
+  a program unit; wrap it in a C function. Host units call program functions through `APP_PROGRAM_ABI` /
+  `APP_PATHS_ABI` (`sysv_abi`). A Windows-only program function stored in a hook: `SIM_PROGCALL` on it and the pointer.
+- A unit's statics are keyed by (unit, name), never by name alone (the build's rule, render1-vk146): `winabi.py table`
+  holds only external functions; each unit's `patch` takes its statics' rows and conventions from its own signatures
+  (`local_rows`: Windows' when variadic or handed to code outside the program, else SysV's). Two units may each have a
+  `static say(...)` and a `static void say(void)`; neither touches the other. Keyed by name (before), the first unit's
+  static was every unit's: app_padowner.c's `static void said(void)` gave app_races.c's variadic `said(...)` SysV's
+  convention, its va_list was read the wrong way and every race crashed in vsnprintf ~90 frames in, with nothing failing
+  at build time. External names stay keyed by name (one function a name in the link: the first in the table's order,
+  the stand-ins last); if two units define one external name, one variadic and one not, `winabi.py table` FAILS THE
+  BUILD naming both definitions.
+- An OS callback (window procedure, thread procedure) keeps Windows' convention only where winabi sees its address
+  handed out (`app_window.c` `window_proc`, `CALLBACK`; `CreateThread`'s `WINAPI`). Check it on Windows.
+- `entry_cpu.c` is named outside the `app_*.c` glob on purpose: winabi takes every `app_*.c` function as SysV, and the
+  entry unit is not rewritten (it crashed on Windows as `app_cpu.c`).
+- Linking: `lld-link /force:multiple` (stand-ins last), fixed base 0x400000, non-PIE (`build-win.sh` header). The tree
+  compiles for `x86_64-pc-windows-itanium` (arguments left to right, as Linux); host units windows-msvc.
+
+## Discord status
+
+- Options (ONLINE) "Discord status" is `showOnDiscord` (`app_settings` `show_on_discord`): `app_presence_setting`
+  (from `apply_now`) clears the card at once when it goes off (an empty card: the link sends the activity cleared and
+  stays connected) and starts the link when the start had it off. A race from the menu: Practice "Practising", a
+  Solo race "Racing solo" + the course (`app_direct_race_is_practice`).
+- `app_presence.c/.h`: the launcher's presence (Presence.cs, DiscordPresence.cs, DiscordLink.cs) in C, read only:
+  `app_core_menu_race`/`_replay`, the board's snapshot (`app_lobby_board_reader`, `SIM_HOSTCALL`), `app_lobby_view`, the
+  race block's course. `app_presence_frame` after `app_lobby_frame`; every 250 ms the card is made, handed to the link
+  when changed. Words are PresenceWords' word for word.
+- The link (own thread): Discord's local RPC as Lachee's library speaks it on `\\.\pipe\discord-ipc-0..9` or the
+  `discord-ipc-N` socket (XDG_RUNTIME_DIR, TMPDIR, TMP, TEMP, /tmp, their Flatpak and Snap folders). One card per 5 s at
+  most; retries 1 s .. 15 s; cleared at exit (atexit, 0.5 s). The log says each connection change; the player is told
+  nothing.
+- On only for a player's start (shown, not hidden by the start's switches: `app_start_hidden_env`) with settings.json
+  `showOnDiscord` (true by default). Off in hidden
+  or headless runs unless `PICONET_DISCORD_PIPE=NAME` names a test endpoint (a `discord-ipc-` name is refused);
+  `PICONET_DISCORD_GAP_MS` the gap. Tests: `tools/presence-test.sh BUILD OUT` against `tools/presence_fake.c` (also built for Windows: `winfake`).
+
+## Updates and the package
+
+- The package: `tools/package.sh BUILD OUT` (Velopack's `vpk "[win]" pack`; `Piconet.exe`, the `DLLS`, Velopack's
+  library, fonts, the two seeds, LICENSE and notices; pdbs beside, never in; Setup.exe, the full package and the
+  portable zip `PACKID-CHANNEL-Portable.zip` (`.portable`, Update.exe and the stub `Piconet.exe` beside `current`;
+  checked: the portable layout app_paths.c knows); throwaway pack id `Piconet.Test` and channel `test-native` unless
+  named; the icon `app/piconet.ico` unless `--icon`; no upload step). The real ones are the launcher's `Piconet.Launcher` / `beta`, so an installed 0.6.x launcher
+  updates into the program (its first jump is the delta from 0.6.5 that release.sh's `--from` makes, 99.6% of the full
+  package: the launcher's Velopack takes a delta whenever its own full package is in `ROOT\packages` and the deltas
+  sum to no more than the full package; README "The rehearsal"). `--from DIR` (the version before: an earlier OUT or
+  a release's feed folder) makes the delta package from that version too, lists both versions in the feed file, and
+  stops if no delta came out; it says the delta's size beside the full package's (a one-landing change: 1.4 MB
+  against 88.8 MB). A release uploads the feed file, the full package and the delta.
+- Before a release, on the build to be released: the whole smoke test, `SMOKE_FULL=1 tools/smoke-gate.sh EXE` (every
+  page, every course, a lap, and a race of a lobby on a local server; 9-11 minutes), EXE the stage's program
+  (`OUT/build/piconet-native.exe`): its games run that folder's own renderer and seed; its server is `TREE_SERVICE`'s
+  (default the release's server candidate: `handbook/driver.md` "The smoke test"). A landing's gate runs only its boot
+  and lap parts.
+- The release's files are made ONE way, `tools/release-stage.sh build win|linux DIR` (release.sh `--build`, and
+  `--linux build`): from the clean tree at its HEAD, the program (build-fast.sh) AND the renderer
+  (`render/build-win.sh`; `tools/build-aurora-linux.sh`, in a build folder of the worktree's own beside it,
+  `release-render-WT/`; one CMake configured for another tree is refused), the seed the tree's
+  (`render/backends/aurora/seed/fzr_imm_seed.bin`), and from `--runtime` (menu-dev's newest build by default) ONLY the
+  third-party libraries (SDL, libpng, zlib, the Visual C++ ones), Velopack's from its own folder, the fonts; then
+  `DIR/STAGED_FROM`: the commit and every file's MD5, "built" or "runtime". `release-stage.sh check SYSTEM DIR COMMIT`
+  refuses a folder whose manifest is missing or names another commit, a file whose MD5 is not the manifest's (another
+  build's renderer dropped in), a renderer, seed or program listed as a runtime file, a program stamp that is not the
+  commit's with no "+changes", a seed that is not the commit's (git show). The renderer carries no stamp of its own;
+  the manifest written by the step that built it is its stamp.
+- The release: `tools/release.sh VERSION` (its header is the full rule): build (`--build`; or `--build-dir DIR`, a stage
+  release-stage.sh made: a menu-dev build folder has no manifest and is refused), package (package.sh with
+  `Piconet.Launcher` / `beta`, `--from` the earlier feed folder; the stage checked before it is packaged and the
+  package's files checked against the stage's manifest, kept as `OUT/staged-from-win.txt`, in every later run), then
+  three publish steps, each only with its own flag: `--upload-feed` (`gh release create --draft` with the files named:
+  a draft release vVERSION on piconet-live/piconet-native, the home, the repository `UPDATE_FEED` reads; with
+  `--linux` the Linux files in the same release), `--github-release` (gh: the draft made the latest release, text
+  `--notes FILE`), `--update-site` (`--site DIR`: src/data/release.json and the notes page written, not committed or
+  deployed). Without a flag it is a dry run that prints every command and file (size, SHA-256, destination). Linux
+  (`--linux DIR`, a Linux stage release-stage.sh made, or `--linux build`; `--linux-from` the earlier Linux feed or
+  `--linux-first-release`): package-linux.sh into OUT/pkg-linux with the same pack id, the Linux channel
+  `CHANNEL-linux` (beta-linux: a feed file is one channel's, and one channel would give both systems' full packages
+  one name) and the download name `Piconet-linux-x86_64.AppImage`; uploaded: that AppImage,
+  `Piconet.Launcher-VERSION-beta-linux-full.nupkg` (and the delta), `releases.beta-linux.json`. An installed AppImage
+  reads `UPDATE_FEED/releases.beta-linux.json` (its channel is in its sq.version). The dry run lists both feeds and
+  refuses two files of one name. THE CHECKS are one function for the dry run and the publish: what is released
+  (`--from` or `--first-release`, `--linux-from` or `--linux-first-release`, a version not newer than the earlier
+  feeds', the files' stamps, the notes' placeholders) is refused in every run, the dry run before anything is built;
+  the publish's own (a changed tree, a HEAD that is not `--commit`, an APP_VERSION that is not VERSION, no package,
+  the package's notes not this publish's, `--github-release` without `--notes`, `--update-site` without `--site`) is
+  refused by a publish step before any network call, and a dry run says each one ("a publish now would refuse").
+  Then the live feed (the home's: "not found" taken for 0.7.0 alone, its first). The notes: the text the script makes
+  (`OUT/notes.md`: the package's notes, the GitHub text, the site's page; the owner's file is never edited) has
+  `build ?` filled with the commit's 7-character stamp and `date ?` with the run's date ("## Version 0.7.0 · build
+  f23bb74 (29 November 2026)", as 0.6.5's heading); any other lone `?` is refused; a publish on another day than its
+  package's is refused (package again into a new `--out`, `--build-dir` the old stage). Every network call is its
+  `net()`, the repository its argument (`RELEASE_FAKE_NET=1` prints instead; `RELEASE_FAKE_FEEDS=DIR` gives the
+  fake's live feeds); the token is read there from `~/.config/fzgx/github-token-classic`. Unsigned. Its test:
+  `tools/release-test.sh DIR` (a new folder; a clean tree): the plans and refusals through the fake network only.
+  The 0.6.5 -> 0.7.0 delta made by `--from` the 0.6.5 feed is 99.5% of the full package (launcher and program share
+  nothing).
+- **The bridge** (the owner, 2026-11-29: "Yes, we will be doing a bridge. And releasing this as piconet-native."). The
+  home of every release is piconet-live/piconet-native (`UPDATE_FEED`, the site's links, the live-feed check). The
+  0.6.5 launcher looks only at piconet-live/piconet-launcher's latest release (built into every 0.6.x copy), so
+  `release.sh 0.7.0 --from <the 0.6.5 feed> --bridge-launcher` ALSO puts v0.7.0 there, marked latest: the Windows
+  feed's files alone (releases.beta.json, the full package, the delta from 0.6.5), the home's text with the first line
+  "Piconet has moved to github.com/piconet-live/piconet-native"; never Setup, the zip or a Linux file (Linux had no
+  0.6.x). The order: the home's draft, the bridge's draft, the home published, its address read back (it must list
+  0.7.0, else the bridge waits and the command is said), the bridge published. Refused: without `--from` (unless
+  `--bridge-without-delta`: every 0.6.5 player then downloads the full package), a version not newer than `--from`'s or
+  piconet-launcher's newest (or `--from`'s newest not piconet-launcher's), any version but 0.7.0 (one-time: unless
+  `--bridge-again`). Pack id `Piconet.Launcher` and channel `beta` stay (a 0.6.5 copy knows its update by them). By
+  hand, the owner's: create and push piconet-native; add the Discord release hook to it; publish (the order above);
+  the 0.6.5 entry in the server's refused.lines; archive piconet-launcher (and piconet-runner) a few days later (an
+  archived repository takes no release). Until piconet-native has a release a 0.7.0 copy's look is answered 404:
+  `updates: the look found no answer (...404...); tried again later`, Options "Couldn't check", no box, the next look
+  in 2 hours (or after a race, 30 minutes on).
+- Velopack's C library: `velopack_libc.dll` beside the program (velopack_libc 1.2.161 as released, in
+  `~/projects/velopack-libc/1.2.161`: its README has the source and SHA-256; `VELOPACK_LIBC` in tools/fastbuild.py
+  and land-lib.sh). The program links its import library with a delay-loaded import: nothing of it loads at the
+  start, the updates' thread loads it by its full path, and a folder without it runs with its updates off. Landings,
+  wincheck's run folders and package.sh take the DLL from that folder, never from a runtime folder (the header the
+  program compiled against and the DLL are one version). Linux: `lib/velopack_libc_linux_x64_gnu.so` of the same
+  release, shipped as `usr/bin/velopack_libc.so` by package-linux.sh, opened by dlopen on the updates' thread.
+- The program's libraries: `tools/imports-check.sh DIR` reads every .exe/.dll import table of a program folder: each
+  name must be a file of the folder or part of Windows 10+ (API sets and its list of system libraries); the Visual
+  C++ runtime's libraries count as neither and must be in the folder. land.sh runs it on every staged build,
+  package.sh on what it packs (a failure stops both). The runtime's libraries shipped: the four in land-lib.sh `DLLS`
+  and `VC_DLLS` (`MSVCP140_2.dll`, which aurora-present.dll imports), each taken at a landing from the runtime folder
+  or else from Microsoft's redistributable folder on this PC (`VC_REDIST`, the folder the four came from; never
+  System32). The package names NO prerequisite (no `vpk --framework vcredist143-x64` since 2026-11-20): the program
+  loads the runtime only from beside itself, and a declared prerequisite makes Setup and every `Update.exe apply`
+  check for the installed runtime and install it when missing (administrator rights; the program's apply is
+  `--silent`). imports-check.sh is what keeps this safe. Libraries loaded by name while running (Dawn: d3d12,
+  d3d11, d3dcompiler_47, vulkan-1; SDL's probes) are Windows' or optional and not in any table.
+- The kind of copy (`app_install.c` `app_install_of`): installed = Velopack's layout (`current\<program>`,
+  `..\Update.exe`, `current\sq.version` with id, version, channel); `.portable` above = Velopack's portable zip;
+  Linux: AppImage = Velopack's AppImage as its Linux locator reads it (the program in `$APPDIR/usr/bin` with `UpdateNix`
+  and `sq.version` beside it, `$APPIMAGE` the file; packages in `/var/tmp/velopack/ID/packages`; a file named
+  `*.AppImage` is one too; an AppDir run without its runtime is dev); portable.txt = a portable copy; else dev.
+  Velopack's places (`current`, `update_exe`, `packages`, `manifest`) are app_install's, the updater only reads them;
+  `app_install_launch` is what the desktop starts (an AppImage copy's AppImage file).
+- Velopack's hooks: `app_install_hook`, main's first call: `--veloapp-install/-updated/-obsolete/-uninstall V` answered
+  with no window, log or folder, exit 0. A portable copy's hooks register nothing (only Options > Storage > File
+  types, `app_install_types_claim`, the player's word). Install and updated register `.fzrp` (`Piconet.Replay`, the launcher's) and
+  `.fzmode` (`Piconet.Mode`) in HKCU\Software\Classes with ReplayFileType.cs's values and ownership rule; updated
+  removes nothing (the 0.6.x launcher's stub is `ROOT\Piconet Launcher.exe`, vpk's name after the pack's title, and
+  stays: "Known open"; the removal of a `ROOT\Launcher.App.exe` no install ever had was dead code, deleted in
+  native/r070-fix-a); uninstall releases this program's. The store is one
+  interface, two forms of values (the registry's; Linux's XDG form), three bodies (the registry, the player's XDG
+  folders, a table); `PICONET_TEST_CLASSES=FILE` makes it a file (tests never write the registry or the XDG folders).
+  Unit test: `tools/install_types_test.c` (both forms, the AppImage kind, the XDG body in its own profile folder).
+- Linux's file types (the XDG form): `data/applications/piconet.desktop` (Exec the AppImage file `%f`, Icon piconet, the
+  two MIME types), `data/mime/packages/piconet.xml` (`application/x-piconet-replay` *.fzrp "Piconet replay",
+  `application/x-piconet-mode` *.fzmode "Piconet game mode"), `config/mimeapps.list` [Default Applications] lines (only
+  ours touched), the icon `data/icons/hicolor/256x256/apps/piconet.png` with the .desktop file; then
+  `update-mime-database` and `update-desktop-database` of those folders (on PATH, never installed; a thread of their
+  own at a start). One registration for both types (one .desktop file): its Exec is the owner; the same ownership rule
+  (an AppImage as an installed copy). Velopack runs no hooks for an AppImage, so `app_install_start` (main, after the
+  paths) claims them at an AppImage copy's start: a player's start, or a test's profile (then into
+  `PICONET_LOCALAPPDATA/data` and `/config`); never under WSL outside a test (its desktop puts .desktop files on Windows'
+  Start menu). A program path with `"` `` ` `` `$` `\` `%` or a control character is not written (said).
+- The updater: `app_update.c` (one call in `app_frame`, after `app_presence_frame`): on only in a Velopack layout (its
+  portable zip too; an AppImage on Linux, with its portable home too) in a player's start (not hidden by the start's
+  switches, `app_start_hidden_env`: until native/r070-fix-a the live `AURORA_HIDDEN_WINDOW`, Aurora's own, turned it
+  off in every Windows start), never `--data`, portable.txt or a dev copy, never without
+  Velopack's library beside the program (`velopack_libc.dll`; Linux `velopack_libc.so`, loaded by dlopen, its calls by
+  name: `net_update.cpp` `Load`). Linux: the apply is the library's `UpdateNix apply` (it replaces the AppImage file).
+  Feed: `UPDATE_FEED` (piconet-native's GitHub releases/latest/download: "The bridge" above), `releases.CHANNEL.json`. Looks with
+  `autoUpdate` on (app_settings `auto_update`, default on): at the start, every 2 h (+ up to 5 min), after a
+  race/practice/replay/lobby if the last look is over 30 min old; never while one runs (`app_core_menu_race`, a
+  lobby), and a download is held then (inside the library's download call, in our fetch) and goes on from its part
+  after. Velopack's library (`net/net_update.cpp`, plain C calls for app_update.c) decides and does the rest: the
+  newest version; the DELTA packages from this copy's version when the feed lists them and this copy's own full
+  package is in `ROOT\packages` (Setup and every update leave it there), else the full package; the new full package
+  built from the deltas by `ROOT\Update.exe patch` (its files equal the feed's full package's; the archive is zipped
+  again, so its own sum differs); a damaged delta falls back to the full package; a full package is checked against
+  the feed's SHA-256; the package waiting from an earlier run. The files come through `net/net_feed.cpp` (libcurl,
+  Schannel; a custom source of the library, whose own HTTP client is not used): only plain package names, a part
+  resumed by range, a refused part removed so the next look starts clean. At the player's end (`app_window_closed`)
+  with `autoUpdate` on the library hands the package to `Update.exe` (`apply --waitPid`, silent, no restart; atexit),
+  unless another program runs from `current` (the crash writer alone not counted, by its PID `app_crash_writer_pid`:
+  before 2026-11-20 it was, and no update was ever applied at the end; every other child counts), and never when the
+  main page's CLASSIC ended it (`app_original_asked`: Classic starts from `current` as this program ends, and the
+  apply would end it; the package is kept for a later end). A portable zip starts Update.exe itself with `--log` into its
+  Logs (`portable_apply`). `vpkc_app_run` is NOT called (its start hooks and apply-at-start are
+  not ours: app_install.h answers the hooks, main's start does not grow), so the library logs nothing: its errors
+  come through `vpkc_get_last_error` into our one line a look. Quiet offline.
+- Tests: `PICONET_UPDATE_FEED=folder|http://127.0.0.1:PORT` (anything else refused) turns it on in hidden runs (still
+  only in a Velopack layout) and only logs the apply's command (`PICONET_UPDATE_APPLY=run` runs it: the rehearsal
+  only); `PICONET_UPDATE_EVERY_S`, `PICONET_UPDATE_AFTER_PLAY_S`. Never a Setup.exe, never `Update.exe apply` (it
+  runs the hooks, which write the owner's file types) except in a portable zip's throwaway copy (`.portable` beside
+  `current`: Velopack writes no uninstall key or shortcuts for it, the hooks write no file types) with every user
+  folder pointed into the throwaway root and `PICONET_TEST_CLASSES` set (README "Portable copies"), never anything of Velopack's against the owner's installs,
+  never a real feed: hand-made layouts under a throwaway root with the package's own Squirrel.exe as `Update.exe`
+  (the library starts it for `patch` alone, which reads two packages and writes one in `packages`), the run's
+  LOCALAPPDATA/APPDATA/USERPROFILE/TEMP/TMP pointed into the throwaway root (USERPROFILE too: `Update.exe patch` started by
+  the program logs into `%USERPROFILE%\AppData\Local\velopack`, the GPU driver its DXCache) (README "Delta updates", which has the tools; "The
+  package and the updater" has the rehearsal plan for the 0.6.5 -> native jump).
+- Options (GAME; `app_menu.c` `option_look`/`option_step`): "Update automatically" (`autoUpdate`, written by
+  `app_settings_put`), "Check for updates" (`app_update_check_now`; its value is `app_update_state`'s stage: Checking,
+  Up to date, Downloading V N%, V is ready, Couldn't check), "Restart to update" (a row only while one is ready;
+  greyed "After the race." while one runs; `app_update_restart_now`, then the program closes as EXIT does). In a copy
+  that does not update itself (not installed, not an AppImage) the rows are greyed and say so.
+- The Linux package: `tools/package-linux.sh BUILD OUT` (standalone; release.sh --linux runs it with the release's
+  pack id, channel beta-linux and `--appimage-name Piconet-linux-x86_64.AppImage`; BUILD:
+  `build-fast.sh linux`'s program, `tools/build-aurora-linux.sh`'s aurora-present.so and seeds, the fonts): the
+  AppDir made by hand (`AppRun`, `piconet.desktop`, `piconet.png`/`.DirIcon`; `usr/bin`: the program,
+  `libaurora-present.so`, `velopack_libc.so`, the seeds, fonts; `usr/share`: the icon, the MIME package, LICENSE and
+  notices), checked by `tools/imports-check-linux.sh` (every NEEDED library in usr/bin or on every desktop Linux: glibc,
+  libstdc++/libgcc, libX11, zlib, xz; the floor said: glibc 2.38, GLIBCXX_3.4.32; the libraries SDL and Dawn load by
+  name, libpulse, libpipewire, libasound, libvulkan, D-Bus, udev, never shipped), then Velopack's own Linux pack
+  (`vpk pack`, no OS directive: a `.AppDir` taken as it is, `usr/bin/sq.version` and `UpdateNix` added, the system's
+  mksquashfs, vpk's own type2 AppImage runtime: nothing fetched): `PACKID-CHANNEL.AppImage`, the full package (it holds
+  the AppImage) and `releases.CHANNEL.json`; `--from` makes the delta (0.7.0 -> 0.7.1: 10 KB). Throwaway defaults
+  `Piconet.Test` / `test-native-linux` (a channel of its own: the feed file is one channel's).
+
+## Menu and app boundary
+
+The menu is `port/native/menu`; `app_menu.c` joins it to the demo race (`--menu FONTDIR`, `--menu-script`) and sets
+the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
+
+## What is where
+
+| File | What |
+|---|---|
+| `app_main.c` | `main`, the words, a player's start, `game_main`, `app_frame`, fault/trap hooks, `--dump` |
+| `app_start.c/.h` | a start's output, the own log, the build line, `app_last_resort` and its box |
+| `app_crash.c/.h` | a crash: the reporter's last call, the thread's line, the minidump (Windows), the last resort, `APP_TEST_CRASH` |
+| `entry_cpu.c/.h` | before any x86-64-v3 code: the processor check, `app_start_is_player`, the box's rule (`app_start_no_box`, `app_start_wsl_desktop`), the build's commit, the box (Linux: the desktop's helpers) |
+| `app_version.h`, `piconet-native.manifest`, `piconet-native.rc`, `piconet.ico` | the name "Piconet", the version, the engine word; the Windows manifest; the program's icon (the launcher's app.ico, icon group 1, llvm-rc's .res in both Windows links) |
+| `app_boot.c/.h` | main.dol and main.rel into the arena (SHA-1 checked, line__.bin decoded, linked) |
+| `app_os.c`, `app_rt.h` | the OS (virtual clock, arena words, threads recorded, the one-shot worker, interrupts, the machine table's mapping, `app_fail`); what the SDK layer shares (guest address arguments, `app_g`) |
+| `app_dvd.c`, `app_disc.c/.h` | DVD over the disc, model re-reads; the disc (reads `_here`/`_aside`, `app_disc_work`, a mod's overlay `app_disc_overlay`, `app_disc_read_stock`) |
+| `app_hw.c`, `app_pad.c`, `app_card.c/.h` | VI (the frame hook), devices; SI and PAD; the memory card (slot A the player's save; replays, the garage data and emblems as .gci beside it in the Saves folder) and the ghost store over it |
+| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads |
+| `app_module.c`, `app_libc.c`, `app_sha1.c` | the SDK's `.rel` linker; the wrapped sprintf (a `%s` copied by its own `put_text`, never the host's snprintf: the game formats every machine's file names onto themselves, `sprintf(buf, "%s_0%d.gma", buf, i)`, and glibc's snprintf empties the destination first; test `tools/libc-test.sh`, run on Linux); SHA-1 |
+| `app_step.c` | `app_step_site`, extra steps, `app_step_worker`, `--rows`, `--trace`, step timing |
+| `app_direct.c`, `app_fresh.c` | the race block's race instead of the menus (direct.py in C), menu races and replays; a fresh boot's state |
+| `app_alone.c/.h`, `app_seam.c/.h` | a real race runs alone (`alone:` lines); a race start measured (`start:` lines) |
+| `app_races.c/.h` | instances, the background race, the cut, the I/O thread, `app_inst_*` |
+| `app_core.cpp/.h` (+ `app_minimap.inc`, `app_replays_list.inc`) | the core as host: launch file, settings.json, races, replays, practice, minimap, high refresh; the course map; the Replays list |
+| `app_replays.c`, `app_pause.c`, `app_gameopts.c` | the Replays page's program side; the practice pause menu; the game's controller screen |
+| `app_solo.c/.h`, `app_timeattack.c`, `app_grandprix.c`, `app_solo_machine.c` | the visit of a Solo mode of the game's own (save loaded, set-up, the demo again after); Solo's TIME ATTACK; Solo's GRAND PRIX (its set-up, modes 14 and 16 let run, the Master ending movie's stand-in, each race in an instance of its own with the cup's state carried (gp_carry), the test switch APP_GP_TEST: drive, out, over, race, laps, win, cleared, inplace, late); the Garage build laid as the machine select does (app_solo_machine) |
+| `app_modes.cpp/.h`, `gen_modes.py` | Practice's modes (built-in and `.fzmode`, compiled by `port/native/fzmode` on a worker; a mode's stat pack from `app_balance.h`'s list, the main page's Stats when its file states none: `follow`); the built-ins' header `gen/app_modes.g.h` |
+| `app_balance.cpp/.h` | THE list of stat packs (Create's Balance: GX Unleashed first, Stock, `.fzstats` of `APP_PATH_BALANCE`, read by the core's `fzgx/stat_pack_text.h` on a worker; a view's texts stay for the program's life) |
+| `app_mods.cpp/.h`, `app_create.c` | the player's mods over `port/native/mods` (the launcher's Mods folder, manifests, `mods.json`; list, order, import on one worker; the start's overlay: Classic's offline set, else the guarded set, `restart` when the list differs; `app_mods_machine` for the Garage's MODS shelf); Create's C side (the Add dialogs, the disc as the import reads it `app_create_disc_*`, `app_create_boot`; tests `CREATE_TEST_MOD`, `CREATE_TEST_PACK`) |
+| `app_partial.cpp`, `app_worker.cpp`, `app_audit.c` | per-machine rollback; the rollback worker's host; the re-run audit |
+| `app_input.c/.h`, `app_input_int.h`, `app_input_map.c`, `app_input_adapter.c`, `app_input_ctl.inc`, `app_input_helper.c`, `app_inputs_window.c` | the input module; mapping; the adapter; CONTROLLERS; `--controllers USER_FOLDER` (the launcher's helper); the Inputs window |
+| `app_cursor.c/.h`, `cursors/`, `tools/mkcursors.py` | the cursor set as C data |
+| `app_window.c`, `app_window_sdl.c`, `app_watch.c` | the window, pump, pace, F12 (`screenshot_take`; Windows); Linux's window (own X window, SDL's events, cursor, clipboard, pace); the "Not responding" watchdog |
+| `app_paths.c/.h`, `app_paths_move.c`, `app_dialog.cpp` | the one path API, folder moves; SDL's file dialogs (a host unit) |
+| `app_import.c`, `app_open.c/.h`, `app_launch.c/.h` | emblem imports; files opened with the program, hand-over to one already running; the launcher's words (`--fzgx-log`) |
+| `app_menu.c`, `app_presence.c/.h`, `app_prepgfx.c/.h` | the menu joined to the demo; Discord status; the stamp written when the start's cover has made every pipeline |
+| `app_install.c/.h` | the kind of copy, Velopack's hooks, the .fzrp/.fzmode file types and their store ("Updates and the package") |
+| `app_update.c/.h`, `net/net_update.cpp/.h`, `net/net_feed.cpp/.h` | the updates: when to look, the thread, the apply; Velopack's library behind plain C calls (look, deltas, download, apply); the fetch of the feed's files on libcurl |
+| `app-sites.tsv`, `gen_tree.sh`, `mkapp.py`, `build.sh`, `build-win.sh` | the site rows and the tree; the link; the builds |
+| `tools/` | `land.sh` (+ `land-lib.sh`, `land-gates.txt`, `start-check.sh`, `exact-gate.sh/.tsv`, `land-tree-failed.tsv`, `owner.sh`), `wincheck.sh/.py`, `film.sh/.py`, `publish-dev.sh` (`--check`), `menu-dev/`, `bootcheck.c`, `asmcheck.py`, `mkart.py`, `mkpads.py` |
+| `OPTIONS.md`, `M0.md`, `M1.md`, `README-*.md` | settings keys; milestone notes; Windows, instances, rollback history |
+| `port/native/disc/`, `port/native/net/` | the disc checks (above); the online link: `net_thread.cpp`, `net_lobby.cpp`, `lobby_session.cpp`, `custom_rules.cpp`, `host_mode_file.cpp` (a host's own .fzmode: MO_ACT_RULE_MODE_FILE; presets' body: menu_online_preset, MO_ACT_PRESET_LOAD), `lobby_checks.cpp`, `chat_mask.cpp`; `net/README.md`, `--lobby-script FILE` |
+| `port/native/tools/` | `winabi.py`, `wincc.sh`, `wincc-lib.sh`, `win-toolchain.sh`, `fastbuild.py`, `buildcache.py`, `simcompare.py`, `replay_rows.py`, `simmode.cpp` ... |
+
+## How to test and prove
+
+- Picture or start on Windows: `tools/wincheck.sh EXE [--frames N] [--shots ...] [--exact]` from a worktree on the
+  current native/dev (hidden, muted, no GC HIDAPI, locks, 170 s cap); `--compare A B`. Never trust lavapipe pictures.
+- The start check: `tools/land.sh --check DIR` (the main page, Garage twice, ~14 course switches with `--demo-frames
+  250`, a Solo race, `APP_INST_STRICT=1`); lands nothing. Landing: `handbook/README.md` "How to land".
+- A new runtime's cache from the start check is prepared for Per-pixel lighting too: after the pass, start-check.sh's `fill_ppl`
+  runs the start file again with `"perPixelLighting": true` and `APP_PREPGFX_EXIT=1` (app_prepgfx.c: the program ends when
+  the walk is done and `pipelines-plain-ppl.stamp` is written), 170 s at most, its log CHECK-fill-last-run.txt; not done whole
+  is said, never a failure (`LAND_FILL_PPL=0` leaves it out).
+- menu-dev's run.cmd keeps the logs of the three starts before: last-run-prev.txt, -prev2, -prev3.
+- Exactness (`--rows`, `--trace`, `simcompare.py`): `sim.md`. Net: `net/tests/run.sh`. Instances: `APP_INST_STRICT=1`.
+- A menu race's set-up: `tools/seam-check.sh BUILD` (Solo twice, Practice with a mode, the landing's replays, each equal
+  to its launch text in a fresh process; `end`: raced to the results with no card call) and `tools/seam-online.sh
+  BUILD` (a local server's lobby with a stat pack against its recording; `GARAGE=1`). Both want every race alone.
+- A race start's cost: `app: start: WHAT: the first picture N ms after the ask; F fields showed nothing; the longest
+  picture gap G ms; to GO ...; the game thread waited W ms in our locks` (`app_seam.h`; a lock the game thread takes
+  is timed through `app_seam_waited`, host units' `GameLock`). The machines' colours (`app_core_machine_swatches`)
+  are all made at the start on their own thread (`app_core_swatches_begin`); the game thread copies them without a
+  lock.
+- Under WSL no window and no box on WSLg's display (WSL_DISTRO_NAME with DISPLAY `:0` or WAYLAND_DISPLAY; the log says
+  so; `PICONET_WSLG=1` allows it, never in a test). An AppImage's player start: `tools/appimage-run.sh NAME APPIMAGE FRAMES` (README "The Linux package":
+  extract-and-run in the run's folder, every XDG folder, HOME and TMPDIR throwaway, a tmpfs over /var/tmp,
+  `PICONET_NO_LOBBY=1`, `PICONET_UPDATE_FEED` a local folder, `SOUND=wslg|none|dummy`). Linux shown only in the rootless xwrap's own Xvfb (lavapipe,
+  `AURORA_CPU_ADAPTER=1`, muted, X events into that server only, `APP_WINDOW_LOG=1`, `APP_CURSOR_LOG=1`; lavapipe
+  draws from frame ~1000-2000 cold): README "The Linux window".
+- Linux sound: SDL in the Linux aurora-present.so has the PipeWire, PulseAudio and ALSA drivers (each library loaded by
+  name at the audio start, never shipped; `tools/build-aurora-linux.sh RECOMPCORE BUILD` builds it from an Aurora
+  worktree, aurora/live's tip for a release, against the PC's -dev packages, nothing fetched). What a player's PC
+  needs for sound: the desktop's sound server for the user, PipeWire (SDL tries it first: `$XDG_RUNTIME_DIR/pipewire-0`
+  and libpipewire-0.3.so.0) or PulseAudio (or PipeWire's pulse server: `$XDG_RUNTIME_DIR/pulse/native` or
+  `PULSE_SERVER`, and libpulse.so.0), else ALSA (libasound.so.2 and a free device); every desktop distribution starts
+  one of them in the session. Without any the game runs silent and logs `sound: no audio device (ALSA: Couldn't open
+  audio device ...)`. In a test under xwrap88 (which unsets PULSE_SERVER and gives the run a new XDG_RUNTIME_DIR) that
+  is what a run with no `PULSE_SERVER` gets; `tools/appimage-run.sh` sets WSLg's (`PULSE_SERVER=unix:/mnt/wslg/PulseServer`)
+  by default and says so in its first line (README "The Linux package"). Every open logs `sound: SDL's audio driver D opened "DEVICE": FORMAT, N channels, RATE Hz, F-frame
+  buffers ...; SDL's audio drivers here: ...`, a failed one the error and the list. `APP_SOUND_OPEN_MUTED=1` (a test
+  switch) makes `--mute` open the device at gain 0, so a hidden run proves the open (README "The Linux package").
+- A hang: `APP_TEST_HANG=FRAME|Ns|end[,MS]` hidden with `--show` (the program's own hidden window) and `--data` a
+  throwaway folder; a close by `tools/wmclose.exe PID` (WM_CLOSE to that PID's own window); the dump opens in cdb.exe.
+- A crash: `APP_TEST_CRASH=FRAME[,KIND]` hidden (the lines, the dump in the throwaway Logs folder, the exit code;
+  Windows dumps open in cdb.exe of the PC's Debugging Tools). A box only in the private Xvfb (SDL's box has no WM_NAME
+  there: find it by size; close it by WM_DELETE_WINDOW).
+
+## Known open
+
+- presence-test.sh: its tour, option and away cases fail on native/dev dd5f29ed (and alike with the link's waits of
+  2026-11-21); cards and limit pass. Cause not looked into.
+- Threads: the updates thread looks for an ask every 200 ms and the race threads' goes spin before they block (the
+  rule's exceptions above); Aurora's VRR measure thread looks every 100 ms while VRR is not in use and its presenter
+  waits in 250 us steps for a picture's request (aurora_present.cpp `timed_wait`): app/README.md "Threads that sleep".
+- Discord: a Solo race's card says "Practising" as a Practice's does; telling them apart needs a reader of the race
+  asked (app_direct.c keeps it: `s_race.mode_json` set = a Practice, as its "solo-"/"practice-" race ids say).
+- Mods: Piconet's own process lays the guarded set, Classic's the offline set (the log: `mods: Classic: the offline
+  set laid: N files, K of them single player only: ...`, `mods: N code files ... left out`). The overlay is the
+  start's (a switch is from the next start: "Restart to apply"). Not built: the parts tree, lobby and Quick Play lists
+  reading Balance.
+- Mods: the Garage's MODS shelf shows a modded machine as it races (`garage_thumb_ask_raced`: `NAME_p.arc`, its own
+  texture set), but its STOCK cell and the stand draw the select's set (`vehicle_sel.arc`, `NAME_e.arc` with the `sv`
+  textures), which a skin mod such as AM Tron's Golden Fox leaves stock. A mod that changes only `vehicle_sel.arc`
+  names no machine (not on MODS).
+- Mods: a texture mod ran slower in hidden lockstep runs on its course (Luminous City's 4 files on Aeropolis, 700
+  frames: 8.3 s off, 21.1 s on); not the disc reads (86 ms). Cause not found (guess: textures converted every frame).
+
+From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
+
+- Race starts behind the demo, what is left (README "A race of the menu's loads behind the demo" and the sections
+  after it): the cut to a race
+  is plain (no fade; the sound changes at once); a replay's first two drawn frames, at its GO in the background, are
+  a race's first drawing in one slice (13 and 23 ms in a paced run: one late picture of the demo just before the
+  cut); a match the server ends before its go leaves the lobby's race waiting behind the demo until the gate's 150 s
+  stop; the emblem set-up of a race whose cars were made in the background loads its shells in the cut's first frame
+  (the game thread, not measured with 30 seats); the Replays page stays live while a replay readies itself (about
+  two seconds: nothing says "starting", and Back leaves the page under it).
+- No race saves through the game: Time Attack's records and a Grand Prix's or the Story's progression need the
+  player's save loaded into the race first, then `app_card_race_saves(1)`, and a hand-back that waits for the card
+  task's end (`app_card.c` "The game's save after a race's results").
+- Music reads (`app_music.c` `job_run`) call `app_disc_read`, which goes through `app_disc_work` = `app_races_off`,
+  keyed on the global `app_race_background`: during a background slice the music thread can run the race switcher.
+  Rare crash near course switches. Fix: `app_disc_read_here` there (assigned: exacthaz).
+- `app_main.c` `on_trap` is stored in `sim_os_trap_hook` (line ~695); its calling convention is likely wrong
+  (unverified; assigned: exacthaz). A Windows trap run on 2026-11-17 printed its line and exited 73.
+- No single frame decision: `app_frame` mixes pace, unshown, cut and background; the pace predicate is written twice
+  (`app_frames_on_clock`, the `app_window_frame` call), the second omits `AURORA_TEST_LOCKSTEP`.
+- Waits on counts, not frame ids: `app_frame_unshown` from XFB copy counts (race arenas: Aurora's decoded count; the
+  menu's and Garage's frees: phase 2).
+- `app_worker.cpp` gives a job up on any access violation on W without checking the address.
+- `app_fail`'s 46 stops (exit 70, not crashes) write no minidump. Not caught as crashes: `abort()` / std::terminate
+  (Windows the CRT's, Linux SIGABRT) and Linux SIGILL. A second fault on another thread while a crash's box is up ends
+  the process (Windows after the reporter's 3 s, Linux at once). Windows' `app_last_resort` box (not a crash's) runs on
+  the game thread, whose window messages its modal loop dispatches. 13 `atexit` registrations in app/gfx/menu run in
+  reverse order of registration.
+- `app_step.c` `step_time_report` calls `qsort` with `step_time_cmp`: the pattern the ABI rule bans (a timing report;
+  whether it reaches the CRT's qsort on Windows is unverified).
+- The adapter scan runs on the game thread every 0.5 s while the adapter is absent.
+- Win32 code inline across many units (no platform module); ARM gaps (`sim_ctx_switch` has no AArch64 version, per the
+  review; unverified).
+- land.sh's inputs and reference traces live in `~/projects/mode-notes/land/`, wincheck's output in
+  `~/projects/mode-notes/wincheck/`. Outside `app_paths.h`: `menu-tune.txt` beside the program, the pipeline build's
+  `<user-dir>/Logs`, the start file's last-run.txt.
+- Linux's window: its input arrives at Aurora's presents (SDL's pump is on Aurora's thread), so it stalls while that
+  thread does (a pipeline compile); X11 only (Wayland via XWayland); high refresh and the screen's rate unverified
+  (Xvfb says 0 Hz); sound opens through PulseAudio (WSLg's server, gain 0) but heard output and PipeWire's own server
+  are unverified; the `shot_writer` exit hang after an F12 and crt.cpp's Linux compile are fixed in aurora/live
+  since f060005.
+- Discord status: `showOnDiscord` has no Options row; a lobby choosing while its race waits for the relay says
+  "choosing machines" where the launcher said "starting" (the view does not carry the lobby's `waiting`); no Join/Spectate buttons until accounts.
+- Updates on Linux: `UpdateNix apply` (the AppImage file replaced; Velopack's library is read to copy UpdateNix out of
+  the AppImage first: unverified), "Restart to update" there, a delta applied, an AppImage in a folder the player
+  cannot write (Velopack then asks through pkexec) were never run; `IsPortable` for an AppImage is a reading of
+  Velopack's Linux locator (unverified). The Linux channel's feed on GitHub (gh's upload of the Linux files to
+  the home's draft, and `releases/latest/download/releases.beta-linux.json` read by an installed AppImage) was never run
+  (only RELEASE_FAKE_NET's plan and a local feed). The live-feed check of a publish reads the Windows feed only. The bridge (`--bridge-launcher`) and the gh upload that
+  replaced vpk's were run only through the fake network (`tools/release-test.sh`); that GitHub answers 404 for
+  `releases/latest/download/FILE` of a repository with no release, or none at all, is read, not seen.
+- Updates (README "The rehearsal: 0.6.5 -> native", 2026-11-20). Seen: 0.6.5's own Update.exe builds 0.7.0's full
+  package from the 0.6.5 -> 0.7.0 delta (entries equal the feed's); a 0.7.0 copy downloads two deltas (0.7.1, 0.7.2)
+  and Velopack builds 0.7.2 (entries equal); the take-over of a 0.6.5 launcher's data. Never run: `Update.exe apply`
+  (from the 0.6.5 launcher or from native) and so the swap, the hooks under Velopack, the shortcuts and the stub:
+  apply writes HKCU's Uninstall key (and removes the old app id's), renames and re-targets Desktop and Start menu
+  shortcuts found by the shell's known folders, may install the prerequisite, and runs the hooks (the native
+  `--veloapp-updated` writes HKCU\Software\Classes unless `PICONET_TEST_CLASSES` reaches it; the 0.6.5 launcher's
+  `--veloapp-obsolete` writes `velopack\velopack_ID.log` in the known LocalAppData folder): it needs a separate Windows
+  account (the README's plan). Open from it: the 0.6.x stub `ROOT\Piconet Launcher.exe` (vpk's title name) stays
+  where it is (`app_install_hook` removes no stub); whether apply re-targets the old "Piconet Launcher" shortcuts is
+  unverified (no Velopack Rust source on this PC; the portable rehearsal saw the old stub still start 0.7). Its
+  removal waits on purpose for that rehearsal (the TODO in `app_install_hook` has the evidence). The VC++
+  prerequisite is no longer declared (2026-11-20), so apply's prerequisite check has nothing to ask for; a package
+  made before that day still declares `vcredist143-x64`.
+  The HTTPS feed (GitHub): not rehearsed (a local HTTPS feed needs a certificate trusted by the account). A download cut by the program's end starts again at the next start unless its part is
+  still there. Velopack patches right after the last delta arrives: a race started in those seconds runs beside
+  `Update.exe patch` (about 5 s of one core). Options' update rows were
+  never seen in an installed copy (no test installs one): greyed in every other copy.
+- First start on Linux (native/deck-linux, 2026-11-20; README "The Linux first start and the Steam Deck"): the disc
+  screen is drawn into the window by XPutImage on the program's own X connection and reads its keys, pointer, paste
+  (CLIPBOARD) and drops (XDND, read there always) until SDL takes the window; the game's Disc folder (APP_PATH_DISC,
+  Documents/Piconet/Disc) is looked in each second; the dialog before Aurora is SDL's (portal, else zenity) with SDL's
+  pump run by the screen, then kdialog; none under gamescope. Proven in the private Xvfb at 1280x800 with a test client
+  of its own (~/projects/deck-linux-work/tools/xdeck.c) and stand-in zenity/kdialog; never on a real desktop, a real
+  portal or a real pad (the Deck test sheet asks for those);
+  the real file dialog and a real pad on the disc screen were never run by a test (a window on the owner's desktop);
+  native/setup's save and name steps over the demo race (`menu_setup.c`, Dolphin's save found and brought over) are
+  not ported; the take-over copies the replays at the start, before the window (a large folder takes its time, once).
+- THIRD-PARTY-NOTICES.md names every shipped part, but these texts are not on this PC and are missing from it (no
+  download allowed): the licence files of 49 Rust crates in Velopack's Update.exe and Setup.exe (listed there),
+  SPIRV-Tools' and SPIRV-Headers' (in webgpu_dawn.dll until render1-vk19 removed Dawn; glslang is built into aurora-present now), DXC's own LICENSE.TXT (the SPDX Apache-2.0 WITH
+  LLVM-exception text is in), the Visual C++ runtime's terms (aka.ms/VCRedistLicense), Rust's COPYRIGHT-library.html.
+  dxil.dll is the Windows SDK's bin copy: whether it is on the SDK's REDIST.TXT list is unverified (owner).
+- The old README's "What is where" lists `app_hfr.c` (does not exist) and misses most units; use the table above.

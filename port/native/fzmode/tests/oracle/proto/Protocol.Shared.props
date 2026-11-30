@@ -1,0 +1,23 @@
+<Project>
+  <!-- Links Online.Protocol's sources exactly as net/src/Online.Protocol/Online.Protocol.csproj builds them.
+       $(ModeCompilerReplacement), when set, replaces Modes/ModeCompiler.cs. -->
+  <PropertyGroup>
+    <AssemblyName Condition="'$(AssemblyName)' == ''">Online.Protocol</AssemblyName>
+    <RootNamespace>Online.Protocol</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProtoSrc)**/*.cs" Exclude="$(ProtoSrc)bin/**;$(ProtoSrc)obj/**" LinkBase="Online.Protocol" />
+    <Compile Remove="$(ProtoSrc)Modes/ModeCompiler.cs" Condition="'$(ModeCompilerReplacement)' != ''" />
+    <Compile Include="$(ProtoGen)GameFacts.g.cs" Link="GameFacts.g.cs" />
+    <Compile Include="$(ProtoGen)RelayPackets.g.cs" Link="RelayPackets.g.cs" />
+    <Compile Include="$(ProtoGen)StatTables.g.cs" Link="StatTables.g.cs" />
+    <Compile Include="$(ProtoGen)HostRules.g.cs" Link="HostRules.g.cs" />
+    <Compile Include="$(ProtoGen)CourseTable.g.cs" Link="CourseTable.g.cs" />
+    <Compile Include="$(ProtoGen)ModeWords.g.cs" Link="ModeWords.g.cs" />
+    <EmbeddedResource Include="$(ProtoSrc)Chat/blocked.txt" LogicalName="Online.Protocol.Chat.blocked.txt" />
+    <EmbeddedResource Include="$(ProtoSrc)Chat/swears.txt" LogicalName="Online.Protocol.Chat.swears.txt" />
+    <EmbeddedResource Include="$(ProtoSrc)Chat/LICENSE-profanity-list.txt" LogicalName="Online.Protocol.Chat.LICENSE-profanity-list.txt" />
+    <EmbeddedResource Include="$(ProtoSrc)Modes/std.fzmode" LogicalName="Online.Protocol.Modes.std.fzmode" />
+    <PackageReference Include="Tomlyn" Version="2.10.1" />
+  </ItemGroup>
+</Project>

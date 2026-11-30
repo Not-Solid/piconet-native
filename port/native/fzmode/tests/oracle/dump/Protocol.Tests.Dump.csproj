@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The repo's net/tests/Protocol.Tests with Online.Protocol's sources linked in (one assembly) and a dumping copy
+       of Modes/ModeCompiler.cs (build.sh writes ModeCompiler.Dump.cs from the protocol's file; ModeDumpHook.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>Protocol.Tests</AssemblyName>
+    <ModeCompilerReplacement>true</ModeCompilerReplacement>
+  </PropertyGroup>
+  <Import Project="../proto/Protocol.Shared.props" />
+  <PropertyGroup>
+    <AssemblyName>Protocol.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="$(ProtoRepo)net/tests/Protocol.Tests/**/*.cs" Exclude="$(ProtoRepo)net/tests/Protocol.Tests/bin/**;$(ProtoRepo)net/tests/Protocol.Tests/obj/**" LinkBase="Protocol.Tests" />
+    <Compile Include="$(FZMODE_DUMP_SRC)/ModeCompiler.Dump.cs" Link="ModeCompiler.Dump.cs" />
+    <Compile Include="$(ProtoRepo)net/tests/TestTimeLimit.cs" Link="TestTimeLimit.cs" />
+    <Compile Include="$(ProtoRepo)net/tests/RepositoryFolder.cs" Link="RepositoryFolder.cs" />
+    <!-- The repo's own values: net/tests/Protocol.Tests/../../.. and ProtocolFolder (net/..), both the repo root. -->
+    <AssemblyMetadata Include="RepositoryFolder" Value="$(ProtoRepo)" />
+    <AssemblyMetadata Include="ProtocolFolder" Value="$(ProtoRepo)" />
+  </ItemGroup>
+</Project>

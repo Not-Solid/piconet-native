@@ -1,0 +1,36 @@
+# test/mutate.py's mutations: name, file, function, test, filter, expected (caught, or why not), old, new
+# (texts: \n for a line break). The rule_ rows break the memory rule (a host-order access); the others the logic.
+163_nan_scale	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	float s = sx > sy ? sx : sy;	float s = !(sx <= sy) ? sx : sy;
+163_grid_bound	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	if (cx < 0 || cx >= nx)	if (cx < 0 || cx > nx)
+163_restore	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	equivalent: fn_1_15248 leaves pos as it is (a hit only reports), so this restore changes nothing	hits |= 1u << bit;\n                        copy3(a, keep);	hits |= 1u << bit;
+163_moved_pos	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	copy3(pos, PPC_PTR(const void, obj + 0xC));	copy3(pos, PPC_PTR(const void, obj + 0x10));
+163_hit_bit	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	hits |= 1u << bit;	hits |= 1u << (bit + 1u);
+163_segment_frame	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	ppc_mtx_fn_8006E250(b, b);	ppc_mtx_fn_8006E250(a, b);
+163_object_kind	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	!(m & 0x80u) : !(m & 0x4000u)	!(m & 0x4000u) : !(m & 0x80u)
+163_pop	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	        ppc_mtx_lbl_8006DB30();\n        copy3(keep, a);	        copy3(keep, a);
+163_rule_angle_host	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	ppc_mtx_mathutil_mtxA_rotate_z(rd_s16(obj + 0x1C));	ppc_mtx_mathutil_mtxA_rotate_z(*(int16_t *)PPC_AT(obj + 0x1C));
+163_rule_mark_host	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	wr_u32(obj, rd_u32(obj) | 0x20000000u);	*(uint32_t *)PPC_AT(obj) = rd_u32(obj) | 0x20000000u;
+163_rule_local_host	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	float dx = ppc_fsubs(LDF(&a[0]), LDF(&p[0]))	float dx = ppc_fsubs(a[0], LDF(&p[0]))
+163_rule_count_host	ppc_stcoli.c	fn_1_163BC	t_stc	fn_1_163BC	caught	int32_t nx = rd_s32(seg + 0x70), cell;	int32_t nx = *(int32_t *)PPC_AT(seg + 0x70), cell;
+155_plane_nan	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	unobservable: a NaN fraction is refused by the range test next	if (dn > zero) {	if (!(dn <= zero)) {
+155_fraction_range	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	K(0xC) < tt ||	K(0x8) < tt ||
+155_inside	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	if (dot < zero) {	if (dot > zero) {
+155_nearer	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	if (!(LDF(&t28) <= rd_f(w + 0x314))) {	if (!(LDF(&t28) >= rd_f(w + 0x314))) {
+155_layer_table	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	t = 11;	t = 12;
+155_found_frame	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	(uint32_t)found * 0xA0u;	(uint32_t)(found - 1) * 0xA0u;
+155_depth	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	depth = ppc_fadds(K(0x20), depth);	depth = ppc_fadds(K(0x1C), depth);
+155_best	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	} else if (rd_f(blk + 0x2CC) < rd_f(blk + 0x314)) {	} else if (rd_f(blk + 0x2CC) > rd_f(blk + 0x314)) {
+155_object_found	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	found = 0;	found = 1;
+155_kind_word	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	wr_u32(w + 0x310, rd_u32(c) & 0x3800u);	wr_u32(w + 0x310, rd_u32(c) & 0x3000u);
+155_rule_slot_host	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	wr_f(w + 0x314, LDF(&t28));	wr_f(w + 0x314, t28);
+155_rule_out_t_host	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	if (!(LDF(t) <= rd_f(w + 0x314))) {	if (!(*t <= rd_f(w + 0x314))) {
+155_rule_dir_host	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	STF(&d[2], ppc_fsubs(LDF(&a[2]), LDF(&b[2])));	d[2] = ppc_fsubs(LDF(&a[2]), LDF(&b[2]));
+155_rule_list_host	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	int32_t v = (int32_t)sim_ld32(list);	int32_t v = *list;
+155_rule_owner_host	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	wr_f(scratch() + 0x1B0, LDF((const uint8_t *)owner + 0x584));	wr_f(scratch() + 0x1B0, *(const float *)((const uint8_t *)owner + 0x584));
+155_rule_q_lane	ppc_stcoli.c	fn_1_15578	t_stc	fn_1_15578	caught	STF(&a[1], q[1]);	STF(&a[1], q[0]);
+20A_rule_out_host	ppc_stcoli.c	fn_1_20A5C	t_stc	fn_1_20A5C	caught	STF(out, ppc_fdivs(a, sum));	*out = ppc_fdivs(a, sum);
+mtx_rule_copy_host	ppc_mtx.c	copy12	t_mtx	8006DB74	caught	ST(&dst[i], t[i]);	dst[i] = t[i];
+mtx_rule_sp_host	ppc_mtx.c	ppc_mtx_lbl_8006DAEC	t_mtx	8006DAEC	caught	sim_st32(&LC->mtx_sp, sp);	LC->mtx_sp = sp;
+mtx_rule_mult_host	ppc_mtx.c	mult	t_mtx	8006DFC4	caught	float l0 = LD(&l[4 * i])	float l0 = l[4 * i]
+rel_rule_cache_host	ppc_rel.c	fn_1_9DFB8	t_rel	9DFB8	caught	i = (int32_t)sim_ld32(cache);	i = *cache;
+rt_rule_scale_host	ppc_rt.c	PSMTXScale	t_rt	PSMTXScale	caught	sim_stf(&m[5], y);	m[5] = y;

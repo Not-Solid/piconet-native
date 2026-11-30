@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>termsoracle</AssemblyName>
+    <RootNamespace>TermsOracle</RootNamespace>
+  </PropertyGroup>
+  <Import Project="../proto/Protocol.Shared.props" />
+  <ItemGroup>
+    <Compile Remove="build/**" />
+  </ItemGroup>
+</Project>

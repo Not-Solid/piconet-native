@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Records what the launcher's own C# does, for the C++ port (../../lobby_*.cpp) to be held to: Launcher.Core's
+       QuickPlaySession driven through scripted sessions (../sessions.script) over a stand-in link, and
+       ServerMessages.Checked over the protocol's server vectors. It builds against a released launcher's built
+       assemblies, read only (LauncherBin: net/src/Launcher.Core/bin/Release/net10.0 of a piconet-launcher tree built
+       for release; 0.6.5 by default), and the packages they use from the local NuGet folder: nothing is restored from
+       the network, and nothing is built in the launcher's tree. Run by ../run.sh record. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+    <LauncherBin Condition="'$(LauncherBin)' == ''">$(HOME)/projects/release-065/piconet-launcher/net/src/Launcher.Core/bin/Release/net10.0</LauncherBin>
+    <!-- the launcher's own app (its custom lobbies' rules code: CustomRules, LobbyRulesEditor, ...), its built
+         assemblies read only, with the two of its packages that code reaches -->
+    <LauncherAppBin Condition="'$(LauncherAppBin)' == ''">$(LauncherBin)/../../../../Launcher.App/bin/Release/net10.0/win-x64</LauncherAppBin>
+    <NuGetFolder Condition="'$(NuGetFolder)' == ''">$(HOME)/.nuget/packages</NuGetFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Launcher.Core"><HintPath>$(LauncherBin)/Launcher.Core.dll</HintPath></Reference>
+    <Reference Include="Online.Protocol"><HintPath>$(LauncherBin)/Online.Protocol.dll</HintPath></Reference>
+    <Reference Include="Fzgx.GameCube"><HintPath>$(LauncherBin)/Fzgx.GameCube.dll</HintPath></Reference>
+    <Reference Include="Launcher.App"><HintPath>$(LauncherAppBin)/Launcher.App.dll</HintPath></Reference>
+    <Reference Include="CommunityToolkit.Mvvm"><HintPath>$(LauncherAppBin)/CommunityToolkit.Mvvm.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Base"><HintPath>$(LauncherAppBin)/Avalonia.Base.dll</HintPath></Reference>
+    <Reference Include="Tomlyn"><HintPath>$(NuGetFolder)/tomlyn/2.10.1/lib/net10.0/Tomlyn.dll</HintPath></Reference>
+    <Reference Include="SharpCompress"><HintPath>$(NuGetFolder)/sharpcompress/0.50.5/lib/net10.0/SharpCompress.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

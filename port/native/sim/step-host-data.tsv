@@ -1,0 +1,100 @@
+# What the step's objects (the generated tree, sim/, ppc/) keep outside the arena, beyond thread-local data and
+# SIM_STR_AT's caches: every other writable symbol in them, with its kind and why it is safe. tools/hostdata.py holds
+# every build to this list (a symbol with no row, or a row with no symbol, fails the build) and explains the kinds;
+# port/native/sim/sim_inst.h, "What the code of a step may keep outside the arena", is the rule. The rollback worker
+# runs these objects' code on its own threads while the game's thread runs it, so a row here is a promise:
+#   frozen  written at set-up only, before any step; read after
+#   race    a race's console-side state (SIM_INST): the game thread's, no step run again reaches it
+#   host    the host's own, in functions no step reaches
+#   sink    written, never read
+# A tree unit of the step's closures (step, uncertain: tables/functions.tsv) may hold no row at all.
+# Columns, tab-separated: object (from the build folder; * any run of characters), symbol (* any), kind, reason.
+#
+# ---- stage 1 (ppc/) ----
+ppc/ppc_mem.o	sim_lc_hook	frozen	the per-machine rollback's record function (app_partial.cpp sets it once, with its first batch, to the same function)
+ppc/ppc_mem.o	sim_lc_move_hook	frozen	the per-machine rollback's move of whole words in the scratch (app_partial.cpp sets it once, with its first batch, to the same function; called only where sim_lc_from, the game thread's own, is set)
+ppc/ppc_mem.o	sim_audit_hook	frozen	the lanes' audit's hook (app_lanes.cpp sets it once at the start of an audit build's run; called only there)
+ppc/ppc_mem.o	gfx_wg_audit_hook	frozen	the pipe's audit's hook (gfx/portable_devices.h PORTABLE_PIPE_AUDIT, a measuring build): none is set today; called only in that build
+ppc/ppc_mem.o	gfx_wg_audit_at	sink	the pipe's audit's places (a PORTABLE_PIPE_AUDIT build only): read by the audit's own bookkeeping and the report, never by a race
+ppc/ppc_mem.o	gfx_wg_audit_n	sink	the pipe's audit's counts (a PORTABLE_PIPE_AUDIT build only): added to atomically, read only by the report
+ppc/ppc_mtx.o	ppc_mtx_mode	frozen	the matrix library's test switch (ppc_mtx_check.h): the app sets it once, before its first step (APP_MTX); every mode stores the same bytes, so a step never depends on it
+ppc/ppc_mtx.o	ppc_mtx_check_n	sink	the check's counts (APP_MTX=check): added to atomically, read only by the exit's report
+ppc/ppc_fp.o	ppc_mode_check_n	sink	the float mode check's counts (a -DPPC_MODE_CHECK build only, ppc_ops.h): added to atomically, read only by the exit's report
+ppc/ppc_fp.o	ppc_mode_check_first	sink	the float mode check's first callers outside the mode (a -DPPC_MODE_CHECK build only): written once each, read only by the exit's report
+ppc/ppc_mtx.o	ppc_mtx_sin_table	frozen	the matrix library's sine table: sim_init points it at s_sin
+ppc/ppc_mtx.o	ppc_mtx_tan_table	frozen	the tangent table: sim_init points it at s_tan
+ppc/ppc_mtx.o	ppc_mtx_atan_table	frozen	the arc tangent table: sim_init points it at s_atan
+# ---- sim/ ----
+sim/sim_arena.o	s_low_sink	sink	stores through NULL + a small offset land here; reads take the arena's zero page
+sim/sim_arena.o	sim_inst_mark	race	the SIM_INST section's own mark (sim_inst_check)
+sim/sim_arena.o	sim_inst_markb	race	the SIM_INST zero section's own mark
+sim/sim_demo.o	s_courses	host	the menu's demo race (no session, so no worker): the course cycle, the process's by design (sim_demo.c)
+sim/sim_demo.o	s_camera_tv	host	the menu's demo race: the menu's camera ask, the process's by design
+sim/sim_demo.o	s_music_want	host	the menu's demo race: the menu's music ask, the process's by design
+sim/sim_demo.o	s_music_pick	host	the menu's demo race: the music picked
+sim/sim_demo.o	s_music_again	host	the menu's demo race: the music's restart, once
+sim/sim_frame.o	sim_machines_task	frozen	the per-machine rollback's hook (the app sets it at its start; it answers 0 on a worker's thread)
+sim/sim_frame.o	sim_presentation_task	frozen	the app's hook for the presentation's tasks (set at its start)
+sim/sim_image.o	sim_host_mode	frozen	the mode engine's entry (set at the start)
+sim/sim_image.o	s_routines	frozen	the image's routines' guest addresses, bound when the image is installed (the same in every race)
+sim/sim_rules_2d.o	sim_2d_hook	frozen	the game's 2D measure (APP_TEST_2D): the app's hook (gfx_fzr_hud.c sets it at the start, with Aurora); it returns at once on any thread but the shown frame's drawing (gfx_background)
+sim/sim_rules_2d.o	sim_fzr_pk_imm	frozen	render1 step 5, the IMM packet: every GXBegin told (the imm_begin row, render1-b5c), the app's hook (gfx_fzr_imm.c sets it at the start, with Aurora's packets)
+sim/sim_rules_hud.o	sim_host_hud	frozen	the HUD moves' entry (set at the start); on a worker's thread the call gives the job up (app_core.cpp HostHud)
+sim/sim_rules_ident.o	*	host	the drawing's identification of what it draws (ray tracing's ids): draw functions only, the game thread's; sim_draw_ident is its hook, set at the start
+sim/sim_rules_picture.o	host_band	host	the drawing's marks: the menus' backdrop's parts told to the Garage while it plays fn_1_133E04 (the menu's overlay, the game thread's)
+sim/sim_rules_picture.o	sim_draw_mark	frozen	the drawing's marks: the app's hook (set at the start)
+sim/sim_rules_copies.o	sim_fzr_copy_target	frozen	fzr's picture copies: where a render-to-texture's drawing begins, the app's hook (gfx_fzr_copies.c sets it at the start, with Aurora)
+sim/sim_rules_copies.o	sim_fzr_copy_target_end	frozen	fzr's picture copies: where it ends, the app's hook (gfx_fzr_copies.c sets it at the start, with Aurora)
+sim/sim_rules_copies.o	sim_fzr_copy_word	frozen	render1-vk27 step 10 cut C, the COPY packet: a copy register word GXData does not keep (clear, y scale, filter) as the SDK wrote it, the app's hook (gfx_fzr_copies.c sets it at the start, with Aurora's packets)
+sim/sim_rules_copies.o	sim_fzr_copy_cmd	frozen	render1-vk27 step 10 cut C, the COPY packet: GXCopyTex / GXCopyDisp right before their BP 0x52, the app's hook (gfx_fzr_copies.c sets it at the start, with Aurora's packets)
+sim/sim_rules_roundtrip.o	sim_gx_row	frozen	render1-vk46, the command round trip without the parse: the draw-done, token, copy, list call and texture-load rows (sim_rules_roundtrip.c, sim_rules_copies.c copy_cmd, sim_rules_geom.c b5_tex) tell the GPU side their word and its place, the app's hook (gfx_dev.c sets it at gfx_dev_open, before any step; it returns at once on the rollback worker)
+sim/sim_rules_picture.o	sim_object_slot	frozen	the drawing's marks: the app's hook for the pictures between's object slots (set at the start; called by the drawing alone)
+sim/sim_rules_picture.o	sim_scene_body	frozen	the scene load: CarDisp's entry told (the anchor's drawn body frame), the app's hook (app_sceneload.c sets it at the start; called by the drawing alone)
+sim/sim_rules_picture.o	sim_burner_share	frozen	the scene load: the anchor's flames' share, the app's hook (app_sceneload.c sets it at the start; read by the burner's draw alone)
+sim/sim_rules_picture.o	sim_glow_share	frozen	the scene load: the world's glows' share at a glow mesh's centre, the app's hook (app_sceneload.c sets it at the start; read by the drawing alone: object_slot, glow_mesh)
+sim/sim_rules_picture.o	sim_flat_hook	frozen	the drawing's marks: the app's hook for the pictures between's flat parts (set at the start; called by the drawing alone)
+sim/sim_rules_picture.o	flat_open	host	the drawing's marks: a flat part's slot mark is open in the font queue's draw
+sim/sim_rules_picture.o	flat_grid	host	the drawing's marks: the sprite grid's words of a flat part's call ahead (the game's own are not written by it)
+sim/sim_rules_picture.o	flat_part_on	host	the drawing's marks: a flat shift part's draw runs (written and read inside one draw routine, the game thread's): it runs
+sim/sim_rules_picture.o	flat_part	host	the drawing's marks: a flat shift part's draw runs (written and read inside one draw routine, the game thread's): which part
+sim/sim_rules_picture.o	flat_part_next	host	the drawing's marks: a flat shift part's draw runs (written and read inside one draw routine, the game thread's): its count one count on
+sim/sim_rules_picture.o	flat_tells	host	the drawing's marks: a flat shift part's draw runs (written and read inside one draw routine, the game thread's): a value one count on was told
+sim/sim_rules_picture.o	flat_told	host	the drawing's marks: a flat shift part's draw runs (written and read inside one draw routine, the game thread's): that value
+sim/sim_rules_picture.o	flat_entry	host	the drawing's marks: a flat part's entry copied for its call ahead (the game's own is not written by it)
+sim/sim_step.o	s_arena	frozen	sim_init's arena, for simrun's sim_step
+sim/sim_step.o	s_tables	frozen	the function table's two copies: a build fills the spare (sim_step.c)
+sim/sim_step.o	s_table	frozen	the function table the lookups read: written whole when a build is done (set-up, and a module's link on the game's thread)
+sim/sim_step.o	s_text	frozen	each module's .text, for the function table (set-up, and a module's link)
+sim/sim_step.o	s_sin	frozen	the game's sine table in host order (sim_init, from the executable's constant data: the same bytes every time)
+sim/sim_step.o	s_tan	frozen	the tangent table
+sim/sim_step.o	s_atan	frozen	the arc tangent table
+sim/sim_os_posix.o	*	host	the OS layer (the window's reservation, the fault reporter and its alternate stack): no step's code
+sim/sim_os_win.o	*	host	the OS layer (the window's sections, the fault and trap handlers): no step's code
+# ---- the generated tree: none. Its host objects (the decomp's globals with no place in the arena, a function's statics) are
+# thread-local, the race's host state (SIM_HOST_OBJ, written by portable/memrule.py host_object_mark); a place in the
+# arena for each (portable/global-places.tsv) would take them out of it
+# ---- the Windows build's C runtime ----
+coff:sim/sim_demo.o	__local_stdio_printf_options._OptionsStorage	host	the C runtime's printf options (stdio.h's inline, one per object that prints): the menu's demo race's log line
+# ---- the Grand Prix modules' main.rel functions (NATIVE_MODULES=winning,interview, native/gp-spike) ----
+sim/sim_rules_geom.o	sim_fzr_geom_files	frozen	fzr's geometry at load: a model file set up or freed told (the set-up's and the free's sites), the app's hook (gfx_fzr_geom.c sets it at the start, with Aurora)
+sim/sim_rules_geom.o	sim_fzr_geom_copy	frozen	render1-vk133 (no-late-reads.md): a model file's copy made at its set-up for the renderer (host memory only), the app's hook (gfx_fzr_geom.c sets it at the start, with Aurora; never on the rollback worker)
+sim/sim_rules_geom.o	sim_fzr_geom_copy_free	frozen	render1-vk133: a copy freed when its file goes before its load is told, the app's hook (as sim_fzr_geom_copy)
+sim/sim_rules_geom.o	sim_fzr_geom_race_gone	frozen	render1-vk133: a race's memory closed: what was given of it forgotten, the app's hook (as sim_fzr_geom_copy)
+sim/sim_rules_geom.o	sim_fzr_geom_file_gone	frozen	render1-vk138: a model file freed: its texture objects leave the renderer's watch, the app's hook (as sim_fzr_geom_copy)
+sim/sim_rules_geom.o	sim_fzr_geom_range_gone	frozen	render1-vk138: a range of a race's memory died (a heap made over it): what was given of it told gone, the app's hook (as sim_fzr_geom_copy)
+sim/sim_rules_geom.o	sim_geom_heaps_made	sink	render1-vk138: heaps made and the files they freed, counted on a race's thread (never the worker's), read only by the exit's report (gfx_fzr_given.c)
+sim/sim_rules_geom.o	sim_geom_worker_files	sink	render1-vk138: a sim worker's model file loads and frees (never told: its own memory), counted on the worker's thread, read only by the exit's report (gfx_fzr_given.c)
+sim/sim_rules_geom.o	sim_geom_lazy	sink	render1-vk151 (no-late-reads.md): model files' copies taken once after their set-up and files freed before their copy was due, counted on a race's thread (never the worker's), read only by the exit's report (gfx_fzr_given.c)
+sim/sim_rules_geom.o	sim_geom_tell_copies	sink	render1-vk156 (no-late-reads.md): copies still due taken at the telling, their time and the oldest wait, counted on the shown race's thread (never the worker's), read only by the telling's line (gfx_fzr_geom.c)
+sim/sim_rules_geom.o	sim_geom_start_copies	sink	render1-vk156 (no-late-reads.md): copies taken at a race's frame starts, their stops at the budget and calls, counted on a race's thread (never the worker's), read only by the telling's line (gfx_fzr_geom.c)
+sim/sim_rules_geom.o	sim_fzr_geom_drawn	frozen	render1-vk151 (no-late-reads.md): a model drawn: its file's read set compared at its first draw after a gap (host memory only), the app's hook (gfx_fzr_geom.c sets it at the start, with Aurora; it returns at once on the rollback worker)
+sim/sim_rules_geom.o	sim_fzr_dol	frozen	render1-vk84, stage 1 rules 2 and 3: the model renderer's records (the model's state, a mesh's material and draw, a stitched palette) written by the app's hook into host memory (gfx_fzr_geom.c sets it at the start, with Aurora; it returns at once on the rollback worker)
+sim/sim_rules_geom.o	files	host	fzr's geometry at load: the model files loaded now (address and race memory), the process's by design: written only at the model file's set-up fn_80078DA8 (closure setup) and free fn_800711A8 (closure frame), which no step reaches; under files_lock
+sim/sim_rules_geom.o	files_n	host	fzr's geometry at load: the table's count (as files)
+sim/sim_rules_geom.o	files_cap	host	fzr's geometry at load: the table's room (as files)
+sim/sim_rules_geom.o	files_lock	host	fzr's geometry at load: the table's lock (as files)
+sim/sim_rules_geom.o	files_untold	host	fzr's geometry at load: the table holds a load or free not told yet (as files; read without the lock by the host's hook)
+sim/sim_rules_geom.o	behind	host	render1-vk167 (what-made-it-run.md 15): the race held at its gate whose files are told behind, a share a frame, and what was told of it: written by the shown race's thread (sim_geom_copies_behind, the telling) and at a race's memory closed, which no step reaches; under files_lock
+sim/sim_rules_geom.o	sim_b5_calls	sink	render1-b5c, step 5, lane B's rows (sim_rules_geom.c's block, sim_rules_2d.c imm_begin): each row's calls, added to on the game thread only (sim_on_worker 0), read only by the exit's report (gfx_fzr_imm.c gfx_imm_line)
+sim/sim_rules_geom.o	sim_b5_cyc	sink	render1-b5c: the rows' time stamp counter ticks (GFX_ROW_TSC=1, a measure), as sim_b5_calls
+sim/sim_rules_geom.o	sim_b5_tsc	frozen	render1-b5c: the rows' time measure on (GFX_ROW_TSC=1): set by gfx_fzr_imm.c at the start, with Aurora

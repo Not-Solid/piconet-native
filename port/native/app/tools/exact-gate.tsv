@@ -1,0 +1,32 @@
+# exact-gate.tsv: the landing's exactness gate (exact-gate.sh, land.sh). Whitespace-separated; # comments.
+#   input   FILE (under ~/projects/mode-notes/land/inputs)  SHA256
+#           (a seat case's recording goes in inputs/seat/, not inputs/replays/: seam-check.sh plays every file of
+#           replays/ on any agent's base, and one recorded by a newer build fails there)
+#   demo    NAME FRAMES RACE.WIN SEED   TRACE_SHA256 STATES_SHA256    (--race-from RACE.WIN --demo --demo-seed SEED)
+#   replay  NAME FRAMES REPLAY          TRACE_SHA256 STATES_SHA256    (a launch file playing REPLAY with the bundle)
+#   seat    NAME FRAMES REPLAY SEAT OF  the seat-swap check: REPLAY seen from its player seat SEAT (FZGX_TEST_REPLAY_SEAT)
+#                                       gives the trace and states of the replay case OF (the same REPLAY as recorded)
+#   practice NAME FRAMES MATCH          TRACE_SHA256 STATES_SHA256    MATCH (a launch file's match) raced as a practice on the test
+#                                       autopilot for FRAMES frames and recorded, then its recording played: 0 steps
+#                                       differed, and the playback's trace and states are the practice's own
+# A change meant to change a race records new sums (exact-gate.sh BUILD --record) and says why in its commit.
+# The demo races on the main page's Stats since 2026-11-17: with no settings that is GX Unleashed, the built-in pack
+# file's values; with Stats on Stock it is still 14fdfa37.../efd9faf6..., the race before the setting.
+# A new GX Unleashed pack file changes the demo's sums: record them with it.
+input	race.win	12dab61189a2e69fedcb3e33ab8129987d03365b5d3797dcd48a62e9b346a341
+input	bundle/manifest.json	6a13fe91d948357b09f7eae0792d988862fa397a3e6c1a9a1353ae46b3f3a276
+input	bundle/mod.bin	2d82adfbde2cdba1ddf05b0ccb181f7dfdd506168efd9b0e622a671227e44ae9
+input	bundle/patches.json	235f1d9c4c323988f3a4cf942e777c6036f91446f86c52c60324721bc3dd1f49
+input	bundle/symbols.json	8048f1f089609eedc26515737215da22eca4faac75087cb6f0f06445a6c86eb0
+input	replays/r4-c43.fzrp	acd98251aeca15f2ab841ef7478cedd76b7bd88606b3e81598f006728a76b666
+input	replays/m283.fzrp	6650f59b2decb75ef30d4a0cf290d461aa6a08453107f145b75bfb2e162668a4
+input	replays/m102.fzrp	3a5af9cae5b64db2ad9cd52ea3b84294c00342beadfea6463d6ebf08e09b073c
+input	seat/sx2-c7.fzrp	3324712099222e671fb667a8ba00eea7f51d5d2b08ff5fd01d205dafe3bb98d3
+input	practice/gate.match.json	7fa6fc225017502e1aef5ae61ea4fb4630135426ae1711bbd90a02f84dd3802b
+demo	demo	2400	race.win	1	2e289eedac948810fff125ab3e560a44f1c90ce556e63e62401c8f06f141d034	22ef066a15416082d7a31157ee690a9b7edaed84115748cea6d7dd4588fc4883
+replay	r4	1500	replays/r4-c43.fzrp	14b4bafae5514a1865d2385644cad9818aeb01324fa6c160fe2b051db50f1ca7	2e291387b0bdcf0403df0d46e1b3000bb283ee4008a9ee3765bfadc43665b2b6
+replay	m283	5000	replays/m283.fzrp	43df3cb2f85a161ff174b045894ace7432f1da8c58c77d68bb51460e07f470ea	5c5b0cb589fdc6769a6e25f2011a1744e3f4f31b834ac1867d28ee73e22865af
+replay	m102	6200	replays/m102.fzrp	ce0e6b5d9865edbbf63b21143db71e2f584980b3ef93d56e90a219981080b26d	2a467e8f4fe16cb04e59c5b3731fed2904a7184a02ed88941a7a0ee17bf7d003
+replay	sx2	6200	seat/sx2-c7.fzrp	43c34089ccd2e86fc6ac801b3dd114876605d0fb1f32afb42eb8f12608c41a39	d1489da3120bfccebaf59b88d3b4568414877cb40bc6d5be987a409bb83ee5e8
+seat	sx2-seat17	6200	seat/sx2-c7.fzrp	17	sx2
+practice	gate-practice	3000	practice/gate.match.json	88c146991b8015050f7fd836febe996930a19e5b9c3bff2104fd8bc08525ae38	87d0a96f811166e73dcb848ed0f13887035dcf15a8c0166738af6e22206bf1d5

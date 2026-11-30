@@ -1,0 +1,5 @@
+# step-host-data.tsv's rows for the lanes' audit build only (FASTBUILD_SIM_DEFS=-DSIM_MEM_AUDIT, tools/fastbuild.py):
+# every access there tells the audit its address, so a static the plain build folds away (never written, read through
+# sim_ld32) stays a symbol. Same columns and kinds as step-host-data.tsv (these two are SIM_INST: the race's, as the tree's other host objects).
+tree/dol/fn_80054B6C.o	lbl_8018743*	race	the CRI file system's error callback and its argument (cvfs_errfn): never written, NULL; read by the file system's error path, no step's code
+tree/dol/fn_80055304.o	lbl_8018743*	race	the same file system's error callback, a second unit's copy: never written, NULL

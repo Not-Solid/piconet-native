@@ -1,0 +1,272 @@
+# The scripted sessions: what the launcher's C# does with each (record/, Record sessions) is what the C++
+# port must do (test_session). Lines: scenario NAME | racer NAME MACHINE R,G,B SETTING STOCK|- |
+# look MACHINE STOCK|- R,G,B|- SETTING | custom BODY,COCKPIT,BOOSTER,PILOT COLORS(hex,...)|- | nocustom |
+# config BUILD|- DEBUG KEY|- | connect | recv JSON | measured MATCH ID:MS|ID:-,... | close REASON | act VERB [ARG]
+# Written by make_sessions.py.
+scenario	quickplay-whole
+# connect, hello, welcome, the lobby, the votes, the course, the machine, the relays, the race, its end, chat
+racer	ANA	6	232,67,46	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[0,3,6,9,12],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250},"tag":"AB23","spectators":true}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","startsInMs":5000}
+recv	{"type":"pings","lobbyId":"l1","pings":[{"id":"p2","ms":40},{"id":"p1","ms":20},{"id":"p2","ms":45}]}
+recv	{"type":"pings","lobbyId":"other","pings":[{"id":"p9","ms":1}]}
+act	voteStart	1
+act	voteCpuFill	0
+recv	{"type":"courseVote","matchId":"m1","options":[1,2,3],"durationMs":15000}
+act	voteCourse	1
+act	voteCourse	7
+recv	{"type":"courseVotes","matchId":"m1","votes":[0,2,0],"voted":["p1","p2"]}
+recv	{"type":"courseVotes","matchId":"m1","votes":[1,1],"voted":["p1"]}
+recv	{"type":"courseChosen","matchId":"m1","options":[1,2,3],"votes":[0,2,0],"winner":1,"course":2}
+recv	{"type":"chooseMachine","matchId":"m1","course":2,"machines":[6,9,12],"durationMs":10000}
+act	choose	12
+act	choose	40
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing"}
+recv	{"type":"ping","id":77}
+recv	{"type":"measureRelays","matchId":"m1","relays":[{"id":"fra","host":"relay.test","port":47811},{"id":"iad","host":"","port":47812}],"timeoutMs":1500}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"chosen":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","waiting":"relay"}
+recv	{"type":"ping","id":78}
+measured	other	fra:1
+measured	m1	fra:12.5,iad:-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"chosen":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"starting"}
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":12},{"seat":1,"playerId":"p2","name":"BEA","machine":3}],"shuffleSeed":7,"cpuSeed":9},"reportLive":true}
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"racing":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":12},{"seat":1,"playerId":"p2","name":"BEA","machine":3}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+recv	{"type":"liveRace","matchId":"m1","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+act	raceOver	0
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+act	chat	gg
+act	chatGlobal	hello all
+recv	{"type":"chat","channel":"lobby","fromId":"p1","fromName":"ANA","text":"gg","time":"2026-11-14T12:00:00+00:00"}
+recv	{"type":"chat","channel":"lobby","fromId":"p2","fromName":"BEA","text":"‮gg\u0007 wp","time":"2026-11-14T12:00:00+00:00"}
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"WARNING: restart in 5 minutes","time":"2026-11-14T12:00:00+00:00","level":"warning","noticeId":"n1"}
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"WARNING: restart in 5 minutes","time":"2026-11-14T12:00:00+00:00","level":"warning","noticeId":"n1"}
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"plain words","time":"2026-11-14T12:00:00+00:00","level":"doom"}
+recv	{"type":"recentNotices","notices":[{"id":"r1","level":"urgent","text":"earlier","time":"2026-11-14T12:00:00+00:00"}]}
+recv	{"type":"recentNotices","notices":[]}
+recv	{"type":"tag","tag":"ZZ99"}
+recv	{"type":"tag","tag":"bad!"}
+recv	{"type":"rules","rules":{"laps":5,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[1,2],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+recv	{"type":"statPack","pack":{"name":"p","fingerprint":"x"}}
+act	leave
+recv	{"type":"leftLobby","lobbyId":"l1"}
+act	stop
+scenario	queue-nearest-machine
+# the racer's machine is not allowed: the nearest allowed one (the lower of two as near), its look, the range
+racer	BO	6	1,2,3	100	-
+look	3	-	200,100,50	90
+config	-	1	-
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[9,3,30],"machineSetting":{"low":40,"high":60},"race":{},"latencyLimitMs":250}}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"BO","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"chooseMachine","matchId":"m2","course":4,"machines":[3,9],"durationMs":10000}
+act	choose	9
+recv	{"type":"chooseMachine","matchId":"m3","course":4,"machines":[30],"durationMs":10000}
+act	choose	30
+close	closed
+act	chat	after the end
+scenario	garage-visit
+# a custom machine, changed in the Garage while in the lobby: the machine choice tells the server unasked
+racer	CY	6	5,5,5	100	0
+custom	3,30,60,40	FF000001,00FF0001
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"CY","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"chooseMachine","matchId":"m1","course":1,"machines":[6,9],"durationMs":10000}
+racer	CY	9	5,5,5	80	2
+custom	3,30,60,40	FF000001,00FF0001
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"CY","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"chooseMachine","matchId":"m2","course":1,"machines":[6,9],"durationMs":10000}
+recv	{"type":"chooseMachine","matchId":"m3","course":1,"machines":[6,9],"durationMs":10000,"customsOff":true}
+recv	{"type":"chooseMachine","matchId":"m4","course":1,"machines":[1,2],"durationMs":10000,"modeSets":true}
+act	choose	2
+nocustom
+recv	{"type":"chooseMachine","matchId":"m5","course":1,"machines":[9],"durationMs":10000}
+scenario	refusals
+# match starts not acted on, errors, a requeue, and Quick Play ended
+racer	DA	0	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"error","code":"bad_name","message":"names are letters and digits"}
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"matchStart","matchId":"m2","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m2","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"DA","machine":0,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"error","code":"chat_too_fast","message":"slow down","seconds":3}
+recv	{"type":"error","code":"rename_too_soon","message":"later"}
+recv	{"type":"error","code":"bad_name","message":"not that name"}
+recv	{"type":"error","code":"machine_not_allowed","message":"That machine is not allowed here"}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"DA","machine":0,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","startsInMs":3000}
+recv	{"type":"courseVote","matchId":"m3","options":[1,2],"durationMs":8000}
+recv	{"type":"requeued","matchId":"m3","reason":"latency"}
+recv	{"type":"requeued","matchId":"m3","reason":"no_relay"}
+recv	{"type":"requeued","matchId":"m3","reason":"something_new"}
+recv	{"type":"matchStart","matchId":"m4","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m4","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"matchStart","matchId":"m5","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m5","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"error","code":"bad_version","message":"update the launcher"}
+recv	{"type":"quickPlayEnded","matchId":"","reason":"retired","message":"A new build is out: piconet.live"}
+recv	{"type":"quickPlayEnded","matchId":"","reason":"at_capacity"}
+recv	{"type":"quickPlayEnded","matchId":"","reason":"kicked"}
+scenario	rejoin
+# a game that crashed: back into its race; a mode with no rejoining: the seat is gone, the server is told
+racer	EL	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"spectators":true}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+act	raceOver	1
+act	raceOver	0
+act	rejoin
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+act	raceOver	1
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":true}}
+act	rejoin
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"matchStart","matchId":"m2","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m2","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"shuffleSeed":7,"cpuSeed":9},"noRejoin":true}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m2","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+act	raceOver	1
+act	rejoin
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m3","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+act	rejoin
+scenario	watching
+# a spectator seat: watch, the race the server starts for it, the live race, the game closed, race again
+racer	FI	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+act	watch	1
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"spectators":true}
+act	watch	1
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+act	watch	1
+act	watch	1
+recv	{"type":"watchStart","matchId":"m1","relay":{"id":"fra","host":"","port":47811},"token":"w","seat":1,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p2","name":"BEA","machine":3},{"seat":1,"playerId":"p1","name":"FI","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30},"watching":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p2","name":"BEA","machine":3}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+recv	{"type":"liveRace","matchId":"m1","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+recv	{"type":"liveRace","matchId":"m9","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+act	raceOver	0
+act	watch	0
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+scenario	desync-and-dropped
+# the race desynced; the server's last word; the connection ends
+racer	GU	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"GU","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"GU","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"raceDesynced","matchId":"m1"}
+act	raceOver	0
+recv	{"type":"error","code":"rate_limited","message":"too many messages; the connection is closed"}
+close	closed
+act	voteStart	1
+scenario	dropped-in-a-race
+# the connection lost while racing: the status stays, the drop is said
+racer	HA	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"HA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"HA","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"error","code":"","message":""}
+close	The remote party closed the WebSocket connection without completing the close handshake.
+act	raceOver	0
+scenario	other-builds
+# players on other builds, as the lobby says it
+racer	IV	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"aaaaaaaa11111111/bbbbbbbb2222XXXX/cccccccc33333333","players":2},{"build":"aaaaaaaa11111111/bbbbbbbb2222XXXX/cccccccc33333333","players":1},{"build":null,"players":1},{"build":"a/b","players":3},{"build":"x","players":1,"line":"0.7"}]}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"a/b/c","players":1}]}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","otherBuilds":[{"build":"a/b/c","players":1}]}
+recv	{"type":"lobby","lobbyId":"l2","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"starting"}
+scenario	other-builds-no-build
+racer	JO	6	9,9,9	100	0
+config	-	0	-
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"JO","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"a/b/c","players":1},{"build":null,"players":2147483647}]}
+scenario	measurements-in-a-row
+# a second measurement held behind the first, and what came after both
+racer	KI	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+recv	{"type":"measureRelays","matchId":"m1","relays":[{"id":"fra","host":"relay.test","port":47811}],"timeoutMs":1000}
+recv	{"type":"measureRelays","matchId":"m2","relays":[{"id":"fra","host":"","port":47811},{"id":"fra","host":"second.test","port":47811}],"timeoutMs":2000}
+recv	{"type":"nothing we know"}
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"KI","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+recv	{"type":"ping","id":4000000000}
+measured	m1	fra:30
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"KI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+measured	m2	fra:31,fra:-
+measured	m2	fra:1
+recv	{not json
+recv	{"type":"measureRelays","matchId":"m3","relays":[],"timeoutMs":1000}
+measured	m3	
+scenario	custom-host
+# a custom visit as a host: the browser, a refused create, the lobby made, its rules changed, a kick, teams,
+# the race started and raced, out of the lobby
+visit	custom
+racer	ANA	6	232,67,46	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+act	browse	1
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[0,3,6,9,12],"machineSetting":{"low":10,"high":90},"race":{},"latencyLimitMs":250},"tag":"AB23"}
+recv	{"type":"lobbyList","lobbies":[{"id":"c7","name":"Open","hostName":"BEA","players":2,"capacity":30,"locked":false,"rules":{"values":{}},"stage":"forming"},{"id":"c8","name":"Shut","hostName":"CY","players":5,"capacity":30,"locked":true,"rules":{"values":{}},"stage":"racing"}],"quickPlay":{"values":{"course-select":0,"racers":30,"laps":3,"cpu-fill":0,"vote-seconds":15,"choose-seconds":30,"voting-minimum":4,"latency-limit":250},"statPack":"GX Unleashed"},"modes":[{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]},{"hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","shareCode":"FZM-KNOCKO","name":"Knockout","api":2,"badge":"KNOCKOUT","about":"cuts"}]}
+act	create	ANA's lobby	{"values":{"racers":99}}	-
+recv	{"type":"error","code":"bad_rules","message":"Racers must be 1 to 30"}
+act	create	ANA's lobby	{"values":{"racers":8},"statPack":"My pack","packFile":"pack text","mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]}}	pw
+recv	{"type":"error","code":"chat_too_fast","message":"slow down","seconds":3}
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"ANA's lobby","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+act	setRules	-	{"values":{"racers":12,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}	-	1
+recv	{"type":"error","code":"not_host","message":"only the host"}
+act	setRules	Renamed	{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}	new	0
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+act	team	2	-
+act	team	-	p2
+act	kick	p2
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true,"noCpuVote":true}
+recv	{"type":"lobbyList","lobbies":[{"id":"c1","name":"Renamed","hostName":"ANA","players":1,"capacity":30,"locked":true,"rules":{"values":{}},"stage":"forming"}]}
+act	startRace
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}}
+recv	{"type":"chooseMachine","matchId":"m1","course":2,"machines":[6,9],"durationMs":10000}
+act	choose	9
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":9}],"shuffleSeed":7,"cpuSeed":9}}
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":9,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":9}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+act	raceOver	0
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":9,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}}
+act	leaveLobby
+recv	{"type":"leftLobby","lobbyId":"c1"}
+act	browse	0
+act	stop
+scenario	custom-joiner
+# a custom visit as a joiner: a locked lobby, the wrong password then the right one, the host handed over,
+# the lobby closed, joined again and kicked; a list without the server's rules keeps the last
+visit	custom
+racer	BEA	3	1,2,3	80	-
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+recv	{"type":"welcome","playerId":"p2","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[3,6],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+act	join	c1	-
+act	browse	1
+recv	{"type":"lobbyList","lobbies":[{"id":"c1","name":"Renamed","hostName":"ANA","players":1,"capacity":30,"locked":true,"rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"stage":"forming"}],"quickPlay":{"values":{"course-select":0,"racers":30,"laps":3,"cpu-fill":0,"vote-seconds":15,"choose-seconds":30,"voting-minimum":4,"latency-limit":250},"statPack":"GX Unleashed"},"modes":[{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]}]}
+act	join	c1	wrong
+recv	{"type":"error","code":"bad_lobby_password","message":"Wrong password"}
+act	join	c1	new
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+recv	{"type":"error","code":"lobby_full","message":"full"}
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p2","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+recv	{"type":"leftLobby","lobbyId":"c1","reason":"closed"}
+recv	{"type":"lobbyList","lobbies":[]}
+act	join	c9	-
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p3","name":"CY","machine":1,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p3","name":"Third","rules":{"values":{}}}
+recv	{"type":"leftLobby","lobbyId":"c9","reason":"kicked"}
+recv	{"type":"error","code":"no_such_lobby","message":"gone"}
+act	join	c9	-

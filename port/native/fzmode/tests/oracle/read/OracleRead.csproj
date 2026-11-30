@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>oracle-read</AssemblyName>
+    <RootNamespace>Oracle</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../proto/Online.Protocol.Oracle.csproj" />
+  </ItemGroup>
+</Project>

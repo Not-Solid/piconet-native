@@ -1,0 +1,392 @@
+# Places of globals whose names carry no label (the decomp's matching harness: fzgx_obj_<name>, fzgx_pool_<name>),
+# read off dtk's disassembly at the decomp commit the site rows are for (5ccb4540; unchanged at 15729eaa, the generator's globals table the same but for two names the decomp gave their symbols, gxData and GXResetFuncInfo). The memory rule (memrule.py,
+# class mem-global) then reads and writes them in the arena like every labelled global. A name not listed here and
+# not labelled stays a host object (tables/globals.tsv, place empty).
+global	section	offset	evidence
+fzgx_obj_game_camera_entries	.bss	0xF6C	fn_1_6B48: r4 = lbl_1_bss_F68; lwz r3, 0x4(r4); mulli 0x1fc; lha 0x2
+fzgx_obj_live_camera	.bss	0xF70	fn_1_6B48: lwz r3, 0x8(r4); lha r3, 0x6(r3)
+fzgx_pool_fzgx_obj_lbl_1_bss_7AC90__b1	.bss	0x7AC91	fn_1_C42F4: r29 = lbl_1_bss_7AC48; bl fn_1_8C3EC; stb r3, 0x49(r29)
+fzgx_pool_fzgx_obj_lbl_1_bss_7AC90__b2	.bss	0x7AC92	fn_1_C42F4: bl fn_1_8C3FC; stb r3, 0x4a(r29)
+fzgx_pool_lbl_1_bss_1010_gap_1015	.bss	0x1015	fn_1_C10C: r12 = lbl_1_bss_1010; stb r0, 0x5(r12)
+fzgx_obj_camera_state	.bss	0x1018	fn_1_C10C: the 0x24-byte copy from lbl_1_bss_10D8[idx] (r12 + 0xc8) to 0x8(r12)..0x28(r12)
+fzgx_pool_data_406A	.data	0x406A	fn_1_C770: r28 = lbl_1_data_4068; lbz r4, 0x2(r28); stb r0, 0x2(r28)
+fzgx_pool_data_406B	.data	0x406B	fn_1_C770: lbz r3, 0x3(r28)
+GXWGFifo	main.dol	0xCC008000	the write-gather pipe (hw_regs.h, 0xCC008000): hardware, not memory. Placed there, a write from the sim faults with its address (the window maps nothing at 0xCC000000), as a loud stub would
+fzgx_pool_vehicle_parameters	.rodata	0x51A8	fn_1_C489C: r31 = lbl_1_rodata_5168; the table at +0x40, mulli 0xc (12-byte rows); its first rows' bytes 024b464b 00196400 80000000 match the initialiser
+pool_6784	.rodata	0x6784	fn_1_DE4B0: lbl_1_rodata_6780 + 4; the seven words 3f7ffffe 3f800001 bf800001 bf7ffffe 0 3e800000 0 match
+pool_67AC	.rodata	0x67AC	fn_1_DE4B0: lbl_1_rodata_6780 + 0x2C; 00ff00ff matches
+pool_67C4	.rodata	0x67C4	fn_1_DE4B0: lbl_1_rodata_6780 + 0x44; 0.0, -0.0027222224 (bb326750) match
+fzgx_pool_fzgx_zero	.rodata	0x76A8	fn_1_FE644: r31 = lbl_1_rodata_76A8; lfs f3, 0x0(r31)
+fzgx_pool_fzgx_color	.rodata	0x76AC	fn_1_FE644: lwz r0, 0x4(r31)
+fzgx_pool_fzgx_one	.rodata	0x76B0	fn_1_FE644: lfs f3, 0x8(r31) (3f800000)
+lig_down	.rodata	0x654C	fn_1_D7EF4: r31 = lbl_1_rodata_6490; lwz 0xbc/0xc0/0xc4(r31), the vec3 copy (0, 0, -1)
+fzgx_pool_table_38	.rodata	0xD990	fn_1_158984: r31 = lbl_1_rodata_D958; lwz r0, 0x38(r31) (64646400)
+fn_1_A7024_pool_primer	.rodata	0x49F8	fn_1_A7024: r31 = lbl_1_rodata_49F8; 16/9 and 4/3 (3fe38e39 3faaaaab), the only such pair in .rodata
+fzgx_pool_init_fzgx_obj_burner_state	.data	0x2A7E0	fn_1_9BBE4: r31 = lbl_1_data_2A0C0; addi r3, r31, 0x720 (the object BackGroundDisp fn_1_9A7BC reads as lbl_1_data_2A7E0)
+fzgx_pool_init_fzgx_obj_burner_types	.data	0x2C830	fn_1_9BBE4: addi r3, r31, 0x2770
+fzgx_pool_init_fzgx_obj_burner_fx_27C0	.data	0x2C880	fn_1_9BBE4: addi r6, r31, 0x27c0
+fzgx_pool_init_fzgx_obj_burner_fx_27E0	.data	0x2C8A0	fn_1_9BBE4: addi r6, r31, 0x27e0
+fzgx_pool_init_fzgx_obj_burner_fx_2800	.data	0x2C8C0	fn_1_9BBE4: addi r6, r31, 0x2800
+fzgx_pool_init_fzgx_obj_burner_fx_2830	.data	0x2C8F0	fn_1_9BBE4: addi r6, r31, 0x2830
+fzgx_pool_init_fzgx_obj_burner_res_a	.data	0x2CB8C	fn_1_9BBE4: addi r7, r31, 0x2acc
+fzgx_pool_init_fzgx_obj_burner_saved_a	.data	0x2CBCC	fn_1_9BBE4: lwz r5, 0x2b0c(r31)
+fzgx_pool_init_fzgx_obj_burner_res_b	.data	0x2CBDC	fn_1_9BBE4: addi r6, r31, 0x2b1c
+fzgx_pool_init_fzgx_obj_burner_saved_b	.data	0x2CC1C	fn_1_9BBE4: lwz r3, 0x2b5c(r31)
+s_bss_4	.bss	0x6D824	car.c's .bss off lbl_1_bss_6D820 in declaration order (fn_1_84860: r30 = lbl_1_bss_6D820); between 0x4 and 0x24
+s_unk_24	.bss	0x6D844	fn_1_84860: lwz r3, 0x24(r30)
+s_bss_28	.bss	0x6D848	car.c's .bss order: after s_unk_24 (0x28..0x38)
+s_unk_38	.bss	0x6D858	fn_1_84860: lwz r0, 0x38(r30)
+s_unk_3c	.bss	0x6D85C	fn_1_84860: lwz r4, 0x3c(r30)
+s_bss_40	.bss	0x6D860	car.c's .bss order: after s_unk_3c (0x40..0x5C)
+s_count	.bss	0x6D87C	fn_1_84860: addi r3, r30, 0x5c
+s_unk_180	.bss	0x6D9A0	fn_1_84860: addi r4, r30, 0x180
+s_active	.bss	0x6D9C0	fn_1_84860: addi r3, r30, 0x1a0
+s_unk_218	.bss	0x6DA38	fn_1_84860: lbz r0, 0x218(r30)
+sGridInit	.bss	0x6D1B4	fn_1_77C5C: r21 = lbl_1_bss_6C8D8; lwz r0, 0x8dc(r21)
+sGridNode	.bss	0x6D1B8	fn_1_77C5C: addi r16, r21, 0x8e0
+sGridElems	.bss	0x6D1C4	fn_1_77C5C: addi r0, r21, 0x8ec
+sGridAlpha	.bss	0x6D4DC	fn_1_77C5C: addi r27, r21, 0xc04
+fzgx_pool_fzgx_obj_lbl_1_bss_26B7A__b2	.bss	0x26B7C	game.c's .bss order: the byte two after lbl_1_bss_26B7A (fn_1_3ED8C stores it)
+fzgx_pool_lbl_1_bss_716C0_gap_718B2	.bss	0x718B2	fn_1_AA6D8: r31 = lbl_1_bss_716C0; stb r0, 0x1f2(r31)
+fzgx_pad_86EC5	.bss	0x86EC5	fn_1_106EB0: r31 = lbl_1_bss_86EC0; stb r5, 0x5(r31)
+fzgx_pad_86EC6	.bss	0x86EC6	fn_1_106EB0: stb r5, 0x6(r31)
+fzgx_pad_86EC8	.bss	0x86EC8	fn_1_106EB0: stfs f0, 0x8(r31)
+fzgx_pad_86ECE	.bss	0x86ECE	bg_common.c's .bss order: after lbl_1_bss_86ECC (s16)
+fzgx_pool_native_lbl_1_data_1C698_seed	.data	0x1D628	fn_1_59EE4: r27 = lbl_1_data_1C698; lwz r0, 0xf90(r27) (lbl_1_data_1D628, the effects' generator)
+fzgx_pool_native_lbl_1_data_1C698_curve_x	.data	0x1D648	fn_1_59EE4: addi r8, r27, 0xfb0
+fzgx_pool_native_lbl_1_data_1C698_curve_y	.data	0x1D670	fn_1_59EE4: addi r4, r27, 0xfd8
+fzgx_pool_native_lbl_1_data_1C698_curve_z	.data	0x1D698	fn_1_59EE4: addi r4, r27, 0x1000
+fzgx_pool_native_lbl_1_data_3D290_w	.data	0x3D544	fn_1_C6F8C: r31 = lbl_1_data_3D290; lwz r0, 0x2b4(r31)
+fzgx_pool_native_lbl_1_data_1DCF0_control	.data	0x1DFA4	fn_1_7ACDC: r29 = lbl_1_data_1DCF0; addi r3, r29, 0x2b4 (lbl_1_data_1DFA4)
+fzgx_pool_init_fn_1_144254_names	.rodata	0x95FC	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_init_fn_1_144254_details	.rodata	0x960C	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_init_fn_1_C3A0C_data_table	.data	0x3D1A0	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_native_lbl_1_data_209C0_names	.data	0x20D1C	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool); the view starts 0x35C into lbl_1_data_209C0, as its size says
+fzgx_pool_native_lbl_1_data_209C0_table	.data	0x274D4	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_native_lbl_1_data_209C0_unlock_6EEC	.data	0x278AC	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool); 0x6EEC into lbl_1_data_209C0
+fzgx_pool_native_lbl_1_data_5730_modes	.data	0x5ABC	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_native_lbl_1_data_6730_filename	.data	0x6730	its initialiser's words (literal, and main.rel addresses as relocated) found there in the recomp's memory (nsim-a1-1 snap-before-1L.ram, findpool)
+fzgx_pool_init_fzgx_obj_data_1484	.data	0x2065C	fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484; li r5, 4; bl fn_80008BA8 (ffffffff there)
+fzgx_pool_init_fzgx_obj_data_000	.data	0x1F1D8	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_init_fzgx_obj_data_1488	.data	0x20660	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_init_fzgx_obj_data_148C	.data	0x20664	car.c's .data off lbl_1_data_1F1D8, between 0x1488 and 0x1490 (a word the game changes: the recomp's value differs from the initialiser)
+fzgx_pool_init_fzgx_obj_data_1490	.data	0x20668	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_init_fzgx_obj_data_1520	.data	0x206F8	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_init_fzgx_obj_data_1528	.data	0x20700	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_init_fzgx_obj_data_E18	.data	0x1FFF0	car.c's .data off lbl_1_data_1F1D8 (fn_1_83070: r27 = lbl_1_data_1F1D8; addi r4, r27, 0x1484): the base plus the name's offset; the initialiser's words are there in the recomp's memory (nsim-a1-1 snap-before-1L.ram)
+fzgx_pool_obj_25B88	.bss	0x25B88	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25BF0	.bss	0x25BF0	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25C48	.bss	0x25C48	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25CA4	.bss	0x25CA4	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25CC8	.bss	0x25CC8	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25E6C	.bss	0x25E6C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25E70	.bss	0x25E70	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25E78	.bss	0x25E78	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25E98	.bss	0x25E98	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_25E9C	.bss	0x25E9C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_2625C	.bss	0x2625C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_262F8	.bss	0x262F8	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26B50	.bss	0x26B50	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26B5C	.bss	0x26B5C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26B7A	.bss	0x26B7A	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26B7C	.bss	0x26B7C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26B80	.bss	0x26B80	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26C16	.bss	0x26C16	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_26C1C	.bss	0x26C1C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_3C24	.bss	0x3C24	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_3C30	.bss	0x3C30	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_5100	.bss	0x5100	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_5108	.bss	0x5108	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_5138	.bss	0x5138	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_pool_obj_523C	.bss	0x523C	game.c's objects as fn_1_3522C's unit names them, by their .bss offset (the same objects other units name fzgx_obj_lbl_1_bss_<offset>; fn_1_3522C: r30 = lbl_1_bss_3C00, r29 = r30 + 0x30 is fzgx_pool_obj_3C30). As host objects the race's set-up wrote its own copies
+fzgx_obj_camera_flag_0	.bss	0x1048	fn_1_B724: r31 = lbl_1_bss_1010; stb r5, 0x38(r31)
+fzgx_obj_camera_flag_1	.bss	0x1049	fn_1_B724: stb r5, 0x39(r31)
+fzgx_pool_init_fzgx_burner_state	.data	0x2A7E0	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_modes	.data	0x2ABAC	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_entries	.data	0x2AF74	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_work_sizes	.data	0x2AFCC	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_filters	.data	0x2B024	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_indices	.data	0x2B0D4	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_file	.data	0x2CB60	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_string_a	.data	0x2CB70	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_string_b	.data	0x2CB7C	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+fzgx_pool_init_fzgx_burner_string_c	.data	0x2CB80	burner.c's .data from lbl_1_data_2A0C0 in the decomp's order (fn_1_9AABC: r31 = lbl_1_data_2A0C0; addi r30, r31, 0x720 is the state; the pads pad79C/padE04/padFBC and the tables' literal words found at their offsets in the recomp's memory)
+# fze.option.rel (module 4, section "option:<section>"), read off dtk's disassembly at 15729eaa (offs.py-style base tracing: r30/r5 = lbl_4_data_0, r29 = lbl_4_bss_0)
+fzgx_pool_title	option:.data	0x60	fn_4_4DF8: r4 = r30 + 0x60, lwzx by lbl_801A66B4 * 4 (the sprintf's first %s)
+fzgx_pool_onoff	option:.data	0x80	fn_4_4DF8 +0x553C: r3 = r30 + 0x80, lwzx by sel * 0x18 + language * 4
+fzgx_pool_fmt_s	option:.data	0x1210	fn_4_4DF8 +0x538C: r3 = r30 + 0x1210 as fn_1_4AE0C's format; the bytes 25 73 00 are "%s"
+fzgx_pool_fmt_title	option:.data	0x14F4	fn_4_4DF8 +0x4EBC: r4 = r30 + 0x14F4 as sprintf's format; the bytes "%s%d\x81\x63%s"
+fzgx_pool_kind_name	option:.data	0x15E8	fn_4_4DF8 +0x4EB4: r3 = r30 + 0x15E8, by kind * 0x18 + language * 4 (5 rows of 6 to 0x1660)
+fzgx_pool_label	option:.data	0x16B4	fn_4_4DF8 +0x5164: r25 = r30 + 0x16B4; lha 0x0, lha 0x2, lwz 0x4 (x, y, text), r25 += 8 a row
+fzgx_pool_row_name	option:.data	0x182C	fn_4_4DF8 +0x5160: r26 = r30 + 0x182C, r26 += 0x18 a row (9 rows of 6 to 0x1904)
+fzgx_pool_button_gc	option:.data	0x1AF8	fn_4_4DF8 +0x52A4 (r23 == 1): r4 = r30 + 0x1AF8, lwzx by bit * 0x18 + language * 4
+fzgx_pool_button	option:.data	0x1CE0	fn_4_4DF8 +0x52C4 (r23 != 1): r4 = r30 + 0x1CE0, the same index
+fzgx_pool_stick_gc	option:.data	0x2180	fn_4_4DF8 +0x52EC (stick, r23 == 1): r4 = r30 + 0x2180, the same index
+fzgx_pool_stick	option:.data	0x2504	fn_4_4DF8 +0x530C (stick, r23 != 1): r4 = r30 + 0x2504, the same index
+fzgx_pool_rumble_name	option:.data	0x281C	fn_4_4DF8 +0x5534: r4 = r30 + 0x281C, lwzx by language * 4 (fn_1_4AE0C's first %s)
+fzgx_pool_default_name	option:.data	0x2858	fn_4_4DF8 +0x5660: r3 = r30 + 0x2858, lwzx by language * 4 (fn_1_4A0D8, row 10)
+fzgx_pool_rumble_off	option:.data	0x295C	fn_4_4DF8 +0x55E0: r3 = r30 + 0x295C, lwzx by language * 4 (fn_1_4A0D8 under the rumble row)
+fzgx_pool_blink	option:.bss	0x2	fn_4_4DF8: lbz/stb 0x2(r29) (the blink count, cleared when the field changes; its << 10 the cursor's phase)
+fzgx_pool_bind	option:.bss	0xC4	fn_4_4DF8 +0x51E0: r3 = r29 + 0xC4, lhzx by set * 0x1C (+0, 2, 4, 6 the buttons, +8.. the stick words)
+fzgx_pool_port	option:.bss	0x118	fn_4_4DF8: lbz 0x118(r29) (the port, + 1 in the title)
+fzgx_pool_field	option:.bss	0x11A	fn_4_4DF8: lbz 0x11A(r29), compared with 0x119 and stored there
+fzgx_pool_state	option:.bss	0x11B	fn_4_4DF8: lbz 0x11B(r29), compared with 2..5
+fzgx_pool_choice	option:.bss	0x11C	fn_4_4DF8: lbz 0x11C(r29) (state 4's choice)
+fzgx_pool_rumble	option:.bss	0x11D	fn_4_4DF8: lbz 0x11D(r29) (1 - it: the rumble row's choice)
+fzgx_pool_lbl_4_data_57C_text	option:.data	0x584	fn_4_2D4: r30 + 0x584, lwzx by language * 4; 6 words lbl_4_data_578, C, C, C, C, 57C
+fzgx_pool_lbl_4_data_5A0_text	option:.data	0x5A8	fn_4_2D4: r30 + 0x5A8, lwzx by language * 4; 6 words lbl_4_data_59C, C, C, C, C, 5A0
+fzgx_pool_init_tab_E8	option:.data	0xE8	fn_4_467C +0x4718: addi r5, r30, 0xe8
+fzgx_pool_init_tab_3E8	option:.data	0x3E8	fn_4_467C +0x46C8: addi r4, r30, 0x3e8
+fzgx_pool_init_tab_468	option:.data	0x468	fn_4_467C +0x46F0: addi r4, r30, 0x468
+fzgx_pool_init_tab_82C	option:.data	0x82C	fn_4_467C +0x46D0, +0x473C: addi r3, r30, 0x82c
+fzgx_pool_init_tab_844	option:.data	0x844	fn_4_467C +0x46F8: addi r3, r30, 0x844
+fzgx_pool_init_tab_884	option:.data	0x884	fn_4_467C +0x4720: addi r4, r30, 0x884
+fzgx_pool_wideA	option:.data	0x2DCC	fn_4_A82C: addi r6, r5, 0x2dcc (56 bytes, to 0x2E04)
+fzgx_pool_wideB	option:.data	0x2E04	fn_4_A82C: addi r6, r5, 0x2e04 (56 bytes, to 0x2E3C)
+fzgx_pool_wideC	option:.data	0x2E3C	fn_4_A82C: addi r6, r5, 0x2e3c (64 bytes, to 0x2E7C)
+fzgx_pool_wideD	option:.data	0x2E7C	fn_4_A82C: addi r6, r5, 0x2e7c (24 bytes, to 0x2E94)
+fzgx_pool_narrowA	option:.data	0x2E94	fn_4_A82C: addi r3, r5, 0x2e94 (28 bytes, to 0x2EB0)
+fzgx_pool_narrowB	option:.data	0x2EB0	fn_4_A82C: addi r3, r5, 0x2eb0 (28 bytes, to 0x2ECC)
+fzgx_pool_narrowC	option:.data	0x2ECC	fn_4_A82C: addi r3, r5, 0x2ecc (36 bytes, to 0x2EF0)
+fzgx_pool_narrowD	option:.data	0x2EF0	fn_4_A82C: addi r3, r5, 0x2ef0 (12 bytes)
+fzgx_pool_native_lbl_4_data_2F00_handlers	option:.data	0x2F00	fn_4_ABB0: lbl_4_data_2F00; six words fn_4_ACF0, AD78, ADB0, AD44, ADAC, ADF0
+fzgx_pool_native_lbl_4_data_2F00_current	option:.data	0x2F18	fn_4_ABB0: lbl_4_data_2F00 + 0x18; the word 0xFFFFFFFF
+fzgx_pool_native_lbl_4_data_2F00_next	option:.data	0x2F1C	fn_4_ABB0: lbl_4_data_2F00 + 0x1C; the word 0xFFFFFFFF
+fzgx_pool_ssd_rodata_0	.rodata	0x92C0	retail .rodata lbl_1_rodata_92C0: the packet with fn_1_149BF4 (0x3DCCCCCD at +0xC)
+fzgx_pool_ssd_rodata_58	.rodata	0x9318	retail .rodata lbl_1_rodata_9318: the packet with fn_1_149C2C
+fzgx_pool_ssd_rodata_B0	.rodata	0x9370	retail .rodata lbl_1_rodata_9318+0x58: the packet with fn_1_149C64
+fzgx_pool_0B0	.rodata	0x9370	retail .rodata lbl_1_rodata_9318+0x58: FZGX_PACKET(fn_1_149C64), sel_static_disp.c's .rodata from lbl_1_rodata_92C0 (+0xB0)
+fzgx_pool_ssd_rodata_47C	.rodata	0x973C	retail .rodata 0x973C: colour 0, 0, 0, 0 (0x92C0 + 0x47C; the bytes 00000000 c0c0c000 found only there)
+fzgx_pool_ssd_rodata_480	.rodata	0x9740	retail .rodata 0x9740: colour C0 C0 C0 00 (0x92C0 + 0x480)
+fzgx_pool_ssd_kana_160	.rodata	0x9988	retail .rodata 0x9988: Shift-JIS 83 47 83 74 83 5B 83 8D 00, found only there (the kana table at 0x9828 + 0x160)
+fzgx_pool_ssd_kana_16C	.rodata	0x9994	retail .rodata 0x9994: Shift-JIS 82 65 81 7C 82 79 .. 00, found only there (0x9828 + 0x16C)
+fzgx_pool_font_26F8	.rodata	0x26F8	retail .rodata lbl_1_rodata_26F8: font.c's fn_1_53B14, fn_1_53BD8, fn_1_53E40 (their fzgx_pool_table1) and fn_1_53C9C (its fzgx_pool_table2) copy 0x58 bytes from it (lis/addi lbl_1_rodata_26F8); the decomp's 22 and 24 words equal retail's there. As host objects in host order the struct copy read 1.0f as 0: scale and alpha 0, the game's 2D boxes undrawn (results, controller options)
+fzgx_pool_bgwin_strips_DDBC	.rodata	0xDDBC	retail .rodata 0xDDBC: fn_1_15C6C0's result_strips, the 24 words 0,0,75,100, 76,0,35,100, 152,0,75,100, 76,0,35,100, 228,0,75,100, 304,0,75,100 found only there (big-endian, main.rel section 4); the struct copy then reads the retail bytes
+fzgx_pool_native_lbl_1_data_3E358_handlers	.data	0x3E3F0	fn_1_E9BA8 (GhostCalc): r31 = lbl_1_data_3E358; addi r3, r31, 0x98; lwzx r12, r3, r0; bctrl (the record states' table; GhostDisp fn_1_E9C68's at 0x3E434 follows it)
+fzgx_pool_native_lbl_1_data_3E358_current	.data	0x3E52C	fn_1_E9BA8: lwz r0, 0x1d4(r31); stw r3, 0x1d4(r31) (the ghost state, which fn_1_E9C68 and fn_1_EB200 read there as lbl_1_data_3E52C)
+fzgx_pool_native_lbl_1_data_3E358_pending	.data	0x3E530	fn_1_E9BA8: lwz r3, 0x1d8(r31); stw r0, 0x1d8(r31) (the state asked for, which fn_1_EB080 writes there)
+fzgx_pool_gap_1015	.bss	0x1015	fn_1_B724 (camera.c; the interview reaches it, native/gp-spike): stb r4, 0x5(r31) with r31 = lbl_1_bss_1010
+gPorts	.bss	0x716C8	fn_1_BA144: r30 = lbl_1_bss_716C0; addi r3, r30, 0x8 (the two 0xA0-byte card ports fn_1_B8338 reads as lbl_1_bss_716C8). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+fzgx_bss_148	.bss	0x71808	fn_1_BA144: the eight bytes after gPorts (r30 + 0x148), before gPortX. As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gPortX	.bss	0x71810	fn_1_BA144: addi r7, r30, 0x150. As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+fzgx_bss_1F0	.bss	0x718B0	fn_1_BA144: the four bytes before gCardResult (r30 + 0x1f0). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gCardResult	.bss	0x718B4	fn_1_BA144: lwz r0, 0x1f4(r30). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gCardBusy	.bss	0x718B8	fn_1_BA144: lbz r0, 0x1f8(r30). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+fzgx_bss_1FC	.bss	0x718BC	fn_1_BA144: r30 + 0x1fc up to gFiles. As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gFiles	.bss	0x77380	fn_1_BA144: addi r3, r30, 0x5cc0. As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+fzgx_bss_8CC0	.bss	0x7A380	fn_1_BA144: r30 + 0x8cc0, the eight bytes before gSerials. As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gSerials	.bss	0x7A388	fn_1_BA144: r29 = r30 + 0x10000; lwz r0, -0x7338(r29) (r30 + 0x8cc8). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gFlag8CD8	.bss	0x7A398	fn_1_BA144: stb r3, -0x7328(r29) (r30 + 0x8cd8). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gMeta	.bss	0x7A39C	fn_1_BA144: subi r28, r29, 0x7324 (r30 + 0x8cdc: the array is word-aligned, three bytes after gFlag8CD8). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+gFlag94CC	.bss	0x7AB8C	fn_1_BA144: stb r0, -0x6b34(r29) (r30 + 0x94cc). As host objects the card menu (fn_1_BA144's unit) saw ports no task ever finished, and Save Ghost waited forever
+fzgx_pool_init_sCarNames	.data	0x20D1C	poolfind (2026-11-15, the whole game): its constant words and its address words' relocations equal retail's there and nowhere else in the module (5718 words, 4741 constant (1921 nonzero))
+fzgx_pool_init_sCarFlags	.data	0x26674	poolfind (2026-11-15, the whole game): its constant words and its address words' relocations equal retail's there and nowhere else in the module (920 words, 689 constant (656 nonzero))
+fzgx_pool_init_sCarNameEntries	.data	0x274D4	poolfind (2026-11-15, the whole game): its constant words and its address words' relocations equal retail's there and nowhere else in the module (198 words, 66 constant (65 nonzero))
+fzgx_pool_init_sStr6EEC	.data	0x278AC	poolfind (2026-11-15, the whole game): its constant words and its address words' relocations equal retail's there and nowhere else in the module (190 words, 175 constant (160 nonzero))
+# fze.winning.rel (module 15, the cup's ceremony), read off dtk's disassembly at 15729eaa (r3 / r29 = lbl_15_rodata_0)
+fzgx_pool_t11	winning:.rodata	0xBC	fn_15_27D4 +0x2A64: lwz r5/r0/r0 0xBC, 0xC0, 0xC4 (r3 = lbl_15_rodata_0) stored to the camera point's +0xC..+0x14: the zero vector (retail bytes 0, 0, 0)
+result_width	winning:.rodata	0x150	fn_15_4578 +0x4BFC: lfs f0, 0x150(r29) (r29 = lbl_15_rodata_0): 940.0 in retail's bytes
+value_color_pool	winning:.rodata	0x12C	fn_15_4578 +0x4F88: lwz r0, 0x12C(r29) (r29 = lbl_15_rodata_0) as the value's colour for fn_1_49514: 0xFFFFFFFF in retail's bytes
+fzgx_pool_sDirs	.rodata	0x3E48	rob.c fn_1_96230: addi r27, lbl_1_rodata_3E48 (r21 = r27 + 0); five relocated words into .data; zero-initialised in the decomp, its place retail's (2026-11-15: a {0} table reads as null pointers natively)
+fzgx_pool_sPacks	.rodata	0x3E5C	rob.c fn_1_96230: lbl_1_rodata_3E48 + 0x14 (r20); five relocated words; zero-initialised in the decomp, its place retail's (2026-11-15: a {0} table reads as null pointers natively)
+fzgx_pool_sExts	.rodata	0x3E70	rob.c fn_1_96230: lbl_1_rodata_3E48 + 0x28 (r26); four relocated words; zero-initialised in the decomp, its place retail's (2026-11-15: a {0} table reads as null pointers natively)
+fzgx_pool_native_lbl_1_data_209C0_lock_6ED8	.data	0x27898	rob.c fn_1_96230: the part name "chara" it hands fn_1_12AB38 (which stores its address in the archive's request), .data 0x209C0 + 0x6ED8; retail's bytes 63 68 61 72 61 00 there (main.rel .data, the ceremony, 2026-11-17)
+fzgx_pool_native_lbl_1_data_209C0_fmt_6EE0	.data	0x278A0	rob.c fn_1_96230: sprintf's format, .data 0x209C0 + 0x6EE0; retail's bytes "%s%s%s.tpl" there
+fzgx_pool_native_lbl_1_data_209C0_fmt_7278	.data	0x27C38	rob.c fn_1_96230: sprintf's format, .data 0x209C0 + 0x7278; retail's bytes "%s%s.tpl" there
+fzgx_pool_native_lbl_1_data_209C0_fmt_7284	.data	0x27C44	rob.c fn_1_96230: sprintf's format, .data 0x209C0 + 0x7284; retail's bytes "%s%s.gma" there (the decomp's copy holds only %s%s, unterminated)
+fzgx_pool_init_sStr71E4	.data	0x27BA4	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x71E4, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr71EC	.data	0x27BAC	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x71EC, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr71F4	.data	0x27BB4	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x71F4, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr7204	.data	0x27BC4	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x7204, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr7214	.data	0x27BD4	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x7214, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr7220	.data	0x27BE0	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x7220, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr722C	.data	0x27BEC	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x722C, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_init_sStr7238	.data	0x27BF8	car.c fn_1_956EC (the pilot model's skeleton names; fn_1_12AB38 keeps the address of the first, sprintf reads the others): .data 0x209C0 + 0x7238, retail's bytes equal to the decomp's initialiser there (the ceremony, 2026-11-17)
+fzgx_pool_fzgx_codes0	title:.data	0x7CFC	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7cfc (its code-pair search; the harness's copy is zeros)
+fzgx_pool_fzgx_codes1	title:.data	0x7D34	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7d34 (its code-pair search; the harness's copy is zeros)
+fzgx_pool_fzgx_codes2	title:.data	0x7D6C	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7d6c (its code-pair search; the harness's copy is zeros)
+fzgx_pool_fzgx_codes3	title:.data	0x7DAC	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7dac (its code-pair search; the harness's copy is zeros)
+fzgx_pool_fzgx_res0	title:.data	0x7DC4	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7dc4 (its code-pair search; the harness's copy is zeros); its entry is returned as a pointer
+fzgx_pool_fzgx_res1	title:.data	0x7DE0	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7de0 (its code-pair search; the harness's copy is zeros); its entry is returned as a pointer
+fzgx_pool_fzgx_res2	title:.data	0x7DFC	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7dfc (its code-pair search; the harness's copy is zeros); its entry is returned as a pointer
+fzgx_pool_fzgx_res3	title:.data	0x7E20	fn_8_5840: r5 = lbl_8_data_0; addi r6/r3, r5, 0x7e20 (its code-pair search; the harness's copy is zeros); its entry is returned as a pointer
+fzgx_pool_native_lbl_8_data_7E50_points0	title:.data	0xA034	fn_8_A3A4: r30 = lbl_8_data_7E50; addi r3, r30, 0x21e4 / 0x21ec / 0x21f4 / 0x21fc (the four 8-byte strings, after the harness's gap_19F4 of 0x7F0 bytes)
+fzgx_pool_native_lbl_8_data_7E50_points1	title:.data	0xA03C	fn_8_A3A4: r30 = lbl_8_data_7E50; addi r3, r30, 0x21e4 / 0x21ec / 0x21f4 / 0x21fc (the four 8-byte strings, after the harness's gap_19F4 of 0x7F0 bytes)
+fzgx_pool_native_lbl_8_data_7E50_points2	title:.data	0xA044	fn_8_A3A4: r30 = lbl_8_data_7E50; addi r3, r30, 0x21e4 / 0x21ec / 0x21f4 / 0x21fc (the four 8-byte strings, after the harness's gap_19F4 of 0x7F0 bytes)
+fzgx_pool_native_lbl_8_data_7E50_points3	title:.data	0xA04C	fn_8_A3A4: r30 = lbl_8_data_7E50; addi r3, r30, 0x21e4 / 0x21ec / 0x21f4 / 0x21fc (the four 8-byte strings, after the harness's gap_19F4 of 0x7F0 bytes)
+fzgx_pool_sel_5A00	sel:.data	0x6700	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a00 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A10	sel:.data	0x6710	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a10 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A30	sel:.data	0x6730	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a30 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A38	sel:.data	0x6738	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a38 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A40	sel:.data	0x6740	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a40 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A44	sel:.data	0x6744	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a44 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A48	sel:.data	0x6748	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a48 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A50	sel:.data	0x6750	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a50 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5A54	sel:.data	0x6754	fn_10_1C2D8: r30 = lbl_10_data_D00; addi r3, r30, 0x5a54 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sEraseYes	sel:.data	0x6B70	fn_10_261E4: r30 = lbl_10_data_6A48; addi r4, r30, 0x128 (the language's YES string pointer table; the harness's copy is zeros)
+fzgx_pool_sEraseNo	sel:.data	0x6BB4	fn_10_261E4: r30 = lbl_10_data_6A48; addi r4, r30, 0x16c (the NO table)
+fzgx_pool_native_lbl_8_data_7E50_description	title:.data	0x982C	fn_8_A3A4: r30 = lbl_8_data_7E50; addi r3, r30, 0x19dc (six language pointers after the harness's gap_0 of 0x19DC bytes)
+fzgx_pool_init_test_a	title:.data	0x837C	fn_8_7484: r31 = lbl_8_data_7E50; addi r3, r31, 0x52c (test_a, test_b, test_c in a row: 0x68 and 0x3C bytes)
+fzgx_pool_init_test_b	title:.data	0x83E4	fn_8_7484: r31 = lbl_8_data_7E50; addi r3, r31, 0x594 (test_a, test_b, test_c in a row: 0x68 and 0x3C bytes)
+fzgx_pool_init_test_c	title:.data	0x8420	fn_8_7484: r31 = lbl_8_data_7E50; addi r3, r31, 0x5d0 (test_a, test_b, test_c in a row: 0x68 and 0x3C bytes)
+fzgx_pool_init_fzgx_story_table	story:.rodata	0x0	fn_7_2538 and fn_7_3AB0: r29 / r31 = lbl_7_rodata_0; addi r4/r6, rN, 0x0; entry * 0x84 + language * 4 (ten entries of 0x84 bytes: the union's 330 words)
+fzgx_pool_sel_5134	sel:.data	0x5E34	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x5134 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5304	sel:.data	0x6004	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x5304 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_569C	sel:.data	0x639C	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x569c (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_56D0	sel:.data	0x63D0	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x56d0 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5700	sel:.data	0x6400	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x5700 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_572C	sel:.data	0x642C	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x572c (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_579C	sel:.data	0x649C	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x579c (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_57C0	sel:.data	0x64C0	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x57c0 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_57D8	sel:.data	0x64D8	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x57d8 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_57F4	sel:.data	0x64F4	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x57f4 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_5818	sel:.data	0x6518	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x5818 (the harness names it by its offset from .data 0xD00)
+fzgx_pool_sel_583C	sel:.data	0x653C	fn_10_1C2D8 and the select screens: r30 = lbl_10_data_D00; addi rN, r30, 0x583c (the harness names it by its offset from .data 0xD00)
+fzgx_pool_native_lbl_10_data_D00_tbl_5638	sel:.data	0x6338	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x5638)
+fzgx_pool_native_lbl_10_data_D00_tbl_56D0	sel:.data	0x63D0	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x56d0)
+fzgx_pool_native_lbl_10_data_D00_tbl_579C	sel:.data	0x649C	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x579c)
+fzgx_pool_native_lbl_10_data_D00_tbl_57C0	sel:.data	0x64C0	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x57c0)
+fzgx_pool_native_lbl_10_data_D00_tbl_58BC	sel:.data	0x65BC	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x58bc)
+fzgx_pool_native_lbl_10_data_D00_tbl_58E4	sel:.data	0x65E4	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x58e4)
+fzgx_pool_native_lbl_10_data_D00_tbl_593C	sel:.data	0x663C	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x593c)
+fzgx_pool_native_lbl_10_data_D00_tbl_598C	sel:.data	0x668C	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x598c)
+fzgx_pool_native_lbl_10_data_D00_tbl_59AC	sel:.data	0x66AC	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x59ac)
+fzgx_pool_native_lbl_10_data_D00_tbl_59E8	sel:.data	0x66E8	the select screens' tables named by their offset from lbl_10_data_D00 (as fzgx_pool_sel_*: r30 = lbl_10_data_D00; addi rN, r30, 0x59e8)
+bioText	profile:.bss	0x4	_prolog: r25 = lbl_16_bss_0; addi r20, r25, 0x4; stw r18, 0x4(r25) (bioText[0])
+machineText	profile:.bss	0xA8	the TU's .bss in order (lbl_16_bss_A8, size 0xA4: 41 pointers)
+drawOrdHeap	profile:.bss	0x14C	lbl_16_bss_14C, after machineText (_prolog: the first heap made, profile.c 162)
+lightHeap	profile:.bss	0x150	lbl_16_bss_150 (profile.c 163)
+slots	profile:.bss	0x154	lbl_16_bss_154, size 0xC8: two ProfileSlot
+bio01	profile:.data	0x3000	_prolog: r17 = lbl_16_data_0; bioText[1] = r17 + 0x3000 (addis/addi; six languages of 0x800 each)
+bio02	profile:.data	0x6000	_prolog: r17 = lbl_16_data_0; bioText[2] = r17 + 0x6000 (addis/addi; six languages of 0x800 each)
+bio03	profile:.data	0x9000	_prolog: r17 = lbl_16_data_0; bioText[3] = r17 + 0x9000 (addis/addi; six languages of 0x800 each)
+bio04	profile:.data	0xC000	_prolog: r17 = lbl_16_data_0; bioText[4] = r17 + 0xc000 (addis/addi; six languages of 0x800 each)
+bio05	profile:.data	0xF000	_prolog: r17 = lbl_16_data_0; bioText[5] = r17 + 0xf000 (addis/addi; six languages of 0x800 each)
+bio06	profile:.data	0x12000	_prolog: r17 = lbl_16_data_0; bioText[6] = r17 + 0x12000 (addis/addi; six languages of 0x800 each)
+bio07	profile:.data	0x15000	_prolog: r17 = lbl_16_data_0; bioText[7] = r17 + 0x15000 (addis/addi; six languages of 0x800 each)
+bio08	profile:.data	0x18000	_prolog: r17 = lbl_16_data_0; bioText[8] = r17 + 0x18000 (addis/addi; six languages of 0x800 each)
+fzgx_pool_probe_tblA	customize:.data	0xE1C	fn_3_E64: r31 = lbl_3_data_0; addi r4, r31, 0xe1c; lwzx r4, r4, (language << 2)
+fzgx_pool_probe_tblB	customize:.data	0xE40	fn_3_E64: addi r4, r31, 0xe40
+fzgx_pool_init_fzgx_format	customize:.data	0x32AC	fn_3_CE94: r29 = lbl_3_data_1A40; addi r3, r29, 0x186c ("%s\n")
+fzgx_pool_native_lbl_3_data_1A40_fmt1	customize:.data	0x32AC	fn_3_E6F8: r29 = lbl_3_data_1A40; addi r3, r29, 0x186c
+fzgx_pool_native_lbl_3_data_1A40_on	customize:.data	0x32B0	fn_3_E6F8: addi r7, r29, 0x1870
+fzgx_pool_native_lbl_3_data_1A40_off	customize:.data	0x32BC	fn_3_E6F8: addi r7, r29, 0x187c
+fzgx_pool_native_lbl_3_data_1A40_fmt2	customize:.data	0x32C8	after _off (0x32BC + 12): the decomp's pools in retail order
+fzgx_pool_native_lbl_3_data_1A40_file	customize:.data	0x32DC	fn_3_11FF0: r28 = lbl_3_data_1A40; addi r5, r28, 0x189c
+fzgx_pad_7EE40	customize:.bss	0x7EE40	emb_paste_editor.c: the TU's .bss from lbl_3_bss_7EDC0 in retail order, the pad named by its offset
+fzgx_pad_9F664	customize:.bss	0x9F664	the same
+fzgx_pad_9F6B4	customize:.bss	0x9F6B4	the same
+fzgx_pool_done	pilotpoint:.bss	0x4	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_frame	pilotpoint:.bss	0x8	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_line_y	pilotpoint:.bss	0xC	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_banked	pilotpoint:.bss	0x48	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_cap_timer	pilotpoint:.bss	0x50	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_name	pilotpoint:.bss	0x58	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_rank_text	pilotpoint:.bss	0x6C	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_total_text	pilotpoint:.bss	0xAC	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_rank_up_timer	pilotpoint:.bss	0xF0	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_rank_timer	pilotpoint:.bss	0xF4	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_class_timer	pilotpoint:.bss	0xF8	fn_14_1090: r30 = lbl_14_bss_0 (0x8, 0xc, 0x48, 0xf0..0xf8(r30)); the TU's .bss in the decomp's retail order
+fzgx_pool_total_sprite	pilotpoint:.data	0x2AF4	fn_14_1090: r28 = lbl_14_data_0; the TU's .data in retail order (fn_14_904: addi r4, r29, 0x2c20, the scores)
+fzgx_pool_sprites	pilotpoint:.data	0x2B08	fn_14_1090: r28 = lbl_14_data_0; the TU's .data in retail order (fn_14_904: addi r4, r29, 0x2c20, the scores)
+fzgx_pool_scores	pilotpoint:.data	0x2C20	fn_14_1090: r28 = lbl_14_data_0; the TU's .data in retail order (fn_14_904: addi r4, r29, 0x2c20, the scores)
+fzgx_pool_fmt_name	pilotpoint:.data	0x3008	fn_14_1090: r28 = lbl_14_data_0; the TU's .data in retail order (fn_14_904: addi r4, r29, 0x2c20, the scores)
+fzgx_pool_fmt	pilotpoint:.data	0x300C	fn_14_1090: r28 = lbl_14_data_0; the TU's .data in retail order (fn_14_904: addi r4, r29, 0x2c20, the scores)
+fzgx_pool_init_fzgx_obj_scores	pilotpoint:.data	0x2C20	fn_14_904: r29 = lbl_14_data_0; addi r?, r29, 0x2c20
+fzgx_pool_init_fzgx_obj_rows	pilotpoint:.data	0x2DA8	fn_14_904: r29 = lbl_14_data_0; addi r?, r29, 0x2da8
+fzgx_pool_init_fzgx_obj_fmt0	pilotpoint:.data	0x2FCC	fn_14_904: r29 = lbl_14_data_0; addi r?, r29, 0x2fcc
+fzgx_pool_init_fzgx_obj_fmt1	pilotpoint:.data	0x2FE0	fn_14_904: r29 = lbl_14_data_0; addi r?, r29, 0x2fe0
+fzgx_pool_init_fzgx_obj_fmt2	pilotpoint:.data	0x2FF4	fn_14_904: r29 = lbl_14_data_0; addi r?, r29, 0x2ff4
+fzgx_pool_closed	pilotpoint:.bss	0x9444	fn_14_8A54: r31 = lbl_14_bss_0 + 0x10000; -0x6bbc(r31)
+fzgx_pool_reward	pilotpoint:.bss	0x9446	fn_14_8A54: r31 = lbl_14_bss_0 + 0x10000; -0x6bba(r31)
+fzgx_pool_frame_8A54	pilotpoint:.bss	0x9450	fn_14_8A54: r31 = lbl_14_bss_0 + 0x10000; -0x6bb0(r31)
+fzgx_pool_str_300C	pilotpoint:.data	0x300C	fn_14_8A54: r28 = lbl_14_data_0; 0x300c(r28)
+fzgx_pool_fade_8A54	pilotpoint:.data	0x3064	fn_14_8A54: r28 = lbl_14_data_0; 0x3064(r28)
+fzgx_pool_timer_8A54	pilotpoint:.data	0x3068	fn_14_8A54: r28 = lbl_14_data_0; 0x3068(r28)
+fzgx_pool_title_fade	pilotpoint:.data	0x306C	fn_14_8A54: r28 = lbl_14_data_0; 0x306c(r28)
+fzgx_pool_first	pilotpoint:.data	0x3074	fn_14_8A54: r28 = lbl_14_data_0; 0x3074(r28)
+fzgx_pool_str_3078	pilotpoint:.data	0x3078	fn_14_8A54: r28 = lbl_14_data_0; 0x3078(r28)
+fzgx_pool_str_3080	pilotpoint:.data	0x3080	fn_14_8A54: r28 = lbl_14_data_0; 0x3080(r28)
+fzgx_pool_fade_A3DC	pilotpoint:.data	0x30EC	fn_14_A3DC: r28 = lbl_14_data_0; 0x30ec(r28)
+fzgx_pool_card_fade	pilotpoint:.data	0x30F0	fn_14_A3DC: r28 = lbl_14_data_0; 0x30f0(r28)
+fzgx_pool_timer_A3DC	pilotpoint:.data	0x30F4	fn_14_A3DC: r28 = lbl_14_data_0; 0x30f4(r28)
+fzgx_pool_delay	pilotpoint:.data	0x30F6	fn_14_A3DC: r28 = lbl_14_data_0; 0x30f6(r28)
+fzgx_pool_timeout	pilotpoint:.data	0x30F8	fn_14_A3DC: r28 = lbl_14_data_0; 0x30f8(r28)
+bio09	profile:.data	0x1B000	_prolog: bioText[9] = lbl_16_data_0 + 0x3000 * 9 (the bios in order, six languages of 0x800 each)
+bio10	profile:.data	0x1E000	_prolog: bioText[10] = lbl_16_data_0 + 0x3000 * 10 (the bios in order, six languages of 0x800 each)
+bio11	profile:.data	0x21000	_prolog: bioText[11] = lbl_16_data_0 + 0x3000 * 11 (the bios in order, six languages of 0x800 each)
+bio12	profile:.data	0x24000	_prolog: bioText[12] = lbl_16_data_0 + 0x3000 * 12 (the bios in order, six languages of 0x800 each)
+bio13	profile:.data	0x27000	_prolog: bioText[13] = lbl_16_data_0 + 0x3000 * 13 (the bios in order, six languages of 0x800 each)
+bio14	profile:.data	0x2A000	_prolog: bioText[14] = lbl_16_data_0 + 0x3000 * 14 (the bios in order, six languages of 0x800 each)
+bio15	profile:.data	0x2D000	_prolog: bioText[15] = lbl_16_data_0 + 0x3000 * 15 (the bios in order, six languages of 0x800 each)
+bio16	profile:.data	0x30000	_prolog: bioText[16] = lbl_16_data_0 + 0x3000 * 16 (the bios in order, six languages of 0x800 each)
+bio17	profile:.data	0x33000	_prolog: bioText[17] = lbl_16_data_0 + 0x3000 * 17 (the bios in order, six languages of 0x800 each)
+bio18	profile:.data	0x36000	_prolog: bioText[18] = lbl_16_data_0 + 0x3000 * 18 (the bios in order, six languages of 0x800 each)
+bio19	profile:.data	0x39000	_prolog: bioText[19] = lbl_16_data_0 + 0x3000 * 19 (the bios in order, six languages of 0x800 each)
+bio20	profile:.data	0x3C000	_prolog: bioText[20] = lbl_16_data_0 + 0x3000 * 20 (the bios in order, six languages of 0x800 each)
+bio21	profile:.data	0x3F000	_prolog: bioText[21] = lbl_16_data_0 + 0x3000 * 21 (the bios in order, six languages of 0x800 each)
+bio22	profile:.data	0x42000	_prolog: bioText[22] = lbl_16_data_0 + 0x3000 * 22 (the bios in order, six languages of 0x800 each)
+bio23	profile:.data	0x45000	_prolog: bioText[23] = lbl_16_data_0 + 0x3000 * 23 (the bios in order, six languages of 0x800 each)
+bio24	profile:.data	0x48000	_prolog: bioText[24] = lbl_16_data_0 + 0x3000 * 24 (the bios in order, six languages of 0x800 each)
+bio25	profile:.data	0x4B000	_prolog: bioText[25] = lbl_16_data_0 + 0x3000 * 25 (the bios in order, six languages of 0x800 each)
+bio26	profile:.data	0x4E000	_prolog: bioText[26] = lbl_16_data_0 + 0x3000 * 26 (the bios in order, six languages of 0x800 each)
+bio27	profile:.data	0x51000	_prolog: bioText[27] = lbl_16_data_0 + 0x3000 * 27 (the bios in order, six languages of 0x800 each)
+bio28	profile:.data	0x54000	_prolog: bioText[28] = lbl_16_data_0 + 0x3000 * 28 (the bios in order, six languages of 0x800 each)
+bio29	profile:.data	0x57000	_prolog: bioText[29] = lbl_16_data_0 + 0x3000 * 29 (the bios in order, six languages of 0x800 each)
+bio30	profile:.data	0x5A000	_prolog: bioText[30] = lbl_16_data_0 + 0x3000 * 30 (the bios in order, six languages of 0x800 each)
+bio31	profile:.data	0x5D000	_prolog: bioText[31] = lbl_16_data_0 + 0x3000 * 31 (the bios in order, six languages of 0x800 each)
+bio32	profile:.data	0x60000	_prolog: bioText[32] = lbl_16_data_0 + 0x3000 * 32 (the bios in order, six languages of 0x800 each)
+bio33	profile:.data	0x63000	_prolog: bioText[33] = lbl_16_data_0 + 0x3000 * 33 (the bios in order, six languages of 0x800 each)
+bio34	profile:.data	0x66000	_prolog: bioText[34] = lbl_16_data_0 + 0x3000 * 34 (the bios in order, six languages of 0x800 each)
+bio35	profile:.data	0x69000	_prolog: bioText[35] = lbl_16_data_0 + 0x3000 * 35 (the bios in order, six languages of 0x800 each)
+bio36	profile:.data	0x6C000	_prolog: bioText[36] = lbl_16_data_0 + 0x3000 * 36 (the bios in order, six languages of 0x800 each)
+bio37	profile:.data	0x6F000	_prolog: bioText[37] = lbl_16_data_0 + 0x3000 * 37 (the bios in order, six languages of 0x800 each)
+bio38	profile:.data	0x72000	_prolog: bioText[38] = lbl_16_data_0 + 0x3000 * 38 (the bios in order, six languages of 0x800 each)
+bio39	profile:.data	0x75000	_prolog: bioText[39] = lbl_16_data_0 + 0x3000 * 39 (the bios in order, six languages of 0x800 each)
+bio40	profile:.data	0x78000	_prolog: bioText[40] = lbl_16_data_0 + 0x3000 * 40 (the bios in order, six languages of 0x800 each)
+machine00	profile:.data	0x7B000	machineText[0]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine01	profile:.data	0x7B300	machineText[1]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine02	profile:.data	0x7B600	machineText[2]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine03	profile:.data	0x7B900	machineText[3]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine04	profile:.data	0x7BC00	machineText[4]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine05	profile:.data	0x7BF00	machineText[5]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine06	profile:.data	0x7C200	machineText[6]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine07	profile:.data	0x7C500	machineText[7]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine08	profile:.data	0x7C800	machineText[8]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine09	profile:.data	0x7CB00	machineText[9]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine10	profile:.data	0x7CE00	machineText[10]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine11	profile:.data	0x7D100	machineText[11]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine12	profile:.data	0x7D400	machineText[12]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine13	profile:.data	0x7D700	machineText[13]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine14	profile:.data	0x7DA00	machineText[14]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine15	profile:.data	0x7DD00	machineText[15]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine16	profile:.data	0x7E000	machineText[16]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine17	profile:.data	0x7E300	machineText[17]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine18	profile:.data	0x7E600	machineText[18]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine19	profile:.data	0x7E900	machineText[19]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine20	profile:.data	0x7EC00	machineText[20]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine21	profile:.data	0x7EF00	machineText[21]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine22	profile:.data	0x7F200	machineText[22]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine23	profile:.data	0x7F500	machineText[23]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine24	profile:.data	0x7F800	machineText[24]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine25	profile:.data	0x7FB00	machineText[25]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine26	profile:.data	0x7FE00	machineText[26]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine27	profile:.data	0x80100	machineText[27]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine28	profile:.data	0x80400	machineText[28]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine29	profile:.data	0x80700	machineText[29]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine30	profile:.data	0x80A00	machineText[30]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine31	profile:.data	0x80D00	machineText[31]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine32	profile:.data	0x81000	machineText[32]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine33	profile:.data	0x81300	machineText[33]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine34	profile:.data	0x81600	machineText[34]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine35	profile:.data	0x81900	machineText[35]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine36	profile:.data	0x81C00	machineText[36]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine37	profile:.data	0x81F00	machineText[37]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine38	profile:.data	0x82200	machineText[38]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine39	profile:.data	0x82500	machineText[39]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+machine40	profile:.data	0x82800	machineText[40]: after the 41 bios (0x7B000), 0x300 each (two lines of six languages of 0x40); the 41st ends at 0x82B00, lbl_16_data_0's end
+fzgx_pool_init_fzgx_tbl_77C	movie_module:.rodata	0x77C	poolfind (2026-11-15, the whole game): its words and relocations equal retail's at 2 places; this one by the name's offset (10 words, 6 constant (0 nonzero))
+fzgx_pool_init_fzgx_tbl_7B4	movie_module:.rodata	0x7B4	poolfind (2026-11-15, the whole game): its words and relocations equal retail's at 2 places; this one by the name's offset (20 words, 4 constant (0 nonzero))
+fzgx_pool_init_fzgx_tbl_804	movie_module:.rodata	0x804	poolfind (2026-11-15, the whole game): its words and relocations equal retail's at 2 places; this one by the name's offset (10 words, 6 constant (0 nonzero))
+fzgx_pool_init_fzgx_tbl_82C	movie_module:.rodata	0x82C	poolfind (2026-11-15, the whole game): its words and relocations equal retail's at 3 places; this one by the name's offset (10 words, 8 constant (0 nonzero))
+fzgx_pool_init_fzgx_tbl_854	movie_module:.rodata	0x854	poolfind (2026-11-15, the whole game): its words and relocations equal retail's at 3 places; this one by the name's offset (10 words, 8 constant (0 nonzero))

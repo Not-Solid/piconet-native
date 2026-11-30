@@ -1,0 +1,7 @@
+# Sites the rule would fuse and MWCC does not, found by verify_fma.py --repair (one compile per candidate with
+# the compiler that made retail). Named by the sha1 of the site's text in the decomp's unit and its occurrence;
+# rows apply only to the decomp commit they were made on. Regenerate after moving the pin.
+decomp commit	unit	site text sha1	occurrence	line	text
+d81aab3f063650739782177d2049c3b64185da5a	dol/fn_8008596C.c	585147f0b8af	0	59	pi + 2.0 * pio2_lo
+d81aab3f063650739782177d2049c3b64185da5a	dol/fn_80086008.c	983efc7ab33d	0	311	z - t * (P1 + t * (P2 + t * (P3 + t * (P4 + t * P5))))
+d81aab3f063650739782177d2049c3b64185da5a	rel/main_rel/stcoli/fn_1_1DCD8.c	e3804ee29249	0	314	0.5f + (10.0f * (lbl_801A66CC->unk_1B4 / arg4->x)) * (0.1f - arg4->y / arg4->x)

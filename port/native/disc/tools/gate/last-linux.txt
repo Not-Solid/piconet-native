@@ -1,0 +1,63 @@
+PASS real image                         Prepared | Game files ready
+PASS real image, bundle words           Prepared | Game files ready
+PASS rvz                                UnsupportedFormat | This is a compressed disc image (RVZ). The launcher reads plain ISO images only. In Dolphin, right-click the g
+PASS wia                                UnsupportedFormat | This is a compressed disc image (WIA). The launcher reads plain ISO images only. In Dolphin, right-click the g
+PASS gcz                                UnsupportedFormat | This is a compressed disc image (GCZ). The launcher reads plain ISO images only. In Dolphin, right-click the g
+PASS ciso                               UnsupportedFormat | This is a compact disc image (CISO). The launcher reads plain ISO images only. In Dolphin, right-click the gam
+PASS wbfs                               WrongGame | This is a Wii disc image. The launcher needs F-Zero GX (USA) for the GameCube (GFZE01).
+PASS zip                                UnsupportedFormat | This is an archive (.zip, .7z or .rar). Unpack it and choose the disc image inside.
+PASS rar                                UnsupportedFormat | This is an archive (.zip, .7z or .rar). Unpack it and choose the disc image inside.
+PASS 7z                                 UnsupportedFormat | This is an archive (.zip, .7z or .rar). Unpack it and choose the disc image inside.
+PASS wii                                WrongGame | This is a Wii disc image. The launcher needs F-Zero GX (USA) for the GameCube (GFZE01).
+PASS nkit                               UnsupportedFormat | This is an NKit image: a shrunk copy whose header holds NKit's own data where the original's was. Restore it t
+PASS random                             NotADisc | This file is not a GameCube disc image.
+PASS empty                              NotADisc | This file is not a GameCube disc image.
+PASS three bytes                        NotADisc | This file is not a GameCube disc image.
+PASS header cut (0x300)                 DamagedImage | This disc image is incomplete: The image ends inside its header. It is 768 bytes.
+PASS header only                        DamagedImage | This disc image is incomplete: The image ends inside sys/apploader.img. It is 1,088 bytes.
+PASS to 0x2450 (loader)                 DamagedImage | This disc image is incomplete: The image ends inside sys/apploader.img. It is 9,296 bytes.
+PASS to 0x10000 (before main.dol)       DamagedImage | This disc image is incomplete: The image ends inside sys/main.dol. It is 65,536 bytes.
+PASS to 0x20000 (in main.dol)           DamagedImage | This disc image is incomplete: The image ends inside sys/main.dol. It is 131,072 bytes.
+PASS missing file                       ImageMissing | There is no disc image at /tmp/scratch
+PASS a folder                           ImageMissing | There is no disc image at /tmp/scratch
+PASS game id GFZP01 (Europe)            WrongGame | This is the game's disc for Europe (GFZP01). The launcher needs F-Zero GX (USA), GFZE01.
+PASS game id GFZJ01 (Japan)             WrongGame | This is the game's disc for Japan (GFZJ01). The launcher needs F-Zero GX (USA), GFZE01.
+PASS game id GFZX01 (no region)         WrongGame | This is another game: F-ZERO GX (US Version) (GFZX01). The launcher needs F-Zero GX (USA), GFZE01.
+PASS game id GXXE01 (another game)      WrongGame | This is another game: F-ZERO GX (US Version) (GXXE01). The launcher needs F-Zero GX (USA), GFZE01.
+PASS disc 2                             WrongVersion | This is F-Zero GX (USA), disc 2, revision 0. The launcher needs disc 1, revision 0: the game program was made 
+PASS revision 1                         WrongVersion | This is F-Zero GX (USA), disc 1, revision 1. The launcher needs disc 1, revision 0: the game program was made 
+PASS title changed, other id            WrongGame | This is another game: Some Other Game (GXXE01). The launcher needs F-Zero GX (USA), GFZE01.
+PASS byte in boot.bin (title)           ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file sys/boot.bin is modified or damaged.
+PASS header layout word (taken)         Prepared | Game files ready
+PASS byte in bi2.bin                    ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file sys/bi2.bin is modified or damaged.
+PASS byte in apploader                  ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file sys/apploader.img is modified or damaged.
+PASS byte in main.dol                   ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file sys/main.dol is modified or damaged.
+PASS byte in a pinned file (title.rel)  ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file files/fze.title.rel is modified or damaged.
+PASS byte in line__.bin                 ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file files/enemy_line/line__.bin is modified or damag
+PASS renamed pinned file (fze.titlf.rel) ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): its file files/fze.title.rel is missing.
+PASS renamed file (blood_8.ahx)         ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): one of its files has another name or another size than th
+PASS file name with a colon             ModifiedFile | This disc image has a file name the launcher will not write: snd/ahx/:lood_8.ahx.
+PASS file name with a byte past 0x7F    ModifiedFile | This disc image has a file name the launcher will not write: snd/ahx/?lood_8.ahx.
+PASS two names equal but for case       DamagedImage | This disc image is incomplete: The file table names bg/BG_BIG.GMA.LZ twice. It is 1,459,978,240 bytes.
+PASS a file moved (a rebuilt image), 26940 bytes Prepared | Game files ready
+PASS table size past 4 MiB              DamagedImage | This disc image was changed or is damaged. Its file table is 5,242,880 bytes, and no GameCube disc's is read b
+PASS table size past 24 MiB             DamagedImage | This disc image was changed or is damaged. Its sys/fst.bin is 26,214,400 bytes, and the console loads that fil
+PASS table entry count 0                DamagedImage | This disc image is incomplete: The file table's entry count does not fit it. It is 1,459,978,240 bytes.
+PASS file past the image end            DamagedImage | This disc image is incomplete: The image ends inside snd/ahx/blood_8.ahx. It is 1,459,978,240 bytes.
+PASS folder with a bad end              DamagedImage | This disc image is incomplete: The file table's folder bg has no valid end. It is 1,459,978,240 bytes.
+PASS byte in an unpinned file (story06A.sfd) ModifiedFile | This disc image is not an unchanged F-Zero GX (USA): one of its game files is modified or damaged. The 20 file
+PASS cut short (1.2 GB)                 DamagedImage | This disc image is incomplete: The image ends inside bg/bg_big.gma.lz. It is 1,200,000,000 bytes.
+PASS cut inside the table               DamagedImage | This disc image is incomplete: The image ends inside sys/fst.bin. It is 1,541,120 bytes.
+PASS status: as prepared                Ready | Game files ready
+PASS status: a byte of main.dol         Damaged | Game files damaged · sys/main.dol is changed · prepare again
+PASS status: fze.title.rel cut short    Damaged | Game files damaged · files/fze.title.rel has another size · prepare again
+PASS status: fze.title.rel missing      Damaged | Game files damaged · files/fze.title.rel is missing · prepare again
+PASS status: record of format 1         Stale | Game files from another launcher version · prepare again
+PASS status: record of another disc     Stale | Game files from another launcher version · prepare again
+PASS status: record cut in half         Damaged | Game files damaged · the record of what was prepared cannot be read · prepare again
+PASS status: an extra file              Damaged | Game files damaged · files/zz-extra.bin does not belong to the game · prepare again
+PASS status: an unpinned file missing   Damaged | Game files damaged · files/bg/bg_big.gma.lz is missing · prepare again
+PASS status: an unpinned file emptied   Damaged | Game files damaged · files/bg/bg_big.gma.lz was emptied or cut short · prepare again
+PASS status: record with an end not a number Damaged | Game files damaged · the record of what was prepared cannot be read · prepare again
+PASS status: put back                   Ready | Game files ready
+62 cases, 0 failed

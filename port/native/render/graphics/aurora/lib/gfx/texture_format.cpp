@@ -1,0 +1,110 @@
+#include "texture.hpp"
+
+#include "../internal.hpp"
+
+#include <algorithm>
+#include <cstdint>
+
+
+namespace aurora::gfx {
+namespace {
+Module Log("aurora::gfx");
+
+constexpr u32 div_ceil(u32 value, u32 divisor) noexcept { return (value + divisor - 1) / divisor; }
+} // namespace
+
+TextureFormatInfo format_info(gpu::TextureFormat format) noexcept {
+  switch (format) {
+    DEFAULT_FATAL("unimplemented texture format {}", static_cast<int>(format));
+  case gpu::TextureFormat::R8Unorm:
+    return {1, 1, 1, false};
+  case gpu::TextureFormat::RG8Unorm:
+  case gpu::TextureFormat::R16Sint:
+    return {1, 1, 2, false};
+  case gpu::TextureFormat::RGBA8Unorm:
+  case gpu::TextureFormat::BGRA8Unorm:
+  case gpu::TextureFormat::R32Float:
+  case gpu::TextureFormat::Depth24Plus:
+  case gpu::TextureFormat::Depth32Float:
+    return {1, 1, 4, false};
+  // (render targets a size is asked of: an offscreen pass's colour under HDR and its depth with the alpha marks' stencil,
+  // gfx recording.cpp OffscreenCacheEntry::size_bytes; fzr copies' targets, REQUESTS.md "copies -> core")
+  case gpu::TextureFormat::Depth24PlusStencil8:
+    return {1, 1, 4, false};
+  case gpu::TextureFormat::RGBA16Float:
+  case gpu::TextureFormat::Depth32FloatStencil8:
+    return {1, 1, 8, false};
+  case gpu::TextureFormat::BC1RGBAUnorm:
+    return {4, 4, 8, true};
+  case gpu::TextureFormat::BC3RGBAUnorm:
+  case gpu::TextureFormat::BC5RGUnorm:
+  case gpu::TextureFormat::BC7RGBAUnorm:
+    return {4, 4, 16, true};
+  case gpu::TextureFormat::ASTC4x4Unorm:
+  case gpu::TextureFormat::ASTC4x4UnormSrgb:
+    return {4, 4, 16, true};
+  case gpu::TextureFormat::ASTC5x4Unorm:
+  case gpu::TextureFormat::ASTC5x4UnormSrgb:
+    return {5, 4, 16, true};
+  case gpu::TextureFormat::ASTC5x5Unorm:
+  case gpu::TextureFormat::ASTC5x5UnormSrgb:
+    return {5, 5, 16, true};
+  case gpu::TextureFormat::ASTC6x5Unorm:
+  case gpu::TextureFormat::ASTC6x5UnormSrgb:
+    return {6, 5, 16, true};
+  case gpu::TextureFormat::ASTC6x6Unorm:
+  case gpu::TextureFormat::ASTC6x6UnormSrgb:
+    return {6, 6, 16, true};
+  case gpu::TextureFormat::ASTC8x5Unorm:
+  case gpu::TextureFormat::ASTC8x5UnormSrgb:
+    return {8, 5, 16, true};
+  case gpu::TextureFormat::ASTC8x6Unorm:
+  case gpu::TextureFormat::ASTC8x6UnormSrgb:
+    return {8, 6, 16, true};
+  case gpu::TextureFormat::ASTC8x8Unorm:
+  case gpu::TextureFormat::ASTC8x8UnormSrgb:
+    return {8, 8, 16, true};
+  case gpu::TextureFormat::ASTC10x5Unorm:
+  case gpu::TextureFormat::ASTC10x5UnormSrgb:
+    return {10, 5, 16, true};
+  case gpu::TextureFormat::ASTC10x6Unorm:
+  case gpu::TextureFormat::ASTC10x6UnormSrgb:
+    return {10, 6, 16, true};
+  case gpu::TextureFormat::ASTC10x8Unorm:
+  case gpu::TextureFormat::ASTC10x8UnormSrgb:
+    return {10, 8, 16, true};
+  case gpu::TextureFormat::ASTC10x10Unorm:
+  case gpu::TextureFormat::ASTC10x10UnormSrgb:
+    return {10, 10, 16, true};
+  case gpu::TextureFormat::ASTC12x10Unorm:
+  case gpu::TextureFormat::ASTC12x10UnormSrgb:
+    return {12, 10, 16, true};
+  case gpu::TextureFormat::ASTC12x12Unorm:
+  case gpu::TextureFormat::ASTC12x12UnormSrgb:
+    return {12, 12, 16, true};
+  }
+}
+
+uint64_t calc_texture_size(gpu::TextureFormat format, u32 width, u32 height, u32 mips) noexcept {
+  const auto info = format_info(format);
+  uint64_t total = 0;
+  for (uint32_t mip = 0; mip < mips; ++mip) {
+    const uint32_t mipWidth = std::max(width >> mip, 1u);
+    const uint32_t mipHeight = std::max(height >> mip, 1u);
+    const uint64_t widthBlocks = div_ceil(mipWidth, info.blockWidth);
+    const uint64_t heightBlocks = div_ceil(mipHeight, info.blockHeight);
+    const uint64_t mipBytes = widthBlocks * heightBlocks * info.blockSize;
+    total += mipBytes;
+  }
+  return total;
+}
+
+bool is_block_aligned(gpu::TextureFormat format, uint32_t width, uint32_t height) noexcept {
+  if (width == 0 || height == 0) {
+    return false;
+  }
+
+  const auto info = format_info(format);
+  return !info.compressed || (width % info.blockWidth == 0 && height % info.blockHeight == 0);
+}
+} // namespace aurora::gfx

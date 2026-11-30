@@ -1,0 +1,91 @@
+Piconet menu demo (dev: always the latest)
+
+This folder updates itself: each new build that passes its start check gets a folder of its own in builds\, and
+the start file opens the newest one. A build is never changed once it is there, so updates arrive while you play:
+close the program and start it again to get the newest. The last few builds are kept; older ones are removed.
+CHANGES.txt lists every update, newest last: when it came, and what changed.
+Your files stay in this folder, one copy for every build: data\ (settings, machines, replays), menu-tune.txt
+and last-run.txt (with last-run-prev*.txt, the starts before).
+The frozen folders (menu-demo-try1, menu-demo-try2, ...) are the stable ones; they never change.
+
+Start: double-click "Start Piconet menu demo.cmd".
+The picture fills the primary monitor, drawn at its own resolution (2560x1440 on a 1440p screen) in the game's
+16:9 Wide Screen mode (true widescreen: the race view widens at the sides, as the launcher's setting); a screen of
+another shape gets black bars, never a stretched picture. It shows up to as many pictures a second as the
+monitor refreshes (240 on a 240 Hz screen): the game's real steps at 60, the pictures between drawn from them, no frame
+generation. Sound is on. A small console window stays behind it.
+
+Online: the Online pages connect to the Piconet test server (the launcher's "Test Server"), never the players' one.
+To leave it off, open a Command Prompt in this folder and type set PICONET_NO_LOBBY=1 before starting;
+Online then shows "No server". set PICONET_SERVER=ws://HOST:PORT/ws picks another server instead.
+
+Controls
+  Move:    arrow keys, W/S, D-pad or left stick
+  Choose:  Enter or Space, A or Start
+  Back:    Esc or Backspace, B
+  Quit:    Alt+F4
+
+Tuning: press F1 for a panel of the menu's sliders and colours (F1 again hides it). Changes show at once and are
+saved to menu-tune.txt in this folder, which you can also edit in Notepad while it runs; delete it for the defaults.
+A menu-tune.txt saved by an earlier version keeps that version's title and Solo list places: press "Reset all" in the
+F1 panel (or delete the file) to see the current layout.
+
+Draw views (off unless you ask): open a Command Prompt in this folder and type
+  set AURORA_GBUF=1
+  set AURORA_GBUF_VIEW=1
+  "Start Piconet menu demo.cmd"
+VIEW 1 colours each surface by what it is (each machine its own colour, burners orange, effects pink, shadows purple,
+the HUD yellow, the menu white). The course is split by what the game's own course data says: the road blue, its
+sides (rails, curbs, walls) cyan, the track's other parts dark blue, the ground brown, buildings and props green, the
+sky pale blue; special strips are striped over it (recover green, dash and boost plates yellow, jumps orange).
+2 shows how each surface moved since the picture before (colour = direction, brightness = distance). 3 and 4 are
+the same for whatever was drawn last on top.
+VIEW 5 colours each surface by its material: mirror-like (reflective) silver, brighter the stronger; shiny with the
+world's light (specular) gold; glowing (unlit and adding light) orange; other added light pink-red; unlit dim orange;
+cut-out (see-through holes) blue-grey; plain grey; effects, the HUD and the menu near black; heat haze purple.
+HDR (off unless you ask; Windows HDR must be on for the screen): the same way, set AURORA_LOOK_RAW=2 and
+AURORA_LOOK_HDR=1. The picture then goes to the screen in HDR and looks the same as now at your Windows SDR brightness
+(nothing is brighter than white yet). AURORA_LOOK_RAW=1 instead lets lights go past white, but the menu's text shadows
+turn black with it.
+
+What works
+- The title screen: the demo race seen through the game's own attract (TV) camera, with the game's own logo and PRESS
+  START. Press Start (or A, Enter, Space, or click) and the camera flies to your machine and the main menu opens;
+  Back on the main menu flies back to the title.
+- The start menu over the demo race, started like the game's own demo: straight into a race at speed, no intro or
+  countdown. A CPU drives machine 03, the camera beside it. Every three minutes the game picks a new course.
+- Y on the main menu (Y on the keyboard, or click "Course & Music" at the bottom right) opens a panel at the bottom
+  left: up and down pick the course or the music, left and right look through them, A chooses, B closes. Course:
+  Shuffle (a new course every three minutes) or any one course, which the demo switches to at once and keeps. Music:
+  the course's own, or any track of the game. Both are kept in data\settings.json for the next start.
+- The camera follows the machine smoothly: it keeps the same angle on it on average, but no longer shakes with every
+  hit, bump and landing (the machine itself still does). F1's "follow" values set how smoothly.
+- Main menu: Solo, Online, Garage, Replays, Options.
+- Solo opens the Solo page: Race, Grand Prix, Story, Time Attack, Practice. SOLO stays on the left so you can
+  see where you are, and the Solo rows open to its right. Back returns to the main menu.
+- Solo > Race: one race against 29 CPUs. Course: left and right pick one of the 14 courses of the demo. Machine:
+  the Garage's machine (left and right change it; the Garage sets colour, parts and setting). Start: the demo hands
+  over to the race in the same program, with the course intro and the countdown. You drive with your controller.
+  Start pauses the race (the stick scrubs back, D-pad right saves, left loads: the practice controls).
+  Laps (1 to 99) and CPU level (Novice to Master) are set there too.
+  After the finish come the game's results: press A on them, then A on the list of every racer, and the game
+  fades back to the menu over the demo race, on Retry, Next course and Main menu (B: back to the race's options).
+  The machine you raced stays yours, also in the demo race.
+- Options: Display (Widescreen, High refresh), Graphics (Anti-aliasing, Anisotropic filtering, Colourblind filter;
+  Ray tracing is switched off for now: it returns reworked together with bloom), Sound (Volume), Controller (Rumble, Buttons: press each control in turn as its name shows;
+  saved in data\recomp-user\Config\GCPadNew.ini, the launcher's format). Left and right change a value; it is saved
+  at once in data\settings.json in this folder, the launcher's own settings file. To start from your launcher's settings, copy
+  its settings.json (the launcher's data folder) into data\ here. Volume changes at once; rumble from the next race;
+  the picture's settings from the next start.
+- The mouse: click a menu item to choose it, the wheel changes a value, the right button goes back.
+- The game's own logo (read from your disc) sits in the top right, off the machine.
+- The race's sound, from the game's own mixer.
+
+What doesn't
+- Online, Replays and the other Solo options only spring when chosen. Nothing opens behind them yet.
+- The demo race behind the menu cannot be driven; only the menu reads the controller there.
+
+Disc files are read in place from D:\FZero\release-060\work\extracted\GFZE01.
+The first start may hitch for a moment while the graphics cache in "aur" fills.
+If it closes by itself, the end of last-run.txt says why.
+The logs of the three starts before the last are kept beside it: last-run-prev.txt, last-run-prev2.txt, last-run-prev3.txt.

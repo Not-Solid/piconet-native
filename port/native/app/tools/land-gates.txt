@@ -1,0 +1,13 @@
+# land-gates.txt: the gates land.sh runs, in this order, on the build it lands; each must exit 0, else nothing lands.
+# One per line: NAME COMMAND ARGS... (COMMAND relative to the merged tree). Words land.sh fills in:
+#   @STAGE@ the staged folder (menu-dev-next: the start file, the build in builds/TIME-COMMIT/)
+#   @CHECK@ a throwaway folder for a run (menu-dev-check)
+#   @EXE@   the staged program (menu-dev-next/builds/TIME-COMMIT/piconet-native.exe)
+#   @WARM@  the Aurora cache of menu-dev's newest build, when the staged runtime is the same (else left out)
+# A wider gate goes in as one more line here (or as more cases in exact-gate.tsv).
+race-sites    python3 -I port/native/sim/check_race_sites.py
+switches      python3 -I port/native/driver/switches.py --gate
+start-check   port/native/app/tools/start-check.sh @STAGE@ @CHECK@ @WARM@
+exact         port/native/app/tools/exact-gate.sh @EXE@
+start-report  port/native/app/tools/start-report-gate.sh @EXE@
+smoke         env SMOKE_PARTS=land,story port/native/app/tools/smoke-gate.sh @EXE@

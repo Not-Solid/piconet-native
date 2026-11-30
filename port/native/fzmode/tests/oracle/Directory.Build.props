@@ -1,0 +1,22 @@
+<Project>
+  <!-- The C# oracles of the fzmode gate (tests/oracle/build.sh builds them): the protocol's net/Directory.Build.props
+       language settings, no analyzers. Nothing is written here: the outputs go to FZMODE_ORACLE_OUT, and the protocol's
+       sources (FZMODE_PROTOCOL) are linked in, read only. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RunAnalyzers>false</RunAnalyzers>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <NoWarn>$(NoWarn);CS1591;CS8981</NoWarn>
+    <BaseOutputPath>$(FZMODE_ORACLE_OUT)/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(FZMODE_ORACLE_OUT)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <ProtoRepo>$(FZMODE_PROTOCOL)/</ProtoRepo>
+    <ProtoSrc>$(FZMODE_PROTOCOL)/net/src/Online.Protocol/</ProtoSrc>
+    <ProtoGen>$(FZMODE_PROTOCOL)/protocol/generated/</ProtoGen>
+  </PropertyGroup>
+</Project>

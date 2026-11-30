@@ -1,0 +1,44 @@
+# The units whose memory accesses test for the locked cache (sim_mem.h SIM_LC_TRACKED: per-machine rollback's record
+# of it, port/native/app/app_partial.cpp). A batch of the machines' task reaches the cache through these; any other
+# unit's access of it in a batch faults and ends the batch's record (its jobs then run in every later run of their
+# step). Found by the faults' log (the stop line's "a direct access of the cache from pc"). One path a line: ppc/NAME.c
+# (stage 1's hand C) or tree/PATH.c (a unit of the generated tree, from its src folder).
+# Each unit is built twice (tools/fastbuild.py lc_copies): the tracked copy runs only inside a batch, the plain one
+# everywhere else (CarUpdate, the rollback worker, per-machine off, offline), picked by a thunk at each function's
+# name. A unit's writable data is defined by its plain build only (ppc_mtx.c's tables: `#if !defined(SIM_LC_TRACKED)`).
+ppc/ppc_mtx.c
+tree/rel/main_rel/stcoli/fn_1_15248.c
+tree/rel/main_rel/stcoli/fn_1_289B4.c
+tree/rel/main_rel/stcoli/fn_1_27E34.c
+tree/rel/main_rel/stcoli/fn_1_2AF0C.c
+tree/rel/main_rel/stcoli/fn_1_15578.c
+tree/rel/main_rel/stcoli/fn_1_17098.c
+tree/rel/main_rel/stcoli/fn_1_18784.c
+ppc/ppc_rel.c
+tree/rel/main_rel/stcoli/fn_1_19AE0.c
+tree/rel/main_rel/stcoli/fn_1_236CC.c
+tree/rel/main_rel/stcoli/fn_1_192E8.c
+tree/rel/main_rel/car/fn_1_83CB0.c
+tree/rel/main_rel/stcoli/fn_1_1C0D0.c
+tree/rel/main_rel/stcoli/fn_1_25480.c
+tree/rel/main_rel/stcoli/fn_1_1B010.c
+tree/rel/main_rel/stcoli/fn_1_290E8.c
+tree/rel/main_rel/stcoli/fn_1_17920.c
+tree/rel/main_rel/stcoli/fn_1_1B2A4.c
+tree/rel/main_rel/stcoli/fn_1_2BF8C.c
+tree/dol/fn_8006E5FC.c
+tree/rel/main_rel/stcoli/fn_1_17A9C.c
+tree/rel/main_rel/car/fn_1_892FC.c
+tree/rel/main_rel/stcoli/fn_1_22F90.c
+tree/rel/main_rel/effect_car/fn_1_6D7BC.c
+tree/rel/main_rel/car/fn_1_8A1B4.c
+tree/rel/main_rel/stcoli/fn_1_1DCD8.c
+tree/rel/main_rel/stcoli/fn_1_1D0CC.c
+tree/rel/main_rel/stcoli/fn_1_2B478.c
+tree/dol/fn_800793D4.c
+tree/dol/fn_800794F0.c
+tree/rel/main_rel/font/fn_1_54E34.c
+tree/rel/main_rel/stcoli/fn_1_2A694.c
+tree/rel/main_rel/effect_car/fn_1_6FFA0.c
+tree/rel/main_rel/effect_car/fn_1_7099C.c
+tree/rel/main_rel/effect_car/fn_1_694A4.c

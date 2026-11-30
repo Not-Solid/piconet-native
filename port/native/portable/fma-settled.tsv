@@ -1,0 +1,7 @@
+# Units whose assembly has other fused counts than the rule predicts, each looked at against the asm and found
+# right: the marked sites are all of retail's, the count differs for a reason that leaves every value the same.
+# Valid for the commit in the first column (diffcheck.py prints them as settled instead of differs).
+decomp commit	unit	why
+d81aab3f063650739782177d2049c3b64185da5a	dol/__kernel_rem_pio2.c	MWCC unrolls the loops (generated lines): line 59's and line 125's fmadd 8x with a remainder (9 each), line 66's fnmsub 2x with a remainder (3); 19 fmadd and 5 fnmsub are copies of the 3 and 3 marked sites, no other product is fused
+d81aab3f063650739782177d2049c3b64185da5a	rel/main_rel/stcoli/fn_1_25A14.c	MWCC unrolls the nearest-corner loop 2x: its two marked fmadds appear twice (asm 0x26408/0x2640C and 0x26450/0x26454); the other 8 asm fmadds are the 8 helper sites as inlined
+d81aab3f063650739782177d2049c3b64185da5a	rel/main_rel/camera/fn_1_B870.c	the two uses (generated lines 120, 121) compute the same fused sum of squares; MWCC computes it once (one fmuls and two fmadds, asm 0xBBB0 and 0xBBB8): both marked uses give that value

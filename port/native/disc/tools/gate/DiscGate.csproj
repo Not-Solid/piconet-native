@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The gate's other side: the 0.6.5 launcher's own disc checks (Launcher.Core, as built in its checkout), run with
+       dotnet in WSL and compared line by line with tools/disccheck.c (gate.sh). No package: the launcher's built
+       assemblies are referenced in place. -p:Launcher=FOLDER/ names the checkout's net folder. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Launcher Condition="'$(Launcher)' == ''">$(HOME)/projects/release-065/piconet-launcher/net/</Launcher>
+    <LauncherBin>$(Launcher)src/Launcher.Core/bin/Release/net10.0/</LauncherBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Launcher.Core" HintPath="$(LauncherBin)Launcher.Core.dll" />
+    <Reference Include="Online.Protocol" HintPath="$(LauncherBin)Online.Protocol.dll" />
+    <Reference Include="Fzgx.GameCube" HintPath="$(LauncherBin)Fzgx.GameCube.dll" />
+  </ItemGroup>
+</Project>

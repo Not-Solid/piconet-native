@@ -1,0 +1,21 @@
+# land-tree-failed.tsv: the game units (decomp tree) allowed not to compile in a landed build (build-fast.sh's
+# OUT/win/tree-failed.tsv, first column). land.sh refuses a build with any other; one that compiles again comes off.
+dol/WriteUARTN.c
+# (d81aab3f0) the VM's page-table and TLB units, CodeWarrior `asm {}` now in C: undefined as at 15729eaa (asm only)
+dol/fn_800071B8.c
+dol/fn_80007664.c
+dol/fn_8003B9AC.c
+dol/fn_8003BB30.c
+dol/fn_8004F26C.c
+# (d81aab3f0) MSL's printf TU, one unit: __pformatter's `__va_arg(.., _var_arg_typeof(T))` as parse_format.c and
+# __pformatter.c before; vsprintf (fn_8008077C) and the number formatters go with it, reached only through __pformatter
+dol/printf.c
+rel/main_rel/accessory/fn_1_10C9B0.c
+rel/main_rel/rob/fn_1_977BC.c
+# the movie player's inline-asm units (CodeWarrior `asm {}`, native/origmovies): the IDCT and the motion kernels are
+# sim/sim_movie.c's translations of their asm; the two Ycc420 -> YUYV converters (3C4A8, 3C8CC) the GX player never calls
+rel/movie_module/fn_12_3C4A8.c
+rel/movie_module/fn_12_3C8CC.c
+rel/movie_module/fn_12_4F3C.c
+rel/movie_module/fn_12_D55C.c
+rel/movie_module/fn_12_DC78.c

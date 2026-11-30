@@ -1,0 +1,793 @@
+# Launcher.Core 0.6.5.0's QuickPlaySession over sessions.script: each script line, then '>' lines of what the session did
+scenario	quickplay-whole
+link	0.6	2	ws://coordinator.test/ws
+racer	ANA	6	232,67,46	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"ANA","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[0,3,6,9,12],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250},"tag":"AB23","spectators":true}
+>send	{"type":"queue","machine":6,"color":{"r":232,"g":67,"b":46},"setting":100,"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","startsInMs":5000}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"pings","lobbyId":"l1","pings":[{"id":"p2","ms":40},{"id":"p1","ms":20},{"id":"p2","ms":45}]}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"pings","lobbyId":"other","pings":[{"id":"p9","ms":1}]}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	voteStart	1
+>send	{"type":"voteStart","yes":true}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	voteCpuFill	0
+>send	{"type":"voteCpuFill","yes":false}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"courseVote","matchId":"m1","options":[1,2,3],"durationMs":15000}
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/-/- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	voteCourse	1
+>send	{"type":"voteCourse","matchId":"m1","option":1}
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	voteCourse	7
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"courseVotes","matchId":"m1","votes":[0,2,0],"voted":["p1","p2"]}
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"courseVotes","matchId":"m1","votes":[1,1],"voted":["p1"]}
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"courseChosen","matchId":"m1","options":[1,2,3],"votes":[0,2,0],"winner":1,"course":2}
+>status	Vote
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m1","course":2,"machines":[6,9,12],"durationMs":10000}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/- open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	choose	12
+>chosen	12
+>send	{"type":"machineChoice","matchId":"m1","machine":12,"color":{"r":232,"g":67,"b":46},"setting":100,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	choose	40
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=1 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing"}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"ping","id":77}
+>send	{"type":"pong","id":77}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"measureRelays","matchId":"m1","relays":[{"id":"fra","host":"relay.test","port":47811},{"id":"iad","host":"","port":47812}],"timeoutMs":1500}
+>measure	m1	1500	fra@relay.test:47811,iad@coordinator.test:47812
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"chosen":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","waiting":"relay"}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"ping","id":78}
+>send	{"type":"pong","id":78}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+measured	other	fra:1
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+measured	m1	fra:12.5,iad:-
+>send	{"type":"relayLatency","matchId":"m1","results":[{"relayId":"fra","rttMs":12.5},{"relayId":"iad"}]}
+>status	Starting race server…
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/choosing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"chosen":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"chosen":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"starting"}
+>status	Starting
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/starting starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=m1/6/12 open=1 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":12},{"seat":1,"playerId":"p2","name":"BEA","machine":3}],"shuffleSeed":7,"cpuSeed":9},"reportLive":true}
+>start	m1	relay.test	0	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":12,"setting":50,"cpu":false},{"seat":1,"playerId":"p2","name":"BEA","machine":3,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":true}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/starting starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+>send	{"type":"raceReport","matchId":"m1","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/starting starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30},"racing":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":12},{"seat":1,"playerId":"p2","name":"BEA","machine":3}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/racing starts=0 live=- vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"liveRace","matchId":"m1","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/racing starts=0 live=m1 vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	raceOver	0
+>send	{"type":"raceOver","matchId":"m1","final":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/racing starts=0 live=m1 vote=m1/1/0,2,0 chosen=2 choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"ANA","machine":12,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	chat	gg
+>send	{"type":"chat","channel":"lobby","text":"gg"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	chatGlobal	hello all
+>send	{"type":"chat","channel":"global","text":"hello all"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chat","channel":"lobby","fromId":"p1","fromName":"ANA","text":"gg","time":"2026-11-14T12:00:00+00:00"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chat","channel":"lobby","fromId":"p2","fromName":"BEA","text":"‮gg\u0007 wp","time":"2026-11-14T12:00:00+00:00"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"WARNING: restart in 5 minutes","time":"2026-11-14T12:00:00+00:00","level":"warning","noticeId":"n1"}
+>notice	warning	n1	restart in 5 minutes
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"WARNING: restart in 5 minutes","time":"2026-11-14T12:00:00+00:00","level":"warning","noticeId":"n1"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"chat","channel":"global","fromId":"server","fromName":"SERVER","text":"plain words","time":"2026-11-14T12:00:00+00:00","level":"doom"}
+>notice	info		plain words
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"recentNotices","notices":[{"id":"r1","level":"urgent","text":"earlier","time":"2026-11-14T12:00:00+00:00"}]}
+>replayed	1
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"recentNotices","notices":[]}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"tag","tag":"ZZ99"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=ZZ99 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"tag","tag":"bad!"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=ZZ99 server=Den rules=3/0,3,6,9,12 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"rules","rules":{"laps":5,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[1,2],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=ZZ99 server=Den rules=5/1,2 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"statPack","pack":{"name":"p","fingerprint":"x"}}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=ZZ99 server=Den rules=5/1,2 machine=12 sent=12 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+act	leave
+>send	{"type":"leaveQueue"}
+>status	Left the queue
+>state	id=p1 tag=ZZ99 server=Den rules=5/1,2 machine=12 sent=12 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings=p1:20,p2:45 watching=0 refused=0 error=-
+recv	{"type":"leftLobby","lobbyId":"l1"}
+>status	Queueing
+>state	id=p1 tag=ZZ99 server=Den rules=5/1,2 machine=12 sent=12 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings= watching=0 refused=0 error=-
+act	stop
+>status	Disconnected (stopped)
+>state	id=p1 tag=ZZ99 server=Den rules=5/1,2 machine=12 sent=12 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat=lobby:p1:gg|lobby:p2:gg wp|global:server:WARNING: restart in 5 minutes|global:server:plain words pings= watching=0 refused=0 error=-
+scenario	queue-nearest-machine
+link	0.6	2	ws://coordinator.test/ws
+racer	BO	6	1,2,3	100	-
+look	3	-	200,100,50	90
+config	-	1	-
+connect
+>send	{"type":"hello","name":"BO","version":3,"voteCounts":true,"debug":true,"statPacks":true,"pings":true,"notices":true,"line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[9,3,30],"machineSetting":{"low":40,"high":60},"race":{},"latencyLimitMs":250}}
+>send	{"type":"queue","machine":3,"color":{"r":200,"g":100,"b":50},"setting":60}
+>status	Queueing · Iron Tiger
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"BO","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=3 sent=3 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m2","course":4,"machines":[3,9],"durationMs":10000}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=3 sent=3 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m2/3/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	choose	9
+>chosen	9
+>send	{"type":"machineChoice","matchId":"m2","machine":9,"color":{"r":1,"g":2,"b":3},"setting":60,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=9 sent=9 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m2/3/9 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m3","course":4,"machines":[30],"durationMs":10000}
+>chosen	30
+>send	{"type":"machineChoice","matchId":"m3","machine":30,"color":{"r":1,"g":2,"b":3},"setting":60,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=30 sent=30 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m3/30/30 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	choose	30
+>chosen	30
+>send	{"type":"machineChoice","matchId":"m3","machine":30,"color":{"r":1,"g":2,"b":3},"setting":60,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=30 sent=30 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m3/30/30 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+close	closed
+>dropped	Lost the connection to the server
+>status	Disconnected (closed)
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=30 sent=30 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m3/30/30 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	chat	after the end
+>status	Disconnected (closed)
+>state	id=p1 tag=- server=Den rules=3/9,3,30 machine=30 sent=30 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m3/30/30 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	garage-visit
+link	0.6	2	ws://coordinator.test/ws
+racer	CY	6	5,5,5	100	0
+custom	3,30,60,40	FF000001,00FF0001
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"CY","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+>send	{"type":"queue","machine":6,"color":{"r":5,"g":5,"b":5},"setting":100,"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"CY","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m1","course":1,"machines":[6,9],"durationMs":10000}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m1/6/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+racer	CY	9	5,5,5	80	2
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m1/6/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+custom	3,30,60,40	FF000001,00FF0001
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m1/6/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"CY","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=3/ machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m2","course":1,"machines":[6,9],"durationMs":10000}
+>chosen	9
+>send	{"type":"machineChoice","matchId":"m2","machine":9,"color":{"r":5,"g":5,"b":5},"setting":80,"stockColor":2}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=9 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m2/9/9 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m3","course":1,"machines":[6,9],"durationMs":10000,"customsOff":true}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=9 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m3/9/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m4","course":1,"machines":[1,2],"durationMs":10000,"modeSets":true}
+>send	{"type":"machineChoice","matchId":"m4","machine":1,"color":{"r":5,"g":5,"b":5},"setting":80,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=1 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m4/1/1 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	choose	2
+>send	{"type":"machineChoice","matchId":"m4","machine":2,"color":{"r":5,"g":5,"b":5},"setting":80,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=2 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m4/1/2 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+nocustom
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=2 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m4/1/2 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"chooseMachine","matchId":"m5","course":1,"machines":[9],"durationMs":10000}
+>chosen	9
+>send	{"type":"machineChoice","matchId":"m5","machine":9,"color":{"r":5,"g":5,"b":5},"setting":80,"stockColor":2}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=3/ machine=9 sent=9 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=m5/9/9 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	refusals
+link	0.6	2	ws://coordinator.test/ws
+racer	DA	0	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"DA","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"error","code":"bad_name","message":"names are letters and digits"}
+>status	names are letters and digits
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_name
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":0,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_name
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+>refused	a match start from ws://coordinator.test/ws for a player in no lobby was refused (no game was started)
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=1 error=bad_name
+recv	{"type":"matchStart","matchId":"m2","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m2","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=bad_name
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"DA","machine":0,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=bad_name
+recv	{"type":"error","code":"chat_too_fast","message":"slow down","seconds":3}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=bad_name
+recv	{"type":"error","code":"rename_too_soon","message":"later"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=bad_name
+recv	{"type":"error","code":"bad_name","message":"not that name"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=bad_name
+recv	{"type":"error","code":"machine_not_allowed","message":"That machine is not allowed here"}
+>status	That machine is not allowed here
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"DA","machine":0,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","startsInMs":3000}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"courseVote","matchId":"m3","options":[1,2],"durationMs":8000}
+>status	Vote
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=m3/-/- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"requeued","matchId":"m3","reason":"latency"}
+>status	Connection too slow for this race · spectating
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"requeued","matchId":"m3","reason":"no_relay"}
+>status	No race server · the lobby tries again
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"requeued","matchId":"m3","reason":"something_new"}
+>status	Not in this race (something_new)
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"matchStart","matchId":"m4","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m4","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m4	relay.test	0	0	{"type":"matchStart","matchId":"m4","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m4","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=2 error=machine_not_allowed
+recv	{"type":"matchStart","matchId":"m5","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m5","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"DA","machine":0}],"shuffleSeed":7,"cpuSeed":9}}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=3 error=machine_not_allowed
+recv	{"type":"error","code":"bad_version","message":"update the launcher"}
+>newer
+>status	update the launcher
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=l1/forming starts=1 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=3 error=bad_version
+recv	{"type":"quickPlayEnded","matchId":"","reason":"retired","message":"A new build is out: piconet.live"}
+>newer
+>home	A new build is out: piconet.live
+>status	A new build is out: piconet.live
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=3 error=bad_version
+recv	{"type":"quickPlayEnded","matchId":"","reason":"at_capacity"}
+>home	Servers at capacity
+>status	Servers at capacity
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=3 error=bad_version
+recv	{"type":"quickPlayEnded","matchId":"","reason":"kicked"}
+>home	Taken out of Quick Play (kicked)
+>status	Taken out of Quick Play (kicked)
+>state	id=p1 tag=- server=Den rules=- machine=0 sent=0 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=m4 rejoinable=- leftForGood=- chat= pings= watching=0 refused=3 error=bad_version
+scenario	rejoin
+link	0.6	2	ws://coordinator.test/ws
+racer	EL	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"EL","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"spectators":true}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m1	relay.test	0	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	raceOver	1
+>status	Race left
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	raceOver	0
+>status	Race left
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	rejoin
+>start	m1	relay.test	0	1	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>rejoined	1
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1/rejoin rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1/rejoin rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	raceOver	1
+>status	Race left
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":true}}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	rejoin
+>rejoined	0
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=m1 leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"matchStart","matchId":"m2","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m2","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"shuffleSeed":7,"cpuSeed":9},"noRejoin":true}
+>start	m2	relay.test	0	0	{"type":"matchStart","matchId":"m2","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m2","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false,"noRejoin":true}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m2 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m2","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m2 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	raceOver	1
+>send	{"type":"raceOver","matchId":"m2"}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=m2 chat= pings= watching=0 refused=0 error=-
+act	rejoin
+>rejoined	0
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=m2 chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"EL","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m3","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"EL","machine":6}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	rejoin
+>rejoined	0
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	watching
+link	0.6	2	ws://coordinator.test/ws
+racer	FI	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"FI","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	watch	1
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"spectators":true}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	watch	1
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	watch	1
+>send	{"type":"watch","yes":true}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+act	watch	1
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+recv	{"type":"watchStart","matchId":"m1","relay":{"id":"fra","host":"","port":47811},"token":"w","seat":1,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p2","name":"BEA","machine":3},{"seat":1,"playerId":"p1","name":"FI","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m1	coordinator.test	1	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"","port":47811},"token":"w","seat":1,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p2","name":"BEA","machine":3,"setting":50,"cpu":false},{"seat":1,"playerId":"p1","name":"FI","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1/watch rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30},"watching":true},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p2","name":"BEA","machine":3}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1/watch rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+recv	{"type":"liveRace","matchId":"m1","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=m1 vote=- chosen=- choice=- open=0 race=m1/watch rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+recv	{"type":"liveRace","matchId":"m9","snapshot":{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=m1 vote=- chosen=- choice=- open=0 race=m1/watch rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+act	report	{"frame":600,"localSeat":0,"racers":[{"seat":0,"rank":1,"lap":2,"lapMs":10500,"totalMs":70250,"bestLapMs":60125,"speed":1012.5,"energy":87.25,"maxEnergy":100,"kos":1,"topSpeed":1300.75,"state":"racing","x":1.5,"y":-2,"z":300.125,"distance":4000.5,"place":1}]}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=m1 vote=- chosen=- choice=- open=0 race=m1/watch rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+act	raceOver	0
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=m1 vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=1 refused=0 error=-
+act	watch	0
+>send	{"type":"watch","yes":false}
+>status	Spectating
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/racing starts=0 live=m1 vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"FI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	desync-and-dropped
+link	0.6	2	ws://coordinator.test/ws
+racer	GU	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"GU","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"GU","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"GU","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m1	relay.test	0	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"GU","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"raceDesynced","matchId":"m1"}
+>desynced	Desync detected
+>status	Desync detected
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+act	raceOver	0
+>status	Desync detected
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"error","code":"rate_limited","message":"too many messages; the connection is closed"}
+>status	too many messages; the connection is closed
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=rate_limited
+close	closed
+>dropped	Disconnected by the server · too many messages
+>status	Disconnected (closed)
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=rate_limited
+act	voteStart	1
+>status	Disconnected (closed)
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=rate_limited
+scenario	dropped-in-a-race
+link	0.6	2	ws://coordinator.test/ws
+racer	HA	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"HA","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"HA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"HA","machine":6}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m1	relay.test	0	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"HA","machine":6,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Racing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"error","code":"","message":""}
+>status	
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=
+close	The remote party closed the WebSocket connection without completing the close handshake.
+>dropped	Disconnected by the server
+>status	
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=
+act	raceOver	0
+>status	
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=
+scenario	other-builds
+link	0.6	2	ws://coordinator.test/ws
+racer	IV	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"IV","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"aaaaaaaa11111111/bbbbbbbb2222XXXX/cccccccc33333333","players":2},{"build":"aaaaaaaa11111111/bbbbbbbb2222XXXX/cccccccc33333333","players":1},{"build":null,"players":1},{"build":"a/b","players":3},{"build":"x","players":1,"line":"0.7"}]}
+>status	Lobby · 1 of 30. 8 players online on another version, not matched with you: the game's native build differs (yours bbbbbbbb22222, theirs bbbbbbbb2222X); an older launcher that does not name its game; a game named differently by its launcher; version 0.7
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"a/b/c","players":1}]}
+>status	Lobby · 1 of 30. 1 player online on another version, not matched with you: the game's online part differs (yours aaaaaaaa, theirs a); the game's native build differs (yours bbbbbbbb, theirs b); the game program differs (yours cccccccc, theirs c)
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","otherBuilds":[{"build":"a/b/c","players":1}]}
+>status	Machines
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/choosing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l2","players":[{"id":"p1","name":"IV","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"starting"}
+>status	Starting
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l2/starting starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	other-builds-no-build
+link	0.6	2	ws://coordinator.test/ws
+racer	JO	6	9,9,9	100	0
+config	-	0	-
+connect
+>send	{"type":"hello","name":"JO","version":3,"voteCounts":true,"statPacks":true,"pings":true,"notices":true,"line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"JO","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","otherBuilds":[{"build":"a/b/c","players":1},{"build":null,"players":2147483647}]}
+>status	Lobby · 1 of 30. 1 player online on another version, not matched with you: a newer launcher than yours
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	measurements-in-a-row
+link	0.6	2	ws://coordinator.test/ws
+racer	KI	6	9,9,9	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"KI","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3}
+>send	{"type":"queue","machine":6,"color":{"r":9,"g":9,"b":9},"stockColor":0}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"measureRelays","matchId":"m1","relays":[{"id":"fra","host":"relay.test","port":47811}],"timeoutMs":1000}
+>measure	m1	1000	fra@relay.test:47811
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"measureRelays","matchId":"m2","relays":[{"id":"fra","host":"","port":47811},{"id":"fra","host":"second.test","port":47811}],"timeoutMs":2000}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"nothing we know"}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"KI","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"ping","id":4000000000}
+>send	{"type":"pong","id":4000000000}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+measured	m1	fra:30
+>send	{"type":"relayLatency","matchId":"m1","results":[{"relayId":"fra","rttMs":30}]}
+>measure	m2	2000	fra@coordinator.test:47811,fra@second.test:47811
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"lobby","lobbyId":"l1","players":[{"id":"p1","name":"KI","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming"}
+>status	Queueing
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+measured	m2	fra:31,fra:-
+>send	{"type":"relayLatency","matchId":"m2","results":[{"relayId":"fra","rttMs":31},{"relayId":"fra"}]}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+measured	m2	fra:1
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{not json
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+recv	{"type":"measureRelays","matchId":"m3","relays":[],"timeoutMs":1000}
+>measure	m3	1000	
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+measured	m3	
+>send	{"type":"relayLatency","matchId":"m3","results":[]}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=- server=Den rules=- machine=6 sent=6 lobby=l1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=-
+scenario	custom-host
+link	0.6	2	ws://coordinator.test/ws
+visit	custom
+racer	ANA	6	232,67,46	100	0
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"ANA","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=0 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=-
+act	browse	1
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=-
+recv	{"type":"welcome","playerId":"p1","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[0,3,6,9,12],"machineSetting":{"low":10,"high":90},"race":{},"latencyLimitMs":250},"tag":"AB23"}
+>send	{"type":"browseLobbies","on":true}
+>status	Custom lobbies
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=10-90
+recv	{"type":"lobbyList","lobbies":[{"id":"c7","name":"Open","hostName":"BEA","players":2,"capacity":30,"locked":false,"rules":{"values":{}},"stage":"forming"},{"id":"c8","name":"Shut","hostName":"CY","players":5,"capacity":30,"locked":true,"rules":{"values":{}},"stage":"racing"}],"quickPlay":{"values":{"course-select":0,"racers":30,"laps":3,"cpu-fill":0,"vote-seconds":15,"choose-seconds":30,"voting-minimum":4,"latency-limit":250},"statPack":"GX Unleashed"},"modes":[{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]},{"hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","shareCode":"FZM-KNOCKO","name":"Knockout","api":2,"badge":"KNOCKOUT","about":"cuts"}]}
+>status	Custom lobbies
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=10-90
+act	create	ANA's lobby	{"values":{"racers":99}}	-
+>send	{"type":"createLobby","name":"ANA\u0027s lobby","rules":{"values":{"racers":99}},"machine":6,"color":{"r":232,"g":67,"b":46},"setting":100,"stockColor":0}
+>status	Custom lobbies
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=10-90
+recv	{"type":"error","code":"bad_rules","message":"Racers must be 1 to 30"}
+>status	Racers must be 1 to 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_rules browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=bad_rules cname= locked=0 incustom=0 host=0 hostpack=- range=10-90
+act	create	ANA's lobby	{"values":{"racers":8},"statPack":"My pack","packFile":"pack text","mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]}}	pw
+>send	{"type":"createLobby","name":"ANA\u0027s lobby","rules":{"values":{"racers":8},"statPack":"My pack","packFile":"pack text","mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play\u0027s race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill","top":2}],"values":[1]}},"password":"pw","machine":6,"color":{"r":232,"g":67,"b":46},"setting":100,"stockColor":0}
+>status	Racers must be 1 to 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_rules browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=My pack range=10-90
+recv	{"type":"error","code":"chat_too_fast","message":"slow down","seconds":3}
+>status	Racers must be 1 to 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_rules browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=My pack range=10-90
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"ANA's lobby","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_rules browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=ANA's lobby locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	setRules	-	{"values":{"racers":12,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}	-	1
+>send	{"type":"setLobbyRules","rules":{"values":{"racers":12,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play\u0027s race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill","top":2}],"values":[2]}},"clearPassword":true}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_rules browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=ANA's lobby locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"error","code":"not_host","message":"only the host"}
+>status	only the host
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=not_host cname=ANA's lobby locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	setRules	Renamed	{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}	new	0
+>send	{"type":"setLobbyRules","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play\u0027s race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill","top":2}],"values":[2]}},"password":"new","clearPassword":false}
+>status	only the host
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=ANA's lobby locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	team	2	-
+>send	{"type":"chooseTeam","team":2}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	team	-	p2
+>send	{"type":"chooseTeam","playerId":"p2"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	kick	p2
+>send	{"type":"kick","playerId":"p2"}
+>status	Lobby · 2 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true,"noCpuVote":true}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c7/Open/2/0/forming,c8/Shut/5/1/racing qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobbyList","lobbies":[{"id":"c1","name":"Renamed","hostName":"ANA","players":1,"capacity":30,"locked":true,"rules":{"values":{}},"stage":"forming"}]}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+act	startRace
+>send	{"type":"startLobbyRace"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=1 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"choosing","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/choosing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"chooseMachine","matchId":"m1","course":2,"machines":[6,9],"durationMs":10000}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=6 sent=6 lobby=c1/choosing starts=0 live=- vote=- chosen=- choice=m1/6/- open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+act	choose	9
+>chosen	9
+>send	{"type":"machineChoice","matchId":"m1","machine":9,"color":{"r":232,"g":67,"b":46},"setting":60,"stockColor":0}
+>status	Machines
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/choosing starts=0 live=- vote=- chosen=- choice=m1/6/9 open=1 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":9}],"shuffleSeed":7,"cpuSeed":9}}
+>start	m1	relay.test	0	0	{"type":"matchStart","matchId":"m1","relay":{"id":"fra","host":"relay.test","port":47811},"token":"t-m1","seat":0,"setup":{"course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":9,"setting":50,"cpu":false}],"shuffleSeed":7,"cpuSeed":9},"reportLive":false}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/choosing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":9,"color":{"r":10,"g":20,"b":30},"racing":true}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"racing","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"race":{"matchId":"m1","course":1,"laps":3,"seats":[{"seat":0,"playerId":"p1","name":"ANA","machine":9}],"started":"2026-11-14T12:00:00+00:00","over":false}}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=m1 rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+act	raceOver	0
+>send	{"type":"raceOver","matchId":"m1"}
+>status	Racing
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/racing starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":9,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}}}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+act	leaveLobby
+>send	{"type":"leaveLobby"}
+>status	Lobby · 1 of 30
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname=Renamed locked=0 incustom=1 host=1 hostpack=My pack range=40-60
+recv	{"type":"leftLobby","lobbyId":"c1"}
+>status	Custom lobbies
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=My pack range=10-90
+act	browse	0
+>send	{"type":"browseLobbies","on":false}
+>status	Custom lobbies
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=0 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=My pack range=10-90
+act	stop
+>status	Disconnected (stopped)
+>state	id=p1 tag=AB23 server=Den rules=3/0,3,6,9,12 machine=9 sent=9 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=not_host browsing=0 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive,Knockout left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=My pack range=10-90
+scenario	custom-joiner
+link	0.6	2	ws://coordinator.test/ws
+visit	custom
+racer	BEA	3	1,2,3	80	-
+config	aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333	0	AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+connect
+>send	{"type":"hello","name":"BEA","version":3,"build":"aaaaaaaa11111111/bbbbbbbb22222222/cccccccc33333333","voteCounts":true,"statPacks":true,"pings":true,"notices":true,"key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","line":"0.6","modes":2}
+>status	Connecting
+>state	id=- tag=- server=- rules=- machine=- sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=0 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=-
+recv	{"type":"welcome","playerId":"p2","serverName":"Den","version":3,"rules":{"laps":3,"racers":30,"cpuFill":"vote","courseSelect":"vote","fixedCourse":null,"allowedMachines":[3,6],"machineSetting":{"low":0,"high":100},"race":{},"latencyLimitMs":250}}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=- lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=0 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	join	c1	-
+>send	{"type":"joinLobby","lobbyId":"c1","machine":3,"color":{"r":1,"g":2,"b":3},"setting":80}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=0 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	browse	1
+>send	{"type":"browseLobbies","on":true}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies= qp=- modes= left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"lobbyList","lobbies":[{"id":"c1","name":"Renamed","hostName":"ANA","players":1,"capacity":30,"locked":true,"rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"stage":"forming"}],"quickPlay":{"values":{"course-select":0,"racers":30,"laps":3,"cpu-fill":0,"vote-seconds":15,"choose-seconds":30,"voting-minimum":4,"latency-limit":250},"statPack":"GX Unleashed"},"modes":[{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[1]}]}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	join	c1	wrong
+>send	{"type":"joinLobby","lobbyId":"c1","password":"wrong","machine":3,"color":{"r":1,"g":2,"b":3},"setting":80}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=- browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"error","code":"bad_lobby_password","message":"Wrong password"}
+>status	Wrong password
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_lobby_password browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=bad_lobby_password cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	join	c1	new
+>send	{"type":"joinLobby","lobbyId":"c1","password":"new","machine":3,"color":{"r":1,"g":2,"b":3},"setting":80}
+>status	Wrong password
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_lobby_password browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p1","name":"ANA","machine":6,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p1","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+>status	Lobby · 2 of 30
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=bad_lobby_password browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=- cname=Renamed locked=1 incustom=1 host=0 hostpack=- range=40-60
+recv	{"type":"error","code":"lobby_full","message":"full"}
+>status	full
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=lobby_full cname=Renamed locked=1 incustom=1 host=0 hostpack=- range=40-60
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p2","name":"Renamed","rules":{"values":{"racers":8,"machine-setting":40,"machine-setting-high":60},"mode":{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shareCode":"FZM-COMPET","name":"Competitive","api":2,"badge":"","about":"Quick Play's race","params":[{"name":"cpu_racers","label":"CPU racers","kind":3,"type":0,"least":0,"most":2,"step":1,"default":1,"choices":["Off","Vote","Always"],"unit":"","rule":"cpu-fill"}],"values":[2]}},"locked":true}
+>status	Lobby · 1 of 30
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=- refusal=lobby_full cname=Renamed locked=1 incustom=1 host=1 hostpack=- range=40-60
+recv	{"type":"leftLobby","lobbyId":"c1","reason":"closed"}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies=c1/Renamed/1/1/forming qp=GX Unleashed modes=Competitive left=closed refusal=lobby_full cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"lobbyList","lobbies":[]}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=closed refusal=lobby_full cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	join	c9	-
+>send	{"type":"joinLobby","lobbyId":"c9","machine":3,"color":{"r":1,"g":2,"b":3},"setting":80}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"lobby","lobbyId":"c1","players":[{"id":"p3","name":"CY","machine":1,"color":{"r":10,"g":20,"b":30}},{"id":"p2","name":"BEA","machine":3,"color":{"r":10,"g":20,"b":30}}],"capacity":30,"votingMinimum":2,"votingOpen":true,"startVotes":0,"cpuFillVotes":0,"stage":"forming","custom":true,"hostId":"p3","name":"Third","rules":{"values":{}}}
+>status	Lobby · 2 of 30
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=c1/forming starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=- refusal=- cname=Third locked=0 incustom=1 host=0 hostpack=- range=0-100
+recv	{"type":"leftLobby","lobbyId":"c9","reason":"kicked"}
+>status	Custom lobbies
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=lobby_full browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=kicked refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+recv	{"type":"error","code":"no_such_lobby","message":"gone"}
+>status	gone
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=no_such_lobby browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=kicked refusal=no_such_lobby cname= locked=0 incustom=0 host=0 hostpack=- range=0-100
+act	join	c9	-
+>send	{"type":"joinLobby","lobbyId":"c9","machine":3,"color":{"r":1,"g":2,"b":3},"setting":80}
+>status	gone
+>state	id=p2 tag=- server=Den rules=3/3,6 machine=3 sent=3 lobby=- starts=0 live=- vote=- chosen=- choice=- open=0 race=- rejoinable=- leftForGood=- chat= pings= watching=0 refused=0 error=no_such_lobby browsing=1 lobbies= qp=GX Unleashed modes=Competitive left=- refusal=- cname= locked=0 incustom=0 host=0 hostpack=- range=0-100

@@ -1,0 +1,9 @@
+#!/usr/bin/env -S python3 -I
+"""drive: the game driver's runner (handbook/driver.md). `drive run|trace|tree|selftest ...`; `drive -h`."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # (-I adds no script folder: the package is beside)
+from piconet_driver.runner import main  # noqa: E402
+
+sys.exit(main())

@@ -1,0 +1,3 @@
+/* piconet-native.rc: the program's icon (piconet.ico, the launcher's own Assets/Icon/app.ico, byte for byte): shortcuts,
+ * Explorer and Setup show it. Compiled by llvm-rc (no preprocessor) into a .res the Windows link takes. */
+1 ICON "piconet.ico"

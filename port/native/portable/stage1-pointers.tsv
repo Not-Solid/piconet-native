@@ -1,0 +1,47 @@
+# stage 1's functions (port/native/ppc at 043508f) with pointer parameters: name, the parameters' indexes.
+# The memory rule passes a pointer there, never a guest address (memrule.py, stage1_call). Refresh from
+# stage 1's headers when they change; check.py --ppc warns (-Wint-conversion) where this table is stale.
+PSMTXQuat	0,1
+PSMTXScale	0
+fn_1_15578	0,1,2,3,5,7,8,9
+fn_1_163BC	0,1
+fn_1_20A5C	0,1
+fn_1_4B6D4	0,1,2
+fn_1_4B788	0,1,2
+fn_1_9DFB8	1,2
+fn_8006FC1C	0,1
+fn_8006FC5C	0,1
+ppc_mtx_fn_8006E250	0,1
+ppc_mtx_fn_8006E294	0
+ppc_mtx_fn_8006E2B0	0,1
+ppc_mtx_lbl_8006D118	0
+ppc_mtx_lbl_8006D1B8	1
+ppc_mtx_lbl_8006D1BC	1,2
+ppc_mtx_lbl_8006D534	0,1
+ppc_mtx_lbl_8006D5A4	0,1,2
+ppc_mtx_lbl_8006D5F0	0,1
+ppc_mtx_lbl_8006D668	0
+ppc_mtx_lbl_8006D6FC	0,1
+ppc_mtx_lbl_8006D784	0
+ppc_mtx_lbl_8006D7DC	0
+ppc_mtx_lbl_8006D9D8	0
+ppc_mtx_lbl_8006DB74	0
+ppc_mtx_lbl_8006DBAC	0
+ppc_mtx_lbl_8006DC34	0
+ppc_mtx_lbl_8006DC6C	0
+ppc_mtx_lbl_8006DD14	0,1
+ppc_mtx_lbl_8006DD48	0,1
+ppc_mtx_lbl_8006DFC4	0
+ppc_mtx_lbl_8006DFD8	0
+ppc_mtx_lbl_8006DFE8	0
+ppc_mtx_lbl_8006DFFC	0,1,2
+ppc_mtx_lbl_8006E0A4	0
+ppc_mtx_lbl_8006E0C8	0
+ppc_mtx_lbl_8006E13C	0
+ppc_mtx_lbl_8006E1B0	0,1
+ppc_mtx_lbl_8006E1C0	0,1
+ppc_mtx_lbl_8006E1D8	0
+ppc_mtx_lbl_8006E1F0	0
+ppc_mtx_lbl_8006E2C0	0
+ppc_mtx_mathutil_mtxA_from_quat	0
+ppc_mtx_mathutil_quat_mult	0,1,2

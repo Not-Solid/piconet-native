@@ -1,0 +1,6 @@
+# The som module's LZSS decode in host C (sim_rules_lzss.c; render1/load0.md rows d and k, decision 41): the site at the
+# decode's first reader call runs the host's decode of the same stream (the ring's words, the game's refill calls in its order,
+# the output, size) and skips the game's header and loop; SIM_LZSS_CHECK=1 runs both and compares, SIM_LZSS=game the game's.
+decomp commit	file	occurrence	find	replace	why
+d81aab3f063650739782177d2049c3b64185da5a	src/rel/main_rel/som/fn_1_1304C.c	0	    header[0] = fn_1_1361C(file, buffers) << 24;\n	    {\n    extern int sim_rule_lzss_site(void *file, void *buffers, u8 *dst, u32 *size, int *early);\n    extern void sim_rule_lzss_check(u8 *dst, u8 *out, u32 size, void *buffers);\n    int lzss_early = 0;\n    if (sim_rule_lzss_site(file, buffers, dst, &size, &lzss_early) == 0) {\n    header[0] = fn_1_1361C(file, buffers) << 24;\n	the host decode: the game read its stream a byte a call through fn_1_1361C (~100 ms of the boot frame 371, ~50 ms of frame 1335)
+d81aab3f063650739782177d2049c3b64185da5a	src/rel/main_rel/som/fn_1_1304C.c	0	    fn_1_45850(file);\n	    sim_rule_lzss_check(dst, out, size, buffers);\n    } else if (lzss_early) {\n        return 0;\n    }\n    }\n    fn_1_45850(file);\n	the host decode's end: the game's loop closes here (SIM_LZSS_CHECK compares), the early return kept

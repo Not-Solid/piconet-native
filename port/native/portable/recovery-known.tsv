@@ -1,0 +1,48 @@
+file	text	why (an expression clang could not type: memrule reads its operands as a call's arguments; checked 2026-11-14, nativeexact4, against the generated text)
+src/dol/WriteUARTN.c	ptr - buf	the unit does not compile (tree-failed.tsv): not in the program
+src/dol/WriteUARTN.c	(u8 *)buf += xLen	the unit does not compile (tree-failed.tsv): not in the program
+src/dol/fn_8006EFB4.c	lbl_8006D8D8(arg0->unk_2)	arg0->unk_2 read as sim_ld16 (before 2026-11-14 a host-order read: m102's camera at step 1231)
+src/dol/fn_8006F3E4.c	lbl_8006DAEC()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/dol/fn_8006F5C4.c	lbl_8006DAEC()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/dol/fn_80074D88.c	lbl_8006DAEC()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/dol/parse_format.c	(f.field_width = (*((int *)__va_arg((*arg), _var_arg_typeof(int))))) < 0	the unit does not compile (tree-failed.tsv): not in the program
+src/dol/parse_format.c	(f.precision = (*((int *)__va_arg((*arg), _var_arg_typeof(int))))) < 0	the unit does not compile (tree-failed.tsv): not in the program
+src/rel/main_rel/accessory/fn_1_10C9B0.c	fn_1_10846C(list)	the unit does not compile (tree-failed.tsv): not in the program
+src/rel/main_rel/bg_for/fn_1_E1408.c	lbl_8006D5F0(&n, &t20, pool->unk_74 * r)	the float operand's memory reads are sim_ldf; r and the locals' addresses as written
+src/rel/main_rel/bg_for/fn_1_E1408.c	lbl_8006D5F0(&n, &t14, -(pool->unk_74 * r))	the float operand's memory reads are sim_ldf; r and the locals' addresses as written
+src/rel/main_rel/bg_for/fn_1_E1408.c	lbl_8006D5F0(&n, &t8, -(pool->unk_B4 * r))	the float operand's memory reads are sim_ldf; r and the locals' addresses as written
+src/rel/main_rel/bg_san/fn_1_D9D8C.c	lbl_8006D118(&len, len)	len (address-taken, stored in console order) read as sim_ldf (before: a host-order read)
+src/rel/main_rel/bg_san/fn_1_DB198.c	lbl_8006DCA4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/burner/fn_1_98F28.c	lbl_8006D7B0()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/burner/fn_1_98F28.c	lbl_8006D7B0()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/burner/fn_1_9CCE8.c	lbl_8006D7B0()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/camera/camera_update_state.c	lbl_8006DBAC(camera_get_extended_state_storage())	the operand is a call's result (a host pointer), no memory read
+src/rel/main_rel/camera/fn_1_A888.c	lbl_8006DAEC()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/car/fn_1_83CB0.c	lbl_8006DC6C(obj->field_ec)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/car/fn_1_8B9B8.c	lbl_8006D46C(lbl_8006D6FC(&a, &b))	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/car/fn_1_8B9B8.c	lbl_8006D46C(lbl_8006D6FC(&a, &b))	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/effect/fn_1_59B90.c	lbl_8006D9D8(&arg0->unk_3C)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/effect/fn_1_5D1B8.c	lbl_1_rodata_2950	the rodata object is its SIM_REL arena place (the unit's #define); its address only
+src/rel/main_rel/effect/fn_1_64388.c	lbl_8006DCA4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/effect/fn_1_660EC.c	lbl_8006D9D8(&this->pad_3C[0])	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/effect_car/fn_1_6CF3C.c	lbl_8006D5F0(&arg0->unk_48, &arg0->unk_48, v6)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/effect_car/fn_1_6CF3C.c	lbl_8006D5F0(arg1, arg1, t2)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/effect_car/fn_1_72318.c	lbl_8006DC6C(&arg0->field_b8)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/phys/fn_1_E50F0.c	lbl_8006DCA4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/phys/fn_1_E5164.c	lbl_8006DCA4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/phys/fn_1_E52F8.c	lbl_8006DCA4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/sel_static_disp/fn_1_149B64.c	fn_1_149C2C(display_state, display_context)	the unit does not compile (tree-failed.tsv): not in the program
+src/rel/main_rel/stcoli/fn_1_18F28.c	lbl_8006DBE4()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names
+src/rel/main_rel/stcoli/fn_1_1EBD4.c	lbl_8006D5F0(&e, &e, depth)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/stcoli/fn_1_28184.c	lbl_8006D5F0(&d, &d, scale)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/stcoli/fn_1_28184.c	lbl_8006D5F0(&a, &a, s)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/stcoli/fn_1_28184.c	lbl_8006D5F0(&a, &a, lbl_1_rodata_860__fzgx_offset_14)	operands are addresses (&local, &p->field, an array member) or host locals and parameters: no memory read to rewrite
+src/rel/main_rel/stcoli/fn_1_28184.c	lbl_8006D5F0(&delta, &delta, lbl_1_rodata_954__fzgx_offset_94 * r->unk_8)	the float operand's memory reads are sim_ldf; r and the locals' addresses as written
+src/dol/printf.c	(f.field_width = (*((int *)__va_arg((*arg), _var_arg_typeof(int))))) < 0	the unit does not compile (tree-failed.tsv): not in the program (parse_format is in printf.c's unit since the pin d81aab3f0)
+src/dol/printf.c	(f.precision = (*((int *)__va_arg((*arg), _var_arg_typeof(int))))) < 0	the unit does not compile (tree-failed.tsv): not in the program (parse_format is in printf.c's unit since the pin d81aab3f0)
+src/rel/main_rel/bg_san/fn_1_D720C.c	lbl_8006D118(&len, len)	len (address-taken, stored in console order) read as sim_ldf (before: a host-order read) (fn_1_D9D8C is in fn_1_D720C's unit since d81aab3f0)
+src/rel/main_rel/burner/fn_1_981C4.c	lbl_8006D7B0()	no operands: a stage 1 call whose row dropped arguments the decomp's prototype names (fn_1_98F28 is in fn_1_981C4's unit since d81aab3f0)
+src/rel/main_rel/driver/fn_1_A9868.c	fn_1_A9A28(x, y, x + w - 1, y, color)	driver.c's debug-draw TU is one unit since d81aab3f0, so fn_1_A9B70 calls fn_1_A9A28 (rowed to take its colour as a copy's address, row 'fn_1_A9A28 (a 2D line)') where it had an inline helper with the colour by value: clang cannot type the call; memrule records it as a call (a struct by value in it), so the colour goes as SIM_A of a copy, as fn_1_A9FFC's above it (generated text checked 2026-11-22, pin1)
+src/rel/main_rel/driver/fn_1_A9868.c	fn_1_A9A28(x + w - 1, y, x + w - 1, y + h - 1, color)	driver.c's debug-draw TU is one unit since d81aab3f0, so fn_1_A9B70 calls fn_1_A9A28 (rowed to take its colour as a copy's address, row 'fn_1_A9A28 (a 2D line)') where it had an inline helper with the colour by value: clang cannot type the call; memrule records it as a call (a struct by value in it), so the colour goes as SIM_A of a copy, as fn_1_A9FFC's above it (generated text checked 2026-11-22, pin1)
+src/rel/main_rel/driver/fn_1_A9868.c	fn_1_A9A28(x, y + 1, x, y + h, color)	driver.c's debug-draw TU is one unit since d81aab3f0, so fn_1_A9B70 calls fn_1_A9A28 (rowed to take its colour as a copy's address, row 'fn_1_A9A28 (a 2D line)') where it had an inline helper with the colour by value: clang cannot type the call; memrule records it as a call (a struct by value in it), so the colour goes as SIM_A of a copy, as fn_1_A9FFC's above it (generated text checked 2026-11-22, pin1)
+src/rel/main_rel/driver/fn_1_A9868.c	fn_1_A9A28(x + 1, y + h - 1, x + w, y + h - 1, color)	driver.c's debug-draw TU is one unit since d81aab3f0, so fn_1_A9B70 calls fn_1_A9A28 (rowed to take its colour as a copy's address, row 'fn_1_A9A28 (a 2D line)') where it had an inline helper with the colour by value: clang cannot type the call; memrule records it as a call (a struct by value in it), so the colour goes as SIM_A of a copy, as fn_1_A9FFC's above it (generated text checked 2026-11-22, pin1)

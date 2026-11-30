@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pristine Online.Protocol (assembly name Online.Protocol) built from the repo's sources, read-only. -->
+  <PropertyGroup>
+    <AssemblyName>Online.Protocol</AssemblyName>
+  </PropertyGroup>
+  <Import Project="Protocol.Shared.props" />
+</Project>

@@ -1,0 +1,30 @@
+# piconet-native's CI: what a hosted runner can check with no game disc and no GPU.
+# Every step's command was run once from the import's tree on the project's machine (d1, 2026-11-22). It runs nowhere
+# until the repository is published.
+# Not covered here (they need your own disc image and a GPU, and run on the project's machine before a change lands,
+# README.md "Checks"): the program's build (it compiles the decompilation's split of the disc's main.dol), the
+# renderer's builds (their dependency sources and Dawn's package are not in the repository), and the start-check,
+# exact, start-report and smoke gates, the GX-state sweep and the picture checks.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true   # external/protocol: the fzmode gate reads its mode files and tables
+      - name: switches gate
+        run: python3 -I port/native/driver/switches.py --gate
+      - name: race-sites gate
+        run: python3 -I port/native/sim/check_race_sites.py
+      - name: fzmode gate (against the recorded C# answers)
+        run: |
+          sudo apt-get install -y ninja-build   # cmake and a C++ compiler are on the runner
+          mkdir -p "$HOME/projects/mode-notes"  # the folder of the project machine's build locks (the gate takes them)
+          ORACLE=none port/native/fzmode/tests/gate.sh
