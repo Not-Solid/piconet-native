@@ -191,14 +191,14 @@ script or page uses).
 | `APP_PRELOAD` | app/app_menu.c preload_on | 0: no race prepared before START | app/tools/seam-check.sh:31, handbook/app.md:256 | decide | never |
 | `APP_PREPGFX_EXIT` | app/app_prepgfx.c app_prepgfx_decide | 1: the program ends once the start's cover has lifted and the cache's stamp is written (start-check's fill of a cache) | app/tools/start-check.sh:342, handbook/app.md:741 | other | never (a tool's use) |
 | `APP_PRIORITY` | app/app_window.c app_window_open | 0/1: the process priority over the default | driver/tests/perf/test_idle_threads.py:22, handbook/app.md:175 | tune | never |
-| `APP_RACES_LOG` | app/app_races.c live_frame; app/app_races.c races_frame; app/app_races.c warm_ready; app/app_shuffle.c app_shuffle_frame; gfx/gfx_dev.c gfx_move_ram; gfx/gfx_dev.c gfx_role_take; gfx/gfx_dev.c lay2_keep_shadow; gfx/gfx_dev.c lay_lists_forget | the races behind the demo (slices, warm-ups, cuts) in the log | handbook/app.md:179 | observe | state.scene (course, loading) in part |
+| `APP_RACES_LOG` | app/app_races.c live_frame; app/app_races.c races_frame; app/app_races.c warm_ready; gfx/gfx_dev.c gfx_move_ram; gfx/gfx_dev.c gfx_role_take; gfx/gfx_dev.c lay2_keep_shadow; gfx/gfx_dev.c lay_lists_forget | the races behind the demo (slices, warm-ups, cuts) in the log | handbook/app.md:179 | observe | state.scene (course, loading) in part |
 | `APP_RACES_OVER_MS` | app/app_races.c races_frame | the background race's slice budget's over-run threshold | handbook/app.md:179 | tune | never |
 | `APP_RACE_AUTOPILOT` | app/app_core.cpp OnlineBegin; app/app_core.cpp app_core_race_begin | the game's AI drives the player's seat in a race from the menu | app/tools/seam-check.sh:38 | input | game.pad() hold/stick (no steering logic in the client: after: a driver "AI seat" call or a rule) |
 | `APP_RACE_HANDBACK_AT` | app/app_step.c app_step_site | the race from the menu handed back to the menu at step N | app/tools/presence-test.sh:110, app/tools/seam-check.sh:155 | route | pause > QUIT by find('pause/quit').press() |
 | `APP_RACE_LAPS` | app/app_menu.c race_spec_now; app/app_menu.c race_start | the race from the menu's laps over the RACE page's | app/tools/presence-test.sh:110, app/tools/seam-check.sh:187 | route | find('practice/settings/laps').set(N) |
 | `APP_RACE_LAUNCH_OUT` | app/app_core.cpp OnlineBegin; app/app_core.cpp app_core_race_begin; app/app_core.cpp app_core_replay_begin | each race from the menu written as a launch file PREFIX-N.json | app/tools/seam-check.sh:10 | observe | never (seam-check's twin; no player view) |
 | `APP_RACE_PRIORITY` | app/app_window.c app_window_thread_place | 0: the race thread's place left as it is | - | tune | never |
-| `APP_RACE_SEED` | app/app_menu.c race_seed; app/app_shuffle.c app_shuffle_arm | the race's seeds fixed, not from the clock | app/tools/presence-test.sh:110, app/tools/seam-check.sh:187, driver/README.md:108 | decide | never (determinism; README "Test-only decisions" APP_RACE_SEED in the proofs) |
+| `APP_RACE_SEED` | app/app_menu.c race_seed | the race's seeds fixed, not from the clock | app/tools/presence-test.sh:110, app/tools/seam-check.sh:187, driver/README.md:108 | decide | never (determinism; README "Test-only decisions" APP_RACE_SEED in the proofs) |
 | `APP_RACE_STATS` | app/app_core.cpp app_core_race_begin | a stat pack on the race from the menu, as a match start carries | - | route | BALANCE page's pack by find().press() (unverified for the menu's race) |
 | `APP_RACE_THREAD` | app/app_races.c race_thread_mode | 0/garage/serial: where the races run, over the default | handbook/app.md:175 | decide | never |
 | `APP_RAYS` | app/app_core.cpp app_rays_available | 1: ray tracing allowed (off until its rework) | handbook/gfx.md:279 | decide | never |
@@ -234,7 +234,6 @@ script or page uses).
 | `APP_SHOW_FRAME_RATE` | app/app_menu.c hud_frame | the frame rate shown, over the setting | - | route | Options > DISPLAY `show_frame_rate`.set('On') (tests/tree/test_practice.py) |
 | `APP_SHOW_INPUTS` | app/app_menu.c hud_frame | the inputs shown, over the setting | - | route | Options' inputs row by set() |
 | `APP_SHOW_LOG` | app/app_step.c app_step_site | each frame's moment and copy in the log | - | observe | never |
-| `APP_SHUFFLE_CPU` | app/app_step.c app_step_site | a track shuffle's seat 0 driven by its CPU | - | input | game.pad() (after: an AI seat) |
 | `APP_SOUND_DEVICE_WAV` | app/app_sound.c capture_open; app/app_sound.c capture_wanted | the sound device's output captured to a WAV | - | observe | never (no sound in the driver) |
 | `APP_SOUND_LOG` | app/app_sound.c sound_log | the sound in the log | - | observe | never |
 | `APP_SOUND_OPEN_MUTED` | app/app_sound.c open_muted | 1: the device opened muted | handbook/app.md:770 | decide | never |
@@ -473,7 +472,7 @@ script or page uses).
 - the online race's playback and gate ordering read by the driver (the race itself is read now: `state` answers
   online through `app_core_race_facts_of`, and `piconet_driver/lobby.py` bridges the relay's UDP for a Windows game):
   `APP_TEST_ONLINE_CHIP`, `MENU_SOCIAL_TEST*`, `APP_HERO_MATCH`, `APP_HERO_RELAY`, and seam-online.sh's whole flow;
-- a seat the game's AI drives, as a player's option or a driver call: `APP_RACE_AUTOPILOT`, `APP_SHUFFLE_CPU`,
+- a seat the game's AI drives, as a player's option or a driver call: `APP_RACE_AUTOPILOT`,
   `APP_TA_AI_DRIVES`, `APP_ORIG_CPU`;
 - a driver call that answers a file choice, a drop or the clipboard: `CREATE_TEST_MOD`, `CREATE_TEST_PACK`,
   `EMBLEM_TEST_BROWSE`, `EMBLEM_TEST_CLIPBOARD`, `PROGRESS_TEST_BROWSE`, `APP_TEST_DROP`;

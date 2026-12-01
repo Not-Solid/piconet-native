@@ -1,8 +1,9 @@
 // test_practice_presets DIR: Practice's preset bodies (app/app_modes.cpp app_modes_preset, _default, _apply) over the
-// program's own list of modes (the race with no mode, the track shuffle, Quick Play's set from the protocol, two files
+// program's own list of modes (the race with no mode, Quick Play's set from the protocol, two files
 // of the player's in DIR/Modes): every mode's body laid back gives the same body; Default is the race with no mode on
 // its defaults; values by name (a name gone dropped, a value brought into range), the CPU racers, the course; a mode
-// that is not here changes nothing. No game. Exit 1 on a failure.
+// that is not here changes nothing, but the track shuffle's (removed in 0.7.2) is the race with no mode. No game. Exit 1 on
+// a failure.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <chrono>
 #include <cstdio>
@@ -118,7 +119,13 @@ int main(int argc, char** argv)
   const std::string race = Body(0, 36);
   Check(race == "{\"mode\":\"Race\",\"values\":{\"laps\":3,\"cpu-level\":3},\"cpus\":29,\"course\":36}", "the race with no mode: " + race);
   Check(Default(36) == race, "Default is the race with no mode on its defaults");
-  Check(Body(1, 36) == "{\"mode\":\"Track shuffle (experimental)\",\"values\":{\"laps\":3},\"course\":36}", "the track shuffle: " + Body(1, 36));
+  for (int i = 0;; ++i)   // (the track shuffle, removed in 0.7.2: in the list no more)
+  {
+    app_mode_view v;
+    if (!app_modes_get(i, &v))
+      break;
+    Check(std::strstr(v.name, "Track shuffle") == nullptr, std::string("no track shuffle in the list: ") + v.name);
+  }
   const int tick = Find("Tick Tally", APP_MODE_YOURS), three = Find("Three tracks", APP_MODE_YOURS);
   app_mode_view tv;
   app_modes_get(tick, &tv);
@@ -127,7 +134,7 @@ int main(int argc, char** argv)
                  "\",\"values\":{\"lap_count\":2,\"lives\":3,\"cpu_racers\":2},\"cpus\":29,\"course\":5}",
         "one of YOURS: " + tb);
   const int qp = Find("Quick Play", APP_MODE_BUILT_IN);
-  Check(qp > 1 && Body(qp, 36).find("\"modeFile\"") == std::string::npos && Body(qp, 36).find("\"modeHash\"") != std::string::npos,
+  Check(qp > 0 && Body(qp, 36).find("\"modeFile\"") == std::string::npos && Body(qp, 36).find("\"modeHash\"") != std::string::npos,
         "a built-in: no modeFile, its hash: " + Body(qp, 36).substr(0, 120));
 
   // a changed race and Default laid on it
@@ -172,6 +179,11 @@ int main(int argc, char** argv)
             mode == -5 && course == 9 && Body(tick, 36) == before,
         "a file that is not here: 0, nothing changed");
   Check(app_modes_preset_apply("{\"mode\":\"No such mode\"}", &mode, &course) == 0, "a name that is not here: 0");
+  // a 0.7.0 / 0.7.1 preset of the track shuffle (removed in 0.7.2): the race with no mode, its laps kept, its course taken
+  mode = -5, course = 9;
+  Check(app_modes_preset_apply("{\"mode\":\"Track shuffle (experimental)\",\"values\":{\"laps\":7},\"course\":36}", &mode, &course) == 1 &&
+            mode == 0 && course == 36 && Value(0, "Laps") == "7" && Value(0, "CPU racers") == "29",
+        "the track shuffle's preset: the race with no mode, Laps 7, its CPUs on their default: " + Body(0, 36));
   Check(app_modes_preset_apply("{\"mode\":\"Broken\",\"modeFile\":\"broken.fzmode\"}", &mode, &course) == 0, "a file that does not compile: 0");
   Check(app_modes_preset_apply("not json", &mode, &course) == 0 && app_modes_preset_apply("[1]", &mode, &course) == 0, "not a body: 0");
   char small[16];

@@ -81,8 +81,6 @@ struct Mode
   int32_t cpu_count = -1;
   std::vector<Row> rows;               // the rows in the page's order (MakeRows)
   std::vector<std::vector<std::string>> words;   // each choice parameter's values as shown (ChoiceWords)
-  // the track shuffle (experimental, app_shuffle.h): the race with no mode, solo, each lap on another course
-  bool shuffle = false;
 };
 
 using List = std::vector<std::shared_ptr<Mode>>;
@@ -267,24 +265,12 @@ std::shared_ptr<Mode> Compiled(int group, const std::string& file, const std::st
   return m;
 }
 
-std::shared_ptr<Mode> Shuffle();
 std::shared_ptr<Mode> Plain()
 {
   auto m = std::make_shared<Mode>();
   m->group = APP_MODE_NONE, m->name = "Race", m->about = "The game's own rules.";
   m->values = {3, 3};   // Laps 3, CPU level Master (the RACE page's defaults)
   m->count_row = true;
-  MakeRows(m.get());
-  return m;
-}
-
-// The track shuffle (app_shuffle.h): the race with no mode alone on the track, its one row the laps; never recorded
-std::shared_ptr<Mode> Shuffle()
-{
-  auto m = std::make_shared<Mode>();
-  m->group = APP_MODE_NONE, m->shuffle = true, m->name = "Track shuffle (experimental)";
-  m->about = "Each lap is on another course, faded in as you cross the line. Alone on the track. Not recorded as a replay.";
-  m->values = {3};   // Laps 3
   MakeRows(m.get());
   return m;
 }
@@ -356,7 +342,6 @@ std::shared_ptr<List> Scan(const List* built_in)
 {
   auto list = std::make_shared<List>();
   list->push_back(Plain());
-  list->push_back(Shuffle());
   if (built_in)
     for (const auto& m : *built_in)
       list->push_back(m);
@@ -466,7 +451,7 @@ Mode* AtW(int i)
 
 std::string KeyOf(const Mode& m)
 {
-  return std::to_string(m.group) + (m.shuffle ? "/shuffle/" : "/") + m.file + "/" + (m.r ? fzmode_hash(m.r.get()) : "");
+  return std::to_string(m.group) + "/" + m.file + "/" + (m.r ? fzmode_hash(m.r.get()) : "");
 }
 
 // a delay in words: "7 min", "45 s", "7 min 30 s"
@@ -555,8 +540,6 @@ namespace
 // the number Practice races (its row's, as many as allowed by default)
 int CpusMax(const Mode& m)
 {
-  if (m.shuffle)
-    return 0;
   if (m.group == APP_MODE_NONE)
     return 29;
   if (!m.r || CpuFill(m.r.get(), m.values) == 2)
@@ -801,7 +784,8 @@ extern "C" void app_modes_param_step(int i, int k, int end, int step)
     v = Cell(f);
     return;
   }
-  // the values from the least by the step up to the top, then the `or` word's (the most); held at the ends
+  // the values from the least by the step up to the top, then the `or` word's (the most); a step is held at the ends
+  // (a fresh press there goes round: menu_setrow.h, A's next and its mirror walked as these steps)
   const int st = std::max(p.step, 1);
   if (step > 0)
     v = has_or && v >= p.top ? p.most : std::min(v + st, has_or ? p.top : p.most);
@@ -860,20 +844,10 @@ extern "C" int app_modes_race(int i, uint32_t course, const char* follow, app_mo
     return -1;
   out->why[0] = 0, out->mode_json[0] = 0, out->name[0] = 0;
   out->stats_json = nullptr, out->pack[0] = 0;
-  out->track_shuffle = 0;
   std::snprintf(out->name, sizeof out->name, "%s", m->name.c_str());
   // the main page's Stats, for every race whose mode states no pack itself (a name the list lost: the disc's)
   if (!follow || !PackInto(follow, out))
     std::snprintf(out->pack, sizeof out->pack, "Stock");
-  if (m->shuffle)
-  {
-    // alone, the game's own rules, the laps the row says; a new course at every lap's line but the last
-    out->laps = static_cast<uint32_t>(m->values[0]), out->cpu_level = 3, out->cpus = 0;
-    out->boost_start = 0, out->mine_regen_ms = 0, out->finish_limit_s = 0;
-    out->setting_low = 0, out->setting_high = 100;
-    out->track_shuffle = 1;
-    return 0;
-  }
   if (m->group == APP_MODE_NONE)
   {
     // the RACE page's race: 29 CPUs, the game's own rules (app_menu.c race_ask)
@@ -987,7 +961,7 @@ std::string Quoted(const std::string& s)
       out += c;
   return out + "\"";
 }
-// a parameter's name as a body keeps it: the mode's own (the race with no mode: laps, cpu-level; the shuffle: laps)
+// a parameter's name as a body keeps it: the mode's own (the race with no mode: laps, cpu-level)
 std::string ParamName(const Mode& m, std::size_t k)
 {
   if (m.group == APP_MODE_NONE)
@@ -1068,6 +1042,17 @@ extern "C" int app_modes_preset_default(uint32_t course, char* out, int bytes)
   return Out(BodyOf(*Plain(), course), out, bytes);   // (the race with no mode as it starts: Laps 3, Master, every CPU)
 }
 
+// (0.7.2) the name the track shuffle's presets carry (0.7.0, 0.7.1): app_modes_preset_apply lays them as the race with no mode
+static const char* const REMOVED_SHUFFLE = "Track shuffle (experimental)";
+extern "C" int app_modes_preset_gone(const char* mode)
+{
+  if (!mode || std::strcmp(mode, REMOVED_SHUFFLE) != 0)
+    return 0;
+  for (const auto& m : s_list)   // (a mode of the list by that name is that mode's)
+    if (m->name == mode)
+      return 0;
+  return 1;
+}
 extern "C" int app_modes_preset_apply(const char* body, int* mode, uint32_t* course)
 {
   picojson::value v;
@@ -1095,6 +1080,13 @@ extern "C" int app_modes_preset_apply(const char* body, int* mode, uint32_t* cou
       else if (m.name == name && (pass == 1 || m.group != APP_MODE_YOURS))
         at = static_cast<int>(j);
     }
+  // (0.7.2) the track shuffle, Practice's experimental mode until 0.7.1, is gone: a preset that names it is the race with no
+  // mode (its laps kept), said once
+  if (at < 0 && file.empty() && name == REMOVED_SHUFFLE && !s_list.empty())
+  {
+    at = 0;
+    std::fprintf(stderr, "modes: a preset's mode \"%s\" was removed in 0.7.2: the race with no mode instead\n", name.c_str());
+  }
   Mode* m = AtW(at);
   if (!m || !m->error.empty())
   {
@@ -1102,7 +1094,7 @@ extern "C" int app_modes_preset_apply(const char* body, int* mode, uint32_t* cou
     return 0;
   }
   // its values: the defaults, then the body's by name (a name the mode no longer has dropped, a value brought into range)
-  std::vector<int32_t> values = m->group == APP_MODE_NONE ? (m->shuffle ? Shuffle()->values : Plain()->values) : m->values;
+  std::vector<int32_t> values = m->group == APP_MODE_NONE ? Plain()->values : m->values;
   if (m->group != APP_MODE_NONE)
     for (std::size_t k = 0; k < values.size(); ++k)
     {

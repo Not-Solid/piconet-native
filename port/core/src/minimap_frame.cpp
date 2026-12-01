@@ -322,12 +322,4 @@ void MinimapSummary()
   s_map = {};
 }
 
-// The race goes on on another course (the native program's track shuffle: a race of its own each lap, the session and
-// its steps carried on): the next frame reads the road of the course now in the race block, as a race's first does
-void MinimapCourseChanged()
-{
-  if (s_map.course != 0)
-    Notice("fzgx: course map: the race goes on on another course: its road read again");
-  s_map = {};
-}
 }  // namespace fzgx::net

@@ -207,7 +207,7 @@ static uint32_t with_a(uint32_t c, float a)
     return (c & 0xFFFFFF00u) | (uint32_t)((float)(c & 0xFFu) * clamp01(a) + 0.5f);
 }
 /* the editor's modes: the server's official ones (BUILT-IN, by name) and the player's own (YOURS); never the race with
- * no mode nor the track shuffle */
+ * no mode */
 static int ed_mode_index(const char *name)   /* its place among the server's official modes, -1 none */
 {
     if (E.mode_row < 0 || E.mode_row >= E.n)
@@ -552,6 +552,7 @@ static void ed_row_act(int row, const msr_act *a)
     switch (a->what) {
     case MSR_DO_STEP: snprintf(arg, sizeof arg, "%d %d %d", row, r->kind == MO_ROW_RANGE ? a->end : 0, a->step); break;
     case MSR_DO_NEXT: snprintf(arg, sizeof arg, "%d 0 0", row); break;
+    case MSR_DO_PREV: snprintf(arg, sizeof arg, "%d 0 %d", row, MO_STEP_PREV); break;
     case MSR_DO_SET: snprintf(arg, sizeof arg, "%d 0 %d", row, a->value); break;
     case MSR_DO_AMOUNT: {
         const int span = r->maximum - r->minimum, v = r->minimum + (int)lroundf(clamp01(a->amount) * (float)span);

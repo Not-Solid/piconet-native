@@ -4030,6 +4030,7 @@ void aurora_present_texture_pack_state(AuroraTexturePackState* out) {
 }
 
 const char* aurora_present_unmet(void) { return aurora::core::unmet_requirement(); }
+const char* aurora_present_pipelines_refused(void) { return aurora::core::pipelines_refused(); }
 
 void aurora_present_stats(AuroraPresentStats* out) {
   if (out == nullptr)

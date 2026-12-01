@@ -292,8 +292,7 @@ void APackASeat(TestHost& host, const std::string& dir)
   CHECK(Says(Refused2(host, ASeatsRace(dir, Packs({Stats({{CONSTANT, BASE, Bits(-1.0f)}})}), "", "")),
              "the race's pack a seat 1 is refused: the constant DashPlateBase is -1"));
 }
-// A plain game's pack (core.h LayPlainPack: the native program's demo race and its track shuffle's next courses, no
-// match's): the car data's values and every seat's record as a race whose seats all race that one pack has them;
+// A plain game's pack (core.h LayPlainPack: the native program's demo race, no match's): the car data's values and every seat's record as a race whose seats all race that one pack has them;
 // "" the disc's own; and what is refused writes nothing.
 void APlainGamesPack(const std::string& dir)
 {

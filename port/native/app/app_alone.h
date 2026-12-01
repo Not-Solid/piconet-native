@@ -20,7 +20,7 @@
  *                             (README-instances.md: it lives as long as the program; the stand, the room and CHOOSE's
  *                             41 machines would be loaded again at every way back)
  *   the graphics preparation  held (app_prepgfx_frame, from the menu's frame: app_menu_racing)
- * The race's own are not "other": the track shuffle's next course, its course map's worker, the rollback worker.
+ * The race's own are not "other": its course map's worker, the rollback worker.
  * The one exception (the seamless way back, app_direct.c): from the race's hand-back the demo's next race loads behind
  * the race's end fade, and the menu's music source starts under it.
  *

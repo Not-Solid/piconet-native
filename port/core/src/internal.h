@@ -124,7 +124,6 @@ void InputsFrame(Guest& g, bool plain = false);
 u32 ViewedRacer(Guest& g);
 u32 OwnSeat(Guest& g);
 void MinimapSummary();  // its line in the log, at the end; the map's state cleared for the next race
-void MinimapCourseChanged();  // the race goes on on another course (the track shuffle): its road read again
 // A late frame's drawing skipped (present.cpp): the frame tick; NormalStep's word that the frame is a race frame
 // that may skip; the image's store into DRAW_ASK (WindowWritten); the session's end (its line in the log).
 void PresentTick(Guest& g);

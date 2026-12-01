@@ -329,12 +329,66 @@ void save_caches() {
                pcBytes, pcBytes == 0 ? " (unchanged)" : "", g_dir.string().c_str());
 }
 
+// (amd-072) A PIPELINE THE DRIVER REFUSED (vkCreateGraphicsPipelines not VK_SUCCESS for a library or a link of the game's): before,
+// VKCHECK ended the process from the maker thread (exit 3, its exit handlers run there while the game and the other makers went on,
+// no word to the player). Now the entry fails (counted, never made again), one line a refusal, and the FIRST refusal's words are
+// kept for the host (pipelines_refused: the start stops with the player's message under the preparing screen, app_main.c
+// start_gate). AURORA_TEST_PIPELINE_FAIL=1 (a test of that message): the first link of a told form is counted as refused with
+// VK_ERROR_INITIALIZATION_FAILED, the driver not called.
+std::atomic<bool> g_refused{false};
+char g_refusedWords[400];
+std::atomic<uint32_t> g_refusals{0};
+const char* result_name(VkResult r) {
+  switch (r) {
+  case VK_ERROR_OUT_OF_HOST_MEMORY: return "VK_ERROR_OUT_OF_HOST_MEMORY";
+  case VK_ERROR_OUT_OF_DEVICE_MEMORY: return "VK_ERROR_OUT_OF_DEVICE_MEMORY";
+  case VK_ERROR_INITIALIZATION_FAILED: return "VK_ERROR_INITIALIZATION_FAILED";
+  case VK_ERROR_DEVICE_LOST: return "VK_ERROR_DEVICE_LOST";
+  case VK_ERROR_INVALID_SHADER_NV: return "VK_ERROR_INVALID_SHADER_NV";
+  case VK_PIPELINE_COMPILE_REQUIRED: return "VK_PIPELINE_COMPILE_REQUIRED";
+  default: return "a refusal";
+  }
+}
+void refused(const Dev& d, const char* what, uint64_t text, VkResult r) {
+  const uint32_t n = g_refusals.fetch_add(1, std::memory_order_relaxed) + 1;
+  std::fprintf(stderr, "[vk] pipelines: REFUSED BY THE DRIVER (%u): %s of text %016llx: vkCreateGraphicsPipelines returned %d (%s)\n", n,
+               what, static_cast<unsigned long long>(text), static_cast<int>(r), result_name(r));
+  static std::once_flag s_once;
+  std::call_once(s_once, [&] {
+    std::snprintf(g_refusedWords, sizeof g_refusedWords, "vkCreateGraphicsPipelines returned %d, %s, for %s on %s", static_cast<int>(r),
+                  result_name(r), what, d.props.deviceName);
+    g_refused.store(true, std::memory_order_release);
+  });
+}
+bool test_refuse_first_link() {
+  static const bool on = std::getenv("AURORA_TEST_PIPELINE_FAIL") != nullptr && std::getenv("AURORA_TEST_PIPELINE_FAIL")[0] == '1';
+  static std::atomic<bool> s_done{false};
+  return on && !s_done.exchange(true);
+}
+// (amd-072) AURORA_VK_TRY's experiments (vk.hpp vk_try): the cache the game's libraries and links are made with ("nocache": none),
+// and the one-at-a-time lock ("serial")
+VkPipelineCache try_cache() { return vk_try("nocache") ? VK_NULL_HANDLE : g_cache; }
+std::mutex g_serialLock;
+std::unique_lock<std::mutex> try_serial() { return vk_try("serial") ? std::unique_lock{g_serialLock} : std::unique_lock<std::mutex>{}; }
+// (rel-072) A stage library's shader module is KEPT for the process, as its library is (the EFB copies' way, post_vk: their modules
+// live past the LTO link): the likely step around AMD's Windows driver crashing in our links (amd-072 STATE "driver side" 1: a
+// driver that keeps a pointer into the module's SPIR-V reads freed memory at the link). Never destroyed: like the libraries, the
+// links and g_cache, the modules end with the process (the device is never destroyed; the detached makers may be linking at any
+// shutdown). AURORA_VK_TRY's "dropmod" gives the old way (the module destroyed as soon as its library is made).
+std::mutex g_keptModulesLock;
+std::vector<VkShaderModule> g_keptModules;
+
 // the libraries, made once a distinct stage (or target) and kept for the process
 std::mutex g_libLock;
 std::map<std::pair<uint64_t, VkPipelineLayout>, VkPipeline> g_libs;  // (by the stage's key and the layout)
 std::map<uint64_t, VkPipeline> g_outputs;                            // (by target formats: the fragment output library)
+// (amd-072) `f`: the target's formats, given to the library only under AURORA_VK_TRY's stagefmt (an experiment: then a library a
+// stage and target, its key mixed with the formats'); else the default Formats{} as before
 VkPipeline stage_library(const Dev& d, VkGraphicsPipelineLibraryFlagsEXT part, uint64_t key, const std::vector<uint32_t>* words,
-                         VkPipelineLayout pl) {
+                         VkPipelineLayout pl, const Formats& f) {
+  const bool targetFormats = vk_try("stagefmt");
+  if (targetFormats)
+    key = (key ^ formats_key(f)) * 0x100000001B3ull;
   {
     std::lock_guard lock{g_libLock};
     if (const auto it = g_libs.find({key, pl}); it != g_libs.end())
@@ -342,14 +396,36 @@ VkPipeline stage_library(const Dev& d, VkGraphicsPipelineLibraryFlagsEXT part, u
   }
   // (two threads on one stage may both make it: the first kept, the other let go; nothing has used it)
   const VkShaderModule m = words != nullptr ? module_of(d, *words) : VK_NULL_HANDLE;
-  const VkPipeline lib = library(d, g_cache, part, m, true, Formats{}, pl);
-  if (m != VK_NULL_HANDLE)
-    vkDestroyShaderModule(d.dev, m, nullptr);
+  VkResult r = VK_SUCCESS;
+  VkPipeline lib = VK_NULL_HANDLE;
+  {
+    const auto serial = try_serial();
+    lib = library(d, try_cache(), part, m, true, targetFormats ? f : Formats{}, pl, &r);
+  }
+  // (rel-072) the module goes with its library: kept while the library is kept (a twin let go: its module too); "dropmod" (or no
+  // library): destroyed here, as soon as the library is made, as before 0.7.2
+  VkShaderModule keptModule = m;
+  if (m != VK_NULL_HANDLE && (lib == VK_NULL_HANDLE || vk_try("dropmod")))
+    vkDestroyShaderModule(d.dev, m, nullptr), keptModule = VK_NULL_HANDLE;
+  if (lib == VK_NULL_HANDLE) {  // (amd-072: not kept: the entry that asked fails)
+    refused(d, part == VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT ? "a vertex stage's library" : "a fragment stage's library",
+            key, r);
+    return VK_NULL_HANDLE;
+  }
   std::lock_guard lock{g_libLock};
   const auto [it, fresh] = g_libs.emplace(std::pair{key, pl}, lib);
-  if (!fresh)
+  const bool keep = fresh || vk_try("keepdup");  // ("keepdup": the twin kept for the process, never destroyed)
+  if (!keep)
     vkDestroyPipeline(d.dev, lib, nullptr);
-  else {
+  if (keptModule != VK_NULL_HANDLE) {
+    if (keep) {
+      std::lock_guard kept{g_keptModulesLock};
+      g_keptModules.push_back(keptModule);
+    } else {
+      vkDestroyShaderModule(d.dev, keptModule, nullptr);
+    }
+  }
+  if (fresh) {
     std::lock_guard l2{g_madeLock};
     ++g_ac.libraries;
   }
@@ -360,11 +436,38 @@ VkPipeline output_library(const Dev& d, const Formats& f) {
   std::lock_guard lock{g_libLock};
   auto& out = g_outputs[fk];
   if (out == VK_NULL_HANDLE) {
-    out = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, f);
+    VkResult r = VK_SUCCESS;
+    const auto serial = try_serial();
+    out = library(d, try_cache(), VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, f, VK_NULL_HANDLE,
+                  &r);
+    if (out == VK_NULL_HANDLE) {
+      refused(d, "a target's output library", fk, r);
+      return VK_NULL_HANDLE;
+    }
     std::lock_guard l2{g_madeLock};
     ++g_ac.outputs;
   }
   return out;
+}
+// (amd-072) the link of four libraries, any of them refused (null): not asked of the driver, the entry fails
+VkPipeline link_made(const Dev& d, const VkPipeline libs[4], VkPipelineLayout pl, uint64_t text, const Formats& f) {
+  for (int i = 0; i < 4; ++i)
+    if (libs[i] == VK_NULL_HANDLE)
+      return VK_NULL_HANDLE;
+  if (text != kClearText && test_refuse_first_link()) {
+    refused(d, "a link (AURORA_TEST_PIPELINE_FAIL: not asked of the driver)", text, VK_ERROR_INITIALIZATION_FAILED);
+    return VK_NULL_HANDLE;
+  }
+  VkResult r = VK_SUCCESS;
+  VkPipeline p = VK_NULL_HANDLE;
+  {
+    const auto serial = try_serial();
+    // ("nolto": a fast link, the libraries' own code; "linkfmt": the target's rendering info chained into the link too)
+    p = link(d, try_cache(), libs, !vk_try("nolto"), pl, &r, vk_try("linkfmt") ? &f : nullptr);
+  }
+  if (p == VK_NULL_HANDLE)
+    refused(d, "a link", text, r);
+  return p;
 }
 
 bool uint_format(VkFormat f) {
@@ -396,10 +499,10 @@ Made make_clear(const Dev& d, const Formats& f) {
     std::fprintf(stderr, "[vk] the clear's pipeline not made: %s\n", err.empty() ? "no layout" : err.c_str());
     return out;
   }
-  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, g_clearLayout),
-                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, g_clearLayout),
+  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, g_clearLayout, f),
+                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, g_clearLayout, f),
                               output_library(d, f)};
-  out.pipeline = link(d, g_cache, libs, true, g_clearLayout);
+  out.pipeline = link_made(d, libs, g_clearLayout, kClearText, f);
   return out;
 }
 
@@ -474,11 +577,11 @@ Made make_one(const Dev& d, const Key& k, const Formats& f) {
   }
   lap(g_ac.layoutMs);
   const VkPipelineLayout pl = lay != nullptr ? lay->layout : VK_NULL_HANDLE;
-  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, pl),
-                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, pl),
+  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, pl, f),
+                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, pl, f),
                               output_library(d, f)};
   lap(g_ac.libMs);
-  out.pipeline = link(d, g_cache, libs, true, pl);
+  out.pipeline = link_made(d, libs, pl, k.text, f);
   lap(g_ac.linkMs);
   out.layout = lay;
   return out;
@@ -604,7 +707,11 @@ void begin(const Dev& d) noexcept {
   }
   if (size_t n = 0; vkGetPipelineCacheData(d.dev, g_cache, &n, nullptr) == VK_SUCCESS)
     g_pcBytesSaved = n;  // (as read: written again only once it grew)
-  g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true);
+  VkResult viResult = VK_SUCCESS;
+  g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, Formats{}, VK_NULL_HANDLE,
+                 &viResult);
+  if (g_vi == VK_NULL_HANDLE)  // (amd-072: every link then fails, not asked of the driver)
+    refused(d, "the vertex input library", 0, viResult);
   {  // (render1-vk25) the clear's layout: its colour, 16 bytes for the fragment stage
     const VkPushConstantRange pr{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16};
     VkPipelineLayoutCreateInfo lc{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -742,6 +849,8 @@ void make(const std::vector<const Recipe*>& recipes, const Formats& f, bool own,
   }
 }
 
+const char* refused_words() noexcept { return g_refused.load(std::memory_order_acquire) ? g_refusedWords : nullptr; }
+
 std::string line() noexcept {
   std::lock_guard lock{g_madeLock};
   char b[512];
@@ -816,6 +925,31 @@ void make_ahead(const void* id, bool own) noexcept { pipes::ahead(id, own); }
 bool making_ahead() noexcept { return pipes::making(); }
 bool caches_settled() noexcept { return pipes::settled(); }
 std::string pipelines_line() noexcept { return pipes::line(); }
+const char* pipelines_refused() noexcept { return pipes::refused_words(); }
+bool vk_try(const char* word) noexcept {
+  // (read once: the words between commas; an unknown word is said once and taken as nothing)
+  static const std::vector<std::string> s_words = [] {
+    static const char* const known[] = {"dropmod", "nolto", "nocache", "serial", "keepdup", "nowave", "nonu", "linkfmt", "stagefmt"};
+    std::vector<std::string> w;
+    const char* v = std::getenv("AURORA_VK_TRY");
+    std::string said;
+    for (std::string_view rest = v != nullptr ? v : ""; !rest.empty();) {
+      const size_t c = rest.find(',');
+      const std::string one{rest.substr(0, c)};
+      rest = c == std::string_view::npos ? std::string_view{} : rest.substr(c + 1);
+      if (one.empty())
+        continue;
+      const bool ok = std::find_if(std::begin(known), std::end(known), [&](const char* k) { return one == k; }) != std::end(known);
+      if (ok)
+        w.push_back(one);
+      said += (said.empty() ? "" : ", ") + one + (ok ? "" : " (unknown: not taken)");
+    }
+    if (!said.empty())
+      std::fprintf(stderr, "[vk] AURORA_VK_TRY (an experiment, never a player's default): %s\n", said.c_str());
+    return w;
+  }();
+  return std::find(s_words.begin(), s_words.end(), word) != s_words.end();
+}
 
 void tell_pipeline(const void* pipeline, const std::string& text, const gpu::RenderPipelineDescriptor& d,
                    const gpu::FragmentState* noDepthWrite) noexcept {

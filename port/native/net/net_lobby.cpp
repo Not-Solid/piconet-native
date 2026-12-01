@@ -421,12 +421,43 @@ void PutRow(mo_rule_row& o, const rules::Row& r)
   }
 }
 
-// a row stepped (MO_ACT_RULE_STEP: -1 / +1; 0 the next, round to the first); a name past its end (menu_online.h)
+// a row stepped (MO_ACT_RULE_STEP: -1 / +1; 0 the next, round to the first; MO_STEP_PREV the one before, round to the
+// last: menu_setrow.h's rule, a stepper's fresh press at an end goes round); a name past its end (menu_online.h)
 void StepRow(rules::Row& r, int end, int step)
 {
   using K = rules::RowKind;
   const int n = static_cast<int>(r.options.size());
   const int by = std::max(1, r.step);
+  if (step == MO_STEP_PREV)
+  {
+    switch (r.kind)
+    {
+    case K::Switch: r.on = !r.on; return;
+    case K::Choice:
+    case K::Segmented:
+    case K::Pack:
+    case K::Mode:
+    case K::Course:
+      if (n > 0)
+        r.SetSelected((r.selected + n - 1) % n);
+      return;
+    case K::Stepper:
+    case K::Slider: r.SetNumber(r.number <= r.minimum ? r.maximum : r.number - by); return;
+    case K::Laps:   // (Unlimited is the first, below 1: round to the most)
+      if (r.unlimited)
+        r.SetUnlimited(false), r.SetNumber(r.maximum);
+      else
+        StepRow(r, end, -1);
+      return;
+    case K::NamedNumber:   // (the name past the most is the last)
+      if (!r.isNamed && r.number <= r.minimum)
+        r.SetNamed(true);
+      else
+        StepRow(r, end, -1);
+      return;
+    default: return;
+    }
+  }
   switch (r.kind)
   {
   case K::Switch: r.on = step > 0 ? true : step < 0 ? false : !r.on; break;
@@ -2775,7 +2806,8 @@ struct Host
       else if (id.where == rules::RowId::ModeRow)
       {
         const int n = static_cast<int>(r->options.size());
-        const int to = act == MO_ACT_RULE_SET ? y : y == 0 ? (n > 0 ? (r->selected + 1) % n : 0) : r->selected + y;
+        const int to = act == MO_ACT_RULE_SET ? y : y == 0 ? (n > 0 ? (r->selected + 1) % n : 0)
+                       : y == MO_STEP_PREV ? (n > 0 ? (r->selected + n - 1) % n : 0) : r->selected + y;
         editor->SetMode(std::clamp(to, 0, std::max(0, n - 1)));
         modeNote.clear(), ModeReadingDrop();   // (another mode chosen: a file still being read is let go)
         Say("custom lobbies: mode " + editor->ModeName() + "; " + EditorSays());

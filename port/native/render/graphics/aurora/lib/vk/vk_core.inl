@@ -161,6 +161,7 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
 // device has it (non-uniform indexing, the dynamic states 2/3, vertex input, BC, anisotropy, the present extensions) is not here.
 // (hotfix-071c) A function of the device: the first requirement it lacks, nullptr when it meets them all (`count`: the list's
 // length). make_device's choice (gpu < 0) checks every device with it.
+constexpr uint32_t kStageResourcesNeeded = table::kSlots + 4 * 16;  // (amd-072: maxPerStageResources, below)
 const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count = nullptr) {
   const VkPhysicalDeviceLimits& lim = p.p2.properties.limits;
   // AURORA_TEST_UNMET=1 (a test of the start's message): multi-draw indirect counted as missing
@@ -180,6 +181,9 @@ const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count
        p.f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE},
       {"8,208 textures a shader stage (maxPerStageDescriptorSampledImages)", lim.maxPerStageDescriptorSampledImages >= table::kSampledImagesNeeded},
       {"8,208 textures a descriptor set (maxDescriptorSetSampledImages)", lim.maxDescriptorSetSampledImages >= table::kSampledImagesNeeded},
+      // (amd-072) and every resource a stage of a table's layout takes, all kinds together (the spec's limit on a pipeline layout):
+      // the table and at most 16 other descriptors in each of the 4 sets (sets.cpp read_binding: b + count <= kMost)
+      {"8,256 resources a shader stage (maxPerStageResources)", lim.maxPerStageResources >= kStageResourcesNeeded},
       // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
       {"multi-draw indirect (multiDrawIndirect)", p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet},
       {"indirect draws with a first instance (drawIndirectFirstInstance)", p.f2.features.drawIndirectFirstInstance != VK_FALSE},
@@ -303,9 +307,9 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   const VkPhysicalDeviceLimits& lim = pr.p2.properties.limits;
   std::size_t needed = 0;
   first_unmet(pr, surface, &needed);
-  std::fprintf(VK_OUT, VK_TAG ": REQUIRED: all %zu met (texture table %u a stage / %u a set needed: the device %u / %u)\n",
-               needed, table::kSampledImagesNeeded, table::kSampledImagesNeeded,
-               lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages);
+  std::fprintf(VK_OUT, VK_TAG ": REQUIRED: all %zu met (texture table %u a stage / %u a set / %u resources a stage needed: the device "
+               "%u / %u / %u)\n", needed, table::kSampledImagesNeeded, table::kSampledImagesNeeded, kStageResourcesNeeded,
+               lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages, lim.maxPerStageResources);
   // the device: what the bench uses, of what is there
   VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
   gplE.graphicsPipelineLibrary = VK_TRUE;
@@ -503,9 +507,12 @@ VkShaderModule module_of(const Dev& d, const std::vector<uint32_t>& w) {
   VKCHECK(vkCreateShaderModule(d.dev, &mc, nullptr, &m));
   return m;
 }
-// one library of `part`, with `module` for the two shader parts; `retain` keeps what a link-time-optimised link needs
+// one library of `part`, with `module` for the two shader parts; `retain` keeps what a link-time-optimised link needs.
+// (amd-072) `failed`: null, a driver's refusal ends the process (VKCHECK, the bench's way); else the refusal is written there and
+// VK_NULL_HANDLE returned (the game's preparation: pipelines.cpp, which stops the start with the player's message)
 VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibraryFlagsEXT part, VkShaderModule module, bool retain,
-                   const Formats& formats VK_DEF({}), VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE)) {
+                   const Formats& formats VK_DEF({}), VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE),
+                   VkResult* failed VK_DEF(nullptr)) {
   const VkPipelineLayout lay = layout != VK_NULL_HANDLE ? layout : d.layout;
   States st{formats};
   VkGraphicsPipelineLibraryCreateInfoEXT li{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &st.rendering};
@@ -531,18 +538,35 @@ VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibrar
   }
   dyn.dynamicStateCount = static_cast<uint32_t>(dl->size()), dyn.pDynamicStates = dl->data();
   gc.pDynamicState = &dyn;
-  VkPipeline p;
-  VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
+  VkPipeline p = VK_NULL_HANDLE;
+  if (failed == nullptr) {
+    VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
+  } else if (const VkResult r = vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p); r != VK_SUCCESS) {
+    *failed = r;
+    return VK_NULL_HANDLE;
+  }
   return p;
 }
-VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE)) {
+// (amd-072) `failed`: as library's. `rendering` (an experiment, AURORA_VK_TRY's linkfmt; null: none, as before): the output
+// library's target formats chained into the link as its VkPipelineRenderingCreateInfo too (legal; a linked pipeline takes them
+// from its output library)
+VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE),
+                VkResult* failed VK_DEF(nullptr), const Formats* rendering VK_DEF(nullptr)) {
   VkPipelineLibraryCreateInfoKHR lib{VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR};
   lib.libraryCount = 4, lib.pLibraries = libs;
+  States st{rendering != nullptr ? *rendering : Formats{}};
+  if (rendering != nullptr)
+    lib.pNext = &st.rendering;
   VkGraphicsPipelineCreateInfo gc{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &lib};
   gc.flags = lto ? VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT : 0;
   gc.layout = layout != VK_NULL_HANDLE ? layout : d.layout;
-  VkPipeline p;
-  VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
+  VkPipeline p = VK_NULL_HANDLE;
+  if (failed == nullptr) {
+    VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
+  } else if (const VkResult r = vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p); r != VK_SUCCESS) {
+    *failed = r;
+    return VK_NULL_HANDLE;
+  }
   return p;
 }
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs,

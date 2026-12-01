@@ -10,7 +10,11 @@
  *                chosen one filled green; else the value between two arrows. Left / Right a value back or on, held at
  *                the ends; A the next, round to the first; a press a step (no repeat: each value passed applies).
  *   MSR_STEPPER  numbers (Laps 1..99, a delay, CPU racers): the value between two arrows. Left / Right a step, and
- *                held they go on (the menu's one repeat, menu_ui.h mui_repeat_update); A the next, round to the first.
+ *                held they go on (the menu's one repeat, menu_ui.h mui_repeat_update) and stop at the ends; A the
+ *                next, round to the first. A fresh press at an end goes round (pad, keyboard, an arrow clicked):
+ *                Right at the last is A's act (MSR_DO_NEXT), Left at the first its mirror (MSR_DO_PREV, the one
+ *                before, round to the last); a held repeat never goes round. Its arrows are not dimmed at the ends
+ *                (only both, when it has one value). A page that runs its own acts handles MSR_DO_PREV as A's mirror.
  *   MSR_SLIDER   an amount (a volume, a dead zone): a bar and a knob, the value at the right. Left / Right a step,
  *                held they go on; the bar dragged with the pointer; A nothing.
  *   MSR_RANGE    a min..max pair (Machine setting 50 - 100): one bar, two knobs, the span between them filled. Left /
@@ -19,7 +23,8 @@
  *
  * Sizes (1080ths, Direction D as Options set it, the 8 px grid): a row 64 high, its label at 34, values at 30 (a
  * slider's number 32), the value parts 48 high with corners 6, a switch 76 x 40. Colours from the theme: the chosen
- * segment, a switch on, a focused slider's or range's fill the green accent with black on it; arrows dimmed at the ends.
+ * segment, a switch on, a focused slider's or range's fill the green accent with black on it; a choice's arrows dimmed at
+ * its ends (a stepper's not: it goes round).
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef MENU_SETROW_H
 #define MENU_SETROW_H
@@ -36,7 +41,8 @@ typedef struct msr_look {
     int on;                    /* SWITCH */
     int count, chosen;         /* CHOICE: its values' words when 2 to 6 (count; 0: the value between arrows), the chosen */
     const char *names[6];
-    int first, last;           /* CHOICE, STEPPER, SLIDER: at the range's ends (the arrow dimmed; A goes round) */
+    int first, last;           /* CHOICE, STEPPER, SLIDER: at the range's ends (a choice's arrow dimmed; A goes round; a
+                                * stepper's fresh Left / Right go round) */
     float amount;              /* SLIDER: 0..1 */
     float lo, hi;              /* RANGE: its ends' places, 0..1 */
 } msr_look;
@@ -73,7 +79,9 @@ float msr_column(float label_x, float col_x, float value_x1, const char *label);
 float msr_value_width(const msr_look *lk);
 
 /* What a row does: the page passes it to msr_do with its source */
-enum { MSR_DO_NONE, MSR_DO_STEP, MSR_DO_NEXT, MSR_DO_SET, MSR_DO_AMOUNT, MSR_DO_END };
+/* NEXT: A's, the next, round to the first (and a stepper's fresh Right at its last); PREV: its mirror, the one before,
+ * round to the last (a stepper's fresh Left at its first) */
+enum { MSR_DO_NONE, MSR_DO_STEP, MSR_DO_NEXT, MSR_DO_SET, MSR_DO_AMOUNT, MSR_DO_END, MSR_DO_PREV };
 typedef struct msr_act {
     int what;                  /* MSR_DO_* */
     int step;                  /* STEP: -1, +1 */
@@ -104,7 +112,8 @@ typedef struct msr_source {
     void (*step)(void *user, int row, int end, int step);
     void (*amount)(void *user, int row, int end, float amount);   /* NULL: none */
 } msr_source;
-/* An act done on a row through its source (A's "next, round to the first" walked as steps, a segment as steps to it) */
+/* An act done on a row through its source (A's "next, round to the first" and its mirror walked as steps, a segment as
+ * steps to it) */
 void msr_do(const msr_source *s, int row, const msr_act *a);
 
 #endif

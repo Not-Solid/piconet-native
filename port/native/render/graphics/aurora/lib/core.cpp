@@ -23,6 +23,7 @@
 #include "screen/screen.hpp"
 #include "thread.hpp"
 #include "vk/ring.hpp"
+#include "vk/vk.hpp"  // (amd-072: pipelines_refused)
 #include "window.hpp"
 
 #include <aurora/gfx.hpp>
@@ -277,6 +278,7 @@ const Config& config() noexcept { return g_config; }
 bool closed() noexcept { return g_closed; }
 
 const char* unmet_requirement() noexcept { return vk::unmet_requirement(); }
+const char* pipelines_refused() noexcept { return vk::pipelines_refused(); }
 
 bool start(const Config& config) noexcept {
   g_config = config;

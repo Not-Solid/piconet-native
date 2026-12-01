@@ -581,22 +581,6 @@ void Extra(Guest& g, Session& s, Practice& p)
 }
 }  // namespace
 
-void PracticeMemoryMoved()
-{
-  if (!s_practice || !s_session)
-    return;
-  Practice& p = *s_practice;
-  if (s_session->rollback.Active())
-    s_session->rollback.Stop();
-  const u32 kept = p.rewind ? p.rewind->Oldest() : 0;
-  p.rewind.reset();
-  p.begun = false, p.over = false, p.reruns = false;   // (last_live kept: the last step ran live, the line takes it)
-  p.ghost.clear(), p.ghost_on = false;
-  Notice("fzgx: practice: the race's memory moved (another course): the undo log stops, the rewind (from step {}) "
-         "begins again at the next frame",
-         kept);
-}
-
 bool PracticePaused()
 {
   return s_practice && s_practice->rewind && s_practice->rewind->Now() == practice::Mode::Paused;

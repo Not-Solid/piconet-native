@@ -62,7 +62,8 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   when every file is in: until then every start takes over again where it stopped, and nothing in is copied twice;
   deleting settings.json takes nothing over again. A Mods library taken over is the Mods page's from the next start.
   Test: `APP_TEST_TAKEOVER_HOLD_MS=N` (the thread waits after the replays: an end in the middle). The launcher kept no
-  Modes folder. The disc (`app_setup_disc`, before the
+  Modes folder. Its saved custom machines stay in settings.json (`racer.customs`); the Garage brings them into
+  garage-builds.json once, under a marker of their own (`launcher-customs-taken.txt`): menu.md "The Garage". The disc (`app_setup_disc`, before the
   game boots and before Aurora): `discPath` when `app_disc_probe` still reads it, else the disc screen, a software
   picture the program draws into its own window (GDI), shown at once: the automatic look (the Disc folder, the
   launcher's, Dolphin's game folders) on a thread of its own from the first picture, never before it (README "The
@@ -250,8 +251,8 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   the cut asked (`app_races_back_cut`); until the demo's race is ready the request stands and the race's frames are
   held black (`app_mode_hold`: the mode machine's entry returns at once, an app-sites row; with no mode and no request
   it would call through its table's entry -1). No field shows nothing. A warm-up is taken only if its frame went
-  while the race still drew. After 240 held fields, or with no second race possible, or after a track shuffle: the
-  old way, the demo set up in the race's arena (`next_race`).
+  while the race still drew. After 240 held fields, or with no second race possible: the old way, the demo set up in
+  the race's arena (`next_race`).
 - A race prepared before START (`app_direct.c` "A race prepared before START"; `app_menu.c` `race_ask`): while a page
   that starts a race stands at rest (`menu_race_peek`, `menu_practice_peek`: the RACE page, the Practice page, the
   choices after a race with RETRY or NEXT COURSE under the cursor; no transition, no picker, 21 frames with the same rows) its race is asked
@@ -261,8 +262,8 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   replay file lets it go (`app_race_unprepare`): one not yet set up is freed at once; one set up ends its core itself
   in its own arena at its next field's end (`app_races_race_drop`, `race_leave_here`, `app_core_race_drop`: it took
   its go behind the demo, so a recording of its first steps is removed there) and is freed the frame after; no race can be asked meanwhile (`app_race_prepared` 2: START waits those frames). While one
-  stands `app_menu_racing` is 1 and the demo's own course switch is off. Not a track shuffle's practice, not the
-  lobby's race (its seeds come with the match start). `APP_PRELOAD=0` turns it off.
+  stands `app_menu_racing` is 1 and the demo's own course switch is off. Not the lobby's race (its seeds come with
+  the match start). `APP_PRELOAD=0` turns it off.
 - A replay of the Replays page waits at its GO (`app_direct_race_to_go`, `app_races.c` `race_field_end`): its
   background race does not stop at its first picture but races on through its course intro and countdown in the
   demo's spare time, its frames not drawn (`app_races_bg_unseen`: the core's present sites and the game's worker, as
@@ -302,7 +303,7 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   replay set up in the demo's place (no second race possible) is covered by the kept picture from PLAY, its frames
   unseen, and opens the same way. Tests press play themselves (`APP_REPLAYS_SCRIPT=F:keys:1`);
   `APP_REPLAY_OPEN=playing` opens a replay playing, as before.
-- Emblems of a race whose cars are made in the background (that replay, a race of the lobby; the track shuffle's next course): the
+- Emblems of a race whose cars are made in the background (that replay, a race of the lobby): the
   set-up's words are kept (`menu_emblems_setup`) and it runs in the race's first frame as the shown one
   (`menu_emblems_shown`, from the mode hook).
 - The core beside the demo (`app_core.cpp` "A race prepared beside the shown game"; `fzgx/core.h` `Beside`): from the
@@ -321,7 +322,7 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   in paced play.
 - The demo's stat pack (`app_direct.c` `app_demo_pack`): the main page's Stats is every offline race's. A race of the
   menu's carries it in its match start (`app_race_ask`'s `stats_json`: the mode's own pack, else the setting's). The
-  demo race and a track shuffle's next course are no match's: at their set-up, and in the shown demo's frames after
+  demo race is no match's: at its set-up, and in the shown demo's frames after
   the setting changed, the car data is put back to the disc's (`app_fresh_put_cars`) and the core lays the pack as a
   plain game's (`app_core_plain_pack`, `fzgx/core.h` `LayPlainPack`: the car data's values and every seat's constants
   record, as a race whose seats all race one pack has them). Each instance remembers its own lay.
@@ -336,9 +337,6 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   be. The one exception: from the race's hand-back the demo's next race loads behind its end fade, with the menu's
   music. `race_over` is the race's one end.
 - `app_demo_on` is each race's own word (`SIM_INST`): the race behind the demo has 0, the demo beside it 1.
-- Track shuffle (Practice, experimental; `app_shuffle.c`, README "The track shuffle"): the next course boots as a
-  `FOR_SHUFFLE` background race, its intro cut unseen, its CPU drives it past its line and it waits there; at each lap
-  line the cut carries the window and the player's machine (`shuffle_carry`) and fades live in 0.3 s.
 - While a background race runs `app_race_background` (and `gfx_background`) is 1: it draws nothing, plays nothing,
   reads no pads, never reaches the core or the menu (`app_races.h`).
 - An online race (a match with a relay: racers, watchers, a game started again) starts at the countdown: the core cuts

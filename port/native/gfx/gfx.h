@@ -565,6 +565,10 @@ int gfx_prepared_up_front(void);
  * renderer has frames still to draw, or none). app_main.c holds the game on them while the first is 1 */
 int gfx_prepare_waiting(void);
 int gfx_idle_frame(void);
+/* (amd-072) NULL until the GPU's driver refused one of the game's pipelines (Aurora's aurora_present_pipelines_refused, any thread);
+ * then the first refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for a link on <GPU>").
+ * app_main.c start_gate stops the start with the player's message on it */
+const char *gfx_pipelines_refused(void);
 
 /* The EFB's render target size and the logical frame buffer it stands for (render width, height, logical width,
  * height) as Aurora's last frame began (aurora_present_render_size): 0 when unknown (no frame yet, or an Aurora without

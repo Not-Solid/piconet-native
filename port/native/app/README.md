@@ -998,8 +998,7 @@ race forced to hold (`CLOCKRATE=0.96`) 0 of 5189 with 764 worker lines; both rec
 Emblems (checked the same day): a race of the menu's has its emblems. The game makes a race's cars at the end of its
 course intro, in the shown race, long after the cut (`emblem: 1 seats' emblems set up` at frame 1686 of a Solo race
 asked at 820), so `menu_emblems_setup`'s "nothing in a background race" does not meet it. It would meet any race
-whose cars are made before its cut: the track shuffle's next course today (no emblems after a switch), and a replay
-that waits at its GO in the background (the plan for replays): the set-up then has to move to the cut.
+whose cars are made before its cut: a replay that waits at its GO in the background (the plan for replays): the set-up then has to move to the cut.
 `seam-check.sh solo` has the player's emblem and wants it set up in both races.
 
 ## The way back to the menu loads the demo behind the race's fade (native/seam2c, 2026-11-17)
@@ -1013,7 +1012,7 @@ the seamless study). Now that race is a background race from the hand-back on (c
   way's). It takes its course at its own title request, as a course switch's race does, about half a second earlier
   than before (the lobby's course and the picker's are read there).
 - **The race's end stays at its title request**: `app_core_race_end` (the recording made compact, the summary, the
-  lobby told), the menu's word and the track shuffle's end run in the frame the cut is asked, not at the hand-back.
+  lobby told) and the menu's word run in the frame the cut is asked, not at the hand-back.
 - **Holding the title request.** The title is no module of this program, so the request cannot be given to the mode
   machine, and with no mode and no request `fn_1_ECC` calls its mode table's entry -1 (read in the decomp: both of its
   last branches). So the frames from the request to the cut start no mode: the entry returns at once
@@ -1027,8 +1026,7 @@ the seamless study). Now that race is a background race from the hand-back on (c
   playlist so starts under the race's fade, half a second sooner than before.
 - **RETRY at once**: a race asked in the first frame after the cut found the old race still being let go and took the
   old way; `app_races_want_race` lets it go there (`free_dying`).
-- Not for a track shuffle's race (its end drops whatever background race is out), and the old way stays as the
-  fallback.
+- The old way stays as the fallback.
 
 Checks (2026-11-17, Windows): hidden and paced with Aurora, a Solo race handed back at step 600: `start: back to the
 menu: the first picture 883 ms after the ask; 0 fields showed nothing; the longest picture gap 30.1 ms` (the ask is
@@ -1060,8 +1058,8 @@ up then (current truth: `handbook/app.md` "Races and instances"). The choices:
   Practice's page gives the mode, the course and a count that moves on with every change of a row
   (`menu_practice_peek`); the mode's match start is read when the rows have stood 21 frames (`app_modes_race`, as START
   reads it). On the page after a race the row under the cursor is the race prepared: RETRY's, or NEXT COURSE's on the
-  next course (`after_peek_row`); moving to the other row lets it go and prepares that one. A track shuffle's practice
-  is not prepared (its next courses' races are its own); the lobby's race has no seeds before its match start.
+  next course (`after_peek_row`); moving to the other row lets it go and prepares that one. The lobby's race has no
+  seeds before its match start.
 - While a race stands prepared the demo's own course switch is off, as for any asked race, so the demo behind the
   RACE page stays on its course; the shader prep is not held (`app_prepgfx_frame`).
 
@@ -1094,7 +1092,7 @@ picture, even if the wait is longer. Before, the Replays page's cover (the demo'
 - **Emblems.** The game makes a race's cars at its intro's end. That was the shown race until now; a race that waits
   at its GO has made them in the background, where `menu_emblems_setup` does nothing (its work areas, task and
   pictures are the shown race's). It keeps the set-up's words and runs in the race's first frame shown
-  (`menu_emblems_shown`). The track shuffle's next course, which had no emblems after a switch, takes the same way.
+  (`menu_emblems_shown`).
 - **Asks while a race is behind the demo** (a replay's two seconds, the lobby's race): `race_ask` and `online_ask`
   refuse while `s_behind` is set; before, a START there would have freed the other race's background race under
   the core entered for it.
@@ -1127,7 +1125,7 @@ slowest game took. Now that wait is behind the demo (current truth: `handbook/ap
   frame of the shown demo (`app_races_frame` runs a race waiting at its gate). The demo's frames serve the lobby's link
   and the window. It is warmed there (`app_races_race_warm`: its textures sent a share a frame, its frame drawn hidden).
 - **Ready once warm** (`app_races_gate_warm`): the race says ready to the relay (the control block's READY) only once
-  its textures are sent and its warm-up is done, as the track shuffle's next course waits for its own; a warm-up that
+  its textures are sent and its warm-up is done; a warm-up that
   does not come is not waited for past its 3 s cap and 2 s. Said ready at its arrival (the first build), the game whose
   load was the match's last had its go before its warm-up: in a paced run the cut came 6 frames after the go (copy
   573, the cut 579), the race's first steps late against the relay's clock. Now the go can only find it warm: the
@@ -1473,7 +1471,7 @@ A preset is a named set of a page's settings (menu/menu_presets.h; the pages are
 - **Practice's body** (`app_modes.h` app_modes_preset, _default, _apply):
   `{"mode":NAME,"modeFile":FILE,"modeHash":HASH,"values":{PARAM:VALUE,...},"cpus":N,"course":C}`, "modeFile" only
   for one of YOURS, "modeHash" only for a compiled mode, every parameter by name in the mode's order (the race with no
-  mode `laps`, `cpu-level`; the track shuffle `laps`; a real's bits), "cpus" the CPU racers row's number where the
+  mode `laps`, `cpu-level`; a real's bits), "cpus" the CPU racers row's number where the
   mode has the row. Default is the race with no mode on its defaults on the page's course. Apply finds one of YOURS by
   its file's name (any case when none has it exactly), else by name; values from their defaults, set by name (a name
   gone dropped, a value brought into range, the machine setting's ends never crossed); the course when the mode races
@@ -3491,47 +3489,12 @@ fade laid a still of the old race's last picture over the new race (menu_gx_fade
   (menu.c drive_later): no drive starts under a cut.
 - **Recomp debt.** port/core runahead gains TakeLayer / ForgetLayer / LayerFor (a take ring for the outgoing race, MachineMoves factored out of Judge); the recomp never calls them.
 
-## The track shuffle (native/trackshuffle, 2026-11-16, experimental)
+## The track shuffle (native/trackshuffle, 2026-11-16, experimental): removed in 0.7.2
 
-The owner: every lap the track changes while driving, a quick fade to the new course right after the line, the next
-course preloaded so the switch is immediate. Practice's built-in "Track shuffle (experimental)" (app_modes.cpp
-Shuffle: laps only, no CPUs, never recorded as a replay: a replay holds one course). Code: `app_shuffle.c/.h`, the
-`FOR_SHUFFLE` paths of `app_races.c`, `app_step.c` (`shuffle_bg`), menu.c `race_switch`.
-
-- **The next course** is a shuffle bag over the demo's course list (`sim_demo_courses_now`), never the course shown,
-  no repeats; drawn at the race's GO and after each switch while a line to switch at is ahead (`app_races_want_shuffle`).
-  `APP_RACE_SEED` fixes the bag (tests). It boots as the menu's background race (two races at once, above) with the
-  shown race's race block (`app_races_hold_title`) and its course; set up as a race of ours (intro and countdown), its
-  course intro is cut short unseen as a replay's is (core.h `IntroCutUnseen`, the game's own skip), then the demo's CPU
-  record drives its machine off the grid to 20 m past its start line (`app_shuffle_at_line`), where it waits
-  (`app_races_hold_line`) and is warmed for the live fade at once.
-- **At the line** (a laps rise below the total) the shown race asks the cut every frame; when the next course is not
-  ready the switch waits and says so ("the next course is not ready at the line"), counted in the end line.
-- **The cut** is `app_races_cut` with the live fade at `SHUFFLE_FADE_S` 0.3 s (menu.c's crossfade, both races drawn;
-  the outgoing race's seat 0 repeats its last row: `app_shuffle_outgoing_row`). The data window goes from the old
-  arena to the new (the new race block kept), `app_core_course_moved` restarts the practice's undo log and rewind
-  (practice_session.cpp `PracticeMemoryMoved`) and the course map (`MinimapCourseChanged`). The old race goes by the
-  drop path (gfx_retire).
-- **The machine** (`shuffle_carry`, one function, a comment per field): the momentum scaled to the player's speed,
-  M+0x17C, the base speed M+0x224 (the mode hold's pair: without it 1052 km/h fell to 585 in 0.2 s), energy, boost
-  bits and counters, laps and their ground copies, the distance over laps, the lap/race times, the race clock and the
-  chase camera's view (fn_1_715C). The view is the game's own camera throughout.
-- **Sound and music** go as the menu's live switch does (`app_sound_live_fade`): the outgoing race's sound falls over
-  the fade while the new race's, its course's own music with it, rises from silence. Not listened to yet (the tests
-  are muted); a track kept across laps would need the music's state carried between races.
-
-Measured (2026-11-16, Windows, paced, high refresh 240, wincheck tshuf-paced4, 3 laps, seed 7): the next course
-ready 5.2-6.4 s after its ask (679 fields, 2.6-3.6 s of slices; ~1350 fields before the intro was cut); 0 waits at
-the line in every run (Linux and Windows, 8 switches); the line to the new course's first frame 2 frames (40-50 ms).
-Frame intervals: frames with a background slice p50 16.6 ms, p99 33.7, worst 88.9 (one 85.6 ms field of the next
-course's, after its intro cut), 40 of 666 over 20.9 ms (a 240 picture late); the last lap, nothing beside it: p99
-17.7, worst 22.5, 1 of 229. The cut's own frame is 40 ms (the cut's gfx_move_ram, ~17 ms, as the menu's switch).
-Redraw checks through the fades as elsewhere (2 machine draws off by a few px). The process's memory stays level over
-the switches (1915, 1968, 1937 MiB, the old race freed by gfx_retire). Open: the HUD is not drawn for ~0.2 s in the
-fade (the outgoing layer draws no HUD and the new one's rises with its picture).
-Test: `APP_SHUFFLE_CPU=1` (the demo's CPU drives the player's seat), `APP_RACE_LAPS=3 APP_RACE_SEED=7
-APP_RACES_LOG=1`, the menu script 60 a, 130/150/170/190 d, 230 a, 330 d, 370 s (each with a release); the log's
-"track shuffle:" lines (each switch, the speed 1/10/30 frames after it).
+Practice's "Track shuffle (experimental)" (each lap on another course, the next course's race waiting past its line
+beside the shown one, the live cut carrying the player's machine) was taken out whole in 0.7.2 (the owner, 2026-12-01).
+A Practice preset of 0.7.0 / 0.7.1 that names it is laid as the race with no mode, its laps kept (app_modes.cpp
+`app_modes_preset_apply`, one `modes:` line). It was never recorded, so no replay holds it.
 
 ## The picture's settings at once (native/live-picture, 2026-11-15)
 

@@ -123,10 +123,5 @@ bool FrameStands();
 // then does not wait for it. False: the host gives its thread back to the shown game and asks again, so the race's
 // frame waits for the relay outside the core (never holding the core's lock), as it waited inside it before.
 bool RelayFrameHere(Guest& g);
-// The race's memory is another from the next step on (the native program's track shuffle: each lap's course is a race
-// of its own, port/native/app/app_shuffle.c): the undo log stops (its guard and its entries are the old memory's) and
-// the practice begins again at its next frame on the new memory, so its rewind reaches back to the switch, never across
-// it. The steps' count, the line and the session go on.
-void PracticeMemoryMoved();
 
 }  // namespace fzgx::net

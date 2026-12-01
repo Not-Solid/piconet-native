@@ -366,6 +366,10 @@ AURORA_PRESENT_API void aurora_present_stats(AuroraPresentStats* out);
 // (render1-vk96) once stats say `failed`: what the renderer requires and the GPU or its driver lacks, named with the GPU ("multi-draw
 // indirect (multiDrawIndirect) on <GPU>"), for the host's start message; NULL when the start failed for another reason
 AURORA_PRESENT_API const char* aurora_present_unmet(void);
+// (amd-072) Any thread, cheap: NULL until the GPU's driver refused one of the game's graphics pipelines (a library or a link of
+// the preparation's); then that first refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for
+// a link on <GPU>"), for the host's start message. An optional export: a host looks it up by name
+AURORA_PRESENT_API const char* aurora_present_pipelines_refused(void);
 // How many frames handed over (aurora_present_frame calls, counted as frames_in counts them) Aurora has finished reading
 // main memory for, every earlier one too; UINT64_MAX once it reads no more (stopped, failed, a fatal error, or not
 // started). Aurora reads main memory only while it decodes a frame's stream (the command processor and the FIFO

@@ -627,8 +627,8 @@ static int s_pick_page = PAGE_MAIN;   /* the page the course picker's piece was 
 static uint32_t race_course_at(int i) { return sim_demo_courses_now()->at[i % race_courses_n()].stage; }
 static uint32_t race_course(void) { return race_course_at(s_race_course); }
 /* the RACE page's rows as setting rows (menu_setrow.h: their behaviour; the words are this 3D page's): the course and the
- * machine choices of many (round), the laps the launcher's stepper (1 to 99, held at its ends, held it goes on), the CPU
- * level a choice of four */
+ * machine choices of many (round), the laps the launcher's stepper (1 to 99; held it goes on and stops at its ends, a
+ * fresh press there goes round: menu_setrow.h), the CPU level a choice of four */
 static int race_row_look(void *u, int h, msr_look *out)
 {
     (void)u;
@@ -2255,10 +2255,6 @@ __attribute__((weak)) void app_sound_fade(float to, double seconds);
 /* the live fade (app_races.h; README.md "The live fade"): the program's word, weak for the menu's own tests */
 __attribute__((weak)) int app_races_live(void);
 __attribute__((weak)) float app_races_fade_amount(int *scale);
-/* the track shuffle (app/app_shuffle.h): a race of the menu's, the menu hidden, whose course switches live at its lap
- * lines: the switch is this one, with no page and no circle (the game's own camera on both races) */
-__attribute__((weak)) int app_shuffle_on(void);
-static int race_switch(void) { return !M.on && app_shuffle_on && app_shuffle_on() && app_races_live && app_races_live(); }
 /* the live fade's camera (below, "the outgoing race's camera through a live fade") */
 static struct {
     int ok;
@@ -2288,15 +2284,6 @@ static int cw_camera_ours(void)
 }
 int menu_course_switch_start(void)
 {
-    if (race_switch()) {
-        /* a race's own switch (the track shuffle): live, the outgoing race's camera the shown race's game camera carried
-         * into its machine's frame (layer_step_camera), its followed machine the player's */
-        s_cw.phase = CW_LIVE_KEEP, s_cw.t0 = M.now, s_cw.circle = 0, s_cw.kept = 0;
-        layer_take();
-        s_lv.on = 1;
-        fprintf(stderr, "menu: a race's course switch: live, both races drawn through the fade\n");
-        return 1;
-    }
     if (!M.on || (drive_rest() && !(app_races_live && app_races_live())))
         return 0;                                          /* (the drive without the live fade: a plain cut) */
     if (app_races_live && app_races_live()) {
@@ -2323,7 +2310,7 @@ void menu_course_switch_cut(void)
         s_cw.phase = CW_LIVE;
         /* the menu's camera into the new race's machine frame at its first view (menu_view, cam_rebase): from the outgoing
          * machine's pose at the shown race's last view */
-        s_lv.rebase = s_shown_cam.ok && M.on;   /* (a race's own switch: no camera of the menu's to carry) */
+        s_lv.rebase = s_shown_cam.ok && M.on;
         memcpy(s_lv.from, s_shown_cam.pose, sizeof s_lv.from);
         return;
     }
@@ -3454,35 +3441,9 @@ int menu_host_at(double seconds, float host[MENU_HOST_KINDS][16])
     return 1;
 }
 
-/* a race's own live switch (race_switch): the shown race's game camera as it is drawn, for the outgoing race's */
-static void race_shown_cam(void)
-{
-    s_shown_cam.ok = 0;
-    const uint32_t g = sim_g32(REC_POINTERS);
-    if (!g || (sim_g32(g) & 0x80000000u))
-        return;
-    const int mode = (int8_t)sim_g8(g + 0x48);
-    if (mode == 11)
-        return;
-    const int tv = mode == 9 || mode == 10;
-    const uint32_t rec = sim_g32(REC_POINTERS + (tv ? 8u : 4u));
-    float pose[12];
-    game_cam gc;
-    if (!rec || !machine_pose(pose))
-        return;
-    game_camera_read(rec, tv ? 0x12C : 0xDC, tv ? 0x58 : 8, &gc);
-    if (!gc.ok)
-        return;
-    memcpy(s_shown_cam.view, gc.view, sizeof s_shown_cam.view);
-    memcpy(s_shown_cam.pose, pose, sizeof s_shown_cam.pose);
-    s_shown_cam.fovy = gc.fovy, s_shown_cam.shift = 0, s_shown_cam.ok = 1;
-}
-
 void menu_view(void *user, uint32_t viewport, int after)
 {
     (void)user;
-    if (!M.on && viewport == 0 && after == GFX_VIEW_BEFORE && race_switch())
-        race_shown_cam();
     if (!M.on && viewport == 0 && after == 0)
         cc_view_shift();                                   /* (a menu-off change's camera: its lens shift, the way back's) */
     if (!M.on || viewport != 0)

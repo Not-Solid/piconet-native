@@ -49,10 +49,13 @@ VkShaderModule module_of(const Dev& d, const std::vector<uint32_t>& spirv);
 // stage for FRAGMENT_SHADER, null for the two interface parts; `retain` keeps what an LTO link needs; `formats`: the target's
 // (fragment shader / output parts)
 VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibraryFlagsEXT part, VkShaderModule module, bool retain,
-                   const Formats& formats = {}, VkPipelineLayout layout = VK_NULL_HANDLE);  // (layout null: Dev::layout)
+                   const Formats& formats = {}, VkPipelineLayout layout = VK_NULL_HANDLE,  // (layout null: Dev::layout)
+                   VkResult* failed = nullptr);  // (amd-072: null, a refusal ends the process; else written there, null returned)
 // The four libraries {vertex input, pre-raster, fragment shader, fragment output} linked; lto: link-time optimised (drawn after
-// the cover), else a fast link (a fallback only)
-VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout = VK_NULL_HANDLE);
+// the cover), else a fast link (a fallback only); `failed` as library's; `rendering` (amd-072, an experiment: AURORA_VK_TRY's linkfmt)
+// the target's formats chained into the link as its VkPipelineRenderingCreateInfo (null: none, as before)
+VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout = VK_NULL_HANDLE,
+                VkResult* failed = nullptr, const Formats* rendering = nullptr);
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs,
                       VkPipelineLayout layout = VK_NULL_HANDLE);  // (the no-GPL path's shape)
 VkPipeline compute_pipeline(const Dev& d, VkPipelineCache cache, VkShaderModule cs, VkPipelineLayout layout);

@@ -76,13 +76,6 @@ void app_races_picture_asked(void);
 /* the shown race's field (app_frame, before the pace): the background race runs for the frame's spare time */
 void app_races_frame(double budget_s);
 extern double app_races_slice_s;   /* the last frame's slice (0: none), for APP_FRAME_TIMES */
-/* the track shuffle (app_shuffle.h): the next lap's course asked beside a race of the menu's (1 taken, 0 not now); the
- * running race is that course's, in the background; it waits past its start line, warmed (the cut may come at once);
- * its wait there (app_step.c, at its step site's start, once its machine is past the line) */
-int app_races_want_shuffle(uint32_t course);
-int app_races_bg_shuffle(void);
-int app_races_shuffle_ready(void);
-void app_races_hold_line(void);
 /* A race of the menu's behind the demo (app_races.c): asked (1 a background race takes it, 0 the old way: the demo
  * hands back and the race is set up in its arena); the running race is it, in the background; 0 none, 1 loading, 2
  * waiting at its first picture; thrown away before its cut (the shown race's call) */

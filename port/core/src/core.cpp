@@ -274,16 +274,6 @@ bool LoadField()
   return !shown;
 }
 
-void IntroCutUnseen()
-{
-  if (!s_host)
-    return;
-  Guest g(*s_host, Data());
-  if (g.Ram(net::MODULE_POINTER, 4) && g.Read32(net::MODULE_POINTER) == layout::MAIN_REL &&
-      g.Read16(game::GAME_MODE_AT) == game::MODE_GAME && g.Read16(game::PHASE_AT) == panel::PHASE_INTRO)
-    CutTheIntro(g, "the next course beside the race");
-}
-
 void BeforeTheGameStarts()
 {
   if (s_host && panel::TheBoard().Now() == panel::Shows::Loading)

@@ -8,6 +8,7 @@
 
 #include "../fzr/gen.hpp"
 #include "../fzr/geom.hpp"  // (render1-vk61: the baked vertices' formats)
+#include "vk.hpp"  // (amd-072: vk_try)
 #include "../gfx/crt.hpp"
 #include "../gx/overlay_vk.hpp"
 #include "../gfx/frame.hpp"
@@ -177,9 +178,11 @@ Dev made_device(int gpu, SDL_Window* window, void* hostWindow) {
 Dev make_window_device(int gpu, SDL_Window* window, void* hostWindow) {
   Dev d = made_device(gpu, window, hostWindow);
   // (render1-vk38) THE ONE SWITCH AT THE DEVICE's START: the generated texts' forms (fzr/gen.hpp TextForms), before any text
-  fzr::gen::set_text_forms({.wave = d.waveFragment, .nonUniform = d.arrayNonUniform});
+  // (amd-072: AURORA_VK_TRY's nowave / nonu, experiments for a driver that refuses the game's pipelines: vk.hpp vk_try)
+  const bool wave = d.waveFragment && !vk_try("nowave"), nonUniform = d.arrayNonUniform && !vk_try("nonu");
+  fzr::gen::set_text_forms({.wave = wave, .nonUniform = nonUniform});
   std::fprintf(stderr, "[vk] text forms: the wave's record %d, non-uniform array index %d (sampled image arrays: dynamic indexing %d)\n",
-               d.waveFragment ? 1 : 0, d.arrayNonUniform ? 1 : 0, d.arrayDynamic ? 1 : 0);
+               wave ? 1 : 0, nonUniform ? 1 : 0, d.arrayDynamic ? 1 : 0);
   // (render1-vk61) THE BAKED VERTICES' INTEGER INPUTS (fzr geom.hpp): fetched as SCALED where the device takes those formats for
   // vertex input (the value as a float, exactly), else baked as the f32 of the value (the same float), before any bake
   bool scaled = d.phys != VK_NULL_HANDLE;

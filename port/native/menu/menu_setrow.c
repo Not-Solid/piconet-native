@@ -85,7 +85,9 @@ static void draw_arrows(float x0, float x1, float y, const msr_look *lk, int foc
 {
     const float h = PART_H;
     m2_rrect(x0, y - h / 2, x1, y + h / 2, 6, focused ? HOVER : RAISED);
-    const uint32_t lc = lk->first ? MENU_OFF : TC(MENU_WHITE), rc = lk->last ? MENU_OFF : TC(MENU_WHITE);
+    /* (a stepper goes round at its ends: its arrows dimmed only when it has one value, nothing to go round to) */
+    const int round = lk->kind == MSR_STEPPER && !(lk->first && lk->last);
+    const uint32_t lc = lk->first && !round ? MENU_OFF : TC(MENU_WHITE), rc = lk->last && !round ? MENU_OFF : TC(MENU_WHITE);
     const float l[3][2] = {{x0 + 34, y - 12}, {x0 + 34, y + 12}, {x0 + 20, y}};
     const float r[3][2] = {{x1 - 34, y - 12}, {x1 - 20, y}, {x1 - 34, y + 12}};
     m2_poly(l, 3, lc);
@@ -196,16 +198,34 @@ void msr_draw(const msr_place *p, const char *label, const msr_look *lk, int foc
 
 /* ---- the behaviour ---- */
 static int repeats(const msr_look *lk) { return lk->kind == MSR_STEPPER || lk->kind == MSR_SLIDER || lk->kind == MSR_RANGE; }
+/* A stepper goes round at its ends on a fresh press or a click (never a held repeat: holding stops at the end): Right
+ * (or its arrow) at the last value is A's act, the next, round to the first; Left at the first is its mirror, the one
+ * before, round to the last. 1 when `out` was set so; a stepper of one value (first and last) has nothing to go round to */
+static int round_at_end(const msr_look *lk, int step, msr_act *out)
+{
+    if (lk->kind != MSR_STEPPER || (lk->first && lk->last))
+        return 0;
+    if (step > 0 && lk->last)
+        out->what = MSR_DO_NEXT;
+    else if (step < 0 && lk->first)
+        out->what = MSR_DO_PREV;
+    else
+        return 0;
+    return 1;
+}
 
 int msr_keys(const msr_look *lk, int *end, uint32_t pressed, uint32_t repeat, msr_act *out)
 {
     memset(out, 0, sizeof *out);
     const int e = end && lk->kind == MSR_RANGE ? (*end > 0 ? 1 : 0) : 0;
     uint32_t lr = pressed & (MENU_BTN_LEFT | MENU_BTN_RIGHT);
+    const int fresh = lr != 0;
     if (!lr && repeats(lk))
         lr = repeat & (MENU_BTN_LEFT | MENU_BTN_RIGHT);   /* held: steppers, sliders and ranges go on */
     if (lr && lr != (MENU_BTN_LEFT | MENU_BTN_RIGHT) && lk->kind != MSR_NONE) {
         out->what = MSR_DO_STEP, out->step = (lr & MENU_BTN_RIGHT) ? 1 : -1, out->end = e;
+        if (fresh)   /* (a stepper at its end goes round; held, the step stops there) */
+            round_at_end(lk, out->step, out);
         return 1;
     }
     if (pressed & MENU_BTN_OK) {
@@ -234,6 +254,7 @@ int msr_click(const msr_look *lk, int part, int was_focused, int *end, int *drag
     switch (part) {
     case MSR_HIT_DEC: case MSR_HIT_INC:
         out->what = MSR_DO_STEP, out->step = part == MSR_HIT_INC ? 1 : -1;
+        round_at_end(lk, out->step, out);   /* (a click is a fresh press: a stepper at its end goes round) */
         return 1;
     case MSR_HIT_RAIL: case MSR_HIT_LO: case MSR_HIT_HI:
         if (lk->kind == MSR_RANGE && end)   /* a knob: its end; the bar: the nearer end, at the drag's first place */
@@ -295,6 +316,16 @@ void msr_do(const msr_source *s, int row, const msr_act *a)
         else   /* at the last value: round to the first */
             for (int g = 0; g < 400 && !lk.first; g++) {
                 s->step(s->user, row, 0, -1);
+                if (!s->look(s->user, row, &lk))
+                    break;
+            }
+        break;
+    case MSR_DO_PREV:   /* (A's mirror) */
+        if (!lk.first)
+            s->step(s->user, row, 0, -1);
+        else   /* at the first value: round to the last */
+            for (int g = 0; g < 400 && !lk.last; g++) {
+                s->step(s->user, row, 0, 1);
                 if (!s->look(s->user, row, &lk))
                     break;
             }

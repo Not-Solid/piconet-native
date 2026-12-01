@@ -329,7 +329,7 @@ static int ps_state(void *u, const menu_preset *p)
         if (menu_modes_row(i, &r) && r.group != MENU_MODE_YOURS && r.name && !strcmp(r.name, p->mode))
             return MPS_OK;
     }
-    return MPS_MISSING;
+    return menu_practice_preset_gone && menu_practice_preset_gone(p->mode) ? MPS_OK : MPS_MISSING;
 }
 static void mode_set(int i);
 /* a body laid on the page by the program (the mode found, its values set), then the list's cursor on its mode and the

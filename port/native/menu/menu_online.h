@@ -397,6 +397,7 @@ typedef struct mo_custom_lobby {
  *                   the courses offered are courses[0..ncourse-1]; MO_ACT_RULE_COURSE picks one (and closes it);
  *                   MO_ACT_RULE_PICKER opens or closes it.
  * first / last: the value is at its range's first / last place (the arrow dimmed). */
+#define MO_STEP_PREV (-2)   /* MO_ACT_RULE_STEP's STEP: the one before, round to the last (A's mirror) */
 enum { MO_RULES_EDITOR, MO_RULES_LOBBY };
 enum { MO_ROW_VALUE, MO_ROW_TEXT, MO_ROW_SWITCH, MO_ROW_CHOICE, MO_ROW_MODE, MO_ROW_STEPPER, MO_ROW_RANGE,
        MO_ROW_COURSE };
@@ -472,8 +473,9 @@ enum {
     MO_ACT_SAVE,                  /* Save: the host's rules sent (LobbyViewModel.SaveRulesAsync: the name when changed
                                      and valid, a new password, the lock off clears it); the editor closes */
     MO_ACT_RULE_STEP,             /* arg "ROW END STEP": an editor row stepped as msr_source's step (STEP -1 / +1, 0 its
-                                     A: a switch flips, a choice or stepper the next, round to the first); END a range's
-                                     end (0 low, 1 high), else 0 */
+                                     A: a switch flips, a choice or stepper the next, round to the first; MO_STEP_PREV
+                                     A's mirror, the one before, round to the last: a stepper's fresh Left at its first,
+                                     menu_setrow.h MSR_DO_PREV); END a range's end (0 low, 1 high), else 0 */
     MO_ACT_RULE_SET,              /* arg "ROW END VALUE": an editor row set (a choice's index, a number, a switch 0/1, a
                                      range's end; a stepper's name: VALUE -1, Laps' Unlimited: 0) */
     MO_ACT_RULE_TEXT,             /* arg "ROW TEXT" (the rest after the first space): a text row's new words */

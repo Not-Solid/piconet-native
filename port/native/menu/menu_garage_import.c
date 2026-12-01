@@ -473,6 +473,17 @@ static void step(int r, int d)
     }
     P.changes++;
 }
+/* a stepper's round at its ends (menu_setrow.h: A's next and its mirror) walked by the element through these rows */
+static int src_look(void *u, int r, msr_look *out) { (void)u, look(r, out); return 1; }
+static void src_step(void *u, int r, int end, int d) { (void)u, (void)end, step(r, d); }
+static const msr_source s_src = {NULL, src_look, src_step, NULL};
+static int round_act(int r, const msr_look *lk, const msr_act *act)
+{
+    if (lk->kind != MSR_STEPPER || (act->what != MSR_DO_NEXT && act->what != MSR_DO_PREV))
+        return 0;
+    msr_do(&s_src, r, act);
+    return 1;
+}
 
 static float axis(uint8_t v)
 {
@@ -602,7 +613,9 @@ int gimp_update(double now, uint32_t pr, uint32_t held, uint32_t repeat, uint8_t
     int end = 0;
     msr_act act;
     if (msr_keys(&lk, &end, pr & ~(MENU_BTN_L | MENU_BTN_R), repeat, &act)) {
-        if (act.what == MSR_DO_STEP)
+        if (round_act(P.row, &lk, &act))
+            ;
+        else if (act.what == MSR_DO_STEP)
             step(P.row, act.step);
         else if (act.what == MSR_DO_NEXT)
             step(P.row, 0);
@@ -814,6 +827,10 @@ static void set_amount(int r, float a)
 }
 static void row_act(int r, const msr_act *act)
 {
+    msr_look lk;
+    look(r, &lk);
+    if (round_act(r, &lk, act))
+        return;
     if (act->what == MSR_DO_STEP)
         step(r, act->step);
     else if (act->what == MSR_DO_NEXT)

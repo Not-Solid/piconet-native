@@ -1168,6 +1168,228 @@ int garage_save(const garage_build *build)
     return 0;
 }
 
+/* ---- The 0.6.x launcher's custom machines, brought into garage-builds.json once (customs-072) ----
+ * The launcher kept the player's saved customs in its settings.json, "racer" "customs" (app_core.h
+ * app_core_launcher_custom); the take-over (app_setup.h) makes that file ours and the list stays in it, but the Garage
+ * reads only garage-builds.json. At the first start that has the list and no marker of this (LAUNCHER_CUSTOMS_TAKEN,
+ * beside settings.json and the take-over's own: a start of 0.7.2 whatever version took over), each build the launcher
+ * kept is added after the file's own machines, in the launcher's order: its parts and pilot, its colours as the race's
+ * words (a stock colour 1-3 the part's own word from the disc's table, as PartColourWords.Word made it; a paint the
+ * same RRGGBB), the setting it raced with in the launcher (the look of the racer's machine: app_settings_racer_get, as
+ * QuickPlaySession sent it with any custom; no racer: a new build's). A build the file holds already (the same parts,
+ * pilot and colours) is not added again; one the Garage cannot make is left out; the launcher's raced machine
+ * (racer.custom) is added last when it is none of them. The racer is left as it is. "favourite" has no place in 0.7:
+ * dropped. The file is written beside, read back and checked, then named; the marker only after it, so a machine
+ * deleted since never comes back. Here, at the Garage's start, as the stock colours and the names are the game's. */
+#define LAUNCHER_CUSTOMS_TAKEN "launcher-customs-taken.txt"
+#define LAUNCHER_CUSTOMS_READ 64          /* the list's builds read (the launcher kept 12) */
+
+static char *file_text(const char *path, size_t *n)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *t = size >= 0 ? malloc((size_t)size + 1) : NULL;
+    *n = t ? fread(t, 1, (size_t)size, f) : 0;
+    fclose(f);
+    if (t && *n != (size_t)size) {
+        free(t);
+        return NULL;
+    }
+    if (t)
+        t[*n] = 0;
+    return t;
+}
+
+/* a launcher build as the Garage's (0: it cannot be one, *why says so) */
+static int launcher_build(const app_core_launcher_custom *l, int setting, garage_build *b, const char **why)
+{
+    *why = l->refused;
+    if (l->refused)
+        return 0;
+    garage_build t;
+    memset(&t, 0, sizeof t);
+    t.custom = 1;
+    for (int k = 0; k < 3; k++)
+        t.part[k] = l->part[k];           /* (each of its kind: app_settings_launcher_customs refused any other) */
+    for (int k = 0; k < 3; k++)
+        if (l->stock[k] < 0)
+            garage_part_paint(&t, k, l->paint[k]);
+        else
+            garage_part_stock(&t, k, l->stock[k]);
+    app_core_build r;
+    memset(&r, 0, sizeof r);
+    r.custom = 1, r.pilot = l->pilot, r.setting = setting;
+    for (int k = 0; k < 3; k++)
+        r.part[k] = t.part[k], r.word[k] = colour_word(&t, k);
+    if (!saved_build(&r, b)) {             /* (the file's own check, as a build read back from it) */
+        *why = "the Garage cannot make it";
+        return 0;
+    }
+    return 1;
+}
+
+/* the same machine: parts, pilot and colours (the setting not: CustomBuild.Equals) */
+static int launcher_same(const garage_build *a, const garage_build *b)
+{
+    if (a->custom != b->custom || a->pilot != b->pilot)
+        return 0;
+    for (int k = 0; k < 3; k++)
+        if (a->part[k] != b->part[k] || colour_word(a, k) != colour_word(b, k))
+            return 0;
+    return 1;
+}
+
+static void launcher_customs(void)
+{
+    static int asked;
+    if (asked)
+        return;
+    asked = 1;
+    char marker[1100], path[1100];
+    struct stat st;
+    if (!app_settings_on() || app_path_file(APP_PATH_PROGRAM, LAUNCHER_CUSTOMS_TAKEN, 0, marker, sizeof marker) != 0 ||
+        stat(marker, &st) == 0)
+        return;                           /* (no settings or folders; or brought at an earlier start: never again) */
+    static app_core_launcher_custom L[LAUNCHER_CUSTOMS_READ];
+    const int all = app_settings_launcher_customs(L, LAUNCHER_CUSTOMS_READ);
+    if (all < 0)
+        return;                           /* (no launcher's list: nothing to bring, nothing written, no marker) */
+    const int listed = all < LAUNCHER_CUSTOMS_READ ? all : LAUNCHER_CUSTOMS_READ;
+    builds_path_made(path, sizeof path, 0);
+    const int there = stat(path, &st) == 0, had = there ? app_core_garage_builds(path, NULL, 0) : 0;
+    if (had < 0) {
+        fprintf(stderr, "garage: the 0.6.x launcher's %d custom machine%s not brought in: %s cannot be read (it is left "
+                "as it is; again at the next start)\n", all, all == 1 ? "" : "s", path);
+        return;
+    }
+    S.read = 0;
+    saved_read();                         /* (the file's own machines, to find the ones there already) */
+    app_core_build racer;
+    const int racer_set = app_settings_racer_get(&racer) == 0;
+    const int setting = racer_set ? racer.setting : GARAGE_SETTING_DEFAULT;
+    garage_build *add = calloc(LAUNCHER_CUSTOMS_READ + 1, sizeof *add);
+    char *text = NULL;
+    if (!add)
+        return;
+    int n = 0, same = 0, left = 0, hearts = 0, raced = 0;
+    for (int i = 0; i <= listed; i++) {
+        garage_build b;
+        const char *why = NULL;
+        char name[64];
+        if (i < listed) {
+            hearts += L[i].favourite;
+            if (!launcher_build(&L[i], setting, &b, &why)) {
+                left++;
+                fprintf(stderr, "garage: the launcher's custom machine %d of %d left out: %s (body %d, cockpit %d, booster "
+                        "%d, pilot %d)\n", i + 1, all, why, L[i].part[0], L[i].part[1], L[i].part[2], L[i].pilot);
+                continue;
+            }
+        } else {                          /* the one the launcher raced, when it is none of its saved ones */
+            app_core_build r = racer;
+            r.setting = setting;
+            if (!racer_set || !racer.custom || !saved_build(&r, &b))
+                break;
+            raced = 1;
+        }
+        int found = 0;
+        for (int j = 0; j < S.count && !found; j++)
+            found = launcher_same(&S.at[j].build, &b);
+        for (int j = 0; j < n && !found; j++)
+            found = launcher_same(&add[j], &b);
+        if (i == listed) {
+            raced = found ? 2 : 1;        /* (2: among the machines there already) */
+            if (found)
+                break;
+        } else if (found) {
+            same++;
+            fprintf(stderr, "garage: the launcher's custom machine %d of %d is there already: %s\n", i + 1, all,
+                    garage_name(&b, name, sizeof name));
+            continue;
+        }
+        add[n++] = b;
+    }
+    /* the file: its own text kept as it is up to its last ']', the builds after it (garage_save's way) */
+    int ok = 1;
+    if (n) {
+        size_t old_n = 0;
+        char *old = there ? file_text(path, &old_n) : NULL;
+        char *end = old ? strrchr(old, ']') : NULL;
+        if (end)
+            *end = 0;
+        const int keep = end && strchr(old, '{');
+        const size_t cap = (keep ? strlen(old) : 0) + (size_t)n * 1024 + 16;   /* (a build's line: under 800) */
+        text = malloc(cap);
+        size_t t = text ? (size_t)snprintf(text, cap, "%s", keep ? old : "[\n") : 0;
+        for (int j = 0; text && j < n; j++) {
+            char nm[64], esc[400], members[400];
+            garage_name(&add[j], nm, sizeof nm);
+            json_text(esc, sizeof esc, nm);
+            garage_seat_members(&add[j], members, sizeof members);
+            t += (size_t)snprintf(text + t, cap - t, "%s  {\"name\": \"%s\", %s}", keep || j ? ",\n" : "", esc, members);
+        }
+        if (text)
+            t += (size_t)snprintf(text + t, cap - t, "\n]\n");
+        free(old);
+        ok = text && t < cap;
+        if (!there)
+            builds_path_made(path, sizeof path, 1);   /* (its folder made now: the same path) */
+        /* beside, read back byte for byte and as builds (the file's own and these), then named */
+        char part[1110];
+        snprintf(part, sizeof part, "%s.new", path);
+        FILE *f = ok ? fopen(part, "wb") : NULL;
+        ok = f && fwrite(text, 1, t, f) == t;
+        if (f)
+            ok = (fclose(f) == 0) && ok;
+        size_t back_n = 0;
+        char *back = ok ? file_text(part, &back_n) : NULL;
+        ok = back && back_n == t && !memcmp(back, text, t) && app_core_garage_builds(part, NULL, 0) == (keep ? had : 0) + n;
+        free(back);
+#ifdef _WIN32
+        if (ok && there)
+            ok = remove(path) == 0;
+#endif
+        if (!ok || rename(part, path) != 0) {
+            remove(part);
+            ok = 0;
+        }
+    }
+    char line[1600];                      /* (the path, up to 1100, and the words) */
+    snprintf(line, sizeof line, "the 0.6.x launcher's custom machines (settings.json racer.customs, %d there): %d brought "
+             "into %s, %d there already, %d left out%s%s; %d marked favourite (the 0.7 Garage has no favourites: "
+             "dropped); the setting %d (%s); the racer left as it was", all, n - (raced == 1), path, same, left,
+             raced == 1 ? ", and the machine it raced (racer.custom) after them"
+             : raced == 2 ? ", the machine it raced (racer.custom) among them" : "",
+             all > listed ? " (the list's first 64 read)" : "", hearts, setting,
+             racer_set ? "the racer's machine's, as the launcher raced every custom" : "a new build's: no racer");
+    if (!ok) {
+        fprintf(stderr, "garage: %s could not be written: %s NOT done, again at the next start\n", path, line);
+    } else {
+        for (int j = 0; j < n; j++) {
+            char nm[64];
+            fprintf(stderr, "garage: brought from the launcher: %s (body %d, cockpit %d, booster %d, pilot %d, colours %08X "
+                    "%08X %08X, setting %d)\n", garage_name(&add[j], nm, sizeof nm), add[j].part[0], add[j].part[1],
+                    add[j].part[2], add[j].pilot, colour_word(&add[j], 0), colour_word(&add[j], 1),
+                    colour_word(&add[j], 2), add[j].setting);
+        }
+        char said[1700];
+        snprintf(said, sizeof said, "%s\nthis file says so: never again (a machine deleted since stays deleted)\n", line);
+        FILE *f = fopen(marker, "wb");
+        int m = f && fputs(said, f) >= 0;
+        if (f)
+            m = (fclose(f) == 0) && m;
+        fprintf(stderr, "garage: %s; %s\n", line, m ? marker : "its marker could not be written: again at the next start "
+                "(what is in stays: nothing added twice)");
+        S.read = 0;
+        saved_read();
+    }
+    free(text);
+    free(add);
+}
+
 /* ---- the live swap (route C): the followed seat's machine made anew in the running race ----
  * What the race's set-up does for a seat (fn_1_3522C: fn_1_83070 makes the racers, fn_1_82724 their car objects), done
  * again for the one seat with the game's own functions:
@@ -2292,6 +2514,7 @@ int garage_init(void)
     if (!pres_has(G.base_model, 0x40))
         return -1;
     G.ready = 1;
+    launcher_customs();                   /* (once: the 0.6.x launcher's saved customs into garage-builds.json) */
     if (&app_garage_away && &app_garage_back)
         app_garage_away = pres_away, app_garage_back = pres_back;   /* (a sliced load leaves its zone between slices) */
     read_racing(&G.edit);

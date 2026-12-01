@@ -450,7 +450,7 @@ int app_race_prepare(uint32_t course, const char *seat_json, const uint32_t cpu_
  * by its name (settings.json "statPack", GX Unleashed by default: what is played online) and looked up in the one list
  * of packs at each use (app_balance.h: GX Unleashed, F-Zero GX+, Stock, the player's own files; a name the list no
  * longer has: the default). The demo race (app_direct.c app_demo_pack), Solo's RACE, Practice's races whose mode states
- * no pack of its own (app_modes.h), a track shuffle's courses. Online, a lobby's race has its lobby's. ---- */
+ * no pack of its own (app_modes.h). Online, a lobby's race has its lobby's. ---- */
 static char s_stat_pack[48];    /* the setting ("" not read yet) */
 static char s_race_pack[48];    /* the pack of the race last asked from the menu, by its name (the pause menu's line) */
 static int stats_at(void)
@@ -1003,13 +1003,14 @@ static void presets_remove(int page, int i) { app_presets_remove(page, i); }
 static int practice_preset(int mode, uint32_t course, char *out, int bytes) { return app_modes_preset(mode, course, out, bytes); }
 static int practice_preset_default(uint32_t course, char *out, int bytes) { return app_modes_preset_default(course, out, bytes); }
 static int practice_preset_apply(const char *body, int *mode, uint32_t *course) { return app_modes_preset_apply(body, mode, course); }
+static int practice_preset_gone(const char *mode) { return app_modes_preset_gone(mode); }
 static int online_preset_default(char *out, int bytes) { return app_lobby_preset_default(out, bytes); }
 static void presets_hooks(void)
 {
     menu_presets_scan = presets_scan, menu_presets_rev = presets_rev, menu_presets_count = presets_count;
     menu_presets_get = presets_get, menu_presets_save = presets_save, menu_presets_remove = presets_remove;
     menu_practice_preset = practice_preset, menu_practice_preset_default = practice_preset_default;
-    menu_practice_preset_apply = practice_preset_apply;
+    menu_practice_preset_apply = practice_preset_apply, menu_practice_preset_gone = practice_preset_gone;
     if (app_lobby_on())
         menu_online_preset_default = online_preset_default;
 }
@@ -1021,7 +1022,7 @@ static void presets_hooks(void)
  * it go, and the next rows at rest are prepared in turn. START then asks the race prepared when it is the one asked
  * (the cut comes at once), else lets it go and asks the race the usual way once it is gone. A practice's mode is read
  * when it is prepared (app_modes_race: the rows as they stand; the count menu_practice_peek gives moves on with every
- * change of one). Not a track shuffle's practice (app_direct.c). APP_PRELOAD=0: nothing is prepared (START as before). */
+ * change of one). APP_PRELOAD=0: nothing is prepared (START as before). */
 typedef struct race_spec {
     uint32_t course, laps, level, seed;
     garage_build b;
@@ -1093,10 +1094,9 @@ static int race_start(const race_spec *r, int wait)
         const char *test_laps = getenv("APP_RACE_LAPS");
         if (test_laps)
             mr.laps = (uint32_t)strtoul(test_laps, NULL, 0);
-        if (!wait || !mr.track_shuffle)
-            app_say("menu: Practice: %s on course %u: %u laps, %u CPUs at level %u, stats %s%s%s", mr.name, r->course, mr.laps,
-                    mr.cpus, mr.cpu_level, mr.pack, mr.mode_json[0] ? "" : " (no mode: the RACE page's race)",
-                    wait ? " (prepared before START)" : "");
+        app_say("menu: Practice: %s on course %u: %u laps, %u CPUs at level %u, stats %s%s%s", mr.name, r->course, mr.laps,
+                mr.cpus, mr.cpu_level, mr.pack, mr.mode_json[0] ? "" : " (no mode: the RACE page's race)",
+                wait ? " (prepared before START)" : "");
         const int asked = wait ? app_race_prepare(r->course, seat, cpu, mr.laps, mr.cpu_level, r->seed, &mr, mr.stats_json)
                                : app_race_ask(r->course, seat, cpu, mr.laps, mr.cpu_level, r->seed, &mr, mr.stats_json);
         if (asked == 0)

@@ -40,6 +40,18 @@ bool making_ahead() noexcept;
 bool caches_settled() noexcept;
 // (render1-vk21; fzr's cover at its lift) the makers' counts as one line: told ahead, made, made by a draw, queued, being made
 std::string pipelines_line() noexcept;
+// (amd-072) the first pipeline of the game's the driver refused, in words (core.hpp pipelines_refused); null: none
+const char* pipelines_refused() noexcept;
+// (amd-072) AURORA_VK_TRY=WORD[,WORD...]: EXPERIMENTS for a GPU whose driver refuses the game's pipelines (AMD's Windows driver on
+// an RX 6650 XT, 2026-11-30), OFF by default, so one build can try each on such a card; never a player's default. The words:
+// dropmod (a stage library's shader module destroyed as soon as its library is made, before the LTO link: the way before 0.7.2;
+// by default the module is kept for the process, as its library is: pipelines.cpp g_keptModules), nolto (links without
+// link-time optimisation: the libraries' own code), nocache (the game's libraries and links made with no VkPipelineCache, as the
+// EFB copies' are), serial (one game library or link made at a time), keepdup (a stage library two makers made: the twin kept, not
+// destroyed), nowave (the texts without the wave's record), nonu (the texture arrays' index without nonuniformEXT), linkfmt (the
+// target's VkPipelineRenderingCreateInfo chained into the link too), stagefmt (the stage libraries made with the target's formats,
+// a library a stage and target, instead of the default 1 colour + depth). One line at the first ask names the words taken
+bool vk_try(const char* word) noexcept;
 // (gfx/frame.cpp register_draw_type) a custom draw type's label, for the pass census
 void tell_draw_type(uint64_t id, const char* label) noexcept;
 // (the walk, the render worker) a render pass of the frame being walked: the census at the replay frame

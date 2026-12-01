@@ -138,6 +138,9 @@ extern int (*menu_practice_preset_default)(uint32_t course, char *out, int bytes
  * mode's place and the course for the page to take (*course left alone when the body's is not one the mode races);
  * 0: the mode is not here, nothing changed */
 extern int (*menu_practice_preset_apply)(const char *body, int *mode, uint32_t *course);
+/* 1: a mode name no longer in the list that a preset still loads as another (app_modes.h: the track shuffle's, removed in
+ * 0.7.2, as the race with no mode) */
+extern int (*menu_practice_preset_gone)(const char *mode);
 /* a lobby's Default (the link's): the body of a new lobby's editor on this server (its first official mode on its
  * defaults, Quick Play's rules); loaded as any body, by MO_ACT_PRESET_LOAD. 0 none (no list from the server yet) */
 extern int (*menu_online_preset_default)(char *out, int bytes);

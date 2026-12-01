@@ -33,7 +33,6 @@
 #include "app_seam.h"
 #include "app_modes.h"
 #include "app_music.h"
-#include "app_shuffle.h"
 #include "../net/net_lobby.h"
 #include "../menu/menu_lobby.h"
 
@@ -323,7 +322,6 @@ static void race_shown(app_race_kind kind, const char *what)
 static void race_over(void)
 {
     s_shown = APP_KIND_NONE;
-    app_shuffle_end();   /* (a track shuffle's next course still out is dropped) */
     app_core_race_end();
     app_alone_end();
 }
@@ -332,7 +330,6 @@ static void race_over(void)
 static void watch_aside(void)
 {
     s_shown = APP_KIND_NONE;
-    app_shuffle_end();
     app_core_watch_aside();
     app_alone_end();
     app_lobby_picture_back();
@@ -374,8 +371,8 @@ static int race_asked(void)
  * freed at once; one set up ends its core itself, in its own arena, at its next field's end (app_races_race_drop,
  * app_direct_race_left: the core's end reads the race's memory, as every race's end does at its title request), and is
  * freed the frame after (app_direct_race_gone). Nothing of it stays: a recording of the steps it ran behind the demo
- * is removed (app_core_race_drop), its emblem table and map are cleared, the core is the start's own again. Not for a track shuffle's
- * practice (its next courses' races are its own), nor when no second race is possible. ---- */
+ * is removed (app_core_race_drop), its emblem table and map are cleared, the core is the start's own again. Not when no second
+ * race is possible. ---- */
 static int s_wait;
 static app_mode_race s_race_mode;   /* Practice's mode for the race asked (app_modes.h), its match start */
 /* (stats_json: the race's stat pack as a match start carries one, its text kept for the program's life by its list,
@@ -385,8 +382,6 @@ static int race_ask(uint32_t course, const char *seat_json, const uint32_t cpu_m
 {
     /* (s_behind: another race of the menu's, a replay or the lobby's, is still behind the demo) */
     if (!app_demo_on || !app_race_bundle || asked_menu() || (s_shown != APP_KIND_NONE) || !s_demo_window || s_behind || app_views_busy())
-        return -1;
-    if (wait && mode && mode->track_shuffle)
         return -1;
     memset(&s_race, 0, sizeof s_race);
     snprintf(s_race_seat, sizeof s_race_seat, "%s", seat_json);
@@ -408,7 +403,6 @@ static int race_ask(uint32_t course, const char *seat_json, const uint32_t cpu_m
         s_race.finish_limit_s = mode->finish_limit_s;
         s_race.setting_ranged = mode->mode_json[0] != 0;
         s_race.setting_low = mode->setting_low, s_race.setting_high = mode->setting_high;
-        s_race.no_record = mode->track_shuffle;   /* (a replay holds one course: app_shuffle.h) */
     }
     s_race.stats_json = stats_json;   /* (the list's own text: it stays) */
     memcpy(s_race.cpu_machine, cpu_machine, sizeof s_race.cpu_machine);
@@ -431,8 +425,6 @@ static int race_ask(uint32_t course, const char *seat_json, const uint32_t cpu_m
     }
     app_seam_ask(mode && mode->mode_json[0] ? "Practice race" : "Solo race");   /* (the start's line: app_seam.h) */
     const int behind = race_asked();
-    if (mode && mode->track_shuffle)
-        app_shuffle_arm(laps, course);   /* (its next courses' races are the one exception: app_shuffle.h) */
     app_say("a race from the menu is asked for: course %u, %u laps, %u CPUs at level %u, seat 0 %s%s%s; %s", course,
             laps, s_race.cpus, cpu_level, seat_json, mode && mode->mode_json[0] ? "; Practice's mode " : "",
             mode && mode->mode_json[0] ? mode->name : "", behind ? "it loads behind the demo" : "the demo hands back");
@@ -451,7 +443,7 @@ int app_race_prepare(uint32_t course, const char *seat_json, const uint32_t cpu_
 }
 
 /* ---- the demo's stat pack (owner 2026-11-17: the main page's Stats is every offline race's, the demo you can drive
- * too). The demo race and a track shuffle's next course are no match's: the core lays the pack as a plain game's
+ * too). The demo race is no match's: the core lays the pack as a plain game's
  * (app_core_plain_pack, fzgx/core.h LayPlainPack) over this instance's car data, put back to the disc's first
  * (app_fresh_put_cars), so the race is the disc's stats and the setting's pack over them whatever raced here before.
  * At each such race's set-up (the title request, any instance), and in the shown demo's frames when the setting
@@ -876,8 +868,6 @@ static void race_behind_frame(void)
         app_world_change_drop();   /* (a replay's start under way: let go, the demo's world back) */
         app_menu_replay_refused(s_replay_path);
     }
-    if (asked_menu())
-        app_shuffle_end();
     app_say("the %s was refused: the demo goes on", app_kind_lobby(s_asked) ? "race of the lobby" : (s_asked == APP_KIND_REPLAY) ? "replay from the menu"
                                                                                                             : "race from the menu");
     s_asked = APP_KIND_NONE;
@@ -960,7 +950,6 @@ void app_direct_race_cut(void)
  * ("The way back as a world change"): the fade and the black fields held at the title request it had are gone
  * (render1-vk127). s_back: 1 from the way out on (app_music.c: the menu's music source is the demo's) ---- */
 static int s_back, s_back_said;
-int app_shuffle_on(void);
 /* app_step.c: the shown race of the menu's hands back now (no way back as a world change could be had) */
 void app_direct_handing_back(void)
 {
@@ -992,8 +981,7 @@ void app_direct_back_cut(void)
  * followed machine. The game's own hand-back (sim_demo_end, its 30-field fade, the title request) never runs for this race:
  * its arena is freed after the cut, as a course switch's old demo race's. No time cap: the race is drawn on until the demo's
  * race is ready (the void's rule: the new world is waited for, never cut to unready). s_wb: 0 none; 1 the demo's next race
- * loading behind the race; 2 the way out; 3 the cut asked. Not for a track shuffle (its own next course is the one behind),
- * nor where nothing is drawn (Classic, headless), nor with no second race to be had (app_races_want_back refused, or the
+ * loading behind the race; 2 the way out; 3 the cut asked. Not where nothing is drawn (Classic, headless), nor with no second race to be had (app_races_want_back refused, or the
  * demo's race gone): the game's own hand-back in place, said (WORLDS.md 18). */
 static int s_wb;
 static int s_wb_replay;   /* the way back is a replay's (its scrubber takes no pad from here) */
@@ -1016,7 +1004,7 @@ int app_direct_leave_asked(void) { return app_pause_leave() || ml_watch_leaving(
  * is over). 1 the way back is a world change (the race goes on being drawn: nothing else hands it back); 0 none possible */
 int app_direct_way_back_ask(int why)
 {
-    if (s_wb || app_direct_retry_far() || !(s_shown != APP_KIND_NONE) || s_behind || app_race_background || app_shuffle_on() ||
+    if (s_wb || app_direct_retry_far() || !(s_shown != APP_KIND_NONE) || s_behind || app_race_background ||
         !app_sceneload_wanted() || (why == APP_WB_QUIT && app_core_menu_replay()) ||
         (why == APP_WB_REPLAY && !app_core_menu_replay()) || (why == APP_WB_LEAVE && !app_core_online_shown()))
         return 0;
@@ -1117,7 +1105,7 @@ static int way_back_no_pad(void) { return s_wb != 0 && s_wb_why != APP_WB_QUIT; 
  * exactly: IN from the cut, the build measured, the countdown running under it, the HUD held until whole (here) and faded
  * in by the hud word; the old arena freed after the cut as a race start's demo is.
  * s_ra: 0 none; 1 the stand (the same race booting behind, held at its title request); 2 OUT (the old core ended, the new
- * race loading behind); 3 the cut asked. Not for a race of the lobby, a replay, a track shuffle, a Solo mode, a practice
+ * race loading behind); 3 the cut asked. Not for a race of the lobby, a replay, a Solo mode, a practice
  * from a launch file, nothing drawn (Classic, headless), the course intro
  * shown, no second race (APP_SEAMLESS=0, memory): RETRY as before (QUIT's way, then the page's RETRY). Not at its title
  * request in RA_WAIT_FIELDS: thrown away, the old race hands back as before. Refused at its title request, or not ready in
@@ -1141,7 +1129,7 @@ int app_direct_retry_far_ask(void)
 {
     int app_solo_active(void);
     if (s_ra || s_wb || !(s_shown != APP_KIND_NONE) || s_behind || asked_menu() || s_wait || app_race_background || !s_race.seat ||
-        !app_core_menu_race() || app_core_online_shown() || app_core_menu_replay() || app_shuffle_on() || app_solo_active() ||
+        !app_core_menu_race() || app_core_online_shown() || app_core_menu_replay() || app_solo_active() ||
         !app_sceneload_wanted() || !app_intro_setting())
         return 0;
     if (!app_races_want_race()) {
@@ -1264,8 +1252,6 @@ static void next_race(void)
             void app_menu_replay_refused(const char *path);   /* app_menu.c: back on the Replays page, its line says so */
             app_menu_replay_refused(s_replay_path);
         }
-        if (kind == APP_KIND_PRACTICE || kind == APP_KIND_SOLO)
-            app_shuffle_end();
         app_say("%s was refused: the demo goes on", app_kind_name(kind));
         return;
     }
@@ -1359,11 +1345,9 @@ void app_mode_hook(void)
     }
     if (!app_direct_on || app_direct_done)
         return;
-    /* (the track shuffle's next course too: the demo runs in its arena after the race hands back) */
-    const int shuffle_bg = app_races_bg_shuffle();
     /* (a boot's first title request is a demo's by its own word, app_demo_on: a race of the menu's set up behind the demo
      * takes it off below, after the boot's state is kept) */
-    const int boot_title = app_demo_on || shuffle_bg;
+    const int boot_title = app_demo_on;
     if (boot_title && (int16_t)app_r16(BSS(0x968)) == MD_TITLE &&
         app_inst_kind((uint16_t)(app_inst_now() >> 16)) != APP_INST_GARAGE)
         app_fresh_take_game();   /* the boot's state, at its first title request (app_fresh.c; the Garage's races none) */
@@ -1407,7 +1391,7 @@ void app_mode_hook(void)
                 !app_demo_pool ? "the race block's" : app_demo_course_pick ? "the player's pick" : "the title's draw from the list ",
                 app_demo_pool && !app_demo_course_pick ? sim_demo_courses_now()->what : "");
     }
-    if (app_demo_on || shuffle_bg)
+    if (app_demo_on)
         app_demo_pack(1);   /* the main page's Stats on a race that is no match's (above) */
     if (app_r32(SIM_IMG_RACE) != 0x465A5243u) /* 'FZRC' */
         app_fail("the race block at 0x%08X does not begin with FZRC", SIM_IMG_RACE);

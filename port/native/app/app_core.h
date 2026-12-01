@@ -249,10 +249,6 @@ void app_core_race_entered(void);
 /* a course switch's cut (app_races_cut): the new race resumes inside its frame, its tick had in the background; its
  * drawing gets the run ahead's held pictures (runahead.h HoldNext: the race held, the menu's own drawing moving) */
 void app_core_cut(void);
-/* the track shuffle's cut (app_races_cut, app_shuffle.h): the session's race goes on in another arena on another course;
- * the practice's undo log stops and its rewind begins again there (it never reaches back across the switch), and the
- * course map reads the new course */
-void app_core_course_moved(void);
 /* a live course fade's outgoing race (app_races.c), at the end of each of its fields with its memory current: its machines and
  * camera as it drew layer frame `number` (gfx_layer_frames), for its own pictures between (runahead.h TakeLayer, LayerFor);
  * _forget at the fade's end */
@@ -264,7 +260,7 @@ void app_core_field(void);
  * option and true widescreen's word alone (fzgx::ScreenField), as the shown one gets them from app_core_field. The game
  * sets its cameras' aspect from the option as a race loads: without it a course switch's race kept a 4:3 view */
 void app_core_screen_field(void);
-/* A plain game's stat pack (the main page's Stats on the demo race and a track shuffle's next course: app_direct.c
+/* A plain game's stat pack (the main page's Stats on the demo race: app_direct.c
  * app_demo_pack): `stats_json` as a match start carries one (app_balance.h's), NULL or "" the disc's; laid over the
  * running instance's car data (put back to the disc's first) and every seat's constants record. 0, or -1 not laid */
 int app_core_plain_pack(const char *stats_json);
@@ -272,8 +268,6 @@ int app_core_plain_pack(const char *stats_json);
  * race's own reader (the launcher's StatPack.FromWire) before a game is asked to race it: 0 taken, 1 not (`why` the
  * reason, its first letter small, cut to `n`). Pure: any thread (net_lobby.cpp's session judge) */
 int app_core_pack_refusal(const char *stats_json, char *why, size_t n);
-/* the track shuffle's next course, beside the shown race: its course intro cut short unseen (core.h IntroCutUnseen) */
-void app_core_intro_cut(void);
 /* High refresh, the core's run ahead (port/core/src/runahead.cpp, started by app_core_start; the recomp's adapter's
  * run_ahead.cpp): app_core_tick is also its frame tick. The image's sites as the program's rows (app-sites.tsv):
  *   app_core_hfr_site       sites_hfr.py's (fn_1_37AA8 before fn_1_3CC4): the plan, `none` not 0 when nothing may be
@@ -382,7 +376,6 @@ typedef struct app_core_race {
     uint32_t finish_limit_s;     /* rules.finishLimitSeconds */
     int setting_ranged;          /* 1: seat 0's machine setting kept inside setting_low..setting_high (the mode's) */
     int setting_low, setting_high;
-    int no_record;               /* 1: never recorded, whatever "Record practice" says (the track shuffle: app_shuffle.h) */
 } app_core_race;
 /* THE ONE ENTRY (render1-vk142): the core entered for a race of ours of any kind, through its one launch (app_core.cpp
  * Launch: the start's own keys, the bundle, the kind's play object with what every race gets: the player's Other
@@ -569,6 +562,22 @@ int app_core_garage_builds(const char *path, app_core_build *out, int max);
  *   app_settings_racer_put: the racer's machine set (RacerProfile.WithMachine and WithLook: every other machine's look
  *                           kept, the profile's other members kept), settings.json written; 0, or -1 not written */
 int app_settings_racer_get(app_core_build *out);
+/* The 0.6.x launcher's saved custom machines, still in settings.json "racer" "customs" after the take-over (the
+ * launcher's CustomBuild.cs, RacerProfile.Customs; 0.7 keeps its own in garage-builds.json and never writes this list:
+ * menu_garage.c "The 0.6.x launcher's custom machines", brought in once). Each as the launcher wrote it: {"body",
+ * "cockpit", "booster", "pilot", "colours": null | [three {"stock": 0-3 | null, "paint": {"r", "g", "b"} | null}],
+ * "favourite", "sound"} ("sound" is written, never read: worked out again here). */
+typedef struct app_core_launcher_custom {
+    int part[3], pilot;          /* as written (-1: no whole number) */
+    int stock[3];                /* each part's colour: 0-3 one of its stock colours (0 its own), -1 the paint below */
+    uint32_t paint[3];           /* RRGGBB00 */
+    int favourite;               /* the launcher's heart: no part of the machine (CustomBuild.Equals) */
+    const char *refused;         /* NULL: the launcher kept it (SettingsCheck.Customs: CustomBuild.Sound, then the first
+                                  * MostCustoms = 12 of those); else why it did not, a short phrase */
+} app_core_launcher_custom;
+/* racer.customs into out[0..max), in the file's order: how many there are (more than max: only max written); -1 when
+ * the settings have no "customs" list (a player who never had the launcher's, or settings of 0.7's own) */
+int app_settings_launcher_customs(app_core_launcher_custom *out, int max);
 /* the player's secret for the lobby link (settings.json "playerKey", Launcher.Core's PlayerKey): made once and kept;
  * the server's tag for the player comes from it (the same at every visit to one server) */
 const char *app_settings_player_key(void);

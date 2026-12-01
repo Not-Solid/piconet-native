@@ -31,8 +31,7 @@ int app_modes_frame(void);
 /* 1 while a scan runs or waits */
 int app_modes_busy(void);
 
-/* The list: 0 the race with no mode, 1 the track shuffle (experimental: app_shuffle.h), then the built-ins in Quick
- * Play's order, then the player's by file name */
+/* The list: 0 the race with no mode, then the built-ins in Quick Play's order, then the player's by file name */
 int app_modes_count(void);
 typedef struct app_mode_view {
     int group;                     /* APP_MODE_* */
@@ -87,7 +86,6 @@ typedef struct app_mode_race {
     uint32_t mine_regen_ms;        /* rules.mineRegenMs (0: the mines stay gone) */
     uint32_t finish_limit_s;       /* rules.finishLimitSeconds (0: none) */
     int setting_low, setting_high; /* the machine setting's range the mode allows (0..100: any) */
-    int track_shuffle;             /* 1: the track shuffle (experimental, app_shuffle.h): each lap on another course */
     char name[64];
     /* the race's stat pack as a match start carries one (setup.stats: a JSON object of name, fingerprint and values);
      * NULL: the disc's own stats. The pack the mode's file states itself (`stats "GX Unleashed"`, `stats stock`), else
@@ -107,9 +105,10 @@ int app_modes_race(int i, uint32_t course, const char *follow, app_mode_race *ou
  * line of JSON in a fixed order, so that two equal sets of settings are equal strings:
  *   {"mode":NAME,"modeFile":FILE,"modeHash":HASH,"values":{PARAM:VALUE,...},"cpus":N,"course":C}
  * "modeFile" only for one of YOURS (its file's name in the Modes folder), "modeHash" only for a compiled mode; "values"
- * every parameter by its name in the mode's order (the race with no mode: "laps", "cpu-level"; the track shuffle:
- * "laps"; a real's bits as a whole number); "cpus" the CPU racers row's number (as many as the mode allows on its values
- * when the row says so; the mode's Off is its CPU choice's value in "values") where the mode has that row. */
+ * every parameter by its name in the mode's order (the race with no mode: "laps", "cpu-level"; a real's bits as a whole
+ * number); "cpus" the CPU racers row's number (as many as the mode allows on its values when the row says so; the mode's
+ * Off is its CPU choice's value in "values") where the mode has that row. A body naming "Track shuffle (experimental)"
+ * (0.7.0, 0.7.1's experimental mode, removed in 0.7.2) is laid as the race with no mode, its laps kept, said once. */
 /* mode i's body on `course`: the bytes written without the 0; 0 none (out of range, a file that does not compile, too
  * small a buffer) */
 int app_modes_preset(int i, uint32_t course, char *out, int bytes);
@@ -121,6 +120,9 @@ int app_modes_preset_default(uint32_t course, char *out, int bytes);
  * *mode its place, *course the body's when the mode races it (else left alone). 1, or 0: the mode is not here (or the
  * body is not one), nothing changed. */
 int app_modes_preset_apply(const char *body, int *mode, uint32_t *course);
+/* 1: `mode` is a name no longer in the list that _apply still lays as another (the track shuffle's, removed in 0.7.2: the
+ * race with no mode), so Practice's preset sheet shows such a preset as one it can load */
+int app_modes_preset_gone(const char *mode);
 
 /* A .fzmode file opened (the program started with its path, or one handed over by the running one: app_open.h): its
  * copy into the Modes folder, on the worker (a file of the same name and other text is kept beside it, " (2)" and on),

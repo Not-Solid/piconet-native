@@ -3258,7 +3258,7 @@ green tick, the one primary a green leaning plate. Online's CUSTOM LOBBIES row i
   shows menu.c gives it the buttons (`mcl_edit_update`) and the pointer.
 - **The left panel, both faces** (native/presets-own-mode-ui, 2026-11-20): the PRESET row at its head (section
   "Presets"), then the mode picker's list (menu_modepick.h, filtered by `ed_allow`: BUILT-IN the program's built-ins
-  whose names the link's mode row offers, YOURS the player's files; never the race with no mode nor the track shuffle),
+  whose names the link's mode row offers, YOURS the player's files; never the race with no mode),
   in place of the link's mode names drawn by hand. The link's MO_ROW_MODE row is no row of panel 1 on either face. The
   mode's own settings group in panel 1 has the mode's name as its heading on both faces and the mode's about line
   (`editor_about`) under it. Panels are opaque.
@@ -4048,7 +4048,7 @@ values at 30, the value parts 48 high with corners 6, a switch 76 x 40):
 |---|---|---|---|---|---|
 | `MSR_SWITCH` (Off / On) | the green switch at the values' end | Off / On | no | flips | a click on the row flips |
 | `MSR_CHOICE` (named values) | 2-6 values as segments, the chosen filled green (from the values' column; reaching back toward the label when they need the room); else the value between arrows | a value back / on, held at the ends | no (each value passed applies) | the next, round to the first | a segment chooses it; an arrow steps; a click on the focused row is A |
-| `MSR_STEPPER` (numbers) | the value between two arrows, an arrow dimmed at its end | a step | goes on (the menu's one repeat, `mui_repeat_update`) | the next, round to the first | arrows step; a click on the focused row is A |
+| `MSR_STEPPER` (numbers) | the value between two arrows, never dimmed (both only when it has one value) | a step; a fresh press at an end goes round (Right at the last: A's next, round to the first; Left at the first: its mirror `MSR_DO_PREV`, round to the last) | goes on and stops at the ends (a held repeat never goes round) | the next, round to the first | arrows step, an arrow clicked at its end goes round as a fresh press; a click on the focused row is A |
 | `MSR_SLIDER` (an amount) | bar, knob, the value at the right | a step | goes on | nothing | the bar dragged |
 | `MSR_RANGE` (a min..max pair) | one bar, two knobs, the span filled (green with the focus), "50 – 100" at the right; the end being set has the larger knob | the end being set steps; the program keeps low <= high | goes on | the other end ("Other end" on the control line) | either knob dragged; a click on the bar moves the nearer end; where the knobs meet, the one that can move is on top |
 
@@ -4072,7 +4072,18 @@ void msr_do(const msr_source *s, int row, const msr_act *a);   /* the act throug
 
 A page's use: fill `msr_look` from its values, `msr_draw` each row in view, `msr_keys` on the focused row's buttons
 (it returns 0 for what is the page's: Up, Down, B, ...), `msr_click` / `msr_drag` for the pointer, and `msr_do` with
-the page's `msr_source` (A's "next, round to the first" is walked as steps, a segment as steps to it).
+the page's `msr_source` (A's "next, round to the first" and its mirror `MSR_DO_PREV` are walked as steps, a segment
+as steps to it).
+
+**A stepper goes round at its ends** (0.7.2, a player's request: "wrap around to the beginning instead of having to
+scroll through all 90+ laps"): the rule is the element's (`msr_keys`, `msr_click` `round_at_end`): a fresh Left / Right
+press, or an arrow clicked, at a stepper's end gives A's act (`MSR_DO_NEXT`) at the last and its mirror (`MSR_DO_PREV`)
+at the first; a held repeat stays a step, which the page holds at the end. So every page whose rows run through
+`msr_do` has it with no code of its own (Practice's mode parameters, a mode's Laps "By course" -> 1; RACE's Laps 99 ->
+1; Options; Time Attack; Grand Prix). The pages that run acts themselves handle `MSR_DO_PREV` as A's mirror: the
+custom lobby rules send it over the link (`MO_STEP_PREV`, net_lobby.cpp `StepRow`: Laps' Unlimited <-> the most, a
+name past the most <-> the least), the emblem import's eraser brush walks it through `msr_do`. Choices, sliders, ranges
+and switches are as before.
 
 **Its users:**
 - Options (menu_options.c): every switch, choice and slider; its text field (the racer name) and its actions (Set up
@@ -5769,7 +5780,6 @@ better way to fade in to the race that looks more natural?"
 | Start | Course intro | Where it ran |
 |---|---|---|
 | Practice (its Race and its modes; the old Solo RACE: same path) | whole, about 850 fields (14 s on Mute City) | in the shown race, from the cut (app_races.c waited at its first picture) |
-| Track shuffle's next course | cut short (core `IntroCutUnseen`) | behind, unseen |
 | Grand Prix, Time Attack (Solo modes, unreachable while `MAIN_SOLO` is 0) | whole, the game's own flow (0x25, 0x26, 0x27) | in the shown race |
 | Online (racer, watcher, rejoin) | cut short (core.cpp `CutTheIntro`, owner 11-17) | behind the demo, to its gate |
 | Replays page | cut short (core `CutTheIntro` "replay") | behind the demo, unseen, to its GO |

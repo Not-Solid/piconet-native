@@ -26,6 +26,10 @@ bool start(const Config& config) noexcept;
 // (render1-vk96) after a failed start: what the renderer requires and the GPU or its driver lacked, with the GPU's name (null: not
 // that; lib/vk/vk_core.inl's one list)
 const char* unmet_requirement() noexcept;
+// (amd-072) once the driver refused one of the game's pipelines (a library or a link, lib/vk/pipelines.cpp refused): the first
+// refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for a link on <GPU>"); null before.
+// Any thread
+const char* pipelines_refused() noexcept;
 void next_frame() noexcept;
 bool closed() noexcept;  // a close was asked (SDL's quit, or the window's close): no frame is begun after it
 void stop() noexcept;

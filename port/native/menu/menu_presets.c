@@ -32,6 +32,7 @@ void (*menu_presets_remove)(int page, int i);
 int (*menu_practice_preset)(int mode, uint32_t course, char *out, int bytes);
 int (*menu_practice_preset_default)(uint32_t course, char *out, int bytes);
 int (*menu_practice_preset_apply)(const char *body, int *mode, uint32_t *course);
+int (*menu_practice_preset_gone)(const char *mode);
 int (*menu_online_preset_default)(char *out, int bytes);
 
 #define WELL 0x171917FFu

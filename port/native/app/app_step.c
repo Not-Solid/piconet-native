@@ -23,7 +23,6 @@
 #include "app_sceneload.h"
 #include "app_hud.h"
 #include "app_races.h"
-#include "app_shuffle.h"
 #include "app_rt.h"
 #include "menu_online.h"
 #include "menu.h"
@@ -1075,21 +1074,11 @@ int app_step_site(void)
 }
 static int step_site_body(void)
 {
-    /* the track shuffle's next course (app_shuffle.h), in the background: once its machine is just past its start line
-     * it waits here, at a step's start, until it is shown; then it is the session's race (no demo words: the core's
-     * session steps it on from the data window the cut carried over) and its machine takes the player's */
-    int shuffle_bg = app_race_background && app_races_bg_shuffle();
-    if (shuffle_bg && app_r32(CTL_RUNNING) != 0 && app_shuffle_at_line()) {
-        app_races_hold_line();
-        app_step_demo_set(0);
-        app_shuffle_arrive();
-        shuffle_bg = 0;
-    }
     /* (render1-vk145) a demo race behind the menu, past its gate: once its machine rests it waits here until shown, and the
      * menu starts over it then, as at its gate before (app_races.h app_races_bg_settled) */
     if (!app_race_background && s_demo && app_r32(CTL_RUNNING) != 0)
         app_races_boot_step();
-    if (app_race_background && !shuffle_bg && s_demo && app_r32(CTL_RUNNING) != 0 && app_races_bg_settled()) {
+    if (app_race_background && s_demo && app_r32(CTL_RUNNING) != 0 && app_races_bg_settled()) {
         app_races_hold_settled();
         extern void app_menu_start(void);
         app_menu_start();
@@ -1122,15 +1111,6 @@ static int step_site_body(void)
         app_w16(SIM_BSS(0xA00), (uint16_t)(app_r16(SIM_BSS(0xA00)) | 0x100u));
     }
     const int core = core_session();
-    /* tests: APP_SHUFFLE_CPU=1, a track shuffle's seat 0 driven by its CPU (the demo's record over the pad's row), so a
-     * run with nobody at the pad races its laps and crosses its lines */
-    if (core && !app_race_background && app_shuffle_on()) {
-        static int cpu = -1;
-        if (cpu < 0)
-            cpu = getenv("APP_SHUFFLE_CPU") != NULL;
-        if (cpu)
-            sim_demo_record(app_g(SIM_INPUTS + ((app_r32(CTL_STEP) & 1023u) * 30u + SIM_DEMO_SEAT) * SIM_INPUT_SLOT));
-    }
     /* a playback session from the first hook (StartPlayback): the session and the gate */
     if ((s_rows || s_demo) && app_r32(CTL_SESSION) == 0) {
         app_w32(CTL_SESSION, 1);
@@ -1158,16 +1138,12 @@ static int step_site_body(void)
                 app_seat_routines_on() ? "on" : "off", sim_img_machine_n() ? app_r32(sim_img_machine(0) + 0x17C) : 0);
         s_phase_said = phase;
     }
-    /* (the track shuffle's next course is set up as a race of ours, intro and countdown: its gate is the intro's, and it
-     * races on past it unseen, its CPU driving, to wait past its start line instead: above) */
-    if (shuffle_bg && phase == 0x27)
-        app_core_intro_cut();   /* (its course intro unseen: cut short as the game's own skip does, as a replay's) */
-    const int gate = s_demo && app_demo_attract && !shuffle_bg ? (phase == 0x28 || phase == 0x29) && app_seat_routines_on()
-                                                              : phase == 0x27 && app_r32(INTRO_COUNTDOWN) == 1;
+    const int gate = s_demo && app_demo_attract ? (phase == 0x28 || phase == 0x29) && app_seat_routines_on()
+                                                : phase == 0x27 && app_r32(INTRO_COUNTDOWN) == 1;
     if ((s_rows || s_demo) && app_r32(CTL_RUNNING) == 0 && gate) {
         /* (a demo race behind the menu takes its go here and waits further on, once its machine rests: above) */
-        const int settles = app_race_background && !shuffle_bg && s_demo && app_races_bg_settles();
-        if (app_race_background && !shuffle_bg && !settles)
+        const int settles = app_race_background && s_demo && app_races_bg_settles();
+        if (app_race_background && !settles)
             app_races_hold_gate();   /* a background race waits here, loaded, until it is shown (app_races.h) */
         app_w32(CTL_READY, 1);
         /* TakeTheGo's word (session.cpp): 1 for a replay played as the race (the rows), 0 for the demo, a race of ours
@@ -1179,9 +1155,9 @@ static int step_site_body(void)
         app_w32(CTL_GO, 1);
         extern uint64_t app_frame_number(void);
         app_say("the gate: the go, step 0 (race clock %u, frame %llu)", app_r32(SIM_CLOCK), (unsigned long long)app_frame_number());
-        if (s_demo && !shuffle_bg && !app_race_background)
+        if (s_demo && !app_race_background)
             app_races_boot_go();   /* (render1-vk145: the boot's demo unseen until its machine rests; app_races.h) */
-        if (s_demo && !shuffle_bg && !settles) {
+        if (s_demo && !settles) {
             extern void app_menu_start(void);
             app_menu_start();   /* --menu: the start menu over the demo race from its first step */
         }
@@ -1323,9 +1299,6 @@ static int step_site_body(void)
             p = next ? next + 1 : NULL;
         }
     }
-    /* the track shuffle's outgoing race, racing on behind the new course's fade: no core writes its rows any more */
-    if (running && core && app_race_background && app_races_fading())
-        app_shuffle_outgoing_row();
     /* a race of the menu's behind the demo whose start a scene load covers: on past its gate, its first steps unseen, it
      * waits at its first frame with the race's chase camera, the first that draws the machine (app_races.c
      * app_races_bg_scene_load); shown, it runs on from there (its next step the shown frame's). "With the race's chase camera": the
@@ -1554,9 +1527,6 @@ static int step_site_body(void)
         if (s_next_asked)
             app_races_want_cut(!held);   /* (the cut at a frame's end, its picture handed over: app_main.c) */
     }
-    /* the track shuffle (app_shuffle.h): the next lap's course asked beside the race, and its switch at the line */
-    if (!s_demo && !app_race_background && app_shuffle_on())
-        app_shuffle_frame(running);
     /* A race from the menu ends where the recomp's process ends (M0.md, "Deviations"): once the core asked to stop (the
      * results left: session.cpp LeaveTheResults), it hands back to the title by the hand-back the title's own demo
      * takes (its frame rule R+0xA8 returns 2: sim_demo.h, fn_1_36B10), before the game's practice menu (Retry,
@@ -1606,7 +1576,7 @@ static int step_site_body(void)
         }
     }
     /* the demo's watchdog: said once; APP_DEMO_STRICT=1 (tests) stops on it */
-    if (running && s_demo && !s_demo_armed && !shuffle_bg) {   /* (the shuffle's next course has a race's own rules) */
+    if (running && s_demo && !s_demo_armed) {
         const int16_t ph = (int16_t)app_r16(SIM_PHASE);
         s_demo_armed = ph == 0x28 || ph == 0x29;   /* the gate's own step is still the intro's phase 0x27 */
     }

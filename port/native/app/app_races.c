@@ -32,7 +32,6 @@
 #include "app_sceneload.h"
 #include "app_rt.h"
 #include "app_seam.h"
-#include "app_shuffle.h"
 #include "gfx.h"
 #include "sim_image.h"
 #include "sim_inst.h"
@@ -57,16 +56,12 @@ enum { FADE_NONE, FADE_WARM, FADE_LIVE };
 #define FADE_S 0.8
 #define FADE_STOP 0.06f       /* under this amount the outgoing race is no longer drawn (its last picture laid) */
 #define FADE_HALF 0.5f        /* under this amount it is drawn at half the picture's resolution */
-/* What the background race is for: the demo's next course (the menu's switch), or the track shuffle's next lap
- * (app_shuffle.h): a race of the menu's whose course changes at the line, faded over SHUFFLE_FADE_S, its race waiting
- * past its own start line (app_races_hold_line) and warmed as soon as it waits there */
+/* What the background race is for: the demo's next course (the menu's switch) */
 /* ... or a race of the menu's (Solo, Practice, a race of the lobby, a replay: FOR_RACE, "A race of the menu's behind the
  * demo" below) */
 /* ... or the demo's next race after a race of the menu's (FOR_BACK, "The way back" below) */
-enum { FOR_DEMO, FOR_SHUFFLE, FOR_RACE, FOR_BACK };
-#define SHUFFLE_FADE_S 0.3
+enum { FOR_DEMO, FOR_RACE, FOR_BACK };
 static int s_for = FOR_DEMO;
-static uint32_t s_for_course;
 static double s_fade_s = FADE_S;   /* the fade under way's length */
 static int s_warm_done;            /* the coming race is warm (warm_begin: at once, every pipeline prepared up front) */
 static int s_fade, s_old = -1, s_live = -1;
@@ -578,27 +573,6 @@ int app_races_want_next(void)
     return 1;
 }
 
-/* the track shuffle's next lap (app_shuffle.h): a race of the menu's runs (the demo's switch is off for it, s_dropped),
- * and the next course's race boots beside it as the demo's does; 0 while the last switch's old race is let go */
-int app_races_want_shuffle(uint32_t course)
-{
-    (void)app_races_on();
-    if (!s_on || s_bg >= 0 || s_dying >= 0 || s_old >= 0 || (s_gjob && !s_alone))
-        return 0;
-    if (make_background() != 0)
-        return 0;
-    s_for = FOR_SHUFFLE, s_for_course = course;
-    s_want = 1;
-    return 1;
-}
-/* the running race is the track shuffle's next course, in the background */
-int app_races_bg_shuffle(void) { return app_race_background && s_run == s_bg && s_for == FOR_SHUFFLE; }
-/* the track shuffle's next course waits past its line, warmed: the cut can come at once */
-int app_races_shuffle_ready(void)
-{
-    return s_for == FOR_SHUFFLE && app_races_ready() && (!live_on() || (s_fade == FADE_WARM && s_warm_done));
-}
-
 /* ---- A race of the menu's behind the demo (Solo, Practice, a race of the lobby, a replay; app_direct.c) ----
  * The race is set up and loaded in a background race while the demo races on, shown: app_races_want_race boots one (or
  * takes the one already waiting at its title request for the demo's next course), and at its title request app_direct.c
@@ -872,9 +846,8 @@ static void races_frame(double budget_s)
         app_seam_part("the next race's model copies", now_s() - t1);
         s_textures_sent = sent && copied;
     }
-    /* the track shuffle's next course warms as soon as it waits (its textures gone too), long before the line */
-    /* (and the way back's demo, while the race it follows still draws) */
-    if ((s_for == FOR_SHUFFLE || s_for == FOR_BACK) && !app_race_background && app_races_ready()) {
+    /* the way back's demo warms as soon as it waits (its textures gone too), while the race it follows still draws */
+    if (s_for == FOR_BACK && !app_race_background && app_races_ready()) {
         warm_begin();
     }
     if (s_gjob && !s_alone && !app_race_background) {
@@ -1222,9 +1195,6 @@ void app_races_hold_title(void)
      * demo up from; the shown race's is the menu's race's) */
     if (s_for != FOR_RACE && s_for != FOR_BACK && !b->rt)
         memcpy(app_g(SIM_IMG_RACE), s_r[s_shown].arena.bias + SIM_IMG_RACE, SIM_IMG_RACE_SIZE);
-    /* the track shuffle's next lap: the shown race's block (its machine, laps, no CPUs, its rules) on the next course */
-    if (s_for == FOR_SHUFFLE)
-        app_w32(SIM_IMG_RACE + SIM_IMG_RACE_COURSE, s_for_course);
 }
 
 /* The race now shown draws again the pictures it draws once: each machine's shadow. The game draws a machine's
@@ -1354,8 +1324,6 @@ int app_races_bg_unseen(void)
            ((!s_race_go && app_direct_race_to_go()) || s_gate == 3 || intro_unseen()) &&
            !SIM_DRAWING_FEEDS_STEP(app_r32(SIM_IMG_RACE + SIM_IMG_RACE_COURSE));
 }
-/* the track shuffle's next course (app_shuffle.h): its machine just past its start line, the race waits there */
-void app_races_hold_line(void) { hold_until_shown("its start line"); }
 /* a race of a Solo mode of the game's (app_solo.h): MD_GAME started, its first phase's init next (the phase machine's
  * site): it waits there, having drawn nothing, and its first frame as the shown race is the game's first of that phase */
 void app_races_hold_first(void) { hold_until_shown("its first phase"); }
@@ -1526,8 +1494,8 @@ void app_races_boot_step(void)
 int app_races_boot_unseen(void) { return s_boot == 1 && !app_race_background; }
 void app_races_hold_settled(void) { hold_until_shown("its machine at rest"); }
 int app_races_gate_gone(void) { return s_gate == 2; }
-/* It says ready to the relay only once it is warm (its textures sent and its warm-up's frame drawn hidden, as the track
- * shuffle's next course waits for: app_races_shuffle_ready), so the go can be its cut in that frame. Said ready at once,
+/* It says ready to the relay only once it is warm (its textures sent and its warm-up's frame drawn hidden), so the go can
+ * be its cut in that frame. Said ready at once,
  * a game whose load was the match's last had its go before its textures and warm-up (a paced run: the cut 6 frames past
  * the go, the race's first steps late against the relay's clock). A warm-up that does not come is not waited for past
  * its cap and two seconds */
@@ -1749,9 +1717,6 @@ void app_races_cut(void)
         app_races_leaving();
     s_cut_t[1] = now_s();
     race *o = &s_r[s_shown], *n = &s_r[s_bg];
-    const int shuffle = s_for == FOR_SHUFFLE;
-    if (shuffle)
-        app_shuffle_take();   /* (the player's machine, the outgoing race still the one running) */
     if (s_for == FOR_RACE) {
         void app_direct_race_cut(void);   /* app_direct.c: the menu's race is the shown one from here (the core's too) */
         app_direct_race_cut();
@@ -1773,17 +1738,7 @@ void app_races_cut(void)
     /* Aurora: main memory is the new arena's from here on in the stream, and all of it new */
     gfx_move_ram(n->arena.bias + SIM_ARENA_RAM);
     app_core_cut();   /* (the new race's frame resumes past its tick: its pictures between are held ones) */
-    if (shuffle) {
-        /* the track shuffle: the session's race goes on in the new arena. Its data window is the shown race's (the core's
-         * words, the bundle's image, the input ring, the step), and the practice's undo log begins again on its memory */
-        uint8_t block[SIM_IMG_RACE_SIZE];   /* (its own race block kept: its course is the new one) */
-        memcpy(block, n->arena.bias + SIM_IMG_RACE, sizeof block);
-        memcpy(n->arena.bias + SIM_ARENA_WINDOW, o->arena.bias + SIM_ARENA_WINDOW, SIM_ARENA_WINDOW_SIZE);
-        memcpy(n->arena.bias + SIM_IMG_RACE, block, sizeof block);
-        app_core_course_moved();
-        s_for = FOR_DEMO;
-    }
-    s_fade_s = shuffle ? SHUFFLE_FADE_S : FADE_S;
+    s_fade_s = FADE_S;
     s_cut_t[3] = now_s();
     n->phase = R_SHOWN;
     if (live) {   /* the outgoing race races on behind, drawn and heard, until it has faded (live_frame) */
@@ -2039,7 +1994,7 @@ void app_races_alone(int on)
     s_alone = on;
 }
 /* what lives beside the shown race, in words, and how much of it a real race may not have beside it (0: it runs
- * alone). The race's own are left out: the track shuffle's next course, and with way_back the demo's next race, loaded
+ * alone). The race's own are left out: with way_back the demo's next race, loaded
  * behind the race's end fade. The Garage's instance stays parked for the program's life (README-instances.md): it runs
  * only when asked, and nothing asks in a race */
 static unsigned said(char *out, unsigned n, unsigned k, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
@@ -2057,11 +2012,9 @@ static unsigned said(char *out, unsigned n, unsigned k, const char *fmt, ...)
 }
 int app_races_alone_census(int way_back, char *out, unsigned n)
 {
-    static const char *const WHAT[] = {"the demo's next course", "the track shuffle's next course", "a race of the menu's",
-                                       "the demo's next race, for the way back"};
-    int app_shuffle_on(void);   /* app_shuffle.c: the race is a track shuffle's practice */
+    static const char *const WHAT[] = {"the demo's next course", "a race of the menu's", "the demo's next race, for the way back"};
     int app_solo_next_out(void);   /* app_solo.c: the next race of the shown Solo mode (a cup's) is prepared behind it */
-    const int shuffle = app_shuffle_on(), cup = app_solo_next_out();
+    const int cup = app_solo_next_out();
     int bad = 0;
     unsigned k = 0;
     out[0] = 0;
@@ -2069,13 +2022,11 @@ int app_races_alone_census(int way_back, char *out, unsigned n)
         const race *r = &s_r[i];
         if (i == s_shown || r->phase == R_NONE)
             continue;
-        if (i == s_bg && (s_for == FOR_SHUFFLE || (way_back && s_for == FOR_BACK)))
+        if (i == s_bg && way_back && s_for == FOR_BACK)
             continue;
         int app_direct_retry_far(void);   /* (the retry past the reach: the same race readied behind, its way back's exception) */
         if (i == s_bg && way_back && s_for == FOR_RACE && app_direct_retry_far())
             continue;
-        if (shuffle && (i == s_old || i == s_dying))
-            continue;   /* (the track shuffle's last course, fading out behind its next: the race's own) */
         if (cup && i == s_bg && s_for == FOR_RACE)
             continue;   /* (the cup's next race, prepared behind this one's results: the race's own) */
         bad++;
@@ -2084,7 +2035,7 @@ int app_races_alone_census(int way_back, char *out, unsigned n)
     for (int v = 0; v < APP_VIEWS; v++)   /* (a view lives on the menu's main page only: gone before any race) */
         if (s_v[v].phase != APP_VIEW_NONE)
             bad++, k = said(out, n, k, "view %d (race #%u) is %s", v, s_r[VIEW0 + v].id, PHASE[s_r[VIEW0 + v].phase]);
-    if (s_closing && !shuffle)
+    if (s_closing)
         bad++, k = said(out, n, k, "%d freed race%s memory not closed yet", s_closing, s_closing == 1 ? "'s" : "s'");
     if (s_gjob && !s_alone)
         bad++, k = said(out, n, k, "the Garage's job runs");

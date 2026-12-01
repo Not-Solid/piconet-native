@@ -244,10 +244,39 @@ void app_window_pace_restart(int field_paced);
  * its sound the first heard. A hang guard (10 minutes, as the veil's) lets it go, said loudly. APP_START_GATE=0: no gate (the
  * race runs under the cover, as before). Returns the seconds held. */
 static double frame_now_s(void);
+/* (amd-072) THE PREPARATION's REFUSAL: the GPU's driver refused one of the game's pipelines (gfx_pipelines_refused: an AMD
+ * Radeon RX 6650 XT's driver at its first start, 2026-11-30). The start stops here, under the preparing screen, with the
+ * player's message, as a requirement the GPU lacks stops it (app_step.c app_gx_ready): never a race drawn without its
+ * pipelines, no other way of drawing. Before, the maker's exit(3) ended the process with no word, or the driver crashed.
+ * Noted here (the gate's turns and every frame's end), the program ENDS at the frame's end by the program's one end
+ * (app_frame: the hang bound armed, the drawing's end, then the last resort's message and exit 70): app_fail from
+ * inside the gate's turn, mid-frame, left Aurora's stop waiting for its thread with no bound (a test start: 20 s, then
+ * ended by its driver) */
+static const char *s_refused;   /* (the player's words once noted) */
+static int pipelines_refused_noted(void)
+{
+    if (s_refused)
+        return 1;
+    if (!app_gfx_config.aurora_library)
+        return 0;
+    const char *why = gfx_pipelines_refused();
+    if (!why)
+        return 0;
+    static char words[700];
+    snprintf(words, sizeof words, APP_NAME " can't start: the graphics card's driver could not make the game's graphics pipelines (%s). "
+             "A newer graphics driver may fix it.", why);
+    app_start_why(words);
+    s_refused = words;
+    app_say("STOP at frame %llu: the GPU's driver refused one of the game's pipelines: %s; the program ends at this frame's end",
+            (unsigned long long)s_frames, why);
+    return 1;
+}
 static double start_gate(void)
 {
     const int off = app_start_gate_off();   /* (APP_START_GATE=0, latched at the start: entry_cpu.c) */
     int app_menu_preparing(void);
+    if (pipelines_refused_noted())
+        return 0;
     if (off || !app_gfx_config.aurora_library || !gfx_prepared_up_front() || !app_menu_preparing() || !gfx_prepare_waiting())
         return 0;
     void app_window_frame(int paced);
@@ -259,6 +288,8 @@ static double start_gate(void)
     /* (render1-vk47) the driver's requests each turn too, as the main loop takes them each frame: its quit under the cover posts the
      * window's close (read at this turn's pump) or, with no window, ends the start (app_driver_end) */
     while (gfx_prepare_waiting() && !app_window_closed && !app_driver_end) {
+        if (pipelines_refused_noted())
+            break;   /* (the frame's end ends the program: app_frame) */
         idle += (uint64_t)gfx_idle_frame();
         turns++;
         if (app_driver_on)
@@ -271,7 +302,10 @@ static double start_gate(void)
         }
     }
     const double held = frame_now_s() - t0;
-    if ((app_window_closed || app_driver_end) && gfx_prepare_waiting())
+    if (pipelines_refused_noted())   /* (also when the last of the queue refused: the gate opens on its count) */
+        app_say("start gate: ENDED UNDER THE COVER after %.0f ms (%llu turns): the GPU's driver refused one of the game's pipelines: "
+                "the program ends", held * 1e3, (unsigned long long)turns);
+    else if ((app_window_closed || app_driver_end) && gfx_prepare_waiting())
         app_say("start gate: ENDED UNDER THE COVER after %.0f ms (%llu turns): %s, the preparation still at work (nothing of it saved "
                 "as done): the program ends", held * 1e3, (unsigned long long)turns,
                 app_window_closed ? "the window was closed (a driver's quit is its close)" : "its driver's connection ended");
@@ -904,15 +938,19 @@ void app_frame(void)
     void app_step_trace_original_frame(uint64_t frame);
     app_step_trace_original_frame(s_frames);   /* (--original-game --trace: the race's state once a game frame, app_step.c) */
     int app_original_end_held(void);   /* app_original.c: a card write of the original game's ends first */
-    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end) && !app_original_end_held()) {
+    /* (amd-072: pipelines_refused_noted, a refused pipeline of the game's, ends the program here too, with the player's message) */
+    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end || pipelines_refused_noted()) && !app_original_end_held()) {
         if (s_frame_times)
             fclose(s_frame_times), s_frame_times = 0;
         app_say("%llu frames: %s; the program ends (%llu steps run)", (unsigned long long)s_frames,
-                app_window_closed ? "the window was closed" : app_driver_end ? "its driver's connection ended" : "the frame limit",
+                s_refused ? "the GPU's driver refused one of the game's pipelines" : app_window_closed ? "the window was closed"
+                : app_driver_end ? "its driver's connection ended" : "the frame limit",
                 (unsigned long long)app_step_count());
         void app_window_pace_say(void);
         app_window_pace_say();   /* (the pace's end line: app_pace.h) */
         fflush(stderr);
+        if (s_refused)
+            app_last_resort(NULL);   /* (the player's message, before the hang bound: its box waits for the player) */
         app_hang_ending();   /* (5 s for what follows, then the end at once: app_hang.c) */
         /* the drawing ends before exit: Aurora's own C++ statics are torn down by exit before this program's atexit
          * handlers run (they were registered later, at its dlopen), while its thread still draws the queued frames */
@@ -922,7 +960,7 @@ void app_frame(void)
         app_gfx_end();
         void app_original_at_end(void);
         app_original_at_end();   /* (Solo's F-ZERO GX: the program again as the original game, app_original.c) */
-        app_exit(0);   /* (our handlers, then the end at once: app_launch.h) */
+        app_exit(s_refused ? 70 : 0);   /* (our handlers, then the end at once: app_launch.h; 70 as app_fail's) */
     }
 }
 

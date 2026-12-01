@@ -2446,6 +2446,72 @@ extern "C" int app_settings_racer_get(app_core_build* out)
   return 0;
 }
 
+// The 0.6.x launcher's saved customs (app_core.h app_core_launcher_custom): read as the launcher's settings check read
+// them (SettingsCheck.Customs: the builds CustomBuild.Sound passes, the first RacerProfile.MostCustoms of them)
+extern "C" int app_settings_launcher_customs(app_core_launcher_custom* out, int max)
+{
+  APP_CORE_ENTRY;
+  const picojson::value* rv = s_settings_on ? Find(s_settings, "racer") : nullptr;
+  const picojson::value* cv = rv && rv->is<picojson::object>() ? Find(rv->get<picojson::object>(), "customs") : nullptr;
+  if (!cv || !cv->is<picojson::array>())
+    return -1;
+  constexpr int most = 12;   // (RacerProfile.MostCustoms)
+  int count = 0, kept = 0;
+  for (const picojson::value& e : cv->get<picojson::array>())
+  {
+    app_core_launcher_custom l{};
+    l.part[0] = l.part[1] = l.part[2] = l.pilot = -1;
+    if (!e.is<picojson::object>())
+      l.refused = "not a machine";
+    else
+    {
+      const picojson::object& o = e.get<picojson::object>();
+      l.part[0] = Member(o, "body", -1), l.part[1] = Member(o, "cockpit", -1), l.part[2] = Member(o, "booster", -1);
+      l.pilot = Member(o, "pilot", -1);
+      l.favourite = MemberFlag(o, "favourite", false) ? 1 : 0;
+      // (CustomMachine.Problem's order and words)
+      l.refused = l.part[0] < 0 || l.part[0] >= 25    ? "the body is not one of the 25 bodies (0-24)"
+                  : l.part[1] < 25 || l.part[1] >= 50 ? "the cockpit is not one of the 25 cockpits (25-49)"
+                  : l.part[2] < 50 || l.part[2] >= 75 ? "the booster is not one of the 25 boosters (50-74)"
+                  : l.pilot < 0 || l.pilot > 40       ? "the pilot is not one of the 41 (0-40)"
+                                                      : nullptr;
+      // "colours": null or left out, each part its own; else three, each a stock colour 0-3 ("stock" left out: 0, the
+      // record's default) or, with "stock" null, a "paint"
+      const picojson::value* cs = Find(o, "colours");
+      if (!l.refused && cs && !cs->is<picojson::null>())
+      {
+        if (!cs->is<picojson::array>() || cs->get<picojson::array>().size() != 3)
+          l.refused = "three colours, one a part, or none";
+        for (size_t k = 0; !l.refused && k < 3; ++k)
+        {
+          const picojson::value& c = cs->get<picojson::array>()[k];
+          const picojson::value* s = c.is<picojson::object>() ? Find(c.get<picojson::object>(), "stock") : nullptr;
+          const picojson::value* p = c.is<picojson::object>() ? Find(c.get<picojson::object>(), "paint") : nullptr;
+          if (!c.is<picojson::object>())
+            l.refused = "a part's colour is not one";
+          else if (!s || (s->is<double>() && Member(c.get<picojson::object>(), "stock", -1) >= 0 &&
+                          Member(c.get<picojson::object>(), "stock", -1) <= 3))
+            l.stock[k] = s ? Member(c.get<picojson::object>(), "stock", 0) : 0;
+          else if (s->is<picojson::null>() && p && p->is<picojson::object>())
+          {
+            const picojson::object& rgb = p->get<picojson::object>();
+            const auto shade = [&](const char* n) { return static_cast<uint32_t>(std::clamp(Member(rgb, n, 0), 0, 255)); };
+            l.stock[k] = -1, l.paint[k] = shade("r") << 24 | shade("g") << 16 | shade("b") << 8;
+          }
+          else
+            l.refused = "a part's colour is neither a stock colour (0-3) nor a paint";
+        }
+      }
+      if (!l.refused && ++kept > most)
+        l.refused = "past the launcher's 12 (it kept the first 12)";
+    }
+    if (count < max)
+      out[count] = l;
+    count++;
+  }
+  return count;
+}
+
 extern "C" int app_settings_racer_put(const app_core_build* b)
 {
   APP_CORE_ENTRY;
@@ -2808,18 +2874,6 @@ extern "C" void app_core_cut(void)
     runahead::HoldNext();
 }
 
-// The track shuffle's cut (app_races.c, app_shuffle.c): the race of the session goes on in another arena, on another
-// course. The practice's undo log stops and its rewind begins again on the new memory (practice_session.cpp
-// PracticeMemoryMoved); the course map reads the new course's road (minimap_frame.cpp MinimapCourseChanged)
-extern "C" void app_core_course_moved(void)
-{
-  APP_CORE_ENTRY;
-  if (!s_started || !Active())
-    return;
-  net::PracticeMemoryMoved();
-  net::MinimapCourseChanged();
-}
-
 extern "C" void app_core_tick(void)
 {
   APP_CORE_ENTRY;
@@ -2996,8 +3050,8 @@ extern "C" void app_core_field(void)
     InWindow([] { PlainField(); });
 }
 
-// A plain game's stat pack (core.h LayPlainPack; app_direct.c app_demo_pack): the main page's Stats on the demo race
-// and on a track shuffle's next course, which are no match's. Over the running instance's memory, as the fields above:
+// A plain game's stat pack (core.h LayPlainPack; app_direct.c app_demo_pack): the main page's Stats on the demo race,
+// which is no match's. Over the running instance's memory, as the fields above:
 // a plain game's call, also beside the core's own race (the shown demo while a race of the menu's loads behind it has
 // the word from run(); a background race that is not the core's takes it for this call, as app_core_screen_field).
 // 0 laid, -1 not (the log says why).
@@ -3039,18 +3093,10 @@ extern "C" int app_core_pack_refusal(const char* stats_json, char* why, size_t n
   return 1;
 }
 
-// The track shuffle's next course (app_step.c): its course intro cut short unseen, as the game's own skip (core.h IntroCutUnseen)
-extern "C" void app_core_intro_cut(void)
-{
-  APP_CORE_ENTRY;
-  if (s_started)   // (the shown race may be the core's practice: this race's memory is the running one, ppc_mem_bias)
-    InWindow([] { IntroCutUnseen(); });
-}
-
 // Every field of every background race, the one place a race not shown gets the picture's settings before its set-up
 // reads them (its cameras' aspect: fn_1_A6FE8 at their set-up). With no race in the core it is a plain game's
 // (ScreenField). With a race in the core that is not this one (the demo's next race loading behind a race of the menu's
-// fade, app_races.h "The way back"; a track shuffle's next course) it is a plain game beside that race (core.h Beside),
+// fade, app_races.h "The way back") it is a plain game beside that race (core.h Beside),
 // for this one call: before 2026-11-17 the call did nothing there (the core was Active), so the demo that followed a
 // race came back with Normal's cameras under the Wide Screen picture, "the 4:3 bug". The core's own race, set up in the
 // background, has the words from its frame tick (app_core_tick, boot.cpp OnFrame).
@@ -3301,8 +3347,8 @@ bool NoRecordAsked() { return std::getenv("APP_ONLINE_NO_RECORD") != nullptr; }
 // the owner's are the race's (its frame tick, its session's hook, over its own memory); any other instance's are a
 // plain game's (the shown demo keeps its screen words and high refresh's pictures between; nothing of the race answers
 // it). At the cut the owner becomes the shown race and nothing changes hands.
-// Only until the cut: once the race is the shown one, the other instances (a track shuffle's next course, a fade's
-// outgoing race) are kept out of the core as before, by app_race_background.
+// Only until the cut: once the race is the shown one, the other instances (a fade's outgoing race) are kept out of the
+// core as before, by app_race_background.
 uint16_t s_owner = 0;    // the instance the core's race is prepared in, until it is shown (0: no race beside the shown game)
 bool s_beside = false;   // the running instance is not that one: its calls are a plain game's
 void Side(uint16_t running)
@@ -3632,8 +3678,7 @@ static int RaceBegin(const app_core_race* r)
   match["match"] = picojson::value(start);
   match["delay"] = picojson::value(static_cast<double>(NO_ADDED_DELAY));   // (a practice's is 0 in the core too)
   // "Record practice" (AppState.Practice.cs: PlayMatch's record, RecompLaunch.ReplayFileFor in the replay folder)
-  // (never a race whose course changes as it goes, the track shuffle: a replay holds one course, app_shuffle.h)
-  if (s_settings_on && s_set.record_practice && !r->no_record && !s_replay_folder.empty() && !NoRecordAsked())
+  if (s_settings_on && s_set.record_practice && !s_replay_folder.empty() && !NoRecordAsked())
   {
     std::error_code made;
     std::filesystem::create_directories(s_replay_folder, made);

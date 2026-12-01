@@ -102,8 +102,6 @@ README "High refresh: every picture on its path"; the graphics side is [gfx.md](
   at its start (read from the race behind), there by the build's start, then eases into the game's own by the whole. Keys: none. In the drive only, when the
   game's own controller setup gives the D-pad's Left/Right a job (app_step.c `app_drive_dpad_game`, read from the
   game's setup data and tables), the D-pad stays the game's: no course, and no "Course" in the drive's hint.
-  A race's own live switch (the track shuffle, no menu on: `race_switch`) goes through the same calls; the outgoing
-  race's camera is the game's camera as drawn (`race_shown_cam`), and `cw_overlay` runs with the menu off.
 - The drive's rewind, save and load (menu/README.md "Rewinding the drive", "Rewinding with the C-stick", "Save states in
   the drive"): a practice of the core's own over the demo (practice_session.cpp Drive*, hooked in app_step.c
   `drive_rewind`), its reach 2 minutes (`practice::DRIVE_REACH`, 7200 steps; Practice and Solo keep 5,
@@ -207,6 +205,14 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   custom: its pilot's stock machine (the Workshop: chosen again on the way out, `ws_stock`, the stand the custom the
   Workshop opens on). Leaving keeps it and tells a lobby, as any choice. Log `garage: NAME deleted (...)`. SHOP ([menu_garage_shop.inc](../port/native/menu/menu_garage_shop.inc)) shows only with
   "Follow the game's progression" on.
+- The 0.6.x launcher's saved customs (settings.json `racer.customs`, which the take-over leaves in our settings) are
+  added to garage-builds.json once, at the Garage's start (menu_garage.c `launcher_customs`, after `G.ready`: the
+  stock colours' words and the names are the game's): after the file's own machines, in the launcher's order, a stock
+  colour 1-3 as the part's own word, a paint as its RRGGBB, the setting the launcher raced every custom with (the racer's
+  machine's look); one the file holds already (parts, pilot, colours) or the Garage cannot make is left out, the
+  launcher's raced `racer.custom` added last when it is none of them; the racer is not changed; "favourite" dropped.
+  Written beside, read back, named; then `launcher-customs-taken.txt` beside settings.json, so a machine deleted later
+  never comes back. No list: nothing, no marker. Log `garage: the 0.6.x launcher's custom machines (...)`.
 - The Workshop's opened machine has a view of its own (`view_*` in menu_garage_ui.c, `gui_stand_turn`): the turntable
   and the Workshop's camera ease to an angle and a frame chosen from the parts' measured boxes
   (`garage_part_boxes`, `garage_parts_measure`), back when it closes; a pointer drag turns it. GARAGE.md "The opened

@@ -1841,13 +1841,35 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
 - House run rules apply (handbook/README.md): hidden, muted, no adapter, bounded `--frames`, under the locks, throwaway user
   folders, shots only by the renderer's capture, few of them.
 - **Which GPU drew** (lib/vk/vk_core.inl `make_device`, the choice lib/vk/gpu_choice.hpp `choose_gpu`, hotfix-071c): every
-  device is checked against the requirements' one list (`first_unmet`), one line each:
+  device is checked against the requirements' one list (`first_unmet`; 12 since amd-072 added maxPerStageResources >= 8,256,
+  the table's layout's stage total), one line each:
   `[vk]: GPU N: NAME (KIND, api, driver): can present to the window; meets the requirements` (or `lacks WHAT`), then
   `[vk]: using GPU N (NAME): WHY`. The game takes a discrete GPU that presents and meets the list, else an integrated one,
   else (only when no discrete or integrated GPU presents: lavapipe on Linux by `VK_DRIVER_FILES=.../lvp_icd.json`, a
   virtual GPU) any other; none: the start fails naming the first discrete GPU's lack (else the first integrated one's).
   Test: tests/vk_gpu_choice (no device, `-DAURORA_VK_BENCH=ON` or by hand as its CMakeLists says: `vk_gpu_choice: PASS`);
   `AURORA_TEST_UNMET=1` counts multi-draw indirect as missing on every device (the start's message).
+- **A pipeline the driver refused** (amd-072; an AMD RX 6650 XT's Windows driver at the first start): a library or link of the
+  game's that `vkCreateGraphicsPipelines` refuses no longer ends the process from the maker thread (VKCHECK's exit 3): the entry
+  fails, `[vk] pipelines: REFUSED BY THE DRIVER (N): WHAT of text H: vkCreateGraphicsPipelines returned R (NAME)` once a refusal,
+  and the first one's words go to the host (lib/vk/pipelines.cpp `refused`, Aurora `aurora_present_pipelines_refused`, native
+  `gfx_pipelines_refused`). app_main.c `pipelines_refused_noted` (the start gate's turns, every frame's end) ends the gate, and the
+  program ends at that frame's end by its one end path (the hang bound armed; exit 70) with the last resort's message:
+  `Piconet can't start: the graphics card's driver could not make the game's graphics pipelines (...)`. No other way of drawing.
+  (app_fail from inside the gate's turn left Aurora's stop waiting on its thread with no bound: never end the program mid-gate.)
+  `AURORA_TEST_PIPELINE_FAIL=1` counts the first link of a told form as refused (the driver not asked): the message's test.
+  `AURORA_VK_TRY=WORD,...` (vk.hpp `vk_try`; OFF by default, never a player's default): experiments for a driver that refuses
+  them, one build trying each on such a card: `dropmod` (a stage library's shader module destroyed as soon as its library is
+  made: the way before 0.7.2), `nolto`, `nocache`, `serial`, `keepdup`, `nowave`, `nonu`,
+  `linkfmt` (the target's rendering info chained into the link), `stagefmt` (stage libraries made with the target's formats);
+  one `[vk] AURORA_VK_TRY` line names the words taken (no line by default). Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
+  net and gfx only, and its check refuses a row the scanned tree does not read. (The EFB copies AMD made are made with their modules alive until the link
+  and no VkPipelineCache: lib/gx/post_vk.cpp `graphics`.)
+- **A stage library's shader module is kept** (0.7.2, shipped blind as the likely step around AMD's Windows driver crashing in
+  our LTO links: amd-072 "driver side" 1): lib/vk/pipelines.cpp `stage_library` keeps the module (`g_keptModules`) as long as
+  its library, i.e. for the process, as the EFB copies keep theirs past the link; a twin library let go takes its module with
+  it. Never destroyed: the device, the libraries, the links and the VkPipelineCache are never destroyed either, and the detached
+  makers may be linking at any shutdown. `AURORA_VK_TRY=dropmod` is the old way.
 - **Picture check on Windows**: `port/native/app/tools/wincheck.sh EXE|DIR [--frames N] [--shots RANGE]` (lockstep
   by default; `--exact` = blocking draws + picture sums + background loads whole + no graphics preparation
   (APP_PREPGFX=0: the "Preparing graphics NN%" plate shows how far the compile threads got, and is drawn whenever the

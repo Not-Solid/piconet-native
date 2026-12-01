@@ -464,12 +464,8 @@ void PlainField();
 // their own memory): PlainField's screen part alone (boot.cpp ScreenWords), so the race is set up for the picture it
 // will be shown in. Nothing of the shown race's: no scene told, no pad read, no PLAIN_DRAW. Nothing in a race.
 void ScreenField();
-// Every field of a race the host runs beside the shown one and shows only once it races (the native track shuffle's
-// next course, port/native/app/app_shuffle.h): its course intro cut short unseen as a replay's held to the race is
-// (the game's own skip: the countdown put at INTRO_CUT once the skip is open). Nothing outside the course intro.
-void IntroCutUnseen();
-// A plain game's stat pack (offline play's setting, the native program's: its demo race and its track shuffle's next
-// courses are no match's, so nothing of a race's lays reaches them). `stats`: a pack as a match start carries one
+// A plain game's stat pack (offline play's setting, the native program's: its demo race is no match's, so nothing of a
+// race's lays reaches it). `stats`: a pack as a match start carries one
 // (setup.stats's value as text, read and checked by the race's own reader), "" none: the disc's own. Written once, in
 // the game whose memory this call is made over, as a race whose seats all race its one pack has it: the pack's car
 // data values, and every seat's constants record (the game's own numbers for none). The host calls it over car data
