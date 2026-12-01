@@ -420,6 +420,16 @@ uint32_t pres_zone_free(int k)
 
 uint32_t pres_free_bytes(void) { return pres_zone_free(pres_zone_here()); }
 
+uint32_t pres_zone_largest(int k)
+{
+    if (!P.ready || k < 0 || k >= PRES_ZONES)
+        return 0;
+    uint32_t n = 0, guard = 0;
+    for (uint32_t c = sim_g32(ZONE[k].lo + 4); c && pres_zone_has(k, c, 12) && guard++ < 100000; c = sim_g32(c + 4))
+        n = sim_g32(c + 8) > n ? sim_g32(c + 8) : n;
+    return n;
+}
+
 /* ---- the menu's own drawing data in program memory (menu_pres.h host_take) ----
  * Each block is the C library's (calloc, aligned here); the book of blocks is a list in address order of taking, a
  * given-back block marked with its fence (gfx.h gfx_fence) and freed once Aurora has decoded past it (pres_give's

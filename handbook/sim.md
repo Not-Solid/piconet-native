@@ -555,6 +555,11 @@ House rules first: locks, hidden and muted runs, at most ~3 minutes, own folders
   must equal the same run without (final steps and states).
 - Per-machine and worker checks: `debug.partialRollback "check"`, `debug.rollbackWorker "check"` / "async-check".
 - Re-run reach: `APP_RERUN_AUDIT_EVERY=1` (app_audit.c).
+- The game's one-shot sounds (voices, banners' words, hits): with the image logs on (launch keys `debug.dump.step` and `.prefix`, a
+  step the race never reaches, e.g. 900000), every sound start command (0xA9xxxxxx) of the game's thread is a log line
+  `sim: sound ID at step N[ (run again)][, dropped]` (sim_rules_mute.c `sound_said`): N is the step running, or after
+  a frame's steps the next one (the drawing's). A moment said twice, or late against its playback, shows there;
+  seam-online.sh `LAG=MS JITTER=MS LAPS=N HITS=1` races one game on a local server with the game's own test lag.
 - The sim alone: tools/simrun from a recomp dump (`--body native`, `--rollback N`, `--watch`, `--break` to prove the
   tool), tools/ramdiff.py, tools/fncheck.sh. Corpus and use: port/native/tools/README.md.
 - Choosing inputs: a coverage build (sim/build.sh `SIM_COVERAGE=1`), tools/covered.py with `--base` for what a

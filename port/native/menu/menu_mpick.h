@@ -82,10 +82,13 @@ void mpick_lists(void);
 int mpick_customs(void);                   /* how many */
 const garage_build *mpick_custom(int i, const char **label, int *file_index);
 const char *mpick_pilot(int id);           /* a pilot's name (machine id's) */
+const garage_build *mpick_stock(int machine);   /* STOCK's entry of a machine (in its colour); NULL none */
 
 /* opened with the focus on build `on` (its machine on STOCK, else its saved custom; NULL: the first) */
 void mpick_open(mpick *p, const mpick_cfg *cfg, const garage_build *on, double now);
 void mpick_shelf(mpick *p, int shelf, double now);
+/* the lists read again (a saved custom deleted): each shelf's focus kept in range, the shelf kept */
+void mpick_relist(mpick *p, double now);
 /* the green outline on this build (NULL: none) */
 void mpick_chosen(mpick *p, const garage_build *b);
 /* the buttons pressed this update: MPICK_NONE, _MOVED (the focus or the shelf changed), _PICKED (A or START on a

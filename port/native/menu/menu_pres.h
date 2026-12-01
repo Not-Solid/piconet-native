@@ -63,6 +63,7 @@ uint32_t pres_alloc(uint32_t size);          /* in our heap by the game's OSAllo
 void pres_free(uint32_t addr);
 uint32_t pres_free_bytes(void);              /* the running instance's zone's free bytes (the cells' sum) */
 uint32_t pres_zone_free(int zone);
+uint32_t pres_zone_largest(int zone);        /* its largest free block (a cell's size, its header in): one load's room */
 int pres_zone_here(void);                    /* the zone pres_enter takes now */
 const char *pres_zone_name(int zone);
 int pres_has(uint32_t addr, uint32_t size);  /* 1 when the range lies in the part */

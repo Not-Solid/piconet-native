@@ -1090,6 +1090,7 @@ struct Host
   }
   bool wantCpu = false;     // CPU racers: the player's CPU vote (no vote is a no, as the server counts it)
   std::string cpuSentFor;   // the lobby (and its gathering) the CPU vote went for
+  bool cpuWasForming = false;   // the lobby gathered at the last CpuVote (a new gathering sends the tick again)
 
   // how the lobby's empty seats fill (the launcher's LobbyViewModel.CpuFill, MO_CPU_*): a custom lobby's rule as it
   // is raced (its mode's own word: Always has CPUs and no vote), else the server's (a vote where it names none); never
@@ -2131,17 +2132,21 @@ struct Host
     Effects();
   }
 
-  // CPU racers (the menus' link): the player's CPU vote, sent while the lobby gathers (the server takes it only
-  // then, and clears the votes at each race's end) once it is yes, and again when the player changes it
+  // CPU racers (the menus' link): the player's CPU tick, which the server keeps (piconet-service fix/cpu-vote-standing:
+  // taken in any stage of the lobby, kept from race to race, decided when the race's seats are). Sent once the player
+  // is in a lobby when it is yes, at once when the player changes it, whatever the stage (a Quick Play lobby gathers for
+  // a few milliseconds only: READY is ticked by default), and again each time the lobby gathers (a server from before
+  // took it only then and cleared it at each race's end; a watch clears it). A server from before answers a tick sent
+  // outside gathering with "not in a forming lobby": this needs that server change live first.
   void CpuVote()
   {
     const auto& l = session->Lobby();
-    if (!l || l->stage != "forming" || !CpuVoting())
-    {
-      if (!l || l->stage != "forming")
-        cpuSentFor.clear();
+    const bool forming = l && l->stage == "forming";
+    if (!l || (forming && !cpuWasForming))
+      cpuSentFor.clear();   // (out of a lobby, or it gathers again: the tick goes again)
+    cpuWasForming = forming;
+    if (!l || !CpuVoting())
       return;
-    }
     const std::string key = l->lobbyId + (wantCpu ? "+" : "-");
     if (cpuSentFor == key)
       return;

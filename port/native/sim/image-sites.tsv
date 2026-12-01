@@ -411,7 +411,7 @@ address	what	function	site file	class	key	native
 8031887C	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
 803188A0	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
 803188CC	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80318980	bo_t	fn_1_15E220	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	-
-80318CF0	bo_1	fn_1_15E540	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	-
-80318D94	bo_2	fn_1_15E5E4	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	-
-80318F10	bo_a	fn_1_15E764	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	-
+80318980	bo_t	fn_1_15E220	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_t
+80318CF0	bo_1	fn_1_15E540	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_1
+80318D94	bo_2	fn_1_15E5E4	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_2
+80318F10	bo_a	fn_1_15E764	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_a

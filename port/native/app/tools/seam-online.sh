@@ -18,6 +18,16 @@
 # input a whole re-run on the game's thread.
 # CLOCKRATE=R (e.g. 0.96): the relay's and the bots' clocks against the host's, a race forced to hold frames (the
 # rollback worker's gate: playbacks never hold one). PORT and RUN (the run folder's name) let two runs go side by side.
+# LAG=MS, JITTER=MS: the game's own test lag (debug.testLagMs: a round trip added to each packet between it and the
+# relay) and jitter (debug.jitterMs); LAPS=N, COURSE=N: the server's race (1 lap on course 1 by default); HITS=1: the core's
+# hit log (debug.hitLog, hits-race.csv and hits-play.csv beside the server's log) and the image's test logs
+# (debug.dump.step past the race: the game's one-shot sounds as `sim: sound` lines of game-log.txt and play-log.txt) of the
+# race and of its playback.
+# FORCE='{"every": N, "depths": [...]}': the race's own forced rollbacks besides the lag (debug.forceRollback).
+# MIXED=EXE_B: a second game, of another build, in the same lobby and race (the server's --builds-together names both:
+# 0.7.x players of different builds race together). It runs from D/B with its own copies and launch file (the same lag
+# and logs); the run passes only when it ran the race with no fault and no desync line, the server logged no desync, and
+# its race trace's checksums equal the first game's over every step both ran (what the two games compare).
 # Passes when: the race loaded behind the demo AFTER the match start (the log's order), waited at its gate for the
 # relay's go there and was cut to at the go; it ran alone (app_alone.h); the stat pack was
 # laid before the racers were made (the core's line: every racer holds its machine's weight from the pack); the race's
@@ -77,12 +87,29 @@ if [ "${SHOWN:-}" = 1 ]; then
   SHOW=(--show --aurora "$DW\\aurora-present.dll" --aurora-data aur); SHOWENV=(GFX_AURORA_STATS=1)
   [ -z "${SHOTS:-}" ] || SHOW+=(--shots "$DW\\pics\\s:$(python3 -I "$here/wincheck.py" shots "$SHOTS")")
 fi
-printf '{"about": "seam-online: a race of the lobby", "widescreen": true,\n "debug": {"autopilot": true, %s"trace": "%s/core-trace.csv", "traceStates": [0, 9000]}}\n' \
-  "$ROLL" "$DU" > "$D/base.json"
+LAGW=; [ -z "${LAG:-}${JITTER:-}" ] || LAGW="\"testLagMs\": ${LAG:-0}, \"jitterMs\": ${JITTER:-0}, "
+[ -z "${FORCE:-}" ] || LAGW="$LAGW\"forceRollback\": $FORCE, "
+HITW=; [ "${HITS:-}" != 1 ] || HITW="\"hitLog\": \"$DU/hits-race.csv\", \"dump\": {\"step\": 900000, \"prefix\": \"$DU/never\"}, "
+printf '{"about": "seam-online: a race of the lobby", "widescreen": true,\n "debug": {"autopilot": true, %s%s%s"trace": "%s/core-trace.csv", "traceStates": [0, 9000]}}\n' \
+  "$ROLL" "$LAGW" "$HITW" "$DU" > "$D/base.json"
+TOGETHER=(); NB=9
+if [ -n "${MIXED:-}" ]; then
+  [ -f "$MIXED" ] || die "MIXED: no program at $MIXED"
+  mkdir -p "$D/B/data" "$D/B/user" && cp -p "$MIXED" "$D/B/piconet-native.exe" && cp -p "$LAND_INPUTS/race.win" "$D/B/race.win" \
+    && cp -rp "$LAND_INPUTS/bundle" "$D/B/bundle" || die "cannot fill $D/B"
+  HITB=${HITW//hits-race.csv/B\/hits-race.csv}; HITB=${HITB//never/B\/never}
+  printf '{"about": "seam-online: the second game of a mixed lobby", "widescreen": true,\n "debug": {"autopilot": true, %s%s%s"trace": "%s/B/core-trace.csv", "traceStates": [0, 9000]}}\n' \
+    "$ROLL" "$LAGW" "$HITB" "$DU" > "$D/B/base.json"
+  SB=$(sha1sum "$MIXED" | cut -c1-40)
+  if [ "$SB" != "$S" ]; then
+    printf '%s A\n%s B\n' "$BUILD" "$SB/$SB/$SB" > "$SD/mixed.builds"; TOGETHER=(--builds-together mixed.builds)
+  fi
+  NB=8
+fi
 
 # 1. the server (from its own small folder; its PID is the dotnet process's)
-(cd "$SD" && exec dotnet "$SERVER" --name seam-online --control-port "$PORT" --relay-port $((PORT + 1)) --no-announce --laps 1 \
-   --course 1 --vote-seconds 5 --choose-seconds 5 --allow-ai-inputs --stat-pack "$PACK" "${RATE[@]}" > server.log 2>&1) &
+(cd "$SD" && exec dotnet "$SERVER" --name seam-online --control-port "$PORT" --relay-port $((PORT + 1)) --no-announce --laps "${LAPS:-1}" \
+   --course "${COURSE:-1}" --vote-seconds 5 --choose-seconds 5 --allow-ai-inputs --stat-pack "$PACK" "${RATE[@]}" "${TOGETHER[@]}" > server.log 2>&1) &
 spid=$!
 for _ in $(seq 60); do (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 1; done
 kill -0 "$spid" 2>/dev/null && (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null || die "the server did not start ($SD/server.log)"
@@ -95,17 +122,28 @@ kill -0 "$spid" 2>/dev/null && (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
    --frames 9000 --bundle bundle --config base.json --user-dir "$DU/user" --lobby "ws://$IP:$PORT/ws" --lobby-name SEAM "${MENU[@]}" "${SHOW[@]}" \
    --trace "$DW\\trace.csv" < /dev/null > log.txt 2>&1; echo $? > rc.txt) &
 gpid=$!
+bgpid=
+if [ -n "${MIXED:-}" ]; then
+  (cd "$D/B" && flock -s "$LAND_NOTES/check-gate.lock" flock -s "$LAND_NOTES/game-runs.lock" "${LOCKS[@]}" \
+     env RECOMP_NO_SHOW=1 AURORA_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy SDL_JOYSTICK_HIDAPI_GAMECUBE=0 APP_INST_STRICT=1 \
+     WSLENV=RECOMP_NO_SHOW/w:AURORA_HIDDEN_WINDOW/w:SDL_AUDIODRIVER/w:SDL_JOYSTICK_HIDAPI_GAMECUBE/w:APP_INST_STRICT/w \
+     timeout -k 5 170 ./piconet-native.exe --disc "$DISC" --data data --race-from race.win --demo --demo-seed 1 --mute --log \
+     --frames 9000 --bundle bundle --config base.json --user-dir "$DU/B/user" --lobby "ws://$IP:$PORT/ws" --lobby-name SEAMB \
+     < /dev/null > log.txt 2>&1; echo $? > rc.txt) &
+  bgpid=$!
+  for _ in $(seq 160); do grep -a -q 'status: Lobby' "$D/B/log.txt" 2>/dev/null && break; kill -0 "$bgpid" 2>/dev/null || break; sleep 1; done
+fi
 # (the bots once the program is in the lobby: its start may wait at the run gate)
 for _ in $(seq 160); do grep -a -q 'status: Lobby' "$D/log.txt" 2>/dev/null && break; kill -0 "$gpid" 2>/dev/null || break; sleep 1; done
 if [ "${GARAGE:-}" = 1 ]; then
   for _ in $(seq 60); do grep -a -q "the host's Feather is heard" "$D/log.txt" 2>/dev/null && break; kill -0 "$gpid" 2>/dev/null || break; sleep 1; done
 fi
-timeout -k 5 165 dotnet "$BOTS" --server "ws://127.0.0.1:$PORT/ws" --count 9 --build "$BUILD" --line 0.7 --start-voters 9 --expect 10 \
+timeout -k 5 165 dotnet "$BOTS" --server "ws://127.0.0.1:$PORT/ws" --count "$NB" --build "$BUILD" --line 0.7 --start-voters "$NB" --expect 10 \
   --no-checksums --frames 9000 --timeout 160 --ai "${RATE[@]}" > "$SD/bots.log" 2>&1 &
 bpid=$!
-wait "$gpid"; wait "$bpid"
+wait "$gpid"; [ -z "$bgpid" ] || wait "$bgpid"; wait "$bpid"
 kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
-stop_left "$D"
+stop_left "$D"; [ -z "${MIXED:-}" ] || stop_left "$D/B"
 log=$(tr -d '\r' < "$D/log.txt")
 l() { grep -a -n -m1 -E "$1" <<< "$log" | cut -d: -f1; }
 l_match=$(l 'a race of the lobby is asked for'); l_cut=$(l 'races: the cut [0-9]* at copy')
@@ -158,13 +196,37 @@ say "emblems: ${emb:-no set-up line (no seat of this race carries one)}"
 flt=$(grep -a -m1 -E '^(sim: (fault|memory fault|bus error|illegal instruction|stack overflow|arithmetic trap)|app: STOP)|desync|was refused' <<< "$log" | cut -c1-160)
 [ -z "$flt" ] || bad "$flt"
 grep -a -i -q desync "$SD/server.log" && bad "the server logged a desync ($SD/server.log)"
+if [ -n "${MIXED:-}" ]; then
+  blog=$(tr -d '\r' < "$D/B/log.txt" 2>/dev/null)
+  bsum=$(grep -a -m1 -o 'race summary: .*' <<< "$blog" | grep -a -o 'end=[a-z]*\|rollbacks=[0-9]* depth=[^ ]*' | tr '\n' ' ')
+  [ -n "$bsum" ] && ok "the second game ($(sha1sum "$MIXED" | cut -c1-12)) ran the race: $bsum" || bad "the second game has no race summary ($DW\\B\\log.txt)"
+  flt=$(grep -a -m1 -E '^(sim: (fault|memory fault|bus error|illegal instruction|stack overflow|arithmetic trap)|app: STOP)|desync|was refused' <<< "$blog" | cut -c1-160)
+  [ -z "$flt" ] && ok "the second game: no fault, no desync line" || bad "the second game: $flt"
+  cmpab=$(python3 -I - "$D/core-trace.csv" "$D/B/core-trace.csv" <<'PYEOF'
+import sys
+def last_runs(p):
+    last = {}
+    for l in open(p):
+        f = l.strip().split(',')
+        if len(f) >= 4 and f[0].isdigit():
+            last[int(f[0])] = f[2]
+    return last
+a, b = last_runs(sys.argv[1]), last_runs(sys.argv[2])
+both = sorted(set(a) & set(b))
+dif = [s for s in both if a[s] != b[s]]
+print(("OK" if len(both) >= 1000 and not dif else "BAD") + f" the two games' race checksums: {len(both)} steps both ran (to step {both[-1] if both else 0}), {len(dif)} differ" + (f" (first at step {dif[0]})" if dif else ""))
+PYEOF
+)
+  case $cmpab in OK*) ok "${cmpab#OK }";; *) bad "${cmpab#BAD }";; esac
+  cp -p "$D/B/log.txt" "$SD/game-b-log.txt" 2>/dev/null
+fi
 rec=$(ls "$D"/user/native-race/replays/*.fzrp 2>/dev/null | head -1)
 [ -n "$rec" ] || { bad "the race left no recording"; say "FAIL (the run is kept in $DW)"; exit 1; }
 cp -p "$rec" "$D/race.fzrp"
 
 # 3. the recording in a fresh process
-printf '{ "about": "seam-online: the recording played", "bundle": "%s/bundle", "widescreen": true,\n  "replay": { "file": "%s/race.fzrp", "scrubber": false },\n  "debug": {"trace": "%s/play-core-trace.csv", "traceStates": [0, 9000]} }\n' \
-  "$DU" "$DU" "$DU" > "$D/replay.json"
+printf '{ "about": "seam-online: the recording played", "bundle": "%s/bundle", "widescreen": true,\n  "replay": { "file": "%s/race.fzrp", "scrubber": false },\n  "debug": {%s"trace": "%s/play-core-trace.csv", "traceStates": [0, 9000]} }\n' \
+  "$DU" "$DU" "${HITW//hits-race/hits-play}" "$DU" > "$D/replay.json"
 (cd "$D" && flock -s "$LAND_NOTES/game-runs.lock" "${LOCKS[@]}" \
    env RECOMP_NO_SHOW=1 AURORA_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy SDL_JOYSTICK_HIDAPI_GAMECUBE=0 \
    WSLENV=RECOMP_NO_SHOW/w:AURORA_HIDDEN_WINDOW/w:SDL_AUDIODRIVER/w:SDL_JOYSTICK_HIDAPI_GAMECUBE/w \
@@ -213,6 +275,8 @@ EOF
 )
 case $out in OK*) ok "${out#OK }";; *) bad "${out#BAD }";; esac
 cp -p "$D/log.txt" "$SD/game-log.txt" 2>/dev/null   # (the game's log kept beside the server's, the run folder goes)
+cp -p "$D/play.txt" "$SD/play-log.txt" 2>/dev/null
+[ "${HITS:-}" != 1 ] || cp -p "$D/hits-race.csv" "$D/hits-play.csv" "$SD/" 2>/dev/null
 [ "${SHOWN:-}" != 1 ] || [ -z "$(ls "$D/pics" 2>/dev/null)" ] || { mkdir -p "$SD/pics" && cp -p "$D"/pics/*.png "$SD/pics/"; }
 if [ $fail = 0 ]; then safe_rmdir "$D"; say "PASS"; else say "FAIL (the run is kept in $DW; the server's log in $SD)"; fi
 exit $fail

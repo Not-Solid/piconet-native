@@ -236,6 +236,7 @@ const garage_build *mpick_custom(int i, const char **label, int *file_index)
     return &s_custom[i].b;
 }
 const char *mpick_pilot(int id) { return id >= 0 && id < 41 ? s_pilot[id] : ""; }
+const garage_build *mpick_stock(int machine) { return machine >= 0 && machine < 41 && s_lists_ok ? &s_stock[machine].b : NULL; }
 
 /* a shelf's cells in order: STOCK the machines offered (or all, those not offered greyed), CUSTOM "+ NEW" then the
  * customs, MODS the machines the mods lay files of (as STOCK: offered, or all greyed); each an entry, or NULL for
@@ -297,6 +298,20 @@ static void cell_to(mpick *p, double now, int i)
         p->top[p->shelf] = row;
     if (row >= p->top[p->shelf] + p->cfg.rows)
         p->top[p->shelf] = row - p->cfg.rows + 1;
+}
+void mpick_relist(mpick *p, double now)
+{
+    mpick_lists();
+    for (int s = 0; s < MPICK_SHELVES; s++) {
+        const int n = count_of(p, s), last_row = n > 0 ? (n - 1) / p->cfg.cols : 0;
+        if (p->cell[s] >= n)
+            p->cell[s] = n > 0 ? n - 1 : 0;
+        if (p->top[s] > last_row - p->cfg.rows + 1)
+            p->top[s] = last_row - p->cfg.rows + 1 > 0 ? last_row - p->cfg.rows + 1 : 0;
+        if (p->cell[s] / p->cfg.cols < p->top[s])
+            p->top[s] = p->cell[s] / p->cfg.cols;
+    }
+    p->cell_from = -1, p->rest_t = now;
 }
 void mpick_shelf(mpick *p, int s, double now)
 {

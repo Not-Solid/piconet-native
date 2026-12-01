@@ -27,10 +27,12 @@ float ms_amount(void);           /* the box focused now, 0..1 (eased): the page'
 int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowed);
 /* the pointer (EFB pixels) on something of the box's that a click takes (a name, the plate, the fold, the mark) */
 int ms_pointer_over(float x, float y);
-/* flat, after the pages: the box (`mark_a` its share: 0 where it does not show), and the hints: the page's own pairs
- * (NULL none) with the box's added while it is not focused */
+/* flat, after the pages: the hints (the page's own pairs, NULL none, with the box's added while it is not focused), and
+ * the box's share this frame (`mark_a`: 0 where it does not show) */
 void ms_draw(double now, float aspect, uint32_t picture_width, const char *const *page_hints, int nhints, float hints_a,
              float mark_a);
+/* the box itself, at the very end of the menu's frame, over everything drawn before it (chat-072) */
+void ms_draw_top(double now, float aspect, uint32_t picture_width);
 
 /* ---- the race's chat (README.md "The chat box", "In races"): the newest lines over an online race, above the course
  * map, one line each and fading; the keyboard's Enter types there (the keyboard's pad held released meanwhile; every

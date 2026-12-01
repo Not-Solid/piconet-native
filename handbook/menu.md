@@ -177,6 +177,14 @@ README "High refresh: every picture on its path"; the graphics side is [gfx.md](
   (`inst_*`). A handle used in the wrong instance is refused with a log line (`APP_INST_STRICT=1` stops the program).
   app/README-instances.md "Handles with owners".
 - `MENU_MEM_LOG=1` logs zones, pres blocks and host memory every 600 menu frames.
+- The Garage zone is never made anew while the Garage's instance lives, so every load into it must give back all it
+  made: CHOOSE's give-back runs fn_1_7F658 on each of its 41 objects before fn_10_95A0's steps, and a live swap's loan
+  keeps its own archive number across `loan_end`'s copy (the race's copy names -1 there). Before 0.7.1 each lobby race
+  lost ~330 KiB of it and a long session crashed at a machine choice (2026-11-30).
+- A load into the Garage zone (the stand, CHOOSE, a swap) starts only when the zone's LARGEST free block holds it
+  (`room_short`, `pres_zone_largest`; MACHINE_ROOM / SWAP_ROOM 1 MiB, GRID_ROOM 5.5 MiB): the game's loader writes
+  through a failed allocation. Short: not started, logged once (`garage: ... not loaded: ...`), the stand empty or
+  CHOOSE's cells empty as before a load; a machine can still be chosen.
 
 ## The Garage
 
@@ -191,7 +199,13 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   of 255, the game's own brightness and three times its richness; none is the game's own flame) in the picker (`cpick_hue_only`), the settings, the Garage (`garage_trail`) and
   where every seat's trail is drawn (sim_rules_picture.c `trail_word`). GARAGE.md "One level: the TRAIL is a hue".
 - Two rooms: SHOWROOM (machine picker, the stand, PAINT / EMBLEM / SETTING tiles) and WORKSHOP (customs only: list,
-  parts picker, callouts). SHOP ([menu_garage_shop.inc](../port/native/menu/menu_garage_shop.inc)) shows only with
+  parts picker, callouts).
+- Deleting a custom (menu_garage_ui.c `custom_delete`): the Showroom's Y held on a saved custom (REPLAYS' Y held
+  Delete: `mui_hold` 0.8 s, the hint's plate fills; `showroom_delete`) and the Workshop list's Y then Y (Move, Delete).
+  Its record goes from garage-builds.json (its paint is in it) and its emblem set from garage-emblems.bin when no saved
+  custom left has its three parts (the store's key). The build in use deleted falls back as the racer does with no
+  custom: its pilot's stock machine (the Workshop: chosen again on the way out, `ws_stock`, the stand the custom the
+  Workshop opens on). Leaving keeps it and tells a lobby, as any choice. Log `garage: NAME deleted (...)`. SHOP ([menu_garage_shop.inc](../port/native/menu/menu_garage_shop.inc)) shows only with
   "Follow the game's progression" on.
 - The Workshop's opened machine has a view of its own (`view_*` in menu_garage_ui.c, `gui_stand_turn`): the turntable
   and the Workshop's camera ease to an angle and a frame chosen from the parts' measured boxes
@@ -458,7 +472,10 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   of Lobby (green) and Global (blue) lines as tiles in the bottom right corner; a name's menu: Reply, Mute, View, Hide
   emblems, Report (the link's hide list and report: net/README.md "Emblems: hide, report, the disk cache"). Over an
   online race the newest lines above the course map (`ms_race_*`, Options "Chat in races"), typing keyboard only;
-  the chat's key is app_menu.c `CHAT_KEY`. The log is menu_online.c's (`mo_log_*`).
+  the chat's key is app_menu.c `CHAT_KEY`. The log is menu_online.c's (`mo_log_*`). One line for the box and the
+  race (`S.typing`): only the player's Enter, Esc or B close it; no page, stage, load, race start or end does; it has
+  the keys only where it shows. The box is drawn last of the menu's frame (`ms_draw_top`). On a page the keyboard's
+  Enter is the page's A (Tab or Z focuses the box, Enter types there). menu/README.md "The chat box" (chat-072).
 - Told: [menu_told.c](../port/native/menu/menu_told.c) (`mtd_*`): the server's notice banner (tiers; every page
   but the title view and the drive; closed by focusing the chat box), the message of the day (the Online page), and the
   link's reason line (menu_online.h `told`: a

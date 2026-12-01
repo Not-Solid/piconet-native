@@ -320,6 +320,31 @@ static void car_copy_paint(car_copy *c, uint32_t rgb, int stock)
         c->painted = key;
 }
 
+/* The room a load into the Garage zone asks before it starts, in ONE free block. The loads are the game's own (their
+ * archive and LZ reads by OSAllocFromHeap on our heap): an allocation that fails there is written through as if it had
+ * not (the owner's crash, 2026-11-30: a write at 0x12000 in fn_1_1304C, CHOOSE's archive with 8638 KiB of the zone free
+ * but in pieces). A load short of room is not started (logged once until there is room again): the stand or CHOOSE's
+ * cells stay as before a load, and are asked again. A machine (the stand): its archive, about 250-300 KiB, and its
+ * read beside it (SWAP_ROOM's 1 MiB); CHOOSE: vehicle_sel.arc, 4778 KiB in one block, its two read buffers and the 41
+ * machines' own blocks (49 KiB). The zone is never made anew here: it always holds the Garage's own (init/custom, the
+ * stand's objects, the common textures), so it is never empty while the Garage's instance lives. */
+#define MACHINE_ROOM 0x100000u
+#define GRID_ROOM 0x580000u
+static int room_short(uint32_t need, int *said, const char *what)
+{
+    const int zone = inst_on() ? PRES_GARAGE : pres_zone_here();
+    const uint32_t largest = pres_zone_largest(zone);
+    if (largest >= need) {
+        *said = 0;
+        return 0;
+    }
+    if (!*said)
+        fprintf(stderr, "garage: %s not loaded: the %s zone's largest free block is %u KiB (%u KiB free), the load asks "
+                "%u KiB in one block\n", what, pres_zone_name(zone), largest >> 10, pres_zone_free(zone) >> 10, need >> 10);
+    *said = 1;
+    return 1;
+}
+
 /* ---- the stand ---- */
 static void free_car(void)
 {
@@ -538,6 +563,7 @@ static void load_into(const garage_build *b)
     G.on = *b;
 }
 
+static int s_stand_short;                /* show_in: no room for the view's load (room_short): not shown */
 /* the stand's build (`view`) onto it: on the shown models when they hold it, else into the next set, shown at once
  * or, held (THE ONE MACHINE CHANGE: menu.c garage_change), at garage_stand_flip (its loads in the Garage's instance) */
 static void show_in(void *unused)
@@ -550,6 +576,10 @@ static void show_in(void *unused)
         grid_drop();
         G.common = sim_g32(CAR_COMMON);
     }
+    static int room_said;
+    s_stand_short = !holds(&G.view) && room_short(MACHINE_ROOM, &room_said, "the stand's machine");
+    if (s_stand_short)
+        return;
     stand_set *n = set_in(SET_NEXT);
     if (holds(&G.view) || (!G.car_loaded && !G.parts_loaded)) {
         if (n)
@@ -597,8 +627,8 @@ static int show(void)
     if (!G.ready || (!inst_on() && sim_g32(CAR_COMMON) == 0))
         return -1;
     in_garage(show_in, 0);
-    G.shown = 1;
-    return 0;
+    G.shown = !s_stand_short;             /* (short of room: asked again at the next draw) */
+    return G.shown ? 0 : -1;
 }
 
 void garage_stand_hold(int on)
@@ -1329,7 +1359,12 @@ static void loan_end(uint32_t obj, int cut)
         pres_leave();
     }
     const int k = W.cur;
+    /* the loan's archive kept: the race's copy names -1 there (CAR_PILOT_SLOT is the same word: its pilot from the
+     * disc, swap_model), and with -1 free_swapped never gave the machine's archive back: about 290 KiB of the Garage
+     * zone lost at every swap (the owner's crash, 2026-11-30: the zone ran out after about 17 lobby races) */
+    const uint32_t arc = sim_g32(W.gcar[k] + CAR_ARCHIVE);
     memcpy(sim_host(W.gcar[k]), sim_host(obj), CAR_SIZE);
+    sim_s32(W.gcar[k] + CAR_ARCHIVE, arc);
     if (cut)
         memset(sim_host(W.gcar[k] + CAR_PILOTS), 0, 12);
     W.ending[k] = 1, W.held[k] = cut, W.ending_at[k] = gfx_fence();
@@ -1616,8 +1651,8 @@ static const char *swap_room_short(void)
 {
     if (!inst_on())
         return pres_free_bytes() < SWAP_ROOM ? "too little room in the presentation heap for the car's load" : 0;
-    if (pres_zone_free(PRES_GARAGE) < SWAP_ROOM)
-        return "too little room in the Garage zone for the car's load";
+    if (pres_zone_largest(PRES_GARAGE) < SWAP_ROOM)
+        return "too little room in one block of the Garage zone for the car's load";
     return pres_free_bytes() < PILOT_ROOM ? "too little room in the race's lease for the pilot" : 0;
 }
 
@@ -4162,6 +4197,11 @@ static void grid_free_in(void *unused)
         return;                           /* (another table's: never freed through this one) */
     const int zone = pres_zone_here();
     pres_enter();
+    /* each object's own models first, as fn_1_80F1C's first step (the stand's free_car): fn_10_95A0 clears the objects
+     * with them in (its scene's heap goes whole after it), which left about 47 KiB of the Garage zone at every
+     * give-back (texture objects and model records beside the archive) */
+    for (int i = 0; i < GRID_N; i++)
+        fn_1_7F658(sim_host(GR.objs + (uint32_t)i * CAR_SIZE));
     if (GR.arc != -1) {                   /* fn_10_95A0's steps (the common textures stay the stand's) */
         fn_1_12A2B8(1);
         fn_1_12A2D0(GR.arc);
@@ -4203,6 +4243,9 @@ static void grid_load(void)
 {
     if (GR.state != GRID_NONE || !G.ready || GR.failed || !(inst_on() || sim_g32(CAR_COMMON) != 0))
         return;
+    static int room_said;
+    if (room_short(GRID_ROOM, &room_said, "CHOOSE's 41 machines"))
+        return;                           /* (the cells stay empty, as before the machines come: asked again) */
     GR.t0 = wall_ms();
     if (inst_on() && app_garage_post && app_garage_post(grid_load_in, 0) == 0) {
         GR.state = GRID_LOADING;

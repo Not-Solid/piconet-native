@@ -1840,10 +1840,14 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
 
 - House run rules apply (handbook/README.md): hidden, muted, no adapter, bounded `--frames`, under the locks, throwaway user
   folders, shots only by the renderer's capture, few of them.
-- **Which GPU drew**: every log has one line at Aurora's start (lib/webgpu/gpu.cpp, where the adapter is chosen):
-  `[aurora] graphics: DEVICE (KIND) through API, driver DESCRIPTION; vendor NAME VVVV:DDDD, ARCHITECTURE` (Dawn's adapter
-  info: `AMD Radeon Vega 11 Graphics (RADV RAVEN) (IntegratedGPU) through Vulkan, driver radv: Mesa ...`). On Linux a
-  software adapter (lavapipe) is taken only with `AURORA_CPU_ADAPTER=1`, chosen by `VK_DRIVER_FILES=.../lvp_icd.json`.
+- **Which GPU drew** (lib/vk/vk_core.inl `make_device`, the choice lib/vk/gpu_choice.hpp `choose_gpu`, hotfix-071c): every
+  device is checked against the requirements' one list (`first_unmet`), one line each:
+  `[vk]: GPU N: NAME (KIND, api, driver): can present to the window; meets the requirements` (or `lacks WHAT`), then
+  `[vk]: using GPU N (NAME): WHY`. The game takes a discrete GPU that presents and meets the list, else an integrated one,
+  else (only when no discrete or integrated GPU presents: lavapipe on Linux by `VK_DRIVER_FILES=.../lvp_icd.json`, a
+  virtual GPU) any other; none: the start fails naming the first discrete GPU's lack (else the first integrated one's).
+  Test: tests/vk_gpu_choice (no device, `-DAURORA_VK_BENCH=ON` or by hand as its CMakeLists says: `vk_gpu_choice: PASS`);
+  `AURORA_TEST_UNMET=1` counts multi-draw indirect as missing on every device (the start's message).
 - **Picture check on Windows**: `port/native/app/tools/wincheck.sh EXE|DIR [--frames N] [--shots RANGE]` (lockstep
   by default; `--exact` = blocking draws + picture sums + background loads whole + no graphics preparation
   (APP_PREPGFX=0: the "Preparing graphics NN%" plate shows how far the compile threads got, and is drawn whenever the

@@ -1,4 +1,5 @@
 // vk_bench's device part (included by vk_bench.cpp): the shared device core (lib/vk/vk_core.inl) and the draw-cost pass.
+#include "../../lib/vk/gpu_choice.hpp"  // (hotfix-071c: make_device's choice of GPU)
 namespace {
 #define VK_TAG "vk_bench"
 #define VK_OUT stdout

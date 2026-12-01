@@ -54,6 +54,8 @@ static struct {
     float bx0, by0, bx1, by1;    /* the rules' panel, as last drawn (0 none) */
     int drag;                    /* the pointer drags: 1 the roster, 2 the rules */
     int ptr_was;
+    int col_pad;                 /* over the course vote: the column's rows have the pad (up or down past the cards'
+                                  * grid; left or right gives it back), so A is the focused row's, not a card's vote */
     double now;
 } L = {.focus = -1, .rows_most = 15};
 
@@ -244,7 +246,7 @@ void ml_enter(void)
 {
     init();
     s_leaving = 0, s_leave_after = 0;              /* (a leave asked from a watch is taken before: menu_show_lobby) */
-    L.focus = -1, L.rules_open = 0, L.drag = 0;
+    L.focus = -1, L.rules_open = 0, L.drag = 0, L.col_pad = 0;
     L.roster.offset = L.roster.target = 0;
 }
 
@@ -407,8 +409,27 @@ int ml_update(double now, uint32_t pressed, uint32_t held, double dt)
         mo_act(MO_ACT_REJOIN, 0);
     } else if (pressed & MENU_BTN_START)
         mo_act(MO_ACT_READY, v->my_vote ? "0" : "1");
-    if (pn == 1)
-        pressed &= ~mv_update(pressed);                /* (the vote's: A, left, right; up, down inside its grid) */
+    if (pn != 1)
+        L.col_pad = 0;
+    else {
+        /* the vote's: A, left, right; up, down inside its grid. Up or down past the grid's edge moves the column's focus
+         * and the column keeps the pad: A is then the focused row's (CPU RACERS, READY, a racer), as the hints say, and
+         * up, down stay the column's; left or right gives the pad back to the cards (that press moves no card). Before, A
+         * always went to the vote: a press on CPU RACERS over the vote cast a vote for the card looked at, and after the
+         * vote's end did nothing (0.7.0). (A without the step into the column stays the vote's, also after its end: an A
+         * pressed late for a card never ticks a row.) */
+        uint32_t to_vote = pressed;
+        if (L.col_pad && (pressed & (MENU_BTN_LEFT | MENU_BTN_RIGHT))) {
+            L.col_pad = 0;
+            pressed &= ~(uint32_t)(MENU_BTN_LEFT | MENU_BTN_RIGHT);
+            to_vote = 0;
+        } else if (L.col_pad)
+            to_vote &= ~(uint32_t)(MENU_BTN_OK | MENU_BTN_UP | MENU_BTN_DOWN);
+        const uint32_t took = mv_update(to_vote);
+        if ((to_vote & (MENU_BTN_UP | MENU_BTN_DOWN)) && !(took & (MENU_BTN_UP | MENU_BTN_DOWN)))
+            L.col_pad = 1;                             /* (past the grid's edge: the column's rows take it) */
+        pressed &= ~took;
+    }
     if ((pressed & MENU_BTN_BACK) && L.rules_open)
         L.rules_open = 0;                              /* (B: the rules shut; held on, the lobby is left) */
     const int total = L.nk + L.nlist;
@@ -466,12 +487,13 @@ void ml_hover(int id)
 {
     if (mv_owns(id)) {
         mv_hover(id);
+        L.col_pad = 0;                                 /* (the pad's A follows what the pointer looked at last) */
         return;
     }
     if (id >= HIT_ROW && id < HIT_ROW + L.nk)
-        L.focus = id - HIT_ROW;
+        L.focus = id - HIT_ROW, L.col_pad = 1;
     else if (id >= HIT_ROSTER && id < HIT_ROSTER + L.nlist)
-        L.focus = L.nk + id - HIT_ROSTER;
+        L.focus = L.nk + id - HIT_ROSTER, L.col_pad = 1;
 }
 void ml_click(int id)
 {
@@ -552,7 +574,7 @@ static int hints_of(const char *const **pairs, int unused)
         lw_own(v, mo_panel_now(), &rec);
         h_rejoin[1] = rec.act_word;
     }
-    if (mo_panel_now() == 1 && v->drawn < 0 && v->vote_ms > 0) {
+    if (mo_panel_now() == 1 && v->drawn < 0 && v->vote_ms > 0 && !L.col_pad) {   /* (the column's: its row's) */
         *pairs = h_vote;
         return 4;
     }

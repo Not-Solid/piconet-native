@@ -24,6 +24,7 @@ ppc/ppc_fp.o	ppc_mode_check_first	sink	the float mode check's first callers outs
 ppc/ppc_mtx.o	ppc_mtx_sin_table	frozen	the matrix library's sine table: sim_init points it at s_sin
 ppc/ppc_mtx.o	ppc_mtx_tan_table	frozen	the tangent table: sim_init points it at s_tan
 ppc/ppc_mtx.o	ppc_mtx_atan_table	frozen	the arc tangent table: sim_init points it at s_atan
+sim/sim_rules_mute.o	sim_sound_say	frozen	the tests' sound log's say (app_step.c sets it once, at the first step site, to the same function; called only while the image logs are on, never on the rollback worker's threads)
 # ---- sim/ ----
 sim/sim_arena.o	s_low_sink	sink	stores through NULL + a small offset land here; reads take the arena's zero page
 sim/sim_arena.o	sim_inst_mark	race	the SIM_INST section's own mark (sim_inst_check)

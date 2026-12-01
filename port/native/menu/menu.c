@@ -7290,15 +7290,6 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
-            if (chat) {                                    /* the race's chat (its zone above the course map) */
-                RACE_IN();
-                ms_race_draw(s_rs_now, M.aspect, M.picture_width);
-                RACE_OUT();
-                if (s_nq)
-                    flush();
-                menu_gx_3d();
-                menu_gx_load_projection(f.proj);
-            }
             if (playing) {                                 /* the drive at rest, a race, Practice, a replay: its fixed box,
                                                             * a race's chip alone (menu_nowplaying.c) */
                 RACE_IN();
@@ -7326,6 +7317,16 @@ static void overlay_frame(void)
             if (opt_hud_wanted()) {
                 RACE_IN();
                 opt_hud_draw(M.aspect, M.picture_width, 0);
+                RACE_OUT();
+            }
+            if (chat) {                                    /* the race's chat (its zone above the course map): last of
+                                                            * the interface over the race, over everything (chat-072) */
+                if (s_nq)
+                    flush();
+                menu_gx_3d();
+                menu_gx_load_projection(f.proj);
+                RACE_IN();
+                ms_race_draw(s_rs_now, M.aspect, M.picture_width);
                 RACE_OUT();
             }
             menu_gx_end();
@@ -7411,7 +7412,11 @@ static void overlay_frame(void)
         opt_hud_draw(M.aspect, M.picture_width, 1);
         menu_gx_3d();
     }
-    menu_gx_test_draw();                                   /* the draw layer's test page (MENU_GX_TEST=1) */
+    if (s_nq)
+        flush();
+    ms_draw_top(M.now, M.aspect, M.picture_width);         /* the chat box: last of the interface, over everything */
+    menu_gx_3d();
+    menu_gx_test_draw();                                  /* the draw layer's test page (MENU_GX_TEST=1) */
     mui_test_draw(M.aspect, M.picture_width);              /* the online pieces' test page (MENU_TEXT_TEST=1) */
     menu_tune_draw();                                      /* the F1 panel, when open */
     op_mark(OP_HUD);

@@ -3493,8 +3493,19 @@ line marked with its channel.
   hide list and report, net/README.md "Emblems: hide, report, the disk cache").
 - **Keys**: Tab or a pad's Z (MENU_BTN_SOCIAL; never the keyboard port's Z) focuses the box; Enter types (the pad: A,
   with the pad's on-screen keyboard); Esc or B leaves; Y changes channel. Typing: Enter sends, Tab changes channel, Esc
-  leaves. The keyboard's Enter types from any page the box shows on. Hints by glyph: the page's own plus "Chat";
+  leaves. On a page the keyboard's Enter is the page's A, as its hints show it (chat-072: until 0.7.0 Enter opened
+  the line on every page the box shows on, so the lobby's "Enter Vote", READY and CPU RACERS never took a keyboard's
+  Enter). Hints by glyph: the page's own plus "Chat";
   focused, the box's own (keyboard: Enter Type, Y Channel, Back; pad: A Type, Y Channel, X Player, B Back).
+- **One line, never closed by the program** (chat-072; the owner, 2026-11-30: "It should just stay above everything
+  all the time"): the box's line and the race's are one (`S.typing`, `S.field`). Only the player closes it: Enter
+  (sent, the words go), Esc or B (the words stay for the next open). A page change, a lobby stage, a load, the race's
+  start, end and results, the way back: the line stays open with its words and caret. It has the keys only where it
+  shows: the box's pages (`S.shown`, `ms_typing`) and the race's zone (`ms_race_typing`); on a page the box does not
+  show on (the Garage, Options ...) it gives the keys back and takes them again when it shows. Carried into a race it
+  is keyboard only (a line the pad's on-screen keyboard was typing is closed there, its words kept).
+- **Drawn last**: the box is drawn at the end of the menu's frame (menu.c, `ms_draw_top`, after the told line, Now
+  playing, the notices, a question and the HUD options); over a race the race's chat is the overlay's last piece.
 - **Where it shows** (`chat_page` in menu.c): the main page and the pages under it over the race, the lobby page among
   them; never the title view, driving the demo, the Garage, Options, Practice, Replays, the custom browser or Create's
   flat pages, and never over Now playing or a race's HUD.
@@ -3515,6 +3526,8 @@ restricted to keyboard only. So that way your inputs can flow through."
 - **Where**: a fixed zone (`ms_race_zone`, 1080ths at 16:9): x from W-551 to W-81 (1369..1839 at 1920 wide), y 455 to
   627; our course map's top is about 643, the speedometer below it. Drawn in menu.c `overlay_frame` while the menu is
   off; `mo_chat_frame` keeps the view and the lines coming then.
+- **When**: the whole of the lobby's race the menu is off for: its load, count-down, race, results and the way back
+  (until chat-072 it ended at the lobby's stage change, which the server makes at the race's end, under the results).
 - **What**: over an online race the player sees (racing or watching), the newest lines as compact one-line tiles
   (`MS_TILES_COMPACT`, 470 wide), three at most, each 6 s then fading over 1 s. Everyone in the race sees them; never
   a muted player's or the player's own. None during the countdown: lines that came then show at GO (the game's phase,
@@ -3522,7 +3535,7 @@ restricted to keyboard only. So that way your inputs can flow through."
 - **Options > Online > Chat in races**: Off, Lobby (the default: the lobby's lines only), All. Off also turns race
   typing off. settings.json `raceChat` ("off", "lobby", "all").
 - **Typing, keyboard only**: Enter opens the line in the zone (a plate with the channel and the field on a black
-  backing), Enter sends, Esc leaves, Tab changes channel. No pad binding and no on-screen keyboard in races. While the
+  backing; the words left in it before are there), Enter sends, Esc leaves, Tab changes channel. No pad binding and no on-screen keyboard in races. While the
   line is open only the keyboard's pad port reads released (`menu_text_active` covers `ms_race_typing`); every other
   controller drives on, with no forced neutral input.
 - **Enter and Start**: the keyboard's Start is RETURN by default. While the race's chat may open, the window gives

@@ -83,8 +83,135 @@ Instance make_instance(const std::vector<const char*>& wanted) {
 std::string g_unmet;
 const char* unmet_requirement() noexcept { return g_unmet.empty() ? nullptr : g_unmet.c_str(); }
 
+// (hotfix-071c) WHAT make_device READS OF A DEVICE: its properties, extensions and features, read for every device (each is
+// checked against the one list, first_unmet, for the choice) and kept for the one made. Filled in place: its query chains point
+// into it, so it is never copied or moved.
+struct Probe {
+  VkPhysicalDevice phys = VK_NULL_HANDLE;
+  VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+  VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT gplP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
+  VkPhysicalDeviceSubgroupProperties sgP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+  VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+  std::vector<VkExtensionProperties> exts;
+  bool hasGpl = false, hasEds3 = false, hasEds2 = false, hasVi = false;
+  bool presents = false;  // a graphics queue family presents to the window's surface (no surface: true)
+  VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
+  VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT viF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
+  VkPhysicalDeviceExtendedDynamicState2FeaturesEXT eds2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT};
+  VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
+  VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+  VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+  VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+  Probe() = default;
+  Probe(const Probe&) = delete;
+  Probe& operator=(const Probe&) = delete;
+};
+
+void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
+  p.phys = phys;
+  uint32_t en = 0;
+  vkEnumerateDeviceExtensionProperties(phys, nullptr, &en, nullptr);
+  p.exts.resize(en);
+  vkEnumerateDeviceExtensionProperties(phys, nullptr, &en, p.exts.data());
+  p.exts.resize(en);
+  p.hasGpl = has_ext(p.exts, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && has_ext(p.exts, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
+  p.hasEds3 = has_ext(p.exts, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
+  p.hasEds2 = has_ext(p.exts, VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
+  p.hasVi = has_ext(p.exts, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
+  // (a struct of an extension the device lacks is left out of the query)
+  p.p2.pNext = &p.drv;
+  p.drv.pNext = &p.sgP;
+  if (p.hasGpl)
+    p.sgP.pNext = &p.gplP;
+  vkGetPhysicalDeviceProperties2(phys, &p.p2);
+  void** tail = &p.f2.pNext;
+  const auto chain = [&](auto& s) {
+    *tail = &s;
+    tail = &s.pNext;
+  };
+  chain(p.v13);
+  chain(p.v12);
+  if (p.hasGpl)
+    chain(p.gplF);
+  if (p.hasVi)
+    chain(p.viF);
+  if (p.hasEds2)
+    chain(p.eds2);
+  if (p.hasEds3)
+    chain(p.eds3);
+  vkGetPhysicalDeviceFeatures2(phys, &p.f2);
+  p.presents = surface == VK_NULL_HANDLE;
+  if (!p.presents) {
+    uint32_t qn = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(phys, &qn, nullptr);
+    std::vector<VkQueueFamilyProperties> qf(qn);
+    vkGetPhysicalDeviceQueueFamilyProperties(phys, &qn, qf.data());
+    for (uint32_t q = 0; q < qn && !p.presents; ++q) {
+      VkBool32 can = VK_FALSE;
+      if ((qf[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0)
+        vkGetPhysicalDeviceSurfaceSupportKHR(phys, q, surface, &can);
+      p.presents = can == VK_TRUE;
+    }
+  }
+}
+
+// (render1-vk96) WHAT THE RENDERER REQUIRES OF THE GPU AND ITS DRIVER: THE ONE LIST. A device without one of them is not made:
+// the first missing one is named (unmet_requirement(): the start's message to the player) and an empty Dev is returned, so the
+// start fails cleanly (core.cpp start, the host's message) instead of a broken picture or a crash. What is used only where the
+// device has it (non-uniform indexing, the dynamic states 2/3, vertex input, BC, anisotropy, the present extensions) is not here.
+// (hotfix-071c) A function of the device: the first requirement it lacks, nullptr when it meets them all (`count`: the list's
+// length). make_device's choice (gpu < 0) checks every device with it.
+const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count = nullptr) {
+  const VkPhysicalDeviceLimits& lim = p.p2.properties.limits;
+  // AURORA_TEST_UNMET=1 (a test of the start's message): multi-draw indirect counted as missing
+  const bool testUnmet = std::getenv("AURORA_TEST_UNMET") != nullptr && std::getenv("AURORA_TEST_UNMET")[0] == '1';
+  const struct {
+    const char* what;
+    bool met;
+  } needs[] = {
+      {"Vulkan 1.3", p.p2.properties.apiVersion >= VK_API_VERSION_1_3},
+      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE},
+      {"dynamic rendering (Vulkan 1.3 dynamicRendering)", p.v13.dynamicRendering != VK_FALSE},
+      {"synchronization2 (Vulkan 1.3)", p.v13.synchronization2 != VK_FALSE},
+      {"shaderDemoteToHelperInvocation (Vulkan 1.3)", p.v13.shaderDemoteToHelperInvocation != VK_FALSE},
+      {"presenting to a window (VK_KHR_swapchain)", surface == VK_NULL_HANDLE || has_ext(p.exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME)},
+      // the texture table (table.hpp): one array of kSlots sampled images, indexed in the shaders
+      {"indexing arrays of textures in shaders (shaderSampledImageArrayDynamicIndexing)",
+       p.f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE},
+      {"8,208 textures a shader stage (maxPerStageDescriptorSampledImages)", lim.maxPerStageDescriptorSampledImages >= table::kSampledImagesNeeded},
+      {"8,208 textures a descriptor set (maxDescriptorSetSampledImages)", lim.maxDescriptorSetSampledImages >= table::kSampledImagesNeeded},
+      // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
+      {"multi-draw indirect (multiDrawIndirect)", p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet},
+      {"indirect draws with a first instance (drawIndirectFirstInstance)", p.f2.features.drawIndirectFirstInstance != VK_FALSE},
+  };
+  if (count != nullptr)
+    *count = sizeof needs / sizeof needs[0];
+  for (const auto& need : needs)
+    if (!need.met)
+      return need.what;
+  return nullptr;
+}
+
+const char* kind_name(VkPhysicalDeviceType t) {
+  switch (t) {
+  case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+    return "discrete GPU";
+  case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+    return "integrated GPU";
+  case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+    return "virtual GPU";
+  case VK_PHYSICAL_DEVICE_TYPE_CPU:
+    return "CPU";
+  default:
+    return "other";
+  }
+}
+
 // THE DEVICE: on `instance` (null: a headless one of its own) and, with `surface`, a GPU and queue family that present to it, with
-// VK_KHR_swapchain and the optional present extensions (Dev's flags)
+// VK_KHR_swapchain and the optional present extensions (Dev's flags). `gpu` < 0 (the game): every device is checked against the
+// one list and the choice is choose_gpu's (gpu_choice.hpp: a discrete GPU that meets it, else an integrated one, ...); one log
+// line a device (name, kind, presents, meets the requirements or the first it lacks) and one for the device used and why.
+// `gpu` >= 0 (tests): that device, checked, no search.
 Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKHR surface VK_DEF(VK_NULL_HANDLE)) {
   Dev d;
   d.inst = instance != VK_NULL_HANDLE ? instance : make_instance({}).inst;
@@ -94,83 +221,68 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   vkEnumeratePhysicalDevices(d.inst, &n, nullptr);
   std::vector<VkPhysicalDevice> pds(n);
   vkEnumeratePhysicalDevices(d.inst, &n, pds.data());
-  int pick = -1;
+  std::vector<Probe> probes(n);
+  std::vector<::aurora::vk::GpuCandidate> cands(n);
   for (uint32_t i = 0; i < n; ++i) {
-    VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
-    VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv};
-    vkGetPhysicalDeviceProperties2(pds[i], &p2);
-    std::fprintf(VK_OUT, VK_TAG ": GPU %u: %s (type %d, api %u.%u.%u, driver %s %s)\n", i, p2.properties.deviceName, p2.properties.deviceType,
-                VK_API_VERSION_MAJOR(p2.properties.apiVersion), VK_API_VERSION_MINOR(p2.properties.apiVersion),
-                VK_API_VERSION_PATCH(p2.properties.apiVersion), drv.driverName, drv.driverInfo);
-    bool presents = surface == VK_NULL_HANDLE;
-    if (!presents) {
-      uint32_t qn = 0;
-      vkGetPhysicalDeviceQueueFamilyProperties(pds[i], &qn, nullptr);
-      std::vector<VkQueueFamilyProperties> qf(qn);
-      vkGetPhysicalDeviceQueueFamilyProperties(pds[i], &qn, qf.data());
-      for (uint32_t q = 0; q < qn && !presents; ++q) {
-        VkBool32 can = VK_FALSE;
-        if ((qf[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0)
-          vkGetPhysicalDeviceSurfaceSupportKHR(pds[i], q, surface, &can);
-        presents = can == VK_TRUE;
-      }
-    }
-    if (presents && gpu < 0 && pick < 0 && (p2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
-                                p2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU))
-      pick = static_cast<int>(i);
+    Probe& p = probes[i];
+    probe_device(p, pds[i], surface);
+    const VkPhysicalDeviceProperties& pp = p.p2.properties;
+    const char* unmet = first_unmet(p, surface);
+    cands[i] = {pp.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU     ? ::aurora::vk::GpuKind::Discrete
+                : pp.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? ::aurora::vk::GpuKind::Integrated
+                                                                          : ::aurora::vk::GpuKind::Other,
+                p.presents, unmet};
+    std::fprintf(VK_OUT, VK_TAG ": GPU %u: %s (%s, api %u.%u.%u, driver %s %s): %s; %s%s\n", i, pp.deviceName, kind_name(pp.deviceType),
+                 VK_API_VERSION_MAJOR(pp.apiVersion), VK_API_VERSION_MINOR(pp.apiVersion), VK_API_VERSION_PATCH(pp.apiVersion),
+                 p.drv.driverName, p.drv.driverInfo,
+                 surface == VK_NULL_HANDLE ? "no window" : p.presents ? "can present to the window" : "cannot present to the window",
+                 unmet != nullptr ? "lacks " : "meets the requirements", unmet != nullptr ? unmet : "");
   }
-  if (gpu >= 0)
-    pick = gpu;
-  if (pick < 0)
-    pick = 0;
-  if (n == 0 || pick >= static_cast<int>(n)) {
+  int pick = gpu, named = -1;
+  const char* why = "the device asked for";
+  if (gpu < 0) {
+    const ::aurora::vk::GpuChoice c = ::aurora::vk::choose_gpu(cands.data(), cands.size());
+    pick = c.use, named = c.named, why = c.why;
+  }
+  const int at = pick >= 0 ? pick : named;  // (the device used, or the one whose lack the start's message names)
+  if (at < 0 || at >= static_cast<int>(n)) {
     std::fprintf(stderr, VK_TAG ": no such GPU\n");
     g_unmet = "a graphics card with Vulkan (none was found)";
     return Dev{};
   }
-  std::fprintf(VK_OUT, VK_TAG ": using GPU %d\n", pick);
-  d.phys = pds[pick];
+  const char* deviceName = probes[at].p2.properties.deviceName;
+  if (pick >= 0)
+    std::fprintf(VK_OUT, VK_TAG ": using GPU %d (%s): %s\n", pick, deviceName, why);
+  const char* lack = cands[at].unmet != nullptr ? cands[at].unmet : pick < 0 ? "presenting to the game's window" : nullptr;
+  if (lack != nullptr) {
+    std::fprintf(stderr, VK_TAG ": REQUIRED and missing on %s: %s (%s; the device is not made; the start fails with this named)\n",
+                 deviceName, lack, why);
+    g_unmet = std::string(lack) + " on " + deviceName;
+    return Dev{};
+  }
+  Probe& pr = probes[pick];
+  d.phys = pr.phys;
   vkGetPhysicalDeviceMemoryProperties(d.phys, &d.mem);
-  uint32_t en = 0;
-  vkEnumerateDeviceExtensionProperties(d.phys, nullptr, &en, nullptr);
-  std::vector<VkExtensionProperties> exts(en);
-  vkEnumerateDeviceExtensionProperties(d.phys, nullptr, &en, exts.data());
-  VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT gplP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
-  VkPhysicalDeviceSubgroupProperties sgP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, &gplP};
-  VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &sgP};
-  vkGetPhysicalDeviceProperties2(d.phys, &p2);
-  d.props = p2.properties;
-  const bool hasGpl = has_ext(exts, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && has_ext(exts, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
-  const bool hasEds3 = has_ext(exts, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-  const bool hasEds2 = has_ext(exts, VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
-  const bool hasVi = has_ext(exts, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
-  VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
-  VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT viF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
-  VkPhysicalDeviceExtendedDynamicState2FeaturesEXT eds2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT};
-  VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
-  VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-  VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
-  VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-  // (a struct of an extension the device lacks is left out of the query)
-  void** tail = &f2.pNext;
+  d.props = pr.p2.properties;
+  const std::vector<VkExtensionProperties>& exts = pr.exts;
+  const bool hasEds3 = pr.hasEds3, hasEds2 = pr.hasEds2, hasVi = pr.hasVi;
+  const auto& gplP = pr.gplP;
+  const auto& sgP = pr.sgP;
+  const auto& gplF = pr.gplF;
+  const auto& viF = pr.viF;
+  const auto& eds2 = pr.eds2;
+  const auto& eds3 = pr.eds3;
+  const auto& v13 = pr.v13;
+  const auto& v12 = pr.v12;
+  const auto& f2 = pr.f2;
+  void** tail = nullptr;
   const auto chain = [&](auto& s) {
     *tail = &s;
     tail = &s.pNext;
   };
-  chain(v13);
-  chain(v12);
-  if (hasGpl)
-    chain(gplF);
-  if (hasVi)
-    chain(viF);
-  if (hasEds2)
-    chain(eds2);
-  if (hasEds3)
-    chain(eds3);
-  vkGetPhysicalDeviceFeatures2(d.phys, &f2);
   std::fprintf(VK_OUT, VK_TAG ": FEATURE graphicsPipelineLibrary %u (extension %u); graphicsPipelineLibraryFastLinking %u; "
               "graphicsPipelineLibraryIndependentInterpolationDecoration %u\n",
-              gplF.graphicsPipelineLibrary, hasGpl ? 1u : 0u, gplP.graphicsPipelineLibraryFastLinking,
+              gplF.graphicsPipelineLibrary, pr.hasGpl ? 1u : 0u, gplP.graphicsPipelineLibraryFastLinking,
               gplP.graphicsPipelineLibraryIndependentInterpolationDecoration);
   std::fprintf(VK_OUT, VK_TAG ": FEATURE EDS3 %u: colorBlendEnable %u colorBlendEquation %u colorWriteMask %u rasterizationSamples %u "
               "sampleMask %u alphaToCoverageEnable %u logicOpEnable %u; EDS2 logicOp %u; vertexInputDynamicState %u; dualSrcBlend %u; "
@@ -188,41 +300,11 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
               "ballot %u, quad ops in all stages %u\n", d.arrayDynamic ? 1u : 0u, d.arrayNonUniform ? 1u : 0u, sgP.subgroupSize,
               (sgP.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) != 0 ? 1u : 0u, (sgP.supportedOperations & VK_SUBGROUP_FEATURE_BALLOT_BIT) != 0 ? 1u : 0u,
               sgP.quadOperationsInAllStages);
-  // (render1-vk96) WHAT THE RENDERER REQUIRES OF THE GPU AND ITS DRIVER: THE ONE LIST. A device without one of them is not made:
-  // the first missing one is named (unmet_requirement(): the start's message to the player) and an empty Dev is returned, so the
-  // start fails cleanly (core.cpp start, the host's message) instead of a broken picture or a crash. What is used only where the
-  // device has it (non-uniform indexing, the dynamic states 2/3, vertex input, BC, anisotropy, the present extensions) is not here.
-  const VkPhysicalDeviceLimits& lim = p2.properties.limits;
-  // AURORA_TEST_UNMET=1 (a test of the start's message): multi-draw indirect counted as missing
-  const bool testUnmet = std::getenv("AURORA_TEST_UNMET") != nullptr && std::getenv("AURORA_TEST_UNMET")[0] == '1';
-  const struct {
-    const char* what;
-    bool met;
-  } needs[] = {
-      {"Vulkan 1.3", p2.properties.apiVersion >= VK_API_VERSION_1_3},
-      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", hasGpl && gplF.graphicsPipelineLibrary != VK_FALSE},
-      {"dynamic rendering (Vulkan 1.3 dynamicRendering)", v13.dynamicRendering != VK_FALSE},
-      {"synchronization2 (Vulkan 1.3)", v13.synchronization2 != VK_FALSE},
-      {"shaderDemoteToHelperInvocation (Vulkan 1.3)", v13.shaderDemoteToHelperInvocation != VK_FALSE},
-      {"presenting to a window (VK_KHR_swapchain)", surface == VK_NULL_HANDLE || has_ext(exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME)},
-      // the texture table (table.hpp): one array of kSlots sampled images, indexed in the shaders
-      {"indexing arrays of textures in shaders (shaderSampledImageArrayDynamicIndexing)",
-       f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE},
-      {"8,208 textures a shader stage (maxPerStageDescriptorSampledImages)", lim.maxPerStageDescriptorSampledImages >= table::kSampledImagesNeeded},
-      {"8,208 textures a descriptor set (maxDescriptorSetSampledImages)", lim.maxDescriptorSetSampledImages >= table::kSampledImagesNeeded},
-      // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
-      {"multi-draw indirect (multiDrawIndirect)", f2.features.multiDrawIndirect != VK_FALSE && !testUnmet},
-      {"indirect draws with a first instance (drawIndirectFirstInstance)", f2.features.drawIndirectFirstInstance != VK_FALSE},
-  };
-  for (const auto& need : needs)
-    if (!need.met) {
-      std::fprintf(stderr, VK_TAG ": REQUIRED and missing on %s: %s (the device is not made; the start fails with this named)\n",
-                   p2.properties.deviceName, need.what);
-      g_unmet = std::string(need.what) + " on " + p2.properties.deviceName;
-      return Dev{};
-    }
+  const VkPhysicalDeviceLimits& lim = pr.p2.properties.limits;
+  std::size_t needed = 0;
+  first_unmet(pr, surface, &needed);
   std::fprintf(VK_OUT, VK_TAG ": REQUIRED: all %zu met (texture table %u a stage / %u a set needed: the device %u / %u)\n",
-               sizeof needs / sizeof needs[0], table::kSampledImagesNeeded, table::kSampledImagesNeeded,
+               needed, table::kSampledImagesNeeded, table::kSampledImagesNeeded,
                lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages);
   // the device: what the bench uses, of what is there
   VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};

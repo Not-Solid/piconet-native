@@ -79,9 +79,10 @@ previous frame's last step. The pause test freezes the step and the clock, not t
 - **Ours** runs every step of a frame but the last with filter 1, so flag-0 tasks run in the last step only. It adds
   bit 1 in every step to six flag-0 tasks: from phase 0x28 to the two cameras `fn_1_90E0`, `fn_1_EE44` (a camera
   button pressed in the countdown is redone by a rollback), and from phase 0x29 to `fn_1_15E1E8`, `fn_1_9A5CC`,
-  `fn_1_58694`, `fn_1_98230`. Native: `sim_frame.c` `rt_cam` (image: `frame_tasks.py` `rt_cam`). New `fn_1_15E220`
-  banners get bit 1 too in the image (`banners.py`); its four image-sites.tsv rows have no native place (`-`):
-  whether native needs them is unverified.
+  `fn_1_58694`, `fn_1_98230`. Native: `sim_frame.c` `rt_cam` (image: `frame_tasks.py` `rt_cam`). The HUD banners'
+  countdowns `fn_1_15E220` (BOOST POWER, FINAL LAP, the time extension) get bit 1 at their registration, and the
+  countdown starts its banner (voice and timer) in the step, where the drawing did once a frame: a rollback over the
+  lap line said the banner again (image `banners.py`; native rule-sites-banners.tsv, sim_rules_banners.c, 2026-12-01).
 - Native runs a closed task table, `sim_frame.c` `s_tasks`: an unknown task address stops the program (sim.md).
 - **First person view** = the chase camera's view 0 (image `raceview.py`). The machine's viewport slot M+0x475 stays
   seat 0's (the checksum covers it); instead 25 reads about the view answer 0 for the followed racer and 0xFF for the

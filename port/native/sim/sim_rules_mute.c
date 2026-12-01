@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sim_image.h"
 #include "sim_lanes.h"
+#include "sim_arena.h"   /* (sim_on_worker) */
 
 #define MUTE_ALWAYS 296u   /* tests: drop them all the time */
 #define MUTE_AGAIN 488u    /* this step was simulated before */
@@ -31,9 +32,22 @@ static int muted(void)
 /* rumble (fn_1_F7338's first instruction): 1, return at once */
 int sim_rule_rumble_muted(void) { return muted(); }
 
+/* Tests: the game's one-shot sounds said in the log. In a game whose image logs are on (the core's debug.dump.step, as
+ * the image's other test logs: sim_frame.c genlog), each sound start command (0xA9xxxxxx: a voice, a banner's word, a
+ * hit; not the voices' volume and pitch updates) of the game's thread goes to the host's log (sim_sound_say, set by the
+ * program: app_step.c), with the step word (control +124: the step running, or after the frame's steps the next one,
+ * so a command of the drawing after step S says S + 1), whether that step ran before (+488) and whether the mute
+ * dropped it. A race's one-shots and their repeats are counted from these lines (handbook/sim.md). */
+void (*sim_sound_say)(uint32_t value, uint32_t step, int again, int dropped);
+static void sound_said(uint32_t value, int dropped)
+{
+    if (sim_sound_say && value >> 24 == 0xA9u && !sim_on_worker && sim_g32(SIM_IMG_IMAGE_LOGS) != 0)
+        sim_sound_say(value, sim_img_control(124), sim_img_control(MUTE_AGAIN) != 0, dropped);
+}
+
 /* sound_queue (fn_80067898's first instruction): every command counted; 1, return -1 at once */
 extern int sim_rule_flat_sound_reached(void);   /* sim_rules_picture.c: a flat part's call ahead */
-int sim_rule_sound_queue_muted(void)
+int sim_rule_sound_queue_muted(uint32_t value)
 {
     if (sim_rule_flat_sound_reached())   /* (before any count: a call ahead writes nothing) */
         return 1;
@@ -41,9 +55,12 @@ int sim_rule_sound_queue_muted(void)
     if (!sim_img_race_on())
         return 0;
     sim_img_control_set(SOUND_ALL, sim_img_control(SOUND_ALL) + 1u);
-    if (!muted())
+    if (!muted()) {
+        sound_said(value, 0);
         return 0;
+    }
     sim_img_control_set(SOUND_DROPPED, sim_img_control(SOUND_DROPPED) + 1u);
+    sound_said(value, 1);
     return 1;
 }
 

@@ -1055,8 +1055,16 @@ int app_drive_rewound(void)
 /* (render1-vk41) APP_FRAME_TIMES's game split (app_main.c): the shown race's step site, its entry and its end */
 static int step_site_body(void);
 void app_split_site(int end);
+/* Tests: the game's one-shot sounds in the log (sim_rules_mute.c; only while the image logs are on) */
+extern void (*sim_sound_say)(uint32_t value, uint32_t step, int again, int dropped);
+static void sound_say(uint32_t value, uint32_t step, int again, int dropped)
+{
+    app_say("sim: sound %08X at step %u%s%s", value, step, again ? " (run again)" : "", dropped ? ", dropped" : "");
+}
 int app_step_site(void)
 {
+    if (!sim_sound_say)
+        sim_sound_say = sound_say;   /* (once, before the first step: sim/step-host-data.tsv frozen) */
     const int timed = split_on() && !app_race_background;
     if (timed)
         app_split_site(0);

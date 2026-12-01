@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include "gpu_choice.hpp"  // (hotfix-071c: make_device's choice of GPU)
 #include "table.hpp"
 
 #include <cstdlib>

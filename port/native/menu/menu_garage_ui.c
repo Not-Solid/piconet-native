@@ -5,8 +5,8 @@
  * name, BODY / BOOST / GRIP letters and weight at the top right, and the tiles PAINT, EMBLEM and SETTING (SHOP too with
  * Options' "Follow the game's progression") beside it. Right past the grid's last column reaches the tiles; A on one
  * opens it over the same view: the grid folds away, the tile grows into its panel at the right and the machine glides
- * left on its stand (the camera's lens shift alone). Foot: A Use, Z Workshop, B Leave, C Turn (the C-stick turns the
- * machine on its stand).
+ * left on its stand (the camera's lens shift alone). Foot: A Use, Y Delete (on a saved custom: held, as REPLAYS'; the
+ * hint's plate fills; custom_delete), Z Workshop, B Leave, C Turn (the C-stick turns the machine on its stand).
  * WORKSHOP (Z): its own room, the camera round the stand to it. The player's customs listed at the left ("+ NEW" at the
  * top), the machine opened in the middle with callouts naming its parts and pilot, and the parts picker (menu_ppick.h:
  * BODY / COCKPIT / BOOSTER / PILOT on L and R, 5 x 5) at the right. Foot: A Fit, X Save, C Builds (the C-stick takes the
@@ -37,6 +37,7 @@
 #include "menu_cpick.h"
 #include "menu_garage_emblem.h"
 #include "menu_emblem_import.h"
+#include "menu_emblem_store.h"
 
 #define PI_F 3.14159265358979f
 enum { RM_SHOWROOM, RM_WORKSHOP, ROOMS };
@@ -180,6 +181,9 @@ static struct {
     int last_custom_ok;
     garage_build ws_stock;                /* the stock machine chosen when the Workshop opened on a custom */
     int ws_stock_on;                      /* ... chosen again on the way out, nothing done there */
+    /* the Showroom's delete: Y held on a saved custom (as REPLAYS' Y held Delete: the hint's plate fills) */
+    mui_hold del;
+    int del_held, del_of;                 /* Y pressed and held; on which custom (its index; -1 none) */
     /* the EMBLEM station's 3D view (README.md "Emblems: snapping, faces, mouse and keys"): the pointer's buttons held
      * (bit 0 left, 1 right, 2 middle), the drag on the machine (its start, moved past the click's slop), a right or
      * middle drag orbiting it, the buttons a right click hands the next update (Back), the view's zoom (its distance
@@ -1125,8 +1129,41 @@ static void new_custom(double now)
     else
         ppick_open(&U.parts, &c, U.parts.x, U.parts.y, IT_PARTS, now);
 }
-static int showroom_input(double now, uint32_t pr)
+static uint32_t s_hint_btn[8];            /* the control line's buttons, by place (drawn) */
+static void custom_delete(int ci, double now);
+#define DEL_HOLD_S 0.8f                  /* Y held this long deletes (REPLAYS' HOLD_S) */
+/* the focused cell's place in the saved customs (CUSTOM's cells less "+ NEW"); -1 not a saved custom */
+static int focus_custom(void)
 {
+    int is_new = 0;
+    const garage_build *f = mpick_focus(&U.grid, &is_new);
+    if (U.tiles || U.grid.shelf != MPICK_CUSTOM || !f || is_new)
+        return -1;
+    for (int i = 0; i < mpick_customs(); i++)
+        if (mpick_custom(i, NULL, NULL) == f)
+            return i;
+    return -1;
+}
+/* Y held on a saved custom deletes it, as REPLAYS deletes a replay: the hint's plate fills; let go before it is full,
+ * it drains. Or the pointer held down on that hint. A move of the focus asks a new press */
+static void showroom_delete(double now, uint32_t pr, uint32_t held)
+{
+    const int ci = focus_custom();
+    if (!(held & MENU_BTN_Y) || ci != U.del_of)
+        U.del_held = 0;
+    else if ((pr & MENU_BTN_Y) && ci >= 0)
+        U.del_held = 1;
+    U.del_of = ci;
+    const int ptr = U.pvalid && U.pheld && s_hint_btn[1] == MENU_BTN_Y && menu_gx_hit(U.px, U.py, NULL, NULL) == IT_HINT + 1;
+    const double dt = now - U.last;
+    if (mui_hold_update(&U.del, (U.del_held || ptr) && ci >= 0, dt > 0 && dt < 0.25 ? dt : 1.0 / 60.0, DEL_HOLD_S, 0.25f)) {
+        custom_delete(ci, now);
+        U.del_held = 0, U.del_of = focus_custom();
+    }
+}
+static int showroom_input(double now, uint32_t pr, uint32_t held)
+{
+    showroom_delete(now, pr, held);
     if (U.tiles) {                         /* the tiles: up and down, Left back to the grid, A opens */
         if (pr & MENU_BTN_UP)
             U.tile = U.tile > 0 ? U.tile - 1 : 0;
@@ -1206,6 +1243,61 @@ static void list_rewrite(int from, int to, int drop)
     free(order), free(cust);
     mpick_lists();
 }
+/* the custom ci of the saved list deleted (the Showroom's Y held, the Workshop's Y Delete), and everything it owns: its
+ * record (its paint is in it) and its four emblems when no saved custom left has its three parts (the emblem store's
+ * key is the parts: menu_emblem_store.h). The build in use deleted: the choice falls back as the racer's does with no
+ * custom (app_core.cpp app_settings_racer_get: the stock machine of its pilot, its setting and TRAIL kept as a pick
+ * keeps them); in the Workshop, where no stock machine stands, that one is chosen again on the way out (ws_stock) and the
+ * stand takes the custom the Workshop opens on, as going in with a stock machine does */
+static void custom_delete(int ci, double now)
+{
+    const char *label = NULL;
+    const garage_build *g = mpick_custom(ci, &label, NULL);
+    if (!g)
+        return;
+    const garage_build gone = *g;
+    char name[80];
+    snprintf(name, sizeof name, "%s", label ? label : "");
+    preview_off();
+    list_rewrite(ci, 0, 1);
+    garage_build e;
+    build_now(&e);
+    int still = 0, parts = 0;
+    for (int i = 0; i < mpick_customs(); i++) {
+        const garage_build *s = mpick_custom(i, NULL, NULL);
+        still |= garage_same(s, &e);
+        parts |= s->part[0] == gone.part[0] && s->part[1] == gone.part[1] && s->part[2] == gone.part[2];
+    }
+    garage_build was = e;
+    was.setting = gone.setting;               /* (the same machine raced with another setting is the one deleted too) */
+    const int in_use = e.custom && !still && garage_same(&was, &gone);
+    if (in_use && U.room == RM_WORKSHOP) {
+        if (!U.ws_stock_on && mpick_stock(gone.pilot)) {
+            U.ws_stock = *mpick_stock(gone.pilot), U.ws_stock.setting = e.setting, U.ws_stock.trail = e.trail;
+            U.ws_stock_on = 1;
+        }
+        garage_build c;
+        workshop_custom(&c);
+        garage_set(&c);
+        ppick_open(&U.parts, &c, U.parts.x, U.parts.y, IT_PARTS, now);
+    } else if (in_use && mpick_stock(gone.pilot))
+        use_machine(mpick_stock(gone.pilot));
+    build_now(&e);
+    const int kept = parts || (e.custom && e.part[0] == gone.part[0] && e.part[1] == gone.part[1] && e.part[2] == gone.part[2]);
+    if (!kept) {
+        char key[ESTORE_KEY];
+        emblem_set none;
+        memset(&none, 0, sizeof none);
+        estore_key(&gone, key);
+        estore_put(key, &none);               /* (an empty set forgets the key) */
+    }
+    mpick_relist(&U.grid, now);
+    mpick_chosen(&U.grid, &e);
+    if (U.lcell >= list_count())
+        list_to(list_count() - 1);
+    fprintf(stderr, "garage: %s deleted (%d customs left)%s%s\n", name, mpick_customs(),
+            kept ? "" : ", its emblems with it", in_use ? "; it was in use: the choice falls back" : "");
+}
 static int list_input(double now, uint32_t pr)
 {
     const int i = U.lcell;
@@ -1221,7 +1313,7 @@ static int list_input(double now, uint32_t pr)
             U.moving = 0, list_to(U.move_to);
         } else if (pr & MENU_BTN_Y) {
             const int at = U.moving;
-            list_rewrite(at - 1, 0, 1);
+            custom_delete(at - 1, now);
             U.moving = 0, list_to(at > 1 ? at - 1 : 0);
         } else if (pr & MENU_BTN_BACK)
             list_to(U.moving), U.moving = 0;
@@ -1363,7 +1455,6 @@ void gui_leave_now(void)
 
 static int s_click_item = -1;
 static uint32_t s_click_btn;
-static uint32_t s_hint_btn[8];            /* the control line's buttons, by place (drawn) */
 static uint32_t click_buttons(double now, int it, uint32_t btn);
 
 int gui_update(double now, uint32_t pr, uint32_t held, uint32_t repeat)
@@ -1407,7 +1498,7 @@ int gui_update(double now, uint32_t pr, uint32_t held, uint32_t repeat)
             if (close)
                 panel(now, OV_NONE);
         } else {
-            r = showroom_input(now, pr);
+            r = showroom_input(now, pr, held);
             if (r == GUI_LEAVE) {
                 preview_off();
                 keep_build();
@@ -1881,6 +1972,7 @@ static int to_picture(const float p[3], float o[2])
 #define GREEN TC(MENU_ACCENT)
 #define BLACK TC(MENU_BLACK)
 #define RAISED 0x232623FFu
+#define DANGER 0xFF4D4DFFu                /* a delete's hold (REPLAYS') */
 #define WELL 0x171917FFu
 #define PANEL 0x070807E0u                 /* a tile's and a panel's ground: D's true black, the room faintly through */
 
@@ -2035,18 +2127,24 @@ static void draw_headline(void)
         GT_NODE("pilot", MT_TEXT, "PILOT", 0, 0, pilot);
     }
 }
-static void hint(float *x, unsigned action, const char *word, uint32_t btn, int slot)
+/* a hint; `fill` > 0: a hold's plate fills under it (REPLAYS' Y held Delete) */
+static void hint_fill(float *x, unsigned action, const char *word, uint32_t btn, int slot, float fill)
 {
     const float cap = menu_label_cap(MENU_UI, 32), gap = menu_button_glyph_gap(cap);
     const float kw = menu_button_glyph_width(action, cap), ww = tw(MENU_UI, word, 32), total = kw + gap + ww;
     const float y = 1030;
+    if (fill > 0.004f) {
+        rrect(*x - 10, y - 26, *x + total + 10, y + 26, 8, RAISED);
+        rrect(*x - 10, y - 26, *x - 10 + (total + 20) * clamp01(fill), y + 26, 8, DANGER);
+    }
     glyph(action, *x, y, cap);
     tx(*x + kw + gap, y, MENU_UI, word, 32, 0, WHITE);
     s_hint_btn[slot] = btn;
     hit(IT_HINT + slot, *x - 6, y - 32, *x + total + 6, y + 32);
-    GT_NODE(menu_hint_key(action), MT_BUTTON, word, IT_HINT + slot, 0, NULL);   /* (under garage/hints: by its button) */
+    GT_NODE(menu_hint_key(action), MT_BUTTON, word, IT_HINT + slot, MT_IF(fill > 0.004f, MT_BUSY), NULL);   /* (under garage/hints: by its button) */
     *x += total + 38;
 }
+static void hint(float *x, unsigned action, const char *word, uint32_t btn, int slot) { hint_fill(x, action, word, btn, slot, 0); }
 static void draw_controls_in(void);
 static void draw_controls(void)
 {
@@ -2119,6 +2217,8 @@ static void draw_controls_in(void)
     int is_new = 0;
     mpick_focus(&U.grid, &is_new);
     hint(&x, MENU_BTN_OK, U.tiles ? "Open" : is_new ? "New" : "Use", MENU_BTN_OK, n++);
+    if (focus_custom() >= 0)   /* (slot 1: showroom_delete's pointer hold) */
+        hint_fill(&x, MENU_BTN_Y, "Delete", MENU_BTN_Y, n++, U.del.amount);
     hint(&x, MENU_BTN_Z, "Workshop", MENU_BTN_Z, n++);
     hint(&x, MENU_BTN_BACK, "Leave", MENU_BTN_BACK, n++);
     hint(&x, MENU_BTN_CLEFT | MENU_BTN_CRIGHT, "Turn", 0, n++);
