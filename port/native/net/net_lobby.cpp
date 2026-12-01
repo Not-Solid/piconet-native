@@ -61,6 +61,7 @@ extern "C" __attribute__((weak)) void app_at_end(void (*fn)(void));
 #include "lobby_numbers.h"
 #include "quick_when.h"
 #include "net_thread.h"
+#include "tv_state.h"
 
 // app/app_sha1.c compiled once more as the lobby's own (fastbuild.py net_units): the program's app_sha1.o is winabi's
 // on Windows, the SysV build's convention, which this plain C++ must not call
@@ -761,6 +762,28 @@ std::uint32_t EmblemKey(const std::string& t)
     h = (h ^ c) * 16777619u;
   return h | 1u;
 }
+
+// Piconet TV (app/app_tv.h, app_lobby_set_tv): the broadcast key (never logged), the state file, the names switch
+struct TvConfig
+{
+  bool on = false;
+  std::string key, statePath;
+  bool names = true;
+};
+TvConfig g_tv;
+
+// the wall clock's Unix ms (the overlay's times): the host's own clock (NetNowMs) is monotonic, not the calendar's
+std::int64_t UnixNowMs()
+{
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+const char* const kTvMachines[41] = {
+    "Red Gazelle", "White Cat", "Golden Fox", "Iron Tiger", "Fire Stingray", "Wild Goose", "Blue Falcon", "Deep Claw",
+    "Great Star", "Little Wyvern", "Mad Wolf", "Super Piranha", "Death Anchor", "Astro Robin", "Big Fang", "Sonic Phantom",
+    "Green Panther", "Hyper Speeder", "Space Angler", "King Meteor", "Queen Meteor", "Twin Noritta", "Night Thunder",
+    "Wild Boar", "Blood Hawk", "Wonder Wasp", "Mighty Typhoon", "Mighty Hurricane", "Crazy Bear", "Black Bull",
+    "Dark Schneider", "Fat Shark", "Cosmic Dolphin", "Pink Spider", "Magic Seagull", "Silver Rat", "Spark Moon",
+    "Bunny Flash", "Groovy Taxi", "Rolling Turtle", "Rainbow Phoenix"};
 
 struct Host
 {
@@ -1868,6 +1891,11 @@ struct Host
   void StartRace(const Effect& e)
   {
     const auto& s = *e.start;
+    if (g_tv.on && e.spectate)
+    {
+      TvStart(e);
+      return;
+    }
     // (render1-vk150) the server told again that the player watches (SPECTATE over the picture's race, or the watch running):
     // it gives the same spectator seat again; the game has that race already: nothing to run
     if (e.spectate && ((racing && watchingRace && s.matchId == raceMatch) || (pictureSpectate && s.matchId == pictureAsked)))
@@ -1926,6 +1954,7 @@ struct Host
     if (!session)
       return;
     const auto& lo = session->Lobby();
+    const std::int64_t now = NetNowMs();
     // The race over in the lobby (the server ended its match: the lobby forms again or races another, and this
     // player is no longer racing in it): its relay falls silent by design (it answers a seat asked for again with
     // "over"), so that silence is no lost link and is not told; a lost-link line standing from this race is taken down
@@ -1951,7 +1980,8 @@ struct Host
     // "racing" up to 48 s more): the watcher goes back to the lobby's page now, not when the lobby moves on (REPORT
     // B2). Nothing watches it again: WatchRunningRace and WatchLeftRace refuse an over race, and the check below
     // returns for the race this game ran (raceMatch)
-    if (racing && watchingRace && !watchOver && lo && lo->race && lo->race->matchId == raceMatch && lo->race->over)
+    if (racing && watchingRace && !watchOver && lo && lo->race && lo->race->matchId == raceMatch && lo->race->over &&
+        TvOverHeld(now))
     {
       watchOver = true;
       Say("the race watched (" + raceMatch + ") is over on its relay: the game watching it is stopped, back to the lobby's page");
@@ -1979,6 +2009,320 @@ struct Host
       return;
     if (session->WatchRunningRace())
       Say("watching the lobby's running race " + lo->race->matchId + " (the player is in the lobby and not in it): the next race is raced");
+  }
+
+  // ---- Piconet TV (app/app_tv.h; the server's broadcaster seat, Coordinator.Broadcast.cs) ----
+  // Every race of the seat's lobby is watched: the server's WatchStart is the race's start, held for the game at once
+  // (the camera director chooses the racer: app_core.cpp's "director"). A start of another race while one is watched or
+  // held replaces it (the old is stopped: watchOver). The same race again (the server's token given again) changes
+  // nothing. A game that left the race while the lobby still races it (its relay lost, a hang) is started on it again
+  // with the same start: 2, 4, then 8 s later, three times a race. The race watched over on its relay is held 8 s more
+  // (the game's own finish pictures) before the game goes back to the waiting picture.
+  std::optional<lobby::MatchStart> tvStart;   // the last race's start (its set-up: course, laps, seats' names)
+  std::optional<Effect> tvEffect;             // ... as the session gave it (started again: TvAgain)
+  int tvAgain = 0;                            // starts again of that race so far
+  std::int64_t tvAgainAt = -1;                // when the next is due (-1 none)
+  std::int64_t tvOverSince = -1;              // the race watched seen over on its relay (-1 not yet)
+  std::optional<lobby::RaceSnapshot> tvLive;  // the last live snapshot of that race (its results)
+  std::optional<tv::Seen::Results> tvResults; // the last race's results, shown between races
+  std::string tvResultsOf;                    // ... their match
+  std::int64_t tvWroteAt = -1000000;          // the state file's last write (host clock), its text
+  std::string tvText, tvWhySaid;
+  tv::Phase tvPhaseSaid = tv::Phase::Offline;
+  bool tvPhaseKnown = false;
+  bool tvReady = false;                       // the TV's picture was ready once (app_lobby_tv_ready)
+
+  void TvStart(const Effect& e)
+  {
+    const auto& s = *e.start;
+    if ((racing && watchingRace && raceMatch == s.matchId) || (pending && pending->matchId == s.matchId))
+    {
+      Say("tv: the start of match " + s.matchId + " again: the game has that race already");
+      return;
+    }
+    SeatEmblems(s.setup.seats);
+    startEmblems.clear();
+    startSeatPlayer.clear();
+    for (const auto& st : s.setup.seats)
+    {
+      startEmblems.push_back(st.emblems);
+      if (st.playerId)
+        startSeatPlayer[st.seat] = *st.playerId;
+    }
+    if (racing && !watchOver)
+    {
+      watchOver = true;   // (the game stops the race it watches; the new one is taken at its next title request)
+      Say("tv: a new race (" + s.matchId + ") while the game watches " + raceMatch + ": that one is stopped");
+    }
+    if (!tvStart || tvStart->matchId != s.matchId)
+    {
+      tvAgain = 0, tvAgainAt = -1, tvOverSince = -1, tvLive.reset();
+      tvStart = s;
+    }
+    tvEffect = e;
+    pending = Pending{e.text, e.relayHost, s.matchId, true, false};
+    stopAsked = false;
+    Say("tv: race start: match " + s.matchId + ", course " + std::to_string(s.setup.course) + ", " +
+        std::to_string(s.setup.laps) + " lap(s), " + std::to_string(s.setup.seats.size()) + " seats, relay " + e.relayHost +
+        ":" + std::to_string(s.relay.port) + " (watched: handed to the game at its next title request)");
+  }
+
+  // the race watched seen over on its relay: held 8 s more on the TV (a player's watch stops at once)
+  bool TvOverHeld(std::int64_t now)
+  {
+    if (!g_tv.on)
+      return true;
+    if (tvOverSince < 0)
+    {
+      tvOverSince = now;
+      Say("tv: the race watched (" + raceMatch + ") is over on its relay: shown 8 s more");
+    }
+    return now - tvOverSince >= 8000;
+  }
+
+  // the race left by the game while the lobby still races it: started again (TvStart's rule)
+  void TvRaceLeft()
+  {
+    if (!g_tv.on || !session || !tvStart || !tvEffect)
+      return;
+    const auto& lo = session->Lobby();
+    const bool still = lo && lo->stage == "racing" && lo->race && lo->race->matchId == tvStart->matchId && !lo->race->over;
+    if (!still || pending)
+      return;
+    if (tvAgain >= 3)
+    {
+      if (tvAgain++ == 3)
+        Say("tv: the game left race " + tvStart->matchId + " again: not started again (three times a race)");
+      return;
+    }
+    tvAgainAt = NetNowMs() + (2000LL << tvAgain);
+    Say("tv: the game left race " + tvStart->matchId + " while the lobby races it: started again in " +
+        std::to_string(2 << tvAgain) + " s");
+  }
+
+  // the race's rows as the overlay shows them, from its last live snapshot and its set-up's seats
+  tv::Seen::Results TvResultsOf(const lobby::MatchStart& s, const lobby::RaceSnapshot& live) const
+  {
+    tv::Seen::Results r;
+    r.course = CourseName(s.setup.course);
+    r.mode = TvModeOf(s.matchId);
+    r.laps = s.setup.laps;
+    for (const auto& x : live.racers)
+    {
+      tv::Row row;
+      row.place = x.place > 0 ? x.place : x.rank + 1;
+      const lobby::SeatSetup* seat = nullptr;
+      for (const auto& st : s.setup.seats)
+        if (st.seat == x.seat)
+          seat = &st;
+      const int machine = seat && !seat->custom ? seat->machine : -1;
+      row.machine = seat && seat->custom ? "Custom machine" : machine >= 0 && machine <= 40 ? kTvMachines[machine] : "";
+      if (g_tv.names && seat && seat->playerId && !seat->name.empty())   // (a CPU seat: no player)
+        row.name = seat->name;
+      if (x.state == "finished")
+        row.timeMs = x.totalMs;
+      row.ko = x.state == "out";
+      r.rows.push_back(std::move(row));
+    }
+    std::sort(r.rows.begin(), r.rows.end(), [](const tv::Row& a, const tv::Row& b) { return a.place < b.place; });
+    return r;
+  }
+
+  // the mode a match races, as its card named it ("Quick Play" for a plain one)
+  std::string TvModeOf(const std::string& matchId) const
+  {
+    if (session && session->CourseChosen() && session->CourseChosen()->matchId == matchId && session->CourseChosen()->card &&
+        !session->CourseChosen()->card->mode.empty())
+      return session->CourseChosen()->card->mode;
+    return tvModes.count(matchId) ? tvModes.at(matchId) : "Quick Play";
+  }
+  std::map<std::string, std::string> tvModes;   // (each match's card's mode, kept past the lobby's next vote)
+
+  tv::Seen TvSeen(std::int64_t now) const
+  {
+    tv::Seen v;
+    const bool ready = tvReady;   // (the start's picture, once: a race shown later is no start)
+    const bool shown = racing && watchingRace && (!app_lobby_tv_shown || app_lobby_tv_shown());
+    const auto* lo = session && session->Lobby() ? &*session->Lobby() : nullptr;
+    v.phase = !ready ? tv::Phase::Starting : shown ? tv::Phase::Race : lo ? tv::Phase::Intermission : tv::Phase::Waiting;
+    if (session && session->Seated())
+      v.playersOnline = session->PlayersOnline();
+    const std::int64_t unix = UnixNowMs();
+    const auto unixAt = [&](std::int64_t hostMs) { return unix + (hostMs - now); };
+    if (lo)
+    {
+      tv::Seen::Lobby l;
+      for (const auto& p : lo->players)
+        l.racers += p.watching ? 0 : 1;
+      l.capacity = lo->capacity;
+      const auto& vote = session->CourseVote();
+      const auto& chosen = session->CourseChosen();
+      const bool drawn = chosen && vote && chosen->matchId == vote->vote.matchId;
+      l.stage = lo->stage == "racing" ? "Racing" : lo->stage == "choosing" ? "Machines"
+                : lo->stage == "starting" ? (drawn ? "Draw" : "Course vote") : "Gathering";
+      v.lobby = l;
+      // what comes next: the vote and its cards, the draw, the machine choice, or the start's countdown
+      tv::Seen::Next n;
+      if (lo->stage == "starting" && vote)
+      {
+        n.stage = drawn ? "draw" : "vote";
+        if (!drawn)
+          n.endsAtMs = unixAt(vote->endsMs);
+        const auto& opts = vote->vote.options;
+        const std::vector<std::int32_t>* counts = drawn ? &chosen->votes : vote->standing ? &vote->standing->votes : nullptr;
+        int total = 0;
+        for (std::size_t i = 0; counts && i < counts->size(); ++i)
+          total += std::max(0, (*counts)[i]);
+        for (std::size_t i = 0; i < opts.size() && i < 8; ++i)
+        {
+          tv::Card c;
+          c.course = opts[i] == -1 ? "Random course" : CourseName(opts[i]);
+          const lobby::VoteCard* card = vote->vote.cards && i < vote->vote.cards->size() ? &(*vote->vote.cards)[i] : nullptr;
+          c.mode = card && !card->mode.empty() ? card->mode : "Quick Play";
+          if (card && card->laps)
+            c.laps = *card->laps;
+          c.votes = counts && i < counts->size() ? std::max(0, (*counts)[i]) : 0;
+          c.chance = total > 0 ? static_cast<double>(c.votes) / total : 1.0 / static_cast<double>(opts.size());
+          c.drawn = drawn && static_cast<std::size_t>(chosen->winner) == i;
+          n.cards.push_back(std::move(c));
+        }
+        if (drawn)
+        {
+          n.course = CourseName(chosen->course);
+          n.mode = chosen->card && !chosen->card->mode.empty() ? chosen->card->mode : "Quick Play";
+          if (chosen->card && chosen->card->laps)
+            n.laps = *chosen->card->laps;
+        }
+        v.next = std::move(n);
+      }
+      else if (lo->stage == "choosing" && session->Choice())
+      {
+        const auto& ch = *session->Choice();
+        n.stage = "machines";
+        n.endsAtMs = unixAt(ch.endsMs);
+        n.course = CourseName(chosen && chosen->matchId == ch.choose.matchId ? chosen->course : ch.choose.course);
+        n.mode = chosen && chosen->matchId == ch.choose.matchId && chosen->card && !chosen->card->mode.empty() ? chosen->card->mode : "Quick Play";
+        if (chosen && chosen->matchId == ch.choose.matchId && chosen->card && chosen->card->laps)
+          n.laps = *chosen->card->laps;
+        v.next = std::move(n);
+      }
+      else if (lo->stage == "forming" && session->StartsAtMs())
+      {
+        n.stage = "soon";
+        n.endsAtMs = unixAt(*session->StartsAtMs());
+        v.next = std::move(n);
+      }
+    }
+    if (tvStart && (shown || (racing && watchingRace)))
+    {
+      tv::Seen::Race r;
+      r.course = CourseName(tvStart->setup.course);
+      r.mode = TvModeOf(tvStart->matchId);
+      r.laps = tvStart->setup.laps;
+      r.racers = static_cast<int>(tvStart->setup.seats.size());
+      v.race = r;
+    }
+    if (tvResults)
+      v.results = tvResults;
+    return v;
+  }
+
+  // Piconet TV's restart point (app_tv.c, --tv-restart-mib / --tv-restart-hours): no race in the game nor held for it
+  // nor due again, and no race about to start: no lobby (the waiting picture), a lobby gathering with no start's
+  // countdown, or a course vote with 10 s or more left (the vote's rest, the draw and the machines still ahead: a TV
+  // started again is back in about 3 s (its log's "phase waiting" 1.8 s after the start on the Linux PC), before the
+  // race, or else joins it running as any watcher). Never during a race or its results (the game's race and its results,
+  // 8 s past the relay's end, are `racing` here). 1 and what the point is in `why`; 0 not now
+  // `between`: also any moment between two races (back-to-back races with quick votes leave no quiet point): the
+  // lobby's next race not yet in the game; a TV started again then joins it running, as any watcher
+  bool TvQuiet(std::string* why, bool between) const
+  {
+    if (!tvReady || racing || pending || tvAgainAt >= 0 || !session)
+      return false;
+    const auto& lo = session->Lobby();
+    if (!lo)
+    {
+      *why = "no lobby to watch (the waiting picture)";
+      return true;
+    }
+    if (lo->stage == "forming" && !session->StartsAtMs())
+    {
+      *why = "the lobby gathers, no start counted down";
+      return true;
+    }
+    const auto& vote = session->CourseVote();
+    const auto& chosen = session->CourseChosen();
+    const bool drawn = chosen && vote && chosen->matchId == vote->vote.matchId;
+    if (lo->stage == "starting" && vote && !drawn && vote->endsMs - NetNowMs() >= 10000)
+    {
+      *why = "the course vote has " + std::to_string((vote->endsMs - NetNowMs()) / 1000) + " s left";
+      return true;
+    }
+    if (between)
+    {
+      *why = "between races (the lobby " + lo->stage + ", its next race not in the game yet)";
+      return true;
+    }
+    return false;
+  }
+  bool tvRestart = false;   // the program ends to be started again (app_lobby_tv_restarting): the file says starting
+
+  // once a frame: the race's last snapshot kept, its results made at its end, a start again when due, the state file
+  void TvFrame(bool ending = false)
+  {
+    if (!g_tv.on)
+      return;
+    const std::int64_t now = NetNowMs();
+    if (session && tvStart)
+    {
+      if (const auto& live = session->Live(); live && live->matchId == tvStart->matchId)
+        tvLive = live->snapshot;
+      const auto& chosen = session->CourseChosen();
+      if (chosen && chosen->card && !chosen->card->mode.empty())
+        tvModes[chosen->matchId] = chosen->card->mode;
+      // the race over (the lobby moved on from it, or its relay's end): its results from its last snapshot
+      const auto& lo = session->Lobby();
+      const bool over = !lo || !lo->race || lo->race->matchId != tvStart->matchId || lo->race->over || lo->stage != "racing";
+      if (over && tvLive && tvResultsOf != tvStart->matchId && !tvLive->racers.empty())
+      {
+        tvResults = TvResultsOf(*tvStart, *tvLive);
+        tvResultsOf = tvStart->matchId;
+        Say("tv: the results of race " + tvStart->matchId + ": " + std::to_string(tvResults->rows.size()) + " rows" +
+            (g_tv.names ? "" : " (no names: --tv-names off)"));
+      }
+    }
+    if (tvAgainAt >= 0 && now >= tvAgainAt && tvEffect && !pending && !racing)
+    {
+      tvAgainAt = -1;
+      ++tvAgain;
+      const auto& s = *tvEffect->start;
+      pending = Pending{tvEffect->text, tvEffect->relayHost, s.matchId, true, false};
+      Say("tv: race " + s.matchId + " started again (" + std::to_string(tvAgain) + " of 3)");
+    }
+    tvReady = tvReady || !app_lobby_tv_ready || app_lobby_tv_ready();
+    if (g_tv.statePath.empty())
+      return;
+    tv::Seen seen = TvSeen(now);
+    if (ending)   // (a restart's end: the next start's preparing, not the stream's end)
+      seen.phase = tvRestart ? tv::Phase::Starting : tv::Phase::Offline, seen.race.reset();
+    if (!tvPhaseKnown || seen.phase != tvPhaseSaid)
+    {
+      Say(std::string("tv: phase ") + tv::PhaseName(seen.phase));
+      tvPhaseSaid = seen.phase, tvPhaseKnown = true;
+    }
+    const std::string body = tv::Json(seen, 0);
+    if (!ending && body == tvText && now - tvWroteAt < 1000)
+      return;
+    std::string why;
+    if (!tv::Write(g_tv.statePath, tv::Json(seen, UnixNowMs()), &why))
+    {
+      if (why != tvWhySaid)
+        Say("tv: the state file " + g_tv.statePath + " was not written: " + why);
+      tvWhySaid = why;
+      return;
+    }
+    tvWhySaid.clear();
+    tvText = body, tvWroteAt = now;
   }
 
   // The strip's picture (pictureWanted above): its race over in the lobby (or another race, or no lobby) lets it go; asked
@@ -2532,6 +2876,8 @@ struct Host
       PutLines(v->qp_line, v->qp_nline, rules::Lines(rules::SetOf(*qp)));
     }
     Copy(v->status, sizeof v->status, session->Status());
+    if (session->Channel() && session->PlayerId())   // (Piconet TV: the welcome's channel, the linked server's own)
+      Copy(v->broadcast_channel, sizeof v->broadcast_channel, *session->Channel());
     v->joining = session->Joining();
     if (const auto& code = session->JoinRefused())
     {
@@ -2562,6 +2908,7 @@ struct Host
       return;
     }
     v->in_lobby = 1;
+    v->broadcast_live = lo->broadcast && !lo->custom && v->broadcast_channel[0] ? 1 : 0;   // (Piconet TV's light)
     v->can_rejoin = session->CanRejoin() && !pending && !racing;
     v->race_done = !pending && !racing && lo->race && !raceMatch.empty() && lo->race->matchId == raceMatch;
     v->rejoin_offer = 0;
@@ -3622,6 +3969,8 @@ using fzgx::net::g_host;
 
 int (*app_lobby_board_reader)(app_lobby_snapshot* out) = nullptr;
 int (*app_lobby_pack_judge)(const char* stats_json, char* why, std::size_t n) = nullptr;
+int (*app_lobby_tv_ready)(void) = nullptr;
+int (*app_lobby_tv_shown)(void) = nullptr;
 void (*app_lobby_attention)(int moment) = nullptr;
 
 extern "C" int app_lobby_on(void) { return g_host ? 1 : 0; }
@@ -3855,6 +4204,8 @@ extern "C" void app_lobby_race_over(int rejoinable)
   if (g_host->session)
     g_host->session->RaceOver(rejoinable != 0);
   g_host->Effects();
+  if (watched)
+    g_host->TvRaceLeft();
 }
 
 extern "C" void app_lobby_race_link(int lost, int seconds_left, int left)
@@ -4018,6 +4369,29 @@ std::string g_playerKey, g_emblemCacheDir, g_hideFile;   // (app_lobby_set_key, 
 }
 
 extern "C" void app_lobby_set_key(const char* key) { g_playerKey = key ? key : ""; }
+extern "C" void app_lobby_set_tv(const char* key, const char* state_path, int names)
+{
+  using fzgx::net::g_tv;
+  g_tv.on = key && *key;
+  g_tv.key = key ? key : "";
+  g_tv.statePath = state_path ? state_path : "";
+  g_tv.names = names != 0;
+}
+
+extern "C" int app_lobby_tv_quiet(char* why, int n, int between)
+{
+  std::string w;
+  if (!fzgx::net::g_tv.on || !fzgx::net::g_host || fzgx::net::g_host->stopped || !fzgx::net::g_host->TvQuiet(&w, between != 0))
+    return 0;
+  if (why && n > 0)
+    std::snprintf(why, static_cast<std::size_t>(n), "%s", w.c_str());
+  return 1;
+}
+extern "C" void app_lobby_tv_restarting(void)
+{
+  if (fzgx::net::g_host)
+    fzgx::net::g_host->tvRestart = true;
+}
 
 extern "C" void app_lobby_set_emblem_files(const char* cache_dir, const char* hide_file)
 {
@@ -4036,13 +4410,15 @@ extern "C" int app_lobby_start_with(const char* url, const char* name, int menus
     return 0;
   TestAvatar();
   auto* h = new Host;
-  h->config.idle = menus != 0;
+  h->config.idle = menus != 0 && !g_tv.on;   // (Piconet TV: a seat, no menus' link: lobby_session.h broadcast)
+  if (g_tv.on)
+    h->config.broadcast = g_tv.key;
   // (no players' list asked: no one's status is shown before accounts let a player hide or set theirs; README.md "Social")
   h->t0 = NetNowMs();
   h->config.server = url;
   h->config.serverHost = HostOf(url);
-  h->config.racer.name = name && *name ? name : "NATIVE";
-  if (!g_playerKey.empty())
+  h->config.racer.name = g_tv.on ? "PICONET TV" : name && *name ? name : "NATIVE";
+  if (!g_playerKey.empty() && !g_tv.on)
     h->config.key = g_playerKey;
   // (the menus' link takes a race of the player's back after the program ended during it: Hello.Rejoins; only with a
   // key, which is what the server knows the seat's player by)
@@ -4084,7 +4460,8 @@ extern "C" int app_lobby_start_with(const char* url, const char* name, int menus
   if (menus)
     h->feed.Start(url, o.caBundle);
   h->Say("the network thread runs: " + std::string(url) + " (" + h->config.racer.name + ")" +
-         (menus ? ", the menus' link: no queue until the player asks" : ""));
+         (g_tv.on ? ", Piconet TV: a broadcaster seat (the key from the TV's start; never said)"
+                  : menus ? ", the menus' link: no queue until the player asks" : ""));
   APP_AT_END(app_lobby_stop);
   return 0;
 }
@@ -4109,6 +4486,7 @@ extern "C" void app_lobby_frame(void)
   g_host->WatchFrame();
   g_host->Effects();
   g_host->Attention();
+  g_host->TvFrame();
   g_host->Report();
   g_host->EmblemsFrame();
   g_host->PingFrame();
@@ -4146,6 +4524,7 @@ extern "C" void app_lobby_stop(void)
   if (!g_host || g_host->stopped)
     return;
   g_host->stopped = true;
+  g_host->TvFrame(true);   // (Piconet TV: the state file says offline)
   if (g_host->session)
     g_host->session->Stop();
   g_host->net.Stop();   // (the link closed with a close frame, the thread joined)

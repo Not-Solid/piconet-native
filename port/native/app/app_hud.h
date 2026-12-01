@@ -6,6 +6,8 @@
  *
  *   the state (in this order)                        the game's HUD   our course map   why
  *   the menu's pages or its title view over the race  off              off              APP_HUD_MENU
+ *   Piconet TV between its races (the demo's race:     off              off              APP_HUD_TV
+ *     a racer nobody follows; app_tv.h)
  *   the lobby's column over a watched race, and a      off              on               APP_HUD_COLUMN
  *     way back begun under it, to its cut
  *   a scene load holds it (its word 0: from the cut    off              (under the hold) APP_HUD_BUILD
@@ -31,7 +33,7 @@
 #pragma once
 #include <stdint.h>
 
-typedef enum { APP_HUD_RACE, APP_HUD_DRIVE, APP_HUD_FADE, APP_HUD_BUILD, APP_HUD_COLUMN, APP_HUD_MENU, APP_HUD_WHYS } app_hud_why;
+typedef enum { APP_HUD_RACE, APP_HUD_DRIVE, APP_HUD_FADE, APP_HUD_BUILD, APP_HUD_COLUMN, APP_HUD_MENU, APP_HUD_TV, APP_HUD_WHYS } app_hud_why;
 typedef struct {
     int shown;          /* the game's HUD drawn (gfx's word: hidden = !shown) */
     int speed_alone;    /* its parts: the speedometer alone, the faces board off (the drive) */

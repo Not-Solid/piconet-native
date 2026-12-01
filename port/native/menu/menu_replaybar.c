@@ -378,7 +378,14 @@ static void draw_card(float W, float a)
     char p[16], s[64], name[20];
     snprintf(p, sizeof p, "%u", place);
     caps(name, sizeof name, r->name);
-    snprintf(s, sizeof s, "%s \xC2\xB7 %d km/h", v->machine, (int)(v->speed + 0.5f));
+    /* (a racer named by its machine, a seat with no name (Piconet TV's names off): the machine once) */
+    char mc[sizeof name];
+    caps(mc, sizeof mc, v->machine);
+    const int named_by_machine = name[0] && strncmp(name, mc, sizeof r->name - 1) == 0;
+    if (named_by_machine)
+        snprintf(s, sizeof s, "%d km/h", (int)(v->speed + 0.5f));
+    else
+        snprintf(s, sizeof s, "%s \xC2\xB7 %d km/h", v->machine, (int)(v->speed + 0.5f));
     const float nx = x + m2_tw(MENU_DISPLAY, p, 54) + 22, sx = nx + 18 + m2_tw(MENU_DISPLAY, name, 40) + 20;
     float ssz = 26;
     m2_group(0, 1, a);
@@ -503,8 +510,8 @@ static void draw_now(float aspect, uint32_t picture_width)
     /* the control line whole, under the bar's region (to 1024) to the picture's foot: passive (a click between or on
      * the words is no pause); the hints that act are drawn after it and take their own clicks */
     m2_hit(IT_HINT_NONE, 0, 1024, W, 1080);
-    if (B.v.live && s_column == 1)
-        return;                                            /* (the lobby page's column draws its own: menu_lobby.c) */
+    if ((B.v.live && s_column == 1) || menu_tv)
+        return;   /* (the lobby page's column draws its own: menu_lobby.c; Piconet TV: no control line, nobody at the pad) */
     /* (the control line's passive region is its list's; its hints after it, their own) */
     mt_push("hints", MT_LIST, NULL, IT_HINT_NONE, 0);
     draw_hints(x, a);

@@ -76,6 +76,9 @@ void SpectateReplay(Guest& g, Session& s, u32 step)
   // a course whose scenery follows the camera's machine (spectator.h RuleFor: 41) keeps the recorder's racer
   if (s.spectator.controls && !s.spectator.controls->rule().follow_others)
     return;
+  // the camera director's race: the move from a racer who is out is its cut (spectator.h Why::Out)
+  if (s.spectator.controls && s.spectator.controls->how() == spectator::Follow::Director)
+    return;
   u32 want = static_cast<u32>(s.chosen);
   if (s.chosen_was_in && gone(want))
   {

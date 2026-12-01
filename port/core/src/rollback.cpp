@@ -32,6 +32,37 @@ constexpr u32 CHECKSUMS = layout::CHECKSUMS;
 constexpr u32 INPUTS = layout::INPUTS;
 constexpr int RECORD = 6;
 
+// The tracked memory's shadow (Tracking::shadow, 18 MiB): the game's log is made again with each race's session, and its
+// shadow was a fresh block of the C library's every time, freed at the session's end; glibc kept such blocks in its
+// arenas (a freed big block also raises its threshold, so every later big block went there too), and the process grew
+// for several races (mem-1: 150 -> 188 MiB over five lobby races on one course). One shadow's storage is kept for the process instead: a log given up gives it here,
+// the next log's start takes it (the same size: its resize allocates nothing and zeroes it as a new one's). Never
+// deleted (as the freer's); the lock is the moments' kind of namespace static.
+std::mutex s_spare_mutex;
+std::vector<u8>* s_spare_shadow = nullptr;
+
+void TakeSpareShadow(std::vector<u8>& shadow)
+{
+  if (shadow.capacity() != 0)
+    return;
+  const std::lock_guard lock(s_spare_mutex);
+  if (s_spare_shadow != nullptr)
+    shadow.swap(*s_spare_shadow);
+}
+void GiveSpareShadow(std::vector<u8>& shadow)
+{
+  if (shadow.capacity() == 0)
+    return;
+  const std::lock_guard lock(s_spare_mutex);
+  if (s_spare_shadow == nullptr)
+    s_spare_shadow = new std::vector<u8>;
+  if (s_spare_shadow->capacity() < shadow.capacity())
+  {
+    shadow.clear();
+    s_spare_shadow->swap(shadow);  // (a smaller spare, if any, goes with the log)
+  }
+}
+
 // Rollback::Moments per memory: every change of a memory to another moment than RestoreTo's, by any log. A few
 // memories at most (the game's, the worker's, a test's); the worker's thread (S2) counts its own memory's.
 std::mutex s_moments_mutex;
@@ -212,6 +243,7 @@ Rollback::~Rollback()
   ForgetPutBack(m.get());
   BehindClose(*m);
   LetGo(m->TakeHeld());
+  GiveSpareShadow(m->shadow);
 }
 
 void Rollback::OwnMemory(int guard)
@@ -233,6 +265,7 @@ void Rollback::Start(Guest& g)
   m->Moved(g);
   ++m->starts;
   BehindStop(*m);
+  TakeSpareShadow(m->shadow);
   StartTracking(g, *m);
 }
 

@@ -184,6 +184,12 @@ enum { STATE_WORDS = 143, VIEW_WORDS = 156, ROW_BYTES = 4 + 8 + 8 + 4 * 8 + 16 +
 static SIM_INST uint8_t *s_run_buf, *s_run;
 static SIM_INST uint32_t s_run_n, s_run_cap, s_run_last;
 static SIM_INST int s_run_flushing;
+/* (mem-1) a race freed (gfx_fzr.c gfx_fzr_race_free, its state loaded): the run it was building, never put, goes back */
+void gfx_geom_race_free(void)
+{
+    gfx_tl_buffer_free(s_run_buf);
+    s_run_buf = s_run = NULL, s_run_n = s_run_cap = 0;
+}
 enum { HOOK_WORDS = 760 };   /* (the hooks' block after the STATE's words: its count, then its words) */
 static SIM_INST uint32_t s_state[STATE_WORDS + 1 + HOOK_WORDS], s_state_n, s_view[VIEW_WORDS], s_model_w[3];
 static SIM_INST uint8_t s_state_ok, s_state_in, s_view_ok, s_view_in, s_pal_in;   /* (made once; written in this frame now) */

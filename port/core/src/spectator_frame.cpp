@@ -33,11 +33,14 @@
 #include "files.h"
 #include "out_test.h"
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace fzgx::net
 {
@@ -61,6 +64,7 @@ constexpr u32 CHASE_RACER = 2, TV_RACER = 8;  // the chase record's racer, the T
 constexpr u32 CHASE_STATE = 0xA8, CHASE_TIMER = 0x78, CHASE_FINISHED = 2, CHASE_TIMER_HOLD = 46;
 constexpr u32 CARS = BSS + 0x6D83C;      // the car objects (0x440 each, by a machine's +5; fn_1_868C0)
 constexpr u32 TV_MODE = 9;               // [CAMERA_MODE] + 0x48: the TV cameras
+constexpr u32 RACE_LAPS = 16;            // in the race block: the race's laps (observer_frame.cpp)
 
 // The image's mode for a TV kind (frame_spectate.py: 0 automatic, 1 the course's cameras, 2 to 5 a manual shot).
 u32 ImageMode(sp::Kind kind)
@@ -94,6 +98,47 @@ sp::Racers ReadRacers(Guest& g, u32 module, u32 machines, u32 count)
     r.distance = std::bit_cast<float>(g.Read32(progress + game::PROGRESS_DISTANCE));
   }
   return racers;
+}
+
+// What the camera director chooses by, beside the controls' own: the distance left to the finish, and which of the
+// players' seats its player drives. A seat is away from the relay's "AI drives" record on, until a record of a pad's
+// (all zeros, the rows before a seat's first input and a pad left alone, says neither: the game mode's own rule,
+// mode.cpp's GonePlayers). Read from every row up to the step shown, so a frame that skipped steps reads the same.
+void ReadForTheDirector(Guest& g, const Session& s, SpectatorState& st, sp::Racers& racers, u32 machines, u32 count, u32 step)
+{
+  const float laps = static_cast<float>(g.Read32(boot::RACE + RACE_LAPS));
+  for (u32 i = 0; i < count; ++i)
+  {
+    sp::Racer& r = racers[i];
+    if (!r.present)
+      continue;
+    const u32 progress = g.Read32(machines + i * game::MACHINE_SIZE + game::MACHINE_PROGRESS);
+    const float lap = std::bit_cast<float>(g.Read32(progress + game::PROGRESS_LAP_LENGTH));
+    r.left = laps > 0 && lap > 0 ? std::max(laps * lap - r.distance, 0.0f) : -1.0f;
+  }
+  static constexpr std::array<u8, RECORD> AI_DRIVES = {0, 0x80, 0, 0, 0, 0};
+  if (step + 1 < st.rows_read)  // the picture moved back
+    st.rows_read = st.away = 0;
+  for (; st.rows_read <= step && st.rows_read < s.official.size(); ++st.rows_read)
+  {
+    const Row& row = s.official[st.rows_read];
+    for (std::size_t j = 0; j < s.seats.size() && j < 32 && (j + 1) * RECORD <= row.size(); ++j)
+    {
+      const auto record = row.begin() + static_cast<std::ptrdiff_t>(j * RECORD);
+      if (std::equal(AI_DRIVES.begin(), AI_DRIVES.end(), record))
+        st.away |= 1u << j;
+      else if (std::any_of(record, record + RECORD, [](u8 byte) { return byte != 0; }))
+        st.away &= ~(1u << j);
+    }
+  }
+  for (std::size_t j = 0; j < s.seats.size() && j < 32; ++j)
+  {
+    const int seat = s.seats[j];
+    if (seat < 0 || seat >= static_cast<int>(count) || !racers[seat].present)
+      continue;
+    racers[seat].away = (st.away >> j & 1) != 0;
+    racers[seat].human = !racers[seat].away;
+  }
 }
 
 void Show(Guest& g, Session& s, const sp::Frame& f, const sp::Racers& racers, u32 machines, u32 count, u32 shown)
@@ -261,6 +306,9 @@ void TakeClicks(SpectatorState& st, sp::Controls& c, ScrubState& a, bool live, c
 void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
 {
   const std::optional<sp::Role> live = LiveRole(g, s);
+  // (for the camera director: a spectator's game or a replay showed the countdown, and not as a catch-up's frame)
+  if ((s.watcher || s.as_race) && !s.held && !s.returning && g.Read16(module + PHASE) != 0x29)
+    s.spectator.before_go = true;
   if (!s.as_race && !live)
   {
     if (s.spectator.controls && std::exchange(s.spectator.shown, false))
@@ -283,11 +331,22 @@ void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
   SpectatorState& st = s.spectator;
   const u32 seat = g.Read32(SEAT_SLOT + 4);
   if (!st.controls)
+  {
     st.controls = MakeControls(g, live.value_or(sp::Role::Replay), seat, count);
+    // the camera director, for a game nobody sits at (a racer who is out keeps its own controls)
+    const sp::Direction direction = sp::DirectionOf(TheOptions().director.c_str());
+    if (direction != sp::Direction::Off && st.controls->role() != sp::Role::KnockedOut)
+    {
+      const bool on = st.controls->Direct(direction, st.before_go);
+      Notice("fzgx: director: {}{}", sp::DirectionName(direction),
+             !on ? ": off, the course allows no other racer" :
+             st.before_go ? ", from the race's go" : ", from a race already running (its cuts are this game's own)");
+    }
+  }
   sp::Controls& c = *st.controls;
   if (!live)
     c.Seen(seat);
-  const sp::Racers racers = ReadRacers(g, module, machines, count);
+  sp::Racers racers = ReadRacers(g, module, machines, count);
   if (const u32 went = c.follow(), next = live ? MovedOn(g, module, c, racers, count) : sp::NOBODY; next != sp::NOBODY)
   {
     // (the camera is on it already: no set-up anew; the racer asked for written at once, every course's rule alike)
@@ -316,7 +375,21 @@ void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
   pad.buttons = static_cast<u16>(g.Read16(module + PAD_STATUS) | std::exchange(a.script_pad, 0));
   pad.cstick_y = static_cast<std::int8_t>(g.Read8(module + PAD_STATUS + 5));
   pad.stick_x = static_cast<std::int8_t>(g.Read8(module + PAD_STATUS + 2));
-  const sp::Frame f = c.Next(pad, racers);
+  // the step the picture shows (with the scrubber: the play position's)
+  const u32 shown = ScrubOn(s) ? s.scrub.play_step : step;
+  if (c.how() == sp::Follow::Director)
+    ReadForTheDirector(g, s, st, racers, machines, count, shown);
+  const sp::Frame f = c.Next(pad, racers, shown);
+  // (for the director's log: each racer's end, by which its cuts can be checked)
+  for (u32 i = 0; c.how() == sp::Follow::Director && i < count; ++i)
+    if (racers[i].present && (racers[i].finished || racers[i].out) && !(std::exchange(st.said_done, st.said_done | 1u << i) & 1u << i))
+      Notice("fzgx: director: step {}: racer {} {}, place {}{}", shown, i, racers[i].finished ? "finished" : "out",
+             racers[i].rank + 1, racers[i].human ? ", a player" : racers[i].away ? ", a player away" : "");
+  if (f.cut)
+  {
+    const auto name = [](u32 racer) { return racer < sp::MOST ? std::format("racer {}", racer) : std::string("nobody"); };
+    Notice("fzgx: director: step {}: {} -> {}, {}", f.cut.step, name(f.cut.from), name(f.cut.to), sp::WhyText(f.cut.why));
+  }
   // (a racer who is out: L, R and A do nothing, the controls' restriction; counted for the log, a press each)
   constexpr u16 SCRUB_KEYS = sp::PAD_L | sp::PAD_R | sp::PAD_A;
   if (c.role() == sp::Role::KnockedOut)
@@ -326,8 +399,6 @@ void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
   st.stick = f.stick;
   st.pause = f.pause;
 
-  // the step the picture shows (with the scrubber: the play position's)
-  const u32 shown = ScrubOn(s) ? s.scrub.play_step : step;
   // for the log: a racer out whose body went (or came back: a seek back, the Restore rule), once a change
   u32 gone = 0;
   for (u32 i = 0; i < count; ++i)
@@ -361,7 +432,6 @@ void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
     ++st.kind_changes;
     st.kinds_used |= 1u << static_cast<u32>(f.kind);
   }
-  // the picture moved otherwise than on by a step (with the scrubber: the step the frame before showed; held: the same)
   const bool moved = shown != st.last_step + 1 && shown != st.last_step;
   st.last_step = shown;
   if (live)
@@ -443,6 +513,11 @@ void SpectatorSummary(const Session& s)
          "camera kind (kinds used: {:#x}), {} clicks, {} refused (the course's rule, or a racer out whose body is gone); followed at the end: racer {}; {} presses of scrub or pause refused (a "
          "racer out)", st.follows, st.moved_on, st.kind_changes, st.kinds_used, st.clicks, st.refused, st.controls->follow(),
          st.held_back);
+  if (const sp::Director* d = st.controls->director())
+    Notice("fzgx: director: {}, {} cuts, {}; {}", sp::DirectionName(d->direction()), d->cuts(),
+           d->exact() ? "every step from the race's go in order (the cuts of every such game)" :
+                        "not every step from the race's go in order (the cuts are this game's own)",
+           st.controls->how() == sp::Follow::Director ? "to the end" : "until the watcher chose a racer");
   ObserverSummary(s);
 }
 }  // namespace fzgx::net

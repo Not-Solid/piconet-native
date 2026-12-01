@@ -149,6 +149,7 @@
 #include "../net/net_lobby.h"
 #include "menu_progress.h"
 #include "menu_emblem.h"
+#include "app_tv.h"
 
 void app_os_init_arena(void);
 int app_step_rows(const char *path);
@@ -939,12 +940,15 @@ void app_frame(void)
     app_step_trace_original_frame(s_frames);   /* (--original-game --trace: the race's state once a game frame, app_step.c) */
     int app_original_end_held(void);   /* app_original.c: a card write of the original game's ends first */
     /* (amd-072: pipelines_refused_noted, a refused pipeline of the game's, ends the program here too, with the player's message) */
-    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end || pipelines_refused_noted()) && !app_original_end_held()) {
+    /* (Piconet TV's restart point, app_tv.h: a long run ends at a quiet point to be started again) */
+    const int tv_restart = app_tv_restart_now();
+    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end || pipelines_refused_noted() || tv_restart) &&
+        !app_original_end_held()) {
         if (s_frame_times)
             fclose(s_frame_times), s_frame_times = 0;
         app_say("%llu frames: %s; the program ends (%llu steps run)", (unsigned long long)s_frames,
                 s_refused ? "the GPU's driver refused one of the game's pipelines" : app_window_closed ? "the window was closed"
-                : app_driver_end ? "its driver's connection ended" : "the frame limit",
+                : app_driver_end ? "its driver's connection ended" : tv_restart ? "Piconet TV's restart point" : "the frame limit",
                 (unsigned long long)app_step_count());
         void app_window_pace_say(void);
         app_window_pace_say();   /* (the pace's end line: app_pace.h) */
@@ -960,7 +964,8 @@ void app_frame(void)
         app_gfx_end();
         void app_original_at_end(void);
         app_original_at_end();   /* (Solo's F-ZERO GX: the program again as the original game, app_original.c) */
-        app_exit(s_refused ? 70 : 0);   /* (our handlers, then the end at once: app_launch.h; 70 as app_fail's) */
+        app_exit(s_refused ? 70 : tv_restart ? APP_TV_RESTART_EXIT : 0);   /* (our handlers, then the end at once: app_launch.h;
+                                                                         * 70 as app_fail's; the TV's restart its own) */
     }
 }
 
@@ -1445,6 +1450,13 @@ static int start(int argc, char **argv)
     uint32_t demo_course = 0;
     static uint64_t shot_list[8192];
     for (int i = 1; i < argc; i++) {
+        {   /* Piconet TV's words (app_tv.h: --tv URL and its own) */
+            const int tv = app_tv_words(argc, argv, &i);
+            if (tv < 0)
+                return 2;
+            if (tv)
+                continue;
+        }
         if ((!strcmp(argv[i], "--disc") || !strcmp(argv[i], "--game")) && i + 1 < argc)
             disc = argv[++i];
         else if (!strcmp(argv[i], "--disc-probe") && i + 1 < argc) {
@@ -2056,7 +2068,11 @@ static int start(int argc, char **argv)
     }
     /* the network thread before the game's float environment (it keeps the host's); no --lobby: the official server
      * where it is in force (official_lobby), else none */
-    if (lobby)
+    if (app_tv_on()) {   /* Piconet TV (app_tv.h): its server, the broadcaster seat's link, no title */
+        extern int app_menu_title;
+        lobby = app_tv_url(), lobby_queue = 1, app_menu_title = 0;
+        app_report("lobby", "Piconet TV", "--tv names the server: the broadcaster seat, every Quick Play race watched");
+    } else if (lobby)
         app_report("lobby", "the start's server", "--lobby or the lobby script names the server");
     else if (app_original_on)
         app_report("lobby", "none", "the original game (Classic) has no lobby");
@@ -2094,6 +2110,8 @@ static int start(int argc, char **argv)
             app_lobby_set_emblem_files(cache, hide);
             app_lobby_set_key(app_settings_player_key());
         }
+        if (app_tv_begin() != 0)   /* (Piconet TV: its key to the link, or no start: app_tv.h) */
+            return 1;
         app_lobby_pack_judge = app_core_pack_refusal;   /* (a match start's stat pack judged by the race's own reader) */
         app_lobby_attention = app_sound_attention;      /* (the lobby's moments: a tone and the window's flash) */
         if (app_lobby_start_with(lobby, lobby_name, (app_menu_fonts || lobby_script) && !lobby_queue) != 0)

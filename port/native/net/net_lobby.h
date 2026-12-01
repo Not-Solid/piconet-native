@@ -20,6 +20,21 @@ int app_lobby_start_with(const char *url, const char *name, int menus);
  * the same at every visit; NULL none: a random tag each visit), and the emblems' files (net/emblem_files.h): the disk
  * cache's folder and the hide list's file ("" or NULL: none; the program names them through app_paths.h) */
 void app_lobby_set_key(const char *key);
+/* Piconet TV (app/app_tv.h), before app_lobby_start_with: the link takes the server's broadcaster seat with `key` (the
+ * hello's broadcast: never logged, never in the state file), watches every race of the seat's lobby (the server's
+ * WatchStart, held for the game at its next title request) and writes the overlay's state file at `state_path` (none:
+ * no file) once a second and at each change; `names` 0: the results' rows without the racers' names. NULL/"" key: off */
+void app_lobby_set_tv(const char *key, const char *state_path, int names);
+/* ... the program's answers for its state file (set by app_tv.c; NULL: yes): the TV's picture is ready (the start's
+ * preparing done, the demo race shown), and a race of the lobby is shown past its catch-up (app_core_online_shown) */
+extern int (*app_lobby_tv_ready)(void);
+extern int (*app_lobby_tv_shown)(void);
+/* Piconet TV's restart point (app_tv.c): 1 when the program may end now to be started again (no race in the game, held
+ * or due; no lobby, a lobby gathering with no countdown, or a course vote with 10 s or more left; `between` 1: any
+ * moment between two races too; never a race or its results), what the point is in `why`; 0 not now (or not a TV) */
+int app_lobby_tv_quiet(char *why, int n, int between);
+/* the program ends to be started again: the state file's last write says `starting`, not `offline` */
+void app_lobby_tv_restarting(void);
 void app_lobby_set_emblem_files(const char *cache_dir, const char *hide_file);
 /* the Online pages' view, chat lines and acts (menu_online.h: menu_online_view, mo_chat_line, MO_ACT_*) */
 struct menu_online_view;

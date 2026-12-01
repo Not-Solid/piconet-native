@@ -227,6 +227,8 @@ void app_garage_yield(void);                        /* inside a job: the thread 
 extern void (*app_garage_away)(void);
 extern void (*app_garage_back)(void);
 void app_garage_memory(double *commit_mib, double *working_mib);
+/* the memory the process holds, MiB (Windows: its private commit; Linux: its resident set), as the races' lines say it */
+double app_races_process_mib(void);
 
 #ifdef __cplusplus
 }

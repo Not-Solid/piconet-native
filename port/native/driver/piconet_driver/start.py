@@ -188,10 +188,11 @@ def free_check(path, need_gb=MIN_FREE_GB):
 
 
 def local_only(args=None, env=None):
-    """a test reaches no server but this PC's: --lobby and PICONET_SERVER only to 127.0.0.1 or localhost"""
+    """a test reaches no server but this PC's: --lobby, --tv (Piconet TV's) and PICONET_SERVER only to 127.0.0.1 or
+    localhost"""
     from urllib.parse import urlsplit
     args, env = list(args or []), dict(env or {})
-    urls = [args[i + 1] for i, a in enumerate(args[:-1]) if a == '--lobby'] + \
+    urls = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ('--lobby', '--tv')] + \
         [v for k, v in env.items() if k == 'PICONET_SERVER']
     for u in urls:
         host = urlsplit(u if '//' in u else '//' + u).hostname or ''

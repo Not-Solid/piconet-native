@@ -81,6 +81,7 @@ void app_create_frame(void);
 #include "app_presence.h"
 #include "app_update.h"
 #include "app_version.h"
+#include "app_tv.h"
 
 
 const char *app_menu_fonts;    /* --menu */
@@ -530,6 +531,10 @@ void app_menu_race_shown(int racing)
         menu_hide(), s_resume = 0;
     else
         s_resume = app_lobby_in_lobby() ? 3 : 1;   /* back from a race of the lobby: the lobby's page */
+    if (app_tv_on()) {   /* Piconet TV (app_tv.h): no page ever, the demo race between races */
+        s_resume = 0;
+        return;
+    }
     int app_pause_take_retry(void);   /* app_pause.c: RETRY on the pause menu past the rewind's reach */
     if (!racing && app_pause_take_retry())
         s_resume = 4;                 /* the page after the race, its RETRY taken at once */
@@ -2627,6 +2632,7 @@ void app_menu_start(void)
     menu_chat_key = chat_key, menu_race_go = race_go;   /* the race's chat (menu.h; menu_social.c) */
         menu_race_overlay = race_overlay;       /* our course map over a race (menu.h; app_minimap.inc) */
     menu_hud_clear = hud_clear;             /* the told line's place over a race (menu.h) */
+    menu_tv = app_tv_on();                  /* Piconet TV: the observer's parts only (menu.h) */
     if (menu_init(app_arena, &c) != 0)
         app_fail("the menu does not start (menu_init, fonts in %s)", app_menu_fonts);
     extern int app_start_hold;   /* app_main.c: the program's first race picture waits for Aurora once */
@@ -2636,6 +2642,10 @@ void app_menu_start(void)
     gfx_set_overlay_hook(menu_overlay, 0);
     app_hud_start();                        /* the game's HUD: one answer a frame (app_hud.h) */
     s_on = 1, s_frame = 0, s_last = now_s();
+    if (app_tv_on()) {   /* Piconet TV (app_tv.h): the menu's parts over races (the observer's, the HUD's), no page */
+        menu_hide();
+        app_say("menu: Piconet TV: no page shown, the demo race between the lobby's races");
+    }
     /* the course switch behind the menu: the menu's circle and blend (app_races.h) */
     app_races_show_start = menu_course_switch_start, app_races_show_kept = menu_course_switch_kept;
     app_races_show_cut = menu_course_switch_cut, app_races_show_cancel = menu_course_switch_cancel;

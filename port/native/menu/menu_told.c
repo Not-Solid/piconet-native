@@ -114,6 +114,9 @@ static void wanted(const menu_online_view *v, int where, int banner_on, want *w)
 
 int mtd_wanted(double now, int where)
 {
+    if (menu_tv)
+        return 0;   /* (Piconet TV: nothing told to a player on the stream's picture; the overlay's offline page covers a
+                     * lost server) */
     want w[PIECES];
     wanted(view(where, now), where, 1, w);
     for (int i = 0; i < PIECES; i++)
@@ -188,6 +191,8 @@ static float draw_piece(struct piece *p, float W, float y, int reduced, int goin
 
 void mtd_draw(double now, float aspect, uint32_t picture_width, float top, int where, int banner_on)
 {
+    if (menu_tv)
+        return;   /* (Piconet TV: mtd_wanted) */
     const double dt = s_last < 0 || now < s_last ? 0 : fmin(now - s_last, 0.1);
     s_last = now;
     const menu_online_view *v = view(where, now);

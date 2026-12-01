@@ -185,6 +185,8 @@ static double resident_mib(void)
 #endif
 }
 
+double app_races_process_mib(void) { return resident_mib(); }
+
 static double now_s(void)
 {
 #ifdef _WIN32
@@ -497,6 +499,7 @@ static void free_race_arena(int i, double t0)
         *a = r->arena;
         s_closing++;
         gfx_race_memory_gone(r->arena.bias + SIM_ARENA_RAM);   /* (render1-vk96: no word on its memory after its close) */
+        gfx_fzr_race_buffers_retire();   /* (mem-1: its packet buffers the drain read, given back with its memory) */
         gfx_retire(close_arena, a, "a race's memory");
     } else {
         app_say("races: no memory to queue a race's arena: kept for the run");   /* (never closed under Aurora) */
@@ -1626,6 +1629,7 @@ void app_races_free_state(void)
     app_sound_race_free();
     app_fresh_race_free();
     app_dvd_race_free();
+    gfx_fzr_race_free();   /* (mem-1: its packet queue's buffers; before, two of ~8 MiB stayed a race) */
 }
 
 /* the coming race at its gate, once it waits: warm at once (nogx11, main's decision B: the renderer prepares every pipeline up

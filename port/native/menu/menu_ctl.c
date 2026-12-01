@@ -1427,7 +1427,7 @@ void mctl_note_took(int port, int kind)
     N.on = 1, N.kind = kind, N.port = port, N.age = 0, N.last = -1;
     fprintf(stderr, "menu: controllers: port %d taken (kind %d): its chip\n", port + 1, kind);
 }
-int mctl_note_wanted(void) { return N.on || N.out_port >= 0; }
+int mctl_note_wanted(void) { return !menu_tv && (N.on || N.out_port >= 0); }   /* (Piconet TV: no pad note on the stream) */
 /* the missing pad's chip (online, over the player's own race): the port's chip, the pad's silhouette struck through */
 static void note_missing(float aspect, uint32_t picture_width)
 {

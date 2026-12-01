@@ -64,6 +64,13 @@ script or page uses).
 | `--lobby` | app/app_driver.c app_driver_start; app/app_main.c start | the server to link to (a player's word) | app/tools/hold-gate.sh:17, app/tools/seam-online.sh:9, app/tools/start-check.sh:57 | player | the driver's start passes it (127.0.0.1 only) |
 | `--lobby-chat` | app/app_main.c start | a chat line said once in the lobby | - | input | chat/field type() and Enter (test_lobby.py) |
 | `--lobby-name` | app/app_main.c start | the racer's name for the lobby | app/tools/hold-gate.sh:206, app/tools/seam-online.sh:96 | route | Options > Online racer name by type() (test_options.py) |
+| `--tv` | app/app_tv.c app_tv_words | Piconet TV: the server the TV watches from (the broadcaster seat; app/app_tv.h) | - | player | the TV's own start: the driver starts one only as test_tv_notice.py's second game, on its local test server (start.py local_only checks --tv) |
+| `--tv-director` | app/app_tv.c app_tv_words | Piconet TV: auto or leader, the watched races' camera director (match.director) | - | tune | stays (the TV's) |
+| `--tv-key-file` | app/app_tv.c app_tv_words | Piconet TV: the broadcast key's file (else PICONET_TV_KEY) | - | redirect | never |
+| `--tv-names` | app/app_tv.c app_tv_words | Piconet TV: on or off, no racer's name on the stream (the picture and the results' rows) | - | tune | stays (the TV's) |
+| `--tv-restart-hours` | app/app_tv.c app_tv_words | Piconet TV: the restart point's running time in hours (default 12; 0 off): the program ends at a quiet point with exit code 75 | - | tune | stays (the TV's) |
+| `--tv-restart-mib` | app/app_tv.c app_tv_words | Piconet TV: the restart point's memory in MiB (default 3072; 0 off): the program ends at a quiet point with exit code 75 | - | tune | stays (the TV's) |
+| `--tv-state` | app/app_tv.c app_tv_words | Piconet TV: the overlay's state.json (default tv-state.json beside settings.json) | - | redirect | never |
 | `--lobby-official` | app/app_main.c start | the official server | - | route | never (house rule) |
 | `--lobby-queue` | app/app_main.c start | the link queued at once (no menu press) | app/tools/seam-online.sh:69 | route | ONLINE > QUICK PLAY > JOIN by press() (tests/migrated/test_lobby_race.py) |
 | `--lobby-script` | app/app_main.c start | the lobby link driven by acts from FILE with no menu | handbook/app.md:731 | input | the lobby's pages by press()/set()/type(): tests/migrated/test_lobby_race.py, test_lobby.py |
@@ -395,7 +402,8 @@ script or page uses).
 | `PICONET_DISCORD_PIPE` | app/app_presence.c decide | Discord's pipe at a sandbox endpoint | app/tools/presence-test.sh:110, driver/README.md:64, driver/piconet_driver/start.py:635 | redirect | never (how a test stays in its sandbox); README "Test-only decisions" (Linux) |
 | `PICONET_DOCUMENTS` | app/app_install.c app_classes_xdg; app/app_install.c app_install_start; app/app_paths.c app_paths_init | the player's files' root (the sandbox) | app/tools/appimage-run.sh:5, app/tools/film.sh:9, app/tools/hold-gate.sh:16 | redirect | never (house rule) |
 | `PICONET_DOLPHIN_USER` | app/app_setup.c dolphin_ini; app/app_setup.c dolphin_users | Dolphin's user folder (or none) | driver/README.md:80 | redirect | never; README "Test-only decisions" app_setup.c:272 |
-| `PICONET_DRIVER_KEY` | app/entry_cpu.c driver_key_take | the driver's one-time key (read once, wiped) | app/tools/driver-raw.py:7, driver/PROTOCOL.md:11, driver/piconet_driver/doctor.py:23 | other | the driver itself |
+| `PICONET_DRIVER_KEY` | app/entry_cpu.c secrets_take | the driver's one-time key (read once, wiped) | app/tools/driver-raw.py:7, driver/PROTOCOL.md:11, driver/piconet_driver/doctor.py:23 | other | the driver itself |
+| `PICONET_TV_KEY` | app/entry_cpu.c secrets_take | Piconet TV's broadcast key, when no --tv-key-file (read once, wiped) | - | other | the TV's secret: never a test's |
 | `PICONET_DRIVER_OUT` | app/app_driver.c app_driver_start | where the driver's shots may write | driver/PROTOCOL.md:104, driver/piconet_driver/fake_game.py:22, driver/piconet_driver/game.py:92 | redirect | the driver itself |
 | `PICONET_DUMP_TEXTURES` | app/app_menu.c custom_textures_apply | custom textures dumped | handbook/gfx.md:716 | observe | never |
 | `PICONET_LOCALAPPDATA` | app/app_install.c app_classes_xdg; app/app_install.c app_install_start; app/app_paths.c app_paths_init; app/app_setup.c dolphin_users | the program's local data root (the sandbox) | app/tools/appimage-run.sh:36, app/tools/film.sh:9, app/tools/hold-gate.sh:17 | redirect | never (house rule) |

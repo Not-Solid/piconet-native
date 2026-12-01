@@ -712,6 +712,12 @@ void gfx_retire(void (*fn)(void *), void *arg, const char *what);
  * is retired (`ram`: its main memory, physical 0) */
 void gfx_race_memory_gone(uint8_t *ram);
 void gfx_retire_tick(void);
+/* (mem-1, gfx_fzr.c) a race freed: gfx_fzr_race_free, with its state loaded (app_races_free_state, any thread), gives back its
+ * packet queue's buffers, the runs its entries not taken point to and the run it was building (gfx_geom_race_free); the buffers
+ * the drain holds references into wait for gfx_fzr_race_buffers_retire (the game thread, at the race's arena's retirement) */
+void gfx_fzr_race_free(void);
+void gfx_fzr_race_buffers_retire(void);
+void gfx_geom_race_free(void);
 
 #ifdef __cplusplus
 }

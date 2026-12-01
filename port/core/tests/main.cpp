@@ -154,6 +154,14 @@ void TestTheScrubbersSeeks();
 // test_practice.cpp
 void TestPracticeWithRewind();
 // test_spectator.cpp
+void TestTheDirectorsWords();
+void TestTheDirectorStartsAtTheFront();
+void TestTheDirectorFollowsTheLeader();
+void TestTheDirectorShowsAFightForAPlace();
+void TestTheDirectorLeavesARacerWhoIsOut();
+void TestTheDirectorCoversTheFinish();
+void TestTheDirectorCutsAlikeEverywhere();
+void TestTheControlsUnderTheDirector();
 void TestTheSpectatorsPad();
 void TestTheCourseMapReadsTheRoad();
 void TestTheCourseMapsCamera();
@@ -456,6 +464,14 @@ void TestThePictures()
 
 void TestTheSpectatorControls()
 {
+  TestTheDirectorsWords();
+  TestTheDirectorStartsAtTheFront();
+  TestTheDirectorFollowsTheLeader();
+  TestTheDirectorShowsAFightForAPlace();
+  TestTheDirectorLeavesARacerWhoIsOut();
+  TestTheDirectorCoversTheFinish();
+  TestTheDirectorCutsAlikeEverywhere();
+  TestTheControlsUnderTheDirector();
   TestTheSpectatorsPad();
   TestTheCourseMapReadsTheRoad();
   TestTheCourseMapsCamera();

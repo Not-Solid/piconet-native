@@ -1078,6 +1078,8 @@ void ms_draw(double now, float aspect, uint32_t picture_width, const char *const
  * stay above everything all the time"); its share as the frame's ms_draw said it */
 void ms_draw_top(double now, float aspect, uint32_t picture_width)
 {
+    if (menu_tv)
+        return;   /* (Piconet TV: the chat box never on the stream) */
     init();
     s_now = now;
     const menu_online_view *v = mo_view();
@@ -1256,7 +1258,7 @@ static int race_lines(double now, const mo_log_line **out, float *a, int most)
 }
 int ms_race_wanted(double now)
 {
-    if (!R.on)
+    if (!R.on || menu_tv)   /* (Piconet TV: the lobby's chat never on the stream) */
         return 0;
     const mo_log_line *l[RACE_MOST];
     float a[RACE_MOST];
@@ -1264,7 +1266,7 @@ int ms_race_wanted(double now)
 }
 void ms_race_draw(double now, float aspect, uint32_t picture_width)
 {
-    if (!R.on)
+    if (!R.on || menu_tv)
         return;
     mui_frame(aspect, picture_width);
     float z[4];

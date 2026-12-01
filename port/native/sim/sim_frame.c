@@ -423,10 +423,14 @@ __thread int sim_frame_stands;   /* (per thread: the rollback worker's threads r
  * game's own pause makes none (app-sites.tsv) */
 int sim_row_stood(void)
 {
-    /* (only in the countdown or the race, of a race that can stand: a race handed back on a stood step leaves the word
-     * at 2 for the next race's intro, whose phases must run; and a frame that stands for its relay, from the countdown
-     * on: the countdown, the race and the results) */
-    return sim_g32(SIM_IMG_STOOD) == 2 && (stands_on() || sim_frame_stands) && (int16_t)sim_g16(SIM_PHASE) >= 0x28;
+    /* (a step stood on its row: only in the countdown or the race, of a race that can stand: a race handed back on a
+     * stood step leaves the word at 2 for the next race's intro, whose phases must run. A frame that stands for its
+     * relay: in every phase, this frame's STOOD 2 being its own. A watcher whose race is shown at once (no scene load)
+     * stands at step 0, in the intro's last frame: with the phase change made there, its countdown began a step early
+     * and every later step was the racers' two steps on: a headless TV's race differed from step 181) */
+    if (sim_g32(SIM_IMG_STOOD) != 2)
+        return 0;
+    return sim_frame_stands || (stands_on() && (int16_t)sim_g16(SIM_PHASE) >= 0x28);
 }
 
 int sim_frame_site(int extra)

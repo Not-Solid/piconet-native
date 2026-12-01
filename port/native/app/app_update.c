@@ -35,6 +35,7 @@
 #include "../net/net_update.h"
 #include "../net/net_lobby.h"
 #include "app_launch.h"   /* app_at_end */
+#include "app_tv.h"
 
 /* where the updates are, the one place it is written: the program's own repository piconet-native's latest release.
  * (The 0.6.5 launcher's feed is piconet-launcher's, built into every 0.6.x copy: release.sh --bridge-launcher puts
@@ -466,6 +467,11 @@ static void decide(void)
     if (test && test[0] && !local_feed(test)) {
         app_say("updates: off (PICONET_UPDATE_FEED %s is no folder and no 127.0.0.1 or localhost address: refused)", test);
         app_report("updates", "off", "PICONET_UPDATE_FEED is no folder and no 127.0.0.1 or localhost address: refused");
+        return;
+    }
+    if (app_tv_on()) {   /* Piconet TV (app_tv.h): an unattended watcher is never updated by itself, nor asks */
+        app_say("updates: off (Piconet TV: nobody there to restart it)");
+        app_report("updates", "off", "Piconet TV (--tv): an unattended watcher is updated by its owner");
         return;
     }
     /* (a test's feed is looked at in any run, a hidden one too: the rehearsals'. APP_TEST_START_AS_PLAYER takes the

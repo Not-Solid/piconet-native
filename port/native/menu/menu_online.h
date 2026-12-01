@@ -189,6 +189,11 @@ typedef struct menu_online_view {
                                      the server puts the player there), where can_rejoin offers it */
     char lobby_id[48];
     int32_t lobby_number;         /* its number (as mo_lobby.number), from the moment its id is known (0: none) */
+    /* Piconet TV (the server's broadcast, net README "Piconet TV"): where the server's Quick Play races are shown (the
+     * welcome's broadcast, "twitch.tv/NAME"; "": the server names none), and the stream watches the player's lobby now
+     * (its state's broadcast; a Quick Play lobby only, never a custom one) */
+    char broadcast_channel[48];
+    int32_t broadcast_live;
     int32_t stage;                /* MO_* */
     int32_t course;               /* the race's course (-1: none) */
     int32_t laps, lap;            /* the race's laps and the leader's lap (0: none reported) */

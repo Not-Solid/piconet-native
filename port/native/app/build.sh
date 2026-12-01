@@ -26,7 +26,7 @@ INC="-I $here -I $N/sim -I $N/ppc -I $LIB/gen -I $N/audio/include -I $N/disc"
 APP_SRC="app_main.c app_driver.c app_driver_proto.c app_report.c app_setup.c app_import.c app_boot.c app_disc.c app_sha1.c app_os.c app_dvd.c app_hw.c app_pad.c app_sound.c app_music.c app_direct.c app_fresh.c app_seam.c app_solo_machine.c app_original.c
  app_step.c app_libc.c app_menu.c app_window.c app_window_sdl.c app_launch.c app_input.c app_input_map.c app_input_adapter.c app_input_helper.c
  app_cursor.c app_padowner.c app_flow.c app_module.c app_card.c app_gameopts.c app_solo.c app_timeattack.c app_grandprix.c app_watch.c app_races.c app_views.c app_inputs_window.c app_prepgfx.c app_pause.c app_replays.c app_open.c
- app_audit.c app_paths.c app_paths_move.c app_objects.c app_sceneload.c app_hud.c app_flat.c app_create.c app_alone.c app_start.c app_crash.c app_hang.c app_presence.c app_install.c app_update.c"
+ app_audit.c app_paths.c app_paths_move.c app_objects.c app_sceneload.c app_hud.c app_flat.c app_create.c app_alone.c app_start.c app_crash.c app_hang.c app_presence.c app_install.c app_update.c app_tv.c"
 # the unit that runs before any x86-64-v3 instruction (entry_cpu.c: the processor check, the build's name): compiled for
 # any x86-64, without a stack protector, outside the Windows ABI rewrite (a host unit), linked beside the core
 ENTRY_SRC="entry_cpu.c"

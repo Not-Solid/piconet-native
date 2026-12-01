@@ -110,38 +110,60 @@ static int s_start_gate_off, s_veil_making_cap_ms;    /* APP_START_GATE=0 (app_m
  * Update.exe, Classic's start) inherits it and nothing of ours reads it again: Windows before the C library has made its
  * copy of the environment (SetEnvironmentVariableA's removal), Linux the start's own envp (its bytes wiped, the entry
  * taken out of the array that is environ). Read once by app_driver_start (app_start_driver_key), then wiped there. */
-#define DRIVER_KEY "PICONET_DRIVER_KEY"
 static char s_driver_key[136];
 static int s_driver_key_set;   /* 1 set (well formed or not), 2 set and longer than s_driver_key holds */
-static void driver_key_take(void)
+/* Piconet TV's broadcast key (PICONET_TV_KEY: app_tv.c, the server's broadcaster seat), latched and taken out the same
+ * way: the lobby link's hello is its one use, nothing logs it */
+static char s_tv_key[264];
+static int s_tv_key_set;
+static void latch(void);
+/* NAME's value into buf (n bytes), then NAME taken out of the process's environment; *set 1 set, 2 set and too long */
+static void secret_take(const char *name, char *buf, size_t n, int *set)
 {
 #if defined(_WIN32)
     SetLastError(0);
-    const DWORD k = GetEnvironmentVariableA(DRIVER_KEY, s_driver_key, (DWORD)sizeof s_driver_key);
+    const DWORD k = GetEnvironmentVariableA(name, buf, (DWORD)n);
     if (k == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND)
         return;
-    s_driver_key_set = k >= sizeof s_driver_key ? 2 : 1;
-    if (s_driver_key_set == 2)
-        s_driver_key[0] = 0;
-    SetEnvironmentVariableA(DRIVER_KEY, NULL);
+    *set = k >= n ? 2 : 1;
+    if (*set == 2)
+        buf[0] = 0;
+    SetEnvironmentVariableA(name, NULL);
 #else
     char **e = s_envp ? s_envp : environ;
-    const size_t k = sizeof DRIVER_KEY - 1;
+    const size_t k = strlen(name);
     for (char **at = e; at && *at;) {
-        if (strncmp(*at, DRIVER_KEY, k) || (*at)[k] != '=') {
+        if (strncmp(*at, name, k) || (*at)[k] != '=') {
             at++;
             continue;
         }
         char *v = *at + k + 1;
-        const size_t n = strlen(v);
-        s_driver_key_set = n >= sizeof s_driver_key ? 2 : 1;
-        if (n < sizeof s_driver_key)
-            memcpy(s_driver_key, v, n + 1);
-        memset(v, 0, n);   /* (/proc/PID/environ shows the start's bytes: wiped) */
+        const size_t len = strlen(v);
+        *set = len >= n ? 2 : 1;
+        if (len < n)
+            memcpy(buf, v, len + 1);
+        memset(v, 0, len);   /* (/proc/PID/environ shows the start's bytes: wiped) */
         for (char **m = at; *m; m++)
             m[0] = m[1];   /* (taken out: environ is this array; the next entry is at `at` now) */
     }
 #endif
+}
+static void secrets_take(void)
+{
+    secret_take("PICONET_DRIVER_KEY", s_driver_key, sizeof s_driver_key, &s_driver_key_set);
+    secret_take("PICONET_TV_KEY", s_tv_key, sizeof s_tv_key, &s_tv_key_set);
+}
+const char *app_start_tv_key(int *set)
+{
+    latch();
+    *set = s_tv_key_set;
+    return s_tv_key_set == 1 ? s_tv_key : NULL;
+}
+void app_start_tv_key_forget(void)
+{
+    volatile char *p = s_tv_key;
+    for (size_t i = 0; i < sizeof s_tv_key; i++)
+        p[i] = 0;
 }
 const char *app_start_driver_key(int *set)
 {
@@ -180,7 +202,7 @@ static void latch(void)
 {
     if (s_latched)
         return;
-    driver_key_take();
+    secrets_take();
     const int aurora = env_on("AURORA_HIDDEN_WINDOW") && !env_on("PICONET_AURORA_HIDDEN_OWN");
     s_no_show = env_on("RECOMP_NO_SHOW");
     s_as_player = s_no_show && env_on("APP_TEST_START_AS_PLAYER");

@@ -365,6 +365,9 @@ enum { MENU_INPUTS_OFF, MENU_INPUTS_PICTURE, MENU_INPUTS_WINDOW };
 /* the RACE page's laps (1..99) and the CPUs' level (0 Novice .. 3 Master), for the race taken */
 void menu_race_rules(uint32_t *laps, uint32_t *cpu_level);
 void menu_hide(void);
+/* Piconet TV (app/app_tv.h; set before menu_init): 1 for the stream's unattended watcher. Over a watched race the
+ * observer's parts only: the lobby's column never (its Full view from the start), no control line, no pad's act */
+extern int menu_tv;
 /* The demo's race sounds: 1 while the player drives the menu's demo race (they fade in), 0 when the drive ends (they
  * fade out). Under the menu the demo race plays its music alone; a race the menu hides for has all its sounds. */
 void menu_race_sounds(int on);

@@ -34,6 +34,7 @@
 #include "gfx.h"
 #include "sim_arena.h"
 #include "sim_image.h"
+#include "sim_os.h"
 
 #define OS_HEAP_TABLE 0x801A6744u   /* OSAlloc's heap table: 12 bytes a heap (size, free cells, allocated cells) */
 #define MODE_HEAP SIM_BSS(0x71670)  /* the mode heap's handle, fn_1_451C's result as app_direct.c stores it */
@@ -62,10 +63,12 @@ typedef struct keep_job {
     uint32_t size;
     uint8_t *p;
 } keep_job;
+/* (whole pages, given back whole at the race's free: sim_os_pages, a race's big buffers; main.rel's copy is 15.75 MiB a
+ * race, made on the I/O thread, whose C library heap kept it after its free: mem-1) */
 static void keep_now(void *arg)
 {
     keep_job *j = (keep_job *)arg;
-    if ((j->p = malloc(j->size)) != NULL)
+    if ((j->p = sim_os_pages(j->size)) != NULL)
         memcpy(j->p, j->from, j->size);
 }
 
@@ -177,6 +180,7 @@ int app_fresh_put_done(void)
 /* a race's copies, at its free (app_races.c) */
 void app_fresh_race_free(void)
 {
-    free(s_game), free(s_lc), free(s_cars), free(s_heap);
+    sim_os_pages_free(s_game, s_game_size), sim_os_pages_free(s_lc, SIM_ARENA_LC_SIZE);
+    sim_os_pages_free(s_cars, SIM_CAR_DATA_SIZE), sim_os_pages_free(s_heap, s_size);
     s_game = s_lc = s_cars = s_heap = 0;
 }

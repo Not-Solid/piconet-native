@@ -57,6 +57,7 @@
 #include "app_core.h"
 #include "app_music.h"
 #include "app_version.h"
+#include "app_tv.h"   // (Piconet TV: the watched races' director)
 #include "../net/net_lobby.h"
 #include "../sim/sim_trail.h"   // (the trails' one level: the racer's TRAIL read and kept)
 #include "app_disc.h"
@@ -3883,6 +3884,36 @@ void OnlineEmblems(const picojson::object& start)
 // (Host::WaitsForTheRelay: it holds the core's lock on its runner's thread).
 namespace
 {
+// (Piconet TV, --tv-names off) the match start's player seats without their names: setup.seats[].name made "" where the
+// seat is not a CPU's
+void TvNamesOut(picojson::value& start)
+{
+  if (!start.is<picojson::object>())
+    return;
+  auto& o = start.get<picojson::object>();
+  const auto setup = o.find("setup");
+  if (setup == o.end() || !setup->second.is<picojson::object>())
+    return;
+  auto& so = setup->second.get<picojson::object>();
+  const auto seats = so.find("seats");
+  if (seats == so.end() || !seats->second.is<picojson::array>())
+    return;
+  int out = 0;
+  for (picojson::value& seat : seats->second.get<picojson::array>())
+  {
+    if (!seat.is<picojson::object>())
+      continue;
+    auto& s = seat.get<picojson::object>();
+    const auto cpu = s.find("cpu");
+    if (cpu != s.end() && cpu->second.is<bool>() && cpu->second.get<bool>())
+      continue;
+    const auto name = s.find("name");
+    if (name != s.end() && name->second.is<std::string>() && !name->second.get<std::string>().empty())
+      name->second = picojson::value(std::string()), ++out;
+  }
+  std::fprintf(stderr, "piconet-native: Piconet TV: names off: %d players' names taken out of the race's match start\n", out);
+}
+
 int OnlineBegin(const char* match_text, const std::string& match_id, const char* relay_host, bool spectate, bool rejoin,
                 bool view, const char* bundle)
 {
@@ -3907,6 +3938,10 @@ int OnlineBegin(const char* match_text, const std::string& match_id, const char*
   // as ControlProtocol.Encode writes it), "relayHost", "delay" (0 always: NO_ADDED_DELAY, where the launcher wrote
   // the player's setting, RaceInputDelay),
   // "overclock" 6 (and the one launch's "otherSounds", "camera")
+  // Piconet TV with --tv-names off (app_tv.h app_tv_names): every player seat's name taken out, so no name is drawn
+  // (the picture only: the names are the data window's, which no step reads; CPU seats keep theirs, "CPU")
+  if (spectate && !app_tv_names())
+    TvNamesOut(start);
   picojson::object match;
   match["match"] = start;
   match["relayHost"] = picojson::value(std::string(relay_host));
@@ -3917,6 +3952,9 @@ int OnlineBegin(const char* match_text, const std::string& match_id, const char*
   // core joins as a watcher, catches up with a race that runs, then watches it behind live (port/core spectate.cpp)
   if (spectate)
     match["spectate"] = picojson::value(true);
+  // Piconet TV (app_tv.h): nobody at its controls, the camera director chooses the racer followed (match.director)
+  if (spectate && app_tv_director())
+    match["director"] = picojson::value(std::string(app_tv_director()));
   // a rejoin (QuickPlaySession.Rejoin -> RecompLaunch.StartRace's rejoin: the launch file's "match.rejoin"): the race
   // this game left while its racer raced, its match start again. The core joins the seat again, the relay says it was
   // away, and the game catches up on the race's official frames from step 0 under LOADING (port/core rejoin.cpp), the

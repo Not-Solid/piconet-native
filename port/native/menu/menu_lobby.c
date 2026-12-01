@@ -676,6 +676,27 @@ static void bars_mark(float x, float cy, float s, float a)    /* the rules' thre
         mui_rect(x, cy + i * s * 0.32f - 2, x + (i == 1 ? s * 0.7f : s), cy + i * s * 0.32f + 2, ml_alpha(TC(MENU_WHITE), a));
 }
 
+/* PICONET TV's LIGHT (the owner's 12-01 decisions; menu_online.h broadcast_live): while the stream watches this lobby (a
+ * Quick Play lobby only: the server's broadcaster seat never joins a custom one), a recording light beside the lobby's
+ * clock, on the plate's head line at its right: a red dot breathing softly (1.8 s; still under reduced motion) and LIVE ON
+ * PICONET TV. It only tells: a press does nothing in this version (no browser opened from the game). The right edge it
+ * ends at, its words' ink; returns the light's left edge (`right` when none is drawn) */
+#define ML_LIVE_RED 0xFF4D4DFFu   /* (menu_quick.c LIVE_RED: a live race's dot) */
+static float ml_live_light(const menu_online_view *v, float right, float cy, uint32_t ink, float a)
+{
+    if (!v || !v->broadcast_live || v->custom)
+        return right;
+    static const char *const WORD = "LIVE ON PICONET TV";
+    const float ts = ML_EM(24), tw = mui_text_width(MENU_DISPLAY, WORD, ts), r = 7.5f;
+    const float x0 = right - tw - 12 - 2 * r;
+    const float beat = opt_reduced() ? 1.0f : 0.5f + 0.5f * cosf((float)fmod(L.now, 1.8) / 1.8f * 6.2831853f);
+    mui_rrect(x0, cy - r, x0 + 2 * r, cy + r, r, ml_alpha(ML_LIVE_RED, a * (0.55f + 0.45f * beat)));
+    mui_text(x0 + 2 * r + 12, cy, MENU_DISPLAY, WORD, ts, ml_alpha(ink, a));
+    mt_node("live", MT_TEXT, WORD, 0, 0, NULL);
+    mui_tree_rect(x0, cy - 15, right, cy + 15);
+    return x0;
+}
+
 static float s_plate_h = 127.5f;   /* the plate's height as last drawn (ml_draw lays the column by it) */
 static float status_plate(const menu_online_view *v, int pn, int host_start, float y, float a)
 {
@@ -701,10 +722,12 @@ static float status_plate(const menu_online_view *v, int pn, int host_start, flo
     else
         mui_rrect(x0, y, x1, y + h, 6.75f, ml_alpha(ML_RAISED, a));
     const float lx = x0 + (green ? h * ML_LEAN * 0.55f : 0);
-    mui_text(lx + 24, y + 33, MENU_DISPLAY, head, ML_EM(33), ml_alpha(ink, a));
     const int rejoin = v->can_rejoin && v->stage == MO_RACING && pn == 0;
     mt_push("status", rejoin ? MT_BUTTON : MT_PANEL, head, rejoin ? HIT_PLATE : 0, MT_IF(green, MT_SELECTED));
     mui_tree_rect(x0, y, x1, y + h);
+    /* Piconet TV's light at the head line's right (inside a green plate's leaning edge), the head's words before it */
+    const float live = ml_live_light(v, green ? x1 - (33 + 14) * ML_LEAN - 12 : x1 - 18, y + 33, ink, a);
+    mui_text(lx + 24, y + 33, MENU_DISPLAY, head, ml_fit(MENU_DISPLAY, head, ML_EM(33), live - 18 - (lx + 24)), ml_alpha(ink, a));
     mt_value(big[0] ? big : foot[0] ? foot : NULL);
     float bend = lx + 24;                              /* (the foot keeps right of the figure) */
     if (big[0]) {
@@ -1205,7 +1228,7 @@ static void watch_state(void)
     const int w = v && v->in_lobby && (mrb_live() || (v->watch_race == 2 && !menu_active()));   /* (shown: the menu off) */
     if (w != s_watch) {
         fprintf(stderr, "menu lobby: %s\n", w ? "the column over the watched race" : "the watch is over");
-        s_watch = w, s_full = 0;
+        s_watch = w, s_full = menu_tv;   /* (Piconet TV: the Full view always, menu.h menu_tv) */
         L.focus = -1, L.rules_open = 0;
         if (w)
             s_leaving = 0, s_leave_after = 0, mo_leave_hold(0, 1);   /* (a new watch: no hold carried in) */
@@ -1242,6 +1265,8 @@ void ml_watch_update(double now, uint32_t pressed, uint32_t held, double dt)
     if (!w)
         return;
     mo_watch_frame(dt);                                /* (menu_online.c's vote clock while the menu stands) */
+    if (menu_tv)
+        return;                                        /* (Piconet TV: nobody at the pad, the column never shown) */
     if (s_leaving || s_left)
         return;                                        /* (the race is left: nothing more asked of it) */
     if (mo_leave_hold(held, dt)) {                     /* B held (Leave), as on the page: the race is left, then the page

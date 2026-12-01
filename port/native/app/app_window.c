@@ -1282,7 +1282,9 @@ static void look_apply(void)
     if (kind >= APP_CURSOR_COUNT)
         kind = APP_CURSOR_POINTER;
     const char *why = "";
-    if (!panel && kind == APP_CURSOR_FREE_CAM)
+    if (menu_tv)
+        why = "Piconet TV: no pointer on the stream";
+    else if (!panel && kind == APP_CURSOR_FREE_CAM)
         why = "the free camera";
     else if (!panel && s_analog_now)
         why = "the pad's analog cursor is the pointer";

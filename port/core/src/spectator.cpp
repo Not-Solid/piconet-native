@@ -5,7 +5,9 @@
 
 #include "game_facts.h"
 
+#include <algorithm>
 #include <cmath>
+#include <string_view>
 #include <utility>
 
 namespace fzgx::spectator
@@ -212,6 +214,288 @@ u32 ByRank(const Racers& racers, u32 from, int by)
   return Pickable(racers[to]) ? to : NOBODY;
 }
 
+Direction DirectionOf(const char* word)
+{
+  const std::string_view w = word ? word : "";
+  return w == "leader" ? Direction::Leader : w == "auto" ? Direction::Auto : Direction::Off;
+}
+
+const char* DirectionName(Direction direction)
+{
+  switch (direction)
+  {
+  case Direction::Off: return "off";
+  case Direction::Leader: return "leader";
+  case Direction::Auto: return "auto";
+  }
+  return "";
+}
+
+const char* WhyText(Why why)
+{
+  switch (why)
+  {
+  case Why::None: return "none";
+  case Why::Start: return "start";
+  case Why::Joined: return "joined";
+  case Why::Moved: return "moved";
+  case Why::Leader: return "leader";
+  case Why::Battle: return "battle";
+  case Why::Roam: return "roam";
+  case Why::Out: return "out";
+  case Why::Away: return "away";
+  case Why::Finished: return "finished";
+  case Why::Finish: return "finish";
+  }
+  return "";
+}
+
+u32 CamerasNext(const Racers& racers, u32 asked)
+{
+  if (asked >= MOST)
+    return NOBODY;
+  u32 count = 0;
+  for (const Racer& r : racers)
+    count += r.present ? 1 : 0;
+  u32 rank = racers[asked].rank;
+  for (u32 tries = 0; tries < count; ++tries)
+  {
+    if (++rank >= count)
+      rank = 0;
+    for (u32 i = 0; i < MOST; ++i)
+      if (racers[i].present && racers[i].rank == rank && !racers[i].out)
+        return i;
+  }
+  return NOBODY;
+}
+
+Director::Director(Direction direction, const DirectorNumbers& numbers) : m_direction(direction), m_n(numbers)
+{
+  Forget();
+}
+
+void Director::Forget()
+{
+  m_close.fill(NOBODY);
+  m_mark.fill(0);
+  m_pace.fill(0);
+  m_marked = NOBODY;
+}
+
+bool Director::May(const Racers& racers, u32 racer) const
+{
+  return racer < MOST && Racing(racers[racer]) && (!m_humans || racers[racer].human);
+}
+
+// What the step's choices are made from: the racers still racing in race order, how long each has been close
+// to the one ahead, and each one's pace.
+void Director::Read(u32 step, const Racers& racers)
+{
+  m_racing = 0;
+  m_humans = false;
+  for (u32 i = 0; i < MOST; ++i)
+  {
+    if (!Racing(racers[i]))
+    {
+      m_close[i] = NOBODY;
+      continue;
+    }
+    m_humans = m_humans || (m_n.humans_first && racers[i].human);
+    u32 at = m_racing++;
+    for (; at > 0 && racers[m_order[at - 1]].rank > racers[i].rank; --at)
+      m_order[at] = m_order[at - 1];
+    m_order[at] = i;
+  }
+  for (u32 k = 0; k < m_racing; ++k)
+  {
+    const u32 i = m_order[k];
+    const bool close = k > 0 && m_pace[i] > 0 &&
+                       std::fabs(racers[m_order[k - 1]].distance - racers[i].distance) <= m_n.battle_gap * m_pace[i];
+    if (!close)
+      m_close[i] = NOBODY;
+    else if (m_close[i] == NOBODY)
+      m_close[i] = step;
+  }
+  if (m_n.pace_steps != 0 && step % m_n.pace_steps == 0)
+  {
+    for (u32 i = 0; i < MOST; ++i)
+    {
+      m_pace[i] = m_marked != NOBODY && step > m_marked && racers[i].present
+                      ? (racers[i].distance - m_mark[i]) / static_cast<float>(step - m_marked)
+                      : 0;
+      m_mark[i] = racers[i].distance;
+    }
+    m_marked = step;
+  }
+}
+
+u32 Director::ToFinish(const Racers& racers, u32 racer) const
+{
+  if (racer >= MOST || !Racing(racers[racer]) || racers[racer].left < 0 || !(m_pace[racer] > 0))
+    return NEVER;
+  const float steps = racers[racer].left / m_pace[racer];
+  return steps >= static_cast<float>(NEVER) ? NEVER : steps <= 0 ? 0 : static_cast<u32>(steps);
+}
+
+// The best placed of the racers that may be shown (m_order is in race order).
+u32 Director::Lead(const Racers& racers) const
+{
+  for (u32 k = 0; k < m_racing; ++k)
+    if (May(racers, m_order[k]))
+      return m_order[k];
+  return NOBODY;
+}
+
+// The closest pair next to each other in race order, and of it the racer to show: the one behind (the picture
+// then has the one ahead in it), or the one ahead when the one behind may not be shown. `settled`: only pairs
+// that have stayed close battle_steps and fight for one of the first places; else any pair. Never the racer
+// followed now. NOBODY: none.
+u32 Director::BestFight(u32 step, const Racers& racers, bool settled, u32* with) const
+{
+  u32 best = NOBODY;
+  float least = 0;
+  for (u32 k = 1; k < m_racing; ++k)
+  {
+    const u32 ahead = m_order[k - 1], behind = m_order[k];
+    if (settled && (racers[ahead].rank >= m_n.battle_places || m_close[behind] == NOBODY ||
+                    step - m_close[behind] < m_n.battle_steps))
+      continue;
+    const u32 show = May(racers, behind) ? behind : May(racers, ahead) ? ahead : NOBODY;
+    if (show == NOBODY || show == m_follow)
+      continue;
+    const float gap = std::fabs(racers[ahead].distance - racers[behind].distance);
+    if (best != NOBODY && gap >= least)
+      continue;
+    best = show;
+    least = gap;
+    if (with)
+      *with = show == behind ? ahead : behind;
+  }
+  return best;
+}
+
+// The fight shown is still on: both race, and they have not come apart.
+bool Director::Fighting(const Racers& racers) const
+{
+  if (m_follow >= MOST || m_with >= MOST || !Racing(racers[m_follow]) || !Racing(racers[m_with]))
+    return false;
+  const float pace = std::max(m_pace[m_follow], m_pace[m_with]);
+  return pace > 0 && std::fabs(racers[m_follow].distance - racers[m_with].distance) <= m_n.battle_gap * m_n.battle_release * pace;
+}
+
+Cut Director::CutTo(u32 step, u32 to, Why why, Shot shot, u32 least, u32 with)
+{
+  Cut cut;
+  cut.why = why;
+  cut.step = step;
+  cut.from = m_follow;
+  cut.to = to;
+  m_follow = to;
+  m_shot = shot;
+  m_from = step;
+  m_least = least;
+  m_gone = NOBODY;
+  m_with = with;
+  ++m_cuts;
+  return cut;
+}
+
+Cut Director::Step(u32 step, const Racers& racers, bool from_go)
+{
+  if (m_direction == Direction::Off || (m_begun && step == m_last))
+    return {};
+  Why anew = Why::None;
+  if (!m_begun)
+  {
+    anew = from_go ? Why::Start : Why::Joined;
+    m_exact = from_go;
+  }
+  else if (step != m_last + 1)
+  {
+    m_exact = false;
+    if (step < m_last || step - m_last > m_n.skip_most)
+    {
+      anew = Why::Moved;
+      Forget();
+    }
+  }
+  m_begun = true;
+  m_last = step;
+  Read(step, racers);
+  const u32 lead = Lead(racers);
+  if (anew != Why::None || m_follow >= MOST || !racers[m_follow].present)
+  {
+    // nobody races (a replay moved past the finish): the picture stays where it is
+    if (lead == NOBODY)
+      return {};
+    return CutTo(step, lead, anew != Why::None ? anew : Why::Leader, Shot::Lead, m_n.shot_least);
+  }
+  const Racer& now = racers[m_follow];
+  const u32 age = step - m_from;
+  // the racer followed is out: the game's cameras have moved already, to the next in race order. That one is held
+  // a moment (the cut is this one, not two), unless it has finished while others race
+  if (now.out)
+  {
+    u32 to = CamerasNext(racers, m_follow);
+    if (to != NOBODY && !Racing(racers[to]) && lead != NOBODY)
+      to = lead;
+    if (to == NOBODY || to == m_follow)
+      return {};
+    return CutTo(step, to, Why::Out, Shot::Hold, m_n.out_hold);
+  }
+  // it has finished, or its player has left while another player races: a moment more, then the best placed still
+  // racing (with no player racing a seat the AI drives is a computer's as any other)
+  if (now.finished || (now.away && m_humans && lead != m_follow))
+  {
+    if (m_gone == NOBODY)
+      m_gone = step;
+    if (lead == NOBODY || step - m_gone < (now.finished ? m_n.finish_hold : m_n.out_hold))
+      return {};
+    return CutTo(step, lead, now.finished ? Why::Finished : Why::Away, Shot::Lead, m_n.shot_least);
+  }
+  m_gone = NOBODY;
+  if (lead == NOBODY || age < m_least)
+    return {};
+  // no cut away from a racer about to finish
+  if (ToFinish(racers, m_follow) < m_n.finish_guard)
+    return {};
+  const u32 lead_in = ToFinish(racers, lead);
+  if (m_follow != lead)
+  {
+    if (lead_in < m_n.finish_call)
+      return CutTo(step, lead, Why::Finish, Shot::Lead, m_n.shot_least);
+    bool back = false;
+    switch (m_shot)
+    {
+    case Shot::Lead: back = true; break;  // the lead changed
+    case Shot::Hold: back = true; break;
+    case Shot::Battle: back = !Fighting(racers) || age >= m_n.shot_most; break;
+    case Shot::Roam: back = age >= m_n.roam_steps; break;
+    }
+    // (a computer's machine shown while a player races: the one the cameras moved to. Not past its moment)
+    if (back || !May(racers, m_follow))
+      return CutTo(step, lead, Why::Leader, Shot::Lead, m_n.shot_least);
+    return {};
+  }
+  // the leader is followed (a fight's racer that took the lead is the leader's shot from here)
+  m_shot = Shot::Lead;
+  m_with = NOBODY;
+  if (m_direction != Direction::Auto || lead_in < m_n.finish_call + m_n.shot_least)
+    return {};
+  u32 with = NOBODY;
+  if (const u32 fight = BestFight(step, racers, true, &with); fight != NOBODY)
+    return CutTo(step, fight, Why::Battle, Shot::Battle, m_n.shot_least, with);
+  if (age < m_n.shot_most)
+    return {};
+  u32 roam = BestFight(step, racers, false, &with);
+  for (u32 k = 0; roam == NOBODY && k < m_racing; ++k)
+    if (m_order[k] != m_follow && May(racers, m_order[k]))
+      roam = m_order[k];
+  if (roam == NOBODY)
+    return {};
+  return CutTo(step, roam, Why::Roam, Shot::Roam, m_n.shot_least);
+}
+
 Asked Map(Role role, const Pad& now, const Pad& before)
 {
   Asked a;
@@ -287,6 +571,16 @@ void Controls::Choose(u32 racer, Follow how)
   m_changed = true;
 }
 
+bool Controls::Direct(Direction direction, bool from_go, const DirectorNumbers& numbers)
+{
+  if (direction == Direction::Off || !m_rule.follow_others)
+    return false;
+  m_director.emplace(direction, numbers);
+  m_from_go = from_go;
+  m_how = Follow::Director;
+  return true;
+}
+
 bool Controls::SetKind(Kind kind)
 {
   if (!KindAllowed(m_rule, kind) || kind == m_kind)
@@ -298,8 +592,9 @@ bool Controls::SetKind(Kind kind)
   return true;
 }
 
-Frame Controls::Next(const Pad& pad, const Racers& racers)
+Frame Controls::Next(const Pad& pad, const Racers& racers, u32 step)
 {
+  Cut cut;
   const Asked a = Map(m_role, pad, m_before);
   m_before = pad;
   m_changed = m_kind_changed = false;
@@ -346,6 +641,12 @@ Frame Controls::Next(const Pad& pad, const Racers& racers)
       Choose(next, Follow::Battle);
     }
   }
+  else if (m_how == Follow::Director && m_director)
+  {
+    cut = m_director->Step(step, racers, m_from_go);
+    if (cut)
+      Choose(cut.to, Follow::Director);
+  }
   // the camera kind: a button, or the D-pad through the kinds the course allows
   if (const int clicked = std::exchange(m_clicked_kind, -1); clicked >= 0)
     SetKind(static_cast<Kind>(clicked));
@@ -378,6 +679,7 @@ Frame Controls::Next(const Pad& pad, const Racers& racers)
   f.scrub = a.scrub;
   f.stick = a.stick;
   f.pause = a.pause;
+  f.cut = cut;
   return f;
 }
 }  // namespace fzgx::spectator

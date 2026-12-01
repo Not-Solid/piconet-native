@@ -732,6 +732,15 @@ std::optional<lobby::ServerMessage> Checked(lobby::ServerMessage message)
         }
         else if constexpr (std::is_same_v<T, PlayersList> || std::is_same_v<T, PlayersChanged>)
           return std::nullopt;   // this program keeps no players' list (its hello does not ask for it)
+        else if constexpr (std::is_same_v<T, BroadcastSeat>)
+        {
+          // (Piconet TV's: this program's own rule, after the launcher's 0.6.5 checks, which know no such message)
+          if ((m.wire_absent & BroadcastSeat::Bit::playersOnline) ||
+              (m.lobbyId && (m.lobbyId->empty() || m.lobbyId->size() > static_cast<std::size_t>(kMaxNameLength))))
+            return std::nullopt;
+          m.playersOnline = std::max(0, m.playersOnline);
+          return m;
+        }
         else
           return m;
       },

@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace fzgx::spectator
 {
@@ -130,6 +131,11 @@ struct Racer
   bool finished = false;
   u32 rank = 0;           // 0 the leader (the progress record's place, +0x115)
   float distance = 0;     // along the course over all laps (progress +0xF8)
+  // for the director (the controls read none of them)
+  bool human = false;     // a player's seat with its player driving (not a computer's, not one the AI took over)
+  bool away = false;      // a player's seat the AI drives now (its player left: the relay's "AI drives" record)
+  float left = -1;        // the distance left to the finish (the race's laps by the lap's length, less `distance`);
+                          // negative: the race has no finish (a free run)
 };
 using Racers = std::array<Racer, MOST>;
 
@@ -174,11 +180,126 @@ enum class Follow
   Chosen,  // a racer the watcher picked (the D-pad, a click)
   Leader,  // whoever leads, as it changes
   Battle,  // the closest battle, held at least BATTLE_HOLD frames
+  Director,  // the camera director's choice (below): nobody at the controls
 };
 constexpr u32 BATTLE_HOLD = 180;  // frames a battle is watched before another may take its place
 // frames the leader's mode stays on a racer before a new leader takes the view (render1-vk159: two racers side by side
 // swapped the lead 4 times in 47 steps, run w7: a cut each time); at once when the racer followed is out
 constexpr u32 LEADER_HOLD = 60;
+
+// The camera director: who is followed when nobody is at the controls (Piconet TV's watching game; the launch file's
+// `match.director`, `replay.director`). A fourth way of choosing the racer followed, beside Chosen, Leader and Battle:
+// the cameras, the kinds and the observer HUD are the controls' own. It is given every step of the race in order,
+// the racers as the step before left them, and keeps nothing else: no clock, no pad, no random number. So every
+// game that watches the race from its go on cuts at the same steps to the same racers, and so does a replay of it.
+// A game that joined the race late begins with the step it first watched (Why::Joined) and is not held to that.
+enum class Direction : u32
+{
+  Off,
+  Leader,  // whoever leads (humans first), with the shots' least length and the finish rules
+  Auto,    // the leader, the fights for a place, the finishers
+};
+Direction DirectionOf(const char* word);  // "leader", "auto"; anything else: Off
+const char* DirectionName(Direction direction);
+
+// The director's numbers, in one table (steps: 60 a second; metres as the progress records count them). An
+// engineering sketch, not the owner's decision yet: what the stream shows is theirs to judge.
+struct DirectorNumbers
+{
+  u32 shot_least = 360;      // a shot lasts at least this long (6 s), but for a racer who is out or has finished
+  u32 shot_most = 1500;      // ... and at most this long (25 s) while another racer is worth showing
+  float battle_gap = 24.0f;  // two racers next to each other in race order fight for a place when the one behind is
+                             // within this many steps of the one ahead at its own pace (0.4 s)
+  u32 battle_steps = 180;    // ... once they have stayed within it this long (3 s)
+  float battle_release = 2.0f;  // a fight shown is over when the gap is this many times `battle_gap`
+  u32 battle_places = 6;     // only fights for one of the first places: the place fought for is this one or better
+  u32 roam_steps = 480;      // a look at another racer when the leader's shot ran its most with no fight on (8 s)
+  u32 finish_guard = 300;    // no cut away from a racer this near its finish (5 s, at the pace of its last
+                             // `pace_steps`)
+  u32 finish_call = 720;     // the next finisher is cut to when it is this near the line (12 s), and no shot of
+                             // another racer begins within this and `shot_least` of it
+  u32 pace_steps = 30;       // a racer's pace: its distance over this many steps
+  u32 skip_most = 60;        // steps the picture may skip and the shot goes on (more, or back: Why::Moved)
+  u32 out_hold = 120;        // after the racer followed went out or was left by its player: 2 s, then the cut
+  u32 finish_hold = 120;     // a finisher stays in the picture this long after the line (2 s)
+  bool humans_first = true;  // while a player still races, no computer's machine is chosen
+};
+inline constexpr DirectorNumbers DIRECTOR_NUMBERS{};
+
+enum class Why : u32
+{
+  None,
+  Start,     // the race's go: the front of the grid
+  Joined,    // the first step a game that joined late watched
+  Moved,     // the picture moved otherwise than on by a step (a replay's scrubber): chosen anew
+  Leader,    // back to the leader, or the lead changed
+  Battle,    // a fight for a place
+  Roam,      // the leader's shot ran its most: a look at the closest pair, or the next racer
+  Out,       // the racer followed is out: the racer the game's cameras moved to
+  Away,      // its player left (the AI drives it)
+  Finished,  // the racer followed has finished: the next still racing
+  Finish,    // the next finisher is near the line
+};
+const char* WhyText(Why why);
+
+struct Cut
+{
+  Why why = Why::None;  // None: no cut in this step
+  u32 step = 0;
+  u32 from = NOBODY, to = NOBODY;
+  explicit operator bool() const { return why != Why::None; }
+};
+
+// The racer the game's own cameras move to in the step the one asked for goes out (the image's `ss_watched`,
+// frame_specwatch.py): the next in race order after it, round, that is not out. NOBODY: none.
+u32 CamerasNext(const Racers& racers, u32 asked);
+
+class Director
+{
+public:
+  explicit Director(Direction direction, const DirectorNumbers& numbers = DIRECTOR_NUMBERS);
+  // A step of the race. `from_go`, at the first step given: it is the race's first (else the game joined late).
+  // A step given again (a frame held) decides nothing; a few skipped: the shot goes on, the cuts no longer exact;
+  // more, or a step back: Why::Moved.
+  Cut Step(u32 step, const Racers& racers, bool from_go = true);
+  Direction direction() const { return m_direction; }
+  u32 follow() const { return m_follow; }
+  // Every step from the race's go was given in order: the cuts are those of every such game.
+  bool exact() const { return m_exact; }
+  u32 cuts() const { return m_cuts; }
+  // Steps until a racer finishes at its pace now; NEVER when it has no finish, stands, or its pace is not known yet.
+  static constexpr u32 NEVER = 0x7FFFFFFF;
+  u32 ToFinish(const Racers& racers, u32 racer) const;
+
+private:
+  enum class Shot { Lead, Battle, Roam, Hold };
+  Cut CutTo(u32 step, u32 to, Why why, Shot shot, u32 least, u32 with = NOBODY);
+  void Forget();
+  void Read(u32 step, const Racers& racers);
+  bool May(const Racers& racers, u32 racer) const;
+  u32 Lead(const Racers& racers) const;
+  u32 BestFight(u32 step, const Racers& racers, bool settled, u32* with) const;
+  bool Fighting(const Racers& racers) const;
+  Direction m_direction;
+  DirectorNumbers m_n;
+  bool m_begun = false, m_exact = true;
+  u32 m_last = 0;            // the step given last
+  u32 m_follow = NOBODY;
+  Shot m_shot = Shot::Lead;
+  u32 m_from = 0;            // the step the shot began
+  u32 m_least = 0;           // ... and the steps it lasts at least
+  u32 m_gone = NOBODY;       // the step the racer followed was first seen finished, or left by its player
+  u32 m_with = NOBODY;       // a fight's shot: the other racer of the pair
+  u32 m_cuts = 0;
+  std::array<u32, MOST> m_close{};  // per racer: the step since which it has been within battle_gap of the racer
+                                    // ahead of it in race order (NOBODY: it is not)
+  std::array<u32, MOST> m_order{};  // the racers still racing, in race order
+  u32 m_racing = 0;
+  bool m_humans = false;            // a player still races (and humans go first)
+  std::array<float, MOST> m_mark{};  // per racer: its distance at the last multiple of pace_steps
+  std::array<float, MOST> m_pace{};  // ... and its distance a step since (0: not known yet)
+  u32 m_marked = NOBODY;             // the step of the marks
+};
 
 // What a frame of the controls decided.
 struct Frame
@@ -194,6 +315,7 @@ struct Frame
   int scrub = 0;             // L/R held: the play position moves back or on (scrubbing watchers only)
   int stick = 0;             // the stick's x: the play position moves at its speed (scrubbing watchers only)
   bool pause = false;
+  Cut cut;                   // the director's cut in this frame's step, for the log
 };
 
 // The watcher's controls through a race. `first` is the racer followed at the start (the recorder in a replay, the
@@ -202,8 +324,13 @@ class Controls
 {
 public:
   Controls(Role role, u32 course, u32 first);
-  // A displayed frame: the pad, and the race as it is now.
-  Frame Next(const Pad& pad, const Racers& racers);
+  // A displayed frame: the pad, and the race as it is now. `step`: the step the frame runs, for the director.
+  Frame Next(const Pad& pad, const Racers& racers, u32 step = 0);
+  // The director takes the choice of the racer followed from here on (not on a course that allows no other racer;
+  // Direction::Off: nothing). Any choice of the watcher's (the D-pad, a click, X, Y) takes it back for good.
+  // `from_go`: this is the race's first step (Director::Step).
+  bool Direct(Direction direction, bool from_go, const DirectorNumbers& numbers = DIRECTOR_NUMBERS);
+  const Director* director() const { return m_director ? &*m_director : nullptr; }
   // The overlay's mouse: follow this racer (a standings row, a timeline lane or circle); a camera kind's button.
   // Applied at the next frame. False: not allowed (the course's rule, or a racer out whose body is gone: Pickable,
   // by `racers`, the race as it is now).
@@ -240,6 +367,8 @@ private:
   View m_view = View::Observer;
   u32 m_battle_frames = 0;  // frames the current battle has been watched
   u32 m_leader_frames = 0;  // ... and the current leader (Follow::Leader)
+  std::optional<Director> m_director;
+  bool m_from_go = true;
   Pad m_before;
   // the mouse's, taken at the next frame
   u32 m_clicked = NOBODY;

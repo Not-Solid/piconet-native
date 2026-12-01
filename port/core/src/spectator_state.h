@@ -44,6 +44,11 @@ struct SpectatorState
   ObserverState observer;
   u32 followed = 0xFFFFFFFF;  // ... and the racer it followed
   u32 last_step = 0;     // the step the frame before showed: another than the next is a move of the picture
+  bool before_go = false;  // a frame before the race phase was shown (not one of a catch-up): the director's race
+                           // begins at its go
+  u32 rows_read = 0;     // for the director: the input rows read for the seats their players have left ...
+  u32 away = 0;          // ... and those seats (a bit a player seat, in the seats' order)
+  u32 said_done = 0;     // for the director's log: the racers said finished or out (a bit a racer)
   // what the pad and the overlay asked of the scrubber this frame (spectators and replays only)
   int scrub = 0, stick = 0;
   bool pause = false;

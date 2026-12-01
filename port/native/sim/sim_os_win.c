@@ -90,6 +90,15 @@ void sim_os_release(void *p, uint64_t size)
     VirtualFree(p, 0, MEM_RELEASE);
 }
 
+void *sim_os_pages(uint64_t size) { return VirtualAlloc(0, (SIZE_T)size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); }
+
+void sim_os_pages_free(void *p, uint64_t size)
+{
+    (void)size;
+    if (p)
+        VirtualFree(p, 0, MEM_RELEASE);
+}
+
 int sim_os_read_only(void *p, uint64_t size)
 {
     DWORD old;

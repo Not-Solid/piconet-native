@@ -10,7 +10,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); N=$(cd "$here/.." && pwd)
 target=${1:?linux|win}; O=${2:?OUT}
-NET_SRC="net_thread.cpp net_lobby.cpp lobby_session.cpp lobby_checks.cpp chat_mask.cpp custom_rules.cpp host_mode_file.cpp net_feed.cpp net_update.cpp emblem_files.cpp quick_when.cpp lobby_numbers.cpp"
+NET_SRC="net_thread.cpp net_lobby.cpp lobby_session.cpp lobby_checks.cpp chat_mask.cpp custom_rules.cpp host_mode_file.cpp net_feed.cpp net_update.cpp emblem_files.cpp quick_when.cpp lobby_numbers.cpp tv_state.cpp"
 NET_CURL_OFF="-DCURL_DISABLE_COOKIES -DCURL_DISABLE_AWS -DCURL_DISABLE_HEADERS_API"
 NET_TREE_LIBC="qsort floor ldexp fwide sqrt"
 # HTTP only on Windows: since 8.17 curl's HTTP_ONLY is CMake's alone (curl_setup.h no longer reads it), so the same

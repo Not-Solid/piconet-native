@@ -22,6 +22,12 @@ void sim_os_release(void *p, uint64_t size);
  * mapping"). The part is usable at once (no sim_os_commit). NULL on failure. sim_os_release_shared gives it all back. */
 void *sim_os_reserve_shared(uint64_t size, uint64_t at, uint64_t len);
 void sim_os_release_shared(void *p, uint64_t size, uint64_t at, uint64_t len);
+/* Whole pages of the system's, zeroed, for a big host buffer that a race holds and gives back whole at its end (the
+ * ARAM, the boot's kept state, the DVD's read buffer: handbook/app.md "A race's host buffers go at its free"): never the C
+ * library's heap, which keeps a freed big block for itself (glibc's arenas kept them race after race). NULL on
+ * failure. sim_os_pages_free gives them back to the system (size as asked; NULL: nothing). */
+void *sim_os_pages(uint64_t size);
+void sim_os_pages_free(void *p, uint64_t size);
 /* [p, p + size), committed, made read only (a write faults). 0 on success. */
 int sim_os_read_only(void *p, uint64_t size);
 /* [p, p + size), committed, made readable and writable again, its bytes kept. 0 on success. */

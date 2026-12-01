@@ -238,7 +238,10 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   machine) keep the room's projection, viewport and scissor and put them back after: whatever the room draws later in
   that picture (the emblems, the trail, fn_1_545B8's translucent parts: the stand's blue ring) needs them. Without it
   the ring blinked out for one picture at every change (2026-11-20). `GARAGE_HALO_LOG=1` says per picture whether the
-  ring is drawn under the room's projection; `GARAGE_HALO_OLD=1` leaves it as before (a test).
+  ring is drawn under the room's projection; `GARAGE_HALO_OLD=1` leaves it as before (a test). The emblem pass, the
+  PLACE square and the face pick read mtxA after the machine's draw as the machine's model-view: a custom's draw
+  (fn_1_14E2DC) leaves mtxA at the booster's point, so garage_draw pushes mtxA before it and pops it after (without
+  that a custom's emblems stood in the air behind its tail, 2026-12-01).
 - Thumbnails: made a few at a time from 2 s after start, kept for the session in presentation memory
   (GARAGE.md "Where things are": machine 64 KiB, part 24 KiB).
 - Progression and the game's save file: [menu_progress.c](../port/native/menu/menu_progress.c) (`progress_*`).

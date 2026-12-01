@@ -1268,6 +1268,17 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   `gfx_aurora_behind` read the decoded count too. End line
   `gfx: retire: N freed ...`. (The warm-up layer and its test `APP_TEST_RACES_DROP_AT_WARM` are gone, render1-vk79
   2026-11-27: every pipeline is prepared up front, so no warm-up frame is sent.)
+- **A freed race's packet queue** (`gfx_fzr.c` `gfx_fzr_race_free`, called by `app_races.c` `app_races_free_state` with
+  the race's state loaded): the queue's buffers (`s_pk`, SIM_INST: the library's pool, one a frame, up to 8 MiB), the runs
+  its entries not taken point to (a model file's copy among them) and the run being built (`gfx_geom_race_free`) are the
+  race's own and nobody takes them after it. Given back at once when nothing of them was handed to the drain; a buffer the
+  drain holds references into (the race was shown) goes with the race's arena by the retire queue
+  (`gfx_fzr_race_buffers_retire` in `free_race_arena`). Line per freed race: `gfx: a freed race's packet queue: N buffers
+  (X MiB) given back, M once Aurora has decoded past them, R runs not taken`. Before (0.7.2) they stayed for the process:
+  on Windows the committed memory grew by about 15 MiB a race (20 Practice races in one game: 1954 -> 2222 MiB from race 2
+  to 20), the census of committed blocks (`VirtualQueryEx` by allocation base) showing ~8 MiB heap blocks 4 -> 20 over 8
+  races, their heads the pool's front and queue entries. Fixed: 1958 -> 1953 MiB from race 2 to 10, those blocks at the
+  pool's own keep (8-10). A headless run has no Aurora and no queue: only a drawn run shows it (mem-1, 2026-12-01).
 
 ## Aurora
 

@@ -16,6 +16,7 @@
 #include "app_disc.h"
 #include "app_races.h"
 #include "app_rt.h"
+#include "sim_os.h"
 
 extern app_disc app_the_disc;
 
@@ -56,7 +57,7 @@ uint32_t app_dvd_cwd(void) { return s_cwd; }
 void app_dvd_worker_begin(uint32_t cwd) { t_worker_cwd = cwd; }
 void app_dvd_worker_end(void)
 {
-    free(t_worker_bounce);
+    sim_os_pages_free(t_worker_bounce, t_worker_bounce_size);
     t_worker_bounce = 0, t_worker_bounce_size = 0;
 }
 
@@ -123,7 +124,7 @@ static SIM_INST uint8_t *s_bounce;
 static SIM_INST uint32_t s_bounce_size;
 void app_dvd_race_free(void)
 {
-    free(s_bounce);
+    sim_os_pages_free(s_bounce, s_bounce_size);
     s_bounce = 0, s_bounce_size = 0;
 }
 
@@ -158,9 +159,11 @@ int32_t DVDReadAsyncPrio(uintptr_t fi_p, uintptr_t addr_p, int32_t length, int32
     uint8_t *bounce = worker ? t_worker_bounce : s_bounce;
     uint32_t bounce_size = worker ? t_worker_bounce_size : s_bounce_size;
     if ((uint32_t)length > bounce_size) {
-        free(bounce);
+        /* (whole pages, given back whole: sim_os_pages, a race's big buffers; it grows to the largest file the race
+         * reads, 6 MiB and more, and the C library's heap kept each size it outgrew: mem-1) */
+        sim_os_pages_free(bounce, bounce_size);
         bounce_size = ((uint32_t)length + 0xFFFFu) & ~0xFFFFu;
-        bounce = (uint8_t *)malloc(bounce_size);
+        bounce = (uint8_t *)sim_os_pages(bounce_size);
         if (!bounce)
             app_fail("DVD read: no room for a buffer of %u bytes", bounce_size);
         if (worker)

@@ -84,6 +84,18 @@ int sim_os_commit(void *p, uint64_t size)
 
 void sim_os_release(void *p, uint64_t size) { munmap(p, (size_t)size); }
 
+void *sim_os_pages(uint64_t size)
+{
+    void *p = mmap(0, (size_t)size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return p == MAP_FAILED ? 0 : p;
+}
+
+void sim_os_pages_free(void *p, uint64_t size)
+{
+    if (p)
+        munmap(p, (size_t)size);
+}
+
 /* the shared part: one memory file (memfd_create), mapped MAP_SHARED over the part of each window (glibc declares it
  * only under _GNU_SOURCE, which sim_os.h's own includes come before) */
 int memfd_create(const char *name, unsigned int flags);

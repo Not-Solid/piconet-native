@@ -270,6 +270,7 @@ static const char *const s_page_key[PAGES] = {
     [PAGE_ONLINE] = "online", [PAGE_QUICK] = "quick", [PAGE_LOBBY] = "lobby", [PAGE_PRACTICE] = "practice",
     [PAGE_REPLAYS] = "replays", [PAGE_CUSTOM] = "custom", [PAGE_CREATE] = "create", [PAGE_MODS] = "mods",
     [PAGE_BALANCE] = "balance", [PAGE_TIMEATTACK] = "timeattack", [PAGE_GRANDPRIX] = "grandprix"};
+int menu_tv;
 const char *menu_page_key(int pg) { return pg >= 0 && pg < PAGES ? s_page_key[pg] : "none"; }
 /* the main page's X Drive hint: its hit region is the title view's row 7 (HIT_ROW: the title takes no row hits; the
  * main page's own 0..6 are its seven rows) */
@@ -6748,6 +6749,8 @@ static void draw_online(void)
  * while a screenshot is on its way (it is never in a picture). saved_amount: how much of it shows now (0 none). */
 static float saved_amount(void)
 {
+    if (menu_tv)
+        return 0;   /* (Piconet TV: no "Screenshot saved" on the stream) */
     int on_way = 0;
     const double age = menu_screenshot_age ? menu_screenshot_age(&on_way) : -1;
     if (age < 0 || on_way || age >= 0.2 + 1.6 + 0.35)
@@ -7134,8 +7137,9 @@ static void overlay_frame(void)
         }
         const int chat = !M.on && M.arena && M.atlas_ok && ms_race_wanted(s_rs_now);   /* the race's chat (menu_social.c) */
         const int lobbycol = !M.on && M.arena && M.atlas_ok && !pause && ml_watch_shown();   /* the lobby page C's column */
-        int32_t res_left = 0, res_total = 0;               /* a results page's clock (menu_lobby.c ml_results_clock) */
-        const int resclock = !M.on && M.arena && M.atlas_ok && !pause && app_core_results_clock
+        int32_t res_left = 0, res_total = 0;               /* a results page's clock (menu_lobby.c ml_results_clock; never on
+                                                            * Piconet TV: nobody presses A there) */
+        const int resclock = !M.on && !menu_tv && M.arena && M.atlas_ok && !pause && app_core_results_clock
                              && app_core_results_clock(&res_left, &res_total) && res_total > 0;
         {
             static int was = -1;

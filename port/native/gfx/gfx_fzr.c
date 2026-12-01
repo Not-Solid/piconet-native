@@ -407,6 +407,76 @@ const uint8_t *gfx_fzr_packet_take(uint32_t seq, uint32_t *size)
     return NULL;
 }
 
+/* (mem-1) A RACE FREED (app_races_free_state: its state loaded, on the thread that frees its host buffers): its queue's buffers and
+ * the runs its entries not taken point to are nobody's now, as the race takes no more. Given back here at once when nothing of them
+ * reached the drain; a buffer the drain holds references into (refd: the race was shown) waits for Aurora to decode past them
+ * (gfx_fzr_race_buffers_retire, on the game thread at the race's arena's retirement). Before mem-1 they stayed for the process: two
+ * buffers of about 8 MiB a race on Windows, found by census of the committed memory (handbook/gfx.md "A freed race's packet queue") */
+static int s_dead_lock;
+static uint8_t **s_dead;   /* (refd buffers of races freed, for the next retirement; NULL-ended) */
+static unsigned s_dead_n, s_dead_cap;
+static void dead_lock(void) { while (__atomic_exchange_n(&s_dead_lock, 1, __ATOMIC_ACQUIRE)) {} }
+static void dead_unlock(void) { __atomic_store_n(&s_dead_lock, 0, __ATOMIC_RELEASE); }
+static void dead_free(void *arg)
+{
+    for (uint8_t **b = (uint8_t **)arg; *b; b++)
+        gfx_tl_buffer_free(*b), gfx_pk_bufs[2]++;
+    free(arg);
+}
+void gfx_fzr_race_free(void)
+{
+    unsigned now = 0, held = 0, runs = 0;
+    uint64_t bytes = 0;
+    if (s_pk.run)
+        runs++;
+    pk_run_release();
+    for (uint32_t k = 0; k < s_pk.count; k++) {
+        struct pk_buf *c = &s_pk.c[(s_pk.first + k) % PK_BUFS];
+        for (uint32_t at = c->head; at + 8u <= c->n;) {   /* (the entries not taken: a run they point to was never handed) */
+            uint32_t z;
+            memcpy(&z, c->b + at + 4, 4);
+            if (z & PK_INDIRECT) {
+                uint64_t a;
+                memcpy(&a, c->b + at + 8, 8);
+                gfx_tl_buffer_free((uint8_t *)(uintptr_t)a), gfx_pk_runs[2]++, runs++;
+            }
+            at += 8u + (z & ~(PK_AFTER_MARK | PK_INDIRECT));
+        }
+        bytes += c->cap;
+        if (!c->refd) {
+            gfx_tl_buffer_free(c->b), gfx_pk_bufs[2]++, now++;
+            continue;
+        }
+        dead_lock();
+        if (s_dead_n + 2u > s_dead_cap) {
+            const unsigned cap = s_dead_cap ? s_dead_cap * 2u : 16u;
+            uint8_t **q = (uint8_t **)realloc(s_dead, cap * sizeof *q);
+            if (q)
+                s_dead = q, s_dead_cap = cap;
+        }
+        if (s_dead_n + 2u <= s_dead_cap)
+            s_dead[s_dead_n++] = c->b, s_dead[s_dead_n] = NULL, held++;
+        else
+            fprintf(stderr, "gfx: FAILURE: no room to keep a freed race's packet buffer for its retirement: kept for the run\n");
+        dead_unlock();
+    }
+    gfx_geom_race_free();
+    memset(&s_pk, 0, sizeof s_pk);
+    if (now + held + runs)
+        fprintf(stderr, "gfx: a freed race's packet queue: %u buffers (%.1f MiB) given back, %u once Aurora has decoded past them, "
+                "%u runs not taken\n", now + held, bytes / 1048576.0, held, runs);
+}
+void gfx_fzr_race_buffers_retire(void)
+{
+    dead_lock();
+    uint8_t **list = s_dead_n ? s_dead : NULL;
+    if (list)
+        s_dead = NULL, s_dead_n = s_dead_cap = 0;
+    dead_unlock();
+    if (list)
+        gfx_retire(dead_free, list, "a freed race's packet buffers");
+}
+
 /* (check 3) the packets' own cost: ticks of the time stamp counter (read twice a packet: ~20 cycles), turned into ms by the
  * counter's rate against the clock over the run */
 unsigned long long gfx_pk_cyc[2];

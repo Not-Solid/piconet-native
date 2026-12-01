@@ -241,8 +241,33 @@ bool LobbySession::NewerBuildHint(const ServerMessage& m)
 
 LobbySession::LobbySession(SessionConfig config) : config_(std::move(config)), racer_(config_.racer) {}
 
+namespace
+{
+// Piconet TV: what a broadcaster seat may say (the server's Coordinator.Broadcast.cs BroadcasterSaid): its hello, the
+// link's pong, the emblems it draws, and its watched race's end and report. Anything else a player's page would send
+// (a vote, a machine at the buzzer, a chat line) is a player's act: never sent from the seat.
+bool SeatMaySay(const std::string& text)
+{
+  static const char* const kSaid[] = {"hello", "linkPong", "askEmblems", "raceOver", "raceReport"};
+  const std::size_t at = text.find("\"type\"");
+  if (at == std::string::npos)
+    return false;
+  const std::size_t q = text.find('"', text.find(':', at) + 1);
+  const std::size_t end = q == std::string::npos ? q : text.find('"', q + 1);
+  if (end == std::string::npos)
+    return false;
+  const std::string type = text.substr(q + 1, end - q - 1);
+  for (const char* k : kSaid)
+    if (type == k)
+      return true;
+  return false;
+}
+}  // namespace
+
 void LobbySession::Send(std::string text)
 {
+  if (config_.broadcast && !SeatMaySay(text))
+    return;   // (Piconet TV: a player's act, never the seat's)
   if (!text.empty() && connected_)   // (a send on a link that has ended does nothing)
     effects_.push_back(Fx(Effect::Kind::Send, std::move(text)));
 }
@@ -272,6 +297,9 @@ void LobbySession::Connect()
   h.players = config_.playersList;
   h.rejoins = config_.rejoins;
   h.avatar = config_.avatar;
+  h.broadcast = config_.broadcast;   // (Piconet TV's key: a broadcaster seat; never logged)
+  if (config_.broadcast)
+    h.players = h.rejoins = false, h.avatar.reset(), h.key.reset();   // (a seat has no list, no race of its own, no face, no tag)
   Send(Encode(h));
 }
 
@@ -385,8 +413,26 @@ void LobbySession::Take(const ServerMessage& message, std::int64_t nowMs)
         using T = std::decay_t<decltype(m)>;
         if constexpr (std::is_same_v<T, Welcome>)
           OnWelcome(m);
+        else if constexpr (std::is_same_v<T, BroadcastSeat>)
+        {
+          // Piconet TV: the lobby the seat is with from now on (none: it waits); another than before drops the old
+          // lobby's vote and choice (its race, if one runs here, is the host's to stop: net_lobby.cpp TvFrame)
+          if (!config_.broadcast)
+            return;
+          seated_ = true;
+          playersOnline_ = m.playersOnline;
+          if (m.lobbyId != seatLobby_)
+          {
+            seatLobby_ = m.lobbyId;
+            if (lobby_ && (!m.lobbyId || lobby_->lobbyId != *m.lobbyId))
+              lobby_.reset(), startsAtMs_.reset(), live_.reset(), pings_.clear(), ClearMatch();
+          }
+          Set(seatLobby_ ? "Piconet TV: with a lobby" : "Piconet TV: waiting for a race");
+        }
         else if constexpr (std::is_same_v<T, LobbyState>)
         {
+          if (config_.broadcast && !(seatLobby_ && *seatLobby_ == m.lobbyId))
+            return;   // (a seat follows the lobby the server named: a state of another, sent before a move, is old)
           OnLobbyState(m, nowMs);
           // LeftRaceBehind
           if (leftForGood_ && !(lobby_->race && lobby_->race->matchId == leftForGood_->start.matchId))
@@ -589,6 +635,17 @@ void LobbySession::Take(const ServerMessage& message, std::int64_t nowMs)
         }
         else if constexpr (std::is_same_v<T, WatchStart>)
         {
+          if (config_.broadcast)
+          {
+            // Piconet TV: every race of the seat's lobby is watched, at once; a start of another race while one is
+            // watched here replaces it (the host stops the old: net_lobby.cpp StartRace); the same race again (the
+            // server's token given again) is the host's to pass over
+            MatchStart s;
+            s.matchId = m.matchId, s.relay = m.relay, s.token = m.token, s.seat = m.seat, s.setup = m.setup;
+            StartRace(s, true);
+            Set("Piconet TV: watching");
+            return;
+          }
           if (lobby_ && !race_ && watching_)
           {
             MatchStart s;
@@ -614,6 +671,14 @@ void LobbySession::OnWelcome(const Welcome& w)
   previewAsked_ = false, previewLobby_.clear(), previewRefused_.clear(), preview_.reset();
   watching_ = false;
   rules_ = w.rules;
+  channel_ = w.broadcast;
+  if (config_.broadcast)
+  {
+    // Piconet TV: a broadcaster seat queues for nothing; BroadcastSeat names its lobby
+    seated_ = false, seatLobby_.reset();
+    Set("Piconet TV: seated");
+    return;
+  }
   if (config_.idle)
   {
     // the menus' link (QuickPlaySession.OnCustomWelcome): the racer's machine as the server allows it, no queue

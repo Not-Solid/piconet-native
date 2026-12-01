@@ -37,7 +37,7 @@ MAX_FILE = os.path.join(HERE, 'switches-reads.max')   # --gate: the most environ
 READERS = {
     'app/app_paths.c': ['env'],
     'menu/menu.c': ['env_once'],
-    'app/entry_cpu.c': ['env_on', 'env_text'],
+    'app/entry_cpu.c': ['env_on', 'env_text', 'secret_take'],
     'app/app_core.cpp': ['EnvironmentBefore', 'value', 'number'],
     'app/app_input.c': ['virt_attach'],
 }
@@ -52,7 +52,6 @@ INDIRECT = {
     ('app/app_paths.c', 'getenv(name)'): [],            # env(): its callers' literals (READERS)
     ('menu/menu.c', 'getenv(name)'): [],                # env_once(): its callers' literals (READERS)
     ('app/entry_cpu.c', 'GetEnvironmentVariableA(name'): [],     # env_text(): its callers' literals (READERS)
-    ('app/entry_cpu.c', 'GetEnvironmentVariableA(DRIVER_KEY'): ['PICONET_DRIVER_KEY'],
 }
 # a name in Aurora's switches lambda is Aurora's (aurora::Switches hands the lambda each name it reads)
 LAMBDA_READS = re.compile(r'\[\]\s*\(\s*const\s+char\s*\*\s*name\s*\)\s*\{\s*return\s+std::getenv\(name\);\s*\}')

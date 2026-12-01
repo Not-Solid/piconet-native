@@ -287,6 +287,10 @@ struct Options
                              // Rejoin): LOADING stays up until it has caught up
   bool spectate = false;     // "match.spectate": the match start is a spectator's (the launcher's Watch): LOADING
                              // stays up until the game has caught up with a race already running, as a rejoin's
+  std::string director;      // "match.director", "replay.director": who is followed when nobody is at a watching
+                             // game's controls: "leader", "auto" (Piconet TV), or off (empty, "off"): the camera
+                             // director (fzgx/spectator.h). A spectator's game and a replay's playback only: a
+                             // racer's game never reads it. The picture only
   bool practice = false;     // "match.practice": a solo practice with rewind and no relay (practice_session.cpp):
                              // the match names one seat and no relay; the pad gives each step's row
   u32 camera = 0;            // "match.camera": the chase camera's view (1 to 3) the local racer's race starts in, the

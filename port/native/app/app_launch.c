@@ -24,6 +24,7 @@
 #endif
 #include "app_core.h"
 #include "app_launch.h"
+#include "app_tv.h"   /* (APP_TV_RESTART_EXIT) */
 #include "app_version.h"
 #include "app_crash.h"
 #include "sim_os.h"
@@ -73,7 +74,8 @@ int app_launch_output_to(const char *asked)
 static int s_end_armed, s_end_status;
 static void exit_code_at_end(void)
 {
-    const int code = app_core_exit_code();
+    /* (Piconet TV's restart, app_tv.h: its code is the start script's word, never a watched race's code) */
+    const int code = s_end_status == APP_TV_RESTART_EXIT ? 0 : app_core_exit_code();
     if (code != 0 || __atomic_load_n(&s_end_armed, __ATOMIC_ACQUIRE)) {
         app_crash_test_end();   /* (APP_TEST_CRASH=end: a test's crash here) */
         fprintf(stderr, "app: the end: every handler has run; the process ends now (exit code %d)\n", code != 0 ? code : s_end_status);
@@ -104,6 +106,6 @@ void app_exit(int status)
 void app_launch_exit_code_at_end(void) { app_at_end(exit_code_at_end); }
 int app_launch_exit_code(void)
 {
-    const int code = app_core_exit_code();
+    const int code = s_end_status == APP_TV_RESTART_EXIT ? 0 : app_core_exit_code();
     return code != 0 ? code : s_end_status;
 }

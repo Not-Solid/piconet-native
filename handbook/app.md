@@ -381,6 +381,16 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
 - A race in this process starts as a fresh boot's (`app_fresh.c`; README "A race in this process starts as a fresh
   boot's"). Races from the menu go through `app_direct.c` (the image's direct.py in C, at the mode hook `fn_1_ECC`) and
   the core (`app_core_race_begin`, `app_core_online_begin`, `app_core_replay_begin`).
+- A race's host buffers go at its free (`app_races_free_state`, its state loaded, on the thread that frees it): its ARAM
+  (`app_sound.c`), the fresh boot's kept state (`app_fresh.c`), the DVD's read buffer (`app_dvd.c`) and its graphics
+  packet queue (`gfx_fzr_race_free`: handbook/gfx.md "A freed race's packet queue"; before mem-1 it stayed, about 15 MiB
+  a race on Windows). The big ones are whole pages of the system's (`sim_os_pages`: the ARAM 16 MiB, the kept state
+  15.75 MiB, the DVD's buffer as large as the largest file read), never the C library's heap: glibc kept a freed big
+  block in its arenas and raised its threshold, so later big blocks went there too (Linux, headless, online, one course,
+  the process at each background boot: 0.7.2 150 176 176 176 188 MiB, with pages 158 158 159 156 160). The core's undo
+  shadow (18 MiB) is one buffer kept for the process (`port/core/src/rollback.cpp` `TakeSpareShadow`), not one a race.
+  The check: the program's memory (`state.mem`; `/proc` on Linux) at the same point after each of N races in one process
+  (mem-1, 2026-12-01).
 - A race ends where its results are left (the core's stop: `app_step.c`, the results' state 8) and hands back to the
   title; the game's own next step, its save after the results (state 9, `fn_1_14C9A0`), waits there
   (`app_card_save_held`, a row of app-sites.tsv): a race's game data is the save's defaults, not the player's save,
@@ -579,6 +589,65 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   `showOnDiscord` (true by default). Off in hidden
   or headless runs unless `PICONET_DISCORD_PIPE=NAME` names a test endpoint (a `discord-ipc-` name is refused);
   `PICONET_DISCORD_GAP_MS` the gap. Tests: `tools/presence-test.sh BUILD OUT` against `tools/presence_fake.c` (also built for Windows: `winfake`).
+
+## Piconet TV
+
+The program as the stream's unattended watcher (the owner's 11-10 design, `mode-notes/piconet-tv.md`): an OBS scene
+captures its window and the overlay pages (`f-zero-tv/overlay`) read its state file. A player's start (shown window,
+sound, the menu's parts) with the menu's pages never shown (`app_tv.c/.h`):
+
+```
+piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-state STATE.json [--tv-names off] [--tv-director leader]
+```
+
+- `--tv URL`: the server; the link (`net_lobby.cpp`, `lobby_session.cpp`) says hello with `broadcast` = the key and takes
+  the server's broadcaster seat (`broadcastSeat`: outside every lobby's members, Quick Play only; piconet-service
+  `Coordinator.Broadcast.cs`). The key: `--tv-key-file` (its first line), else `PICONET_TV_KEY` (latched at the
+  process's entry and taken out of its environment, as `PICONET_DRIVER_KEY`: `entry_cpu.c secrets_take`). Never logged,
+  never in the state file. No key: no start.
+- `--data TVDIR`: the TV's own folder (settings.json with `discPath`, logs, caches; no `--disc` or `--disc-default`:
+  a word that says what a start runs makes it a test's, with no window), so that a player's copy on the same machine is not
+  the one program per data folder (`app_open.h`) and updates are off (`--data`; the TV turns them off itself too).
+- Every Quick Play race of the seat's lobby is watched: the server's `watchStart` (one per race, a catch-up when the
+  race runs already) is held for the game at the demo's next title request (`app_direct.c online_ask`); the launch
+  text carries `match.director` (`auto` by default: `fzgx/spectator.h Director`), and the observer's parts are drawn
+  over it (`app_replays.c`, `app_core_watch`). A race watched over on its relay is shown 8 s more, then the demo race.
+  A race the game left while the lobby still races it is started again 2, 4, 8 s later (three times a race).
+- The state file (`net/tv_state.h`): the overlay's `state.json` version 1, `writtenAt` Unix ms, phases `starting`
+  (the picture not ready), `waiting` (no lobby), `intermission` (a lobby between races: `next` the vote, the draw, the
+  machines, the start), `race` (a race shown), `offline` (the program's end). Results come from the race's last live
+  snapshot and its seats (`--tv-names off`: machine names only; CPU seats never named). Written whole (`.tmp` and a
+  rename), at least once a second and at each change; a refused rename is tried again next frame, never waited on.
+- Nothing waits on a person: no title, no pages, no update (`app_update.c`), no Discord status (`app_presence.c`); a
+  focus loss only drops held keys. The link reconnects by itself (`lobby_session.cpp`'s backoff).
+- What the stream never shows (`menu_tv`, `app_tv_on`): no told line or notice banner (`menu_told.c`: "Lost the
+  connection to the server" is the overlay's offline page's to say), no chat (`menu_social.c`), no pad note
+  (`menu_ctl.c`), no "Screenshot saved", no results clock (A), no pointer (`app_window*.c`: hidden while the TV runs),
+  and between races no HUD of the demo's racer nor our course map (`app_hud.c` APP_HUD_TV: the game's HUD and the map
+  are drawn only over a watched race, `app_core_online_shown`). `--tv-names off` takes every player seat's name out of
+  the watched race's match start (`app_core.cpp` TvNamesOut; CPU seats keep "CPU"): the standings and the racer card say
+  the machine (once: `menu_replaybar.c`), the game's result cards the pilot, no name tag stands over a machine. The
+  names are the data window's, which no step reads (`port/core/src/clean_picture.h`): the race stays exact.
+- The restart point (a long run's memory, until the game's per-race growth is fixed): `--tv-restart-mib N` (default
+  3072; Windows the private commit, Linux the resident set, as the races' lines say "the process holds") and
+  `--tv-restart-hours H` (default 12), 0 off. Past either, the program ends at the next quiet point
+  (`net_lobby.h app_lobby_tv_quiet`: no race in the game, held or due again, and none about to start: no lobby, a lobby
+  gathering with no countdown, or a course vote with 10 s or more left; never a race or its results; back-to-back races
+  with quick votes leave none, so once a whole race has been watched since it came due, any moment between two races,
+  the TV then joining the next race running) with exit code 75
+  (`APP_TV_RESTART_EXIT`, which wins over a watched race's core code), its reason and point in the log ("RESTART NOW"),
+  the state file's last write `starting` (not `offline`). The start script (the Linux PC's `tv-start.sh`) starts it
+  again at once on 75, with no pause. Why those defaults: a fresh TV holds about 0.65 GiB and grows about 25 MiB a race,
+  so 3 GiB is about 100 races (5 hours of back-to-back Quick Play), far under the test PC's 14 GiB with OBS beside it;
+  12 hours is one restart a day's stream at most, in a quiet moment.
+- The players' notice (a player's game; the owner's 12-01 decisions): the server's welcome names the channel
+  (`broadcast`, "twitch.tv/piconet_fz": `menu_online_view.broadcast_channel`). While the server says the TV watches
+  the player's lobby (its state's `broadcast`; a Quick Play lobby only, never a custom one: `broadcast_live`), the
+  lobby's plate carries a red dot breathing over 1.8 s and LIVE ON PICONET TV at its head line's right, beside the
+  clock (`menu_lobby.c` ml_live_light; tree id `lobby/status/live`). It takes no press in this version. Quick Play
+  itself says nothing (a line under its hero card was removed the same day: the owner found it awkward and
+  unnecessary). Test:
+  `driver/tests/tree/test_tv_notice.py` (a test server with the test broadcaster key, a second game as the TV).
 
 ## Updates and the package
 

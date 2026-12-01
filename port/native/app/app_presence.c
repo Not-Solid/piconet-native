@@ -38,6 +38,7 @@
 #include "../menu/menu_lobby_words.h"   /* (the terms: menu_lobby_words.c; the test takes it too) */
 #include "entry_cpu.h"
 #include "app_launch.h"   /* app_at_end */
+#include "app_tv.h"
 
 /* ---- the brand (Launcher.App Branding.cs) and the words (Launcher.Core PresenceWords) ---- */
 #define APPLICATION_ID "1561510653779255416"
@@ -877,6 +878,10 @@ static void decide(void)
      * start): read live here, at the first frame, AURORA_HIDDEN_WINDOW is Aurora's own switch, which gfx_aurora.c sets
      * in every run at GXInit, and every player's start was taken for a hidden one (until native/r070-fix-a) */
     const int off = app_window_width <= 0 || app_start_hidden_env();
+    if (app_tv_on()) {   /* Piconet TV (app_tv.h): the stream's machine has no player's status */
+        app_report("discord", "off", "Piconet TV (--tv)");
+        return;
+    }
     if (app_start_test_log()) {
         const char *now = getenv("AURORA_HIDDEN_WINDOW");   /* (said only: never decided by) */
         app_say("Discord status: the start is %s; AURORA_HIDDEN_WINDOW now %s; the window %d px wide: a player's rule says %s",

@@ -93,6 +93,12 @@ struct SessionConfig
   // The player's avatar (Hello.Avatar; net/README.md "The lobby screens' last facts"): a picture's name, 64 lowercase
   // hex (the host checks it); none: no avatar. Changed while connected: SetAvatar.
   std::optional<std::string> avatar;
+  // Piconet TV (app/app_tv.h; the protocol's Hello.Broadcast): the server's broadcaster key. The link asks for a
+  // broadcaster seat, not a player's place: no queue at the welcome, the server's BroadcastSeat names the Quick Play
+  // lobby the seat is with (its lobby states, votes, draw, choice and live race follow), and each of that lobby's races
+  // is a spectator's start (WatchStart) taken at once, watched by the game with the camera director. A secret: never
+  // logged, never in a state the host writes out.
+  std::optional<std::string> broadcast;
 };
 
 // A player of the server's list, as the PLAYERS tab keeps them (Online.Protocol ListedPlayer, checked).
@@ -335,6 +341,14 @@ public:
   std::optional<std::int64_t> StartsAtMs() const { return startsAtMs_; }
   std::optional<int> Machine() const { return machine_; }
   bool Watching() const { return watching_; }
+  // Piconet TV (SessionConfig.broadcast): the seat's lobby as the server named it last (none: it waits), the players
+  // online it said, whether the server gave the seat (a welcome taken), and where the broadcast is shown (the welcome's
+  // channel, "twitch.tv/NAME"; none: the server names none)
+  bool Broadcasting() const { return config_.broadcast.has_value(); }
+  bool Seated() const { return seated_; }
+  const std::optional<std::string>& SeatLobby() const { return seatLobby_; }
+  int PlayersOnline() const { return playersOnline_; }
+  const std::optional<std::string>& Channel() const { return channel_; }
   bool ChoiceOpen() const { return choice_ && !(lobby_ && lobby_->waiting); }
   int StartsRefused() const { return startsRefused_; }
 
@@ -383,6 +397,10 @@ private:
   std::optional<MachineChoiceState> choice_;
   std::optional<Race> race_, rejoinable_, leftForGood_;
   std::optional<std::string> watchingOnly_;
+  bool seated_ = false;                       // (Piconet TV: the seat given, BroadcastSeat came)
+  std::optional<std::string> seatLobby_;      // (... the lobby it is with)
+  std::optional<std::string> channel_;        // (the welcome's broadcast)
+  int playersOnline_ = 0;
   std::optional<lobby::ErrorMessage> lastError_, lastWord_;
   std::optional<lobby::StatPackValues> served_;
   std::optional<RacedMachine> sent_;

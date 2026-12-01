@@ -3739,7 +3739,12 @@ int garage_draw(const float eye_b[3], const float look_b[3], float tan_half_hfov
             const uint32_t paint = sim_g32(PAINT_RECORD);
             fn_1_151BDC(G.record);
             const uint32_t pt = parts_open_begin(spin, scale);
+            /* (the body's model-view kept: fn_1_14E2DC leaves mtxA at the booster's point, and the emblems, the
+             * square and the face pick below read mtxA as the machine's. Left there, a custom's emblems stood in the
+             * air behind its tail, the body under them bare: the player's report, emb-1 2026-12-01) */
+            ppc_mtx_lbl_8006DAEC();
             fn_1_14E2DC(sim_host(G.parts), PARTS_LEVEL, 1.0f);
+            ppc_mtx_lbl_8006DB30();
             parts_open_end(pt);
             G.stand_parts = 1;
             sim_s32(PAINT_RECORD, paint);           /* the race's own again */

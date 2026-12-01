@@ -38,16 +38,36 @@ def address(port):
     return f'ws://127.0.0.1:{port}/ws'
 
 
+# Piconet TV's test broadcaster key (the server's FZGX_BROADCAST_KEY for a test server alone; never a real key): a test's
+# TV game reads it from a file it writes (tv_key_file)
+TEST_BROADCAST_KEY = 'driver-tv-test-key-0001'
+
+
+def tv_key_file(folder):
+    """the test broadcaster key in a file of `folder` (made new), for a TV game's --tv-key-file"""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'tv-test-key.txt')
+    with open(path, 'w') as f:
+        f.write(TEST_BROADCAST_KEY + '\n')
+    return path
+
+
 class LocalServer:
     """the test server; options as Online.Server's words: laps, course, vote_seconds, choose_seconds, voting_minimum,
     cpu_fill ('always' fills the lobby with CPUs, so a lone player gets a race), straggler_wait_seconds; bridge: the
-    relay's UDP bridged for a Windows game (None: when the game is Windows, said by WINDOWS=True)"""
+    relay's UDP bridged for a Windows game (None: when the game is Windows, said by WINDOWS=True); broadcast_channel:
+    the server set up for Piconet TV (--broadcast-channel, the test key TEST_BROADCAST_KEY as its broadcaster key)"""
 
     def __init__(self, port, name='driver-test', laps=1, course=1, vote_seconds=30, choose_seconds=30,
-                 voting_minimum=None, cpu_fill=None, straggler_wait_seconds=None, bridge=True, bridge_seconds=200):
+                 voting_minimum=None, cpu_fill=None, straggler_wait_seconds=None, bridge=True, bridge_seconds=200,
+                 broadcast_channel=None):
         self.port, self.name = port, name
         self.words = ['--laps', str(laps), '--course', str(course), '--vote-seconds', str(vote_seconds),
                       '--choose-seconds', str(choose_seconds)]
+        self.env = None
+        if broadcast_channel:
+            self.words += ['--broadcast-channel', broadcast_channel]
+            self.env = dict(os.environ, FZGX_BROADCAST_KEY=TEST_BROADCAST_KEY)
         for word, v in (('--voting-minimum', voting_minimum), ('--cpu-fill', cpu_fill),
                         ('--straggler-wait-seconds', straggler_wait_seconds)):
             if v is not None:
@@ -63,7 +83,7 @@ class LocalServer:
                        str(self.port + 1), '--no-announce'] + self.words + pack
         print(f'lobby: the test server {SERVER} ({PACK}) on {self.port} / {self.port + 1}', flush=True)
         self.p = subprocess.Popen(args, cwd=self.dir, stdout=self.log, stderr=subprocess.STDOUT,
-                                  stdin=subprocess.DEVNULL)
+                                  stdin=subprocess.DEVNULL, env=self.env)
         if self.bridge:
             try:
                 self.bridge.__enter__()

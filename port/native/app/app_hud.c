@@ -15,10 +15,12 @@
 extern int app_race_background;
 int app_menu_driving(void);   /* app_menu.c: X .. START */
 int app_direct_way_back(void);   /* app_direct.c: a way back as a world change, from its ask to its cut */
+int app_tv_on(void);             /* app_tv.h: Piconet TV's start */
+int app_core_online_shown(void); /* app_core.h: a race of the lobby shown past its catch-up */
 
 static const char *const WHY[APP_HUD_WHYS] = {
     "a race", "the drive: the speed alone", "a scene load fades it in", "a scene load holds it", "the column over a watched race",
-    "the menu over the race"};
+    "the menu over the race", "Piconet TV's waiting picture"};
 static app_hud s_now = {.shown = 1, .map = 1, .opacity = 1, .why = APP_HUD_RACE};
 static unsigned long long s_frames[APP_HUD_WHYS];
 /* THE CHECK's own counts: the part mask found written by another between the answer's put and the next frame's drawing */
@@ -41,6 +43,9 @@ static app_hud hud_answer(void)
         h.opacity = (float)word;
     if (menu_hud_over())                  /* the menu's pages or title view: no race HUD and none of ours behind them */
         h.shown = 0, h.map = 0, h.why = APP_HUD_MENU;
+    else if (app_tv_on() && !app_core_online_shown())   /* Piconet TV between races: the demo's racer is nobody's, its HUD
+                                                         * and our map never on the stream (a watched race: the observer's) */
+        h.shown = 0, h.map = 0, h.why = APP_HUD_TV;
     else if (menu_hud_column() ||         /* the lobby's column over a watched race: the game's HUD off, our map kept ... */
              (s_now.why == APP_HUD_COLUMN && app_direct_way_back()))
         h.shown = 0, h.why = APP_HUD_COLUMN;   /* ... and kept so through a way back begun under it (START, the watch's end:
@@ -122,9 +127,9 @@ static void hud_end_line(void)
         all += s_frames[k];
     const int fail = s_mask_around != 0 || rows != 0 || open != 0;
     fprintf(stderr, "[hud] THE HUD's ONE ANSWER: %llu frames (a race %llu, the drive %llu, fading in %llu, held %llu, under the "
-            "column %llu, under the menu %llu); THE CHECK: the part mask written around it %llu, host rows inside the HUD's pass %llu, "
+            "column %llu, under the menu %llu, the TV's waiting %llu); THE CHECK: the part mask written around it %llu, host rows inside the HUD's pass %llu, "
             "HUD passes never ended %llu: %s\n", all, s_frames[APP_HUD_RACE], s_frames[APP_HUD_DRIVE], s_frames[APP_HUD_FADE],
-            s_frames[APP_HUD_BUILD], s_frames[APP_HUD_COLUMN], s_frames[APP_HUD_MENU], s_mask_around, rows, open,
+            s_frames[APP_HUD_BUILD], s_frames[APP_HUD_COLUMN], s_frames[APP_HUD_MENU], s_frames[APP_HUD_TV], s_mask_around, rows, open,
             fail ? "FAILURE" : "PASS");
 }
 

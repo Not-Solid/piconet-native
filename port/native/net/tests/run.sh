@@ -11,7 +11,8 @@
 #                      app/app_presets.cpp: its own cases on folders under OUT/presets-store, its checks presets-store.txt, its log
 #                      presets-store.log), test_practice_presets (Practice's preset bodies, app/app_modes.cpp, over the
 #                      program's list of modes: its own cases in OUT/practice-presets), test_lobby_numbers (one number
-#                      for a lobby's life, lobby_numbers.cpp: its own cases).
+#                      for a lobby's life, lobby_numbers.cpp: its own cases), test_tv_state (Piconet TV's state file,
+#                      tv_state.cpp: its own cases, written in OUT/tv-state).
 # run.sh record OUT    the vectors recorded again first, from the launcher's own C# (record/: a released launcher's built
 #                      assemblies, LauncherBin=...; nothing restored from the network), from make_checks.py's messages,
 #                      the protocol's message vectors, make_sessions.py's scripted sessions (sessions.script) and
@@ -76,7 +77,8 @@ mkdir -p "$O/gen"; python3 -I "$app/gen_modes.py" "$proto/.." "$O/gen/app_modes.
 "$CXX" -std=c++20 -O1 -Wall -Wextra -Werror -pthread -I "$app" -I "$net/../../core/third_party/picojson" -I "$fzm/include" -I "$O/gen" \
   "$here/test_practice_presets.cpp" "$app/app_modes.cpp" "$O"/fzmode/*.o -o "$O/test_practice_presets" &
 "$CXX" $FLAGS "$here/test_lobby_numbers.cpp" "$net/lobby_numbers.cpp" -o "$O/test_lobby_numbers" &
-wait %1 && wait %2 && wait %3 && wait %4 && wait %5 && wait %6 && wait %7 && wait %8 && wait %9
+"$CXX" $FLAGS "$here/test_tv_state.cpp" "$net/tv_state.cpp" -o "$O/test_tv_state" &
+wait %1 && wait %2 && wait %3 && wait %4 && wait %5 && wait %6 && wait %7 && wait %8 && wait %9 && wait %10
 xz -dc "$here/vectors/checks.tsv.xz" > "$O/checks.tsv"
 "$O/test_checks" "$O/checks.tsv"
 "$O/test_session" "$here/vectors/sessions.tsv"
@@ -95,3 +97,5 @@ mkdir -p "$O/practice-presets"   # (its Modes files written again each run)
   || { grep FAIL "$O/practice-presets.txt"; tail -1 "$O/practice-presets.txt"; exit 1; }
 tail -1 "$O/practice-presets.txt"
 "$O/test_lobby_numbers"
+mkdir -p "$O/tv-state"
+"$O/test_tv_state" "$O/tv-state"

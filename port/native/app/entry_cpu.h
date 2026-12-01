@@ -33,6 +33,10 @@ int app_start_veil_making_cap_ms(void);
  * 1 set, 2 set and too long. app_start_driver_key_forget wipes the latched copy (app_driver.c, once read) */
 const char *app_start_driver_key(int *set);
 void app_start_driver_key_forget(void);
+/* Piconet TV's broadcast key (PICONET_TV_KEY, latched and taken out of the environment as the driver's: app_tv.c), *set
+ * as above. app_start_tv_key_forget wipes the latched copy once the lobby link holds it */
+const char *app_start_tv_key(int *set);
+void app_start_tv_key_forget(void);
 /* the latch's answer in words, for those lines ("a hidden run (RECOMP_NO_SHOW when the process started)" ...) */
 const char *app_start_latch_words(void);
 /* a player's start: none of the words that say what a start runs (--disc, --race-from, --config, --demo, --menu,

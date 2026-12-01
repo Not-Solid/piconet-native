@@ -35,10 +35,12 @@ SIM_INST uint8_t *app_aram;
 static SIM_INST uint32_t s_ar_next = 0x4000u;
 #define AX_DSP_FLAG 0x801A6B14u   /* 1: the DSP is done, 2: the AI tick came first and waits for the DSP */
 
+/* the race's ARAM: whole pages, zeroed, given back whole at its free (sim_os_pages: a race's big buffers never go
+ * through the C library's heap, which kept them: mem-1) */
 static void aram_open(void)
 {
     if (!app_aram)
-        app_aram = (uint8_t *)calloc(1, ARAM_SIZE);
+        app_aram = (uint8_t *)sim_os_pages(ARAM_SIZE);
 }
 
 /* The SDK's ARAM allocator (ar.c) is a stack: ARAlloc pushes a block, ARFree pops the last one. The blocks' lengths
@@ -1756,6 +1758,6 @@ void app_sound_race_free(void)
     if (s_nax)
         nax_destroy(s_nax);
     s_nax = 0;
-    free(app_aram);
+    sim_os_pages_free(app_aram, ARAM_SIZE);
     app_aram = 0;
 }
