@@ -157,6 +157,7 @@ std::string g_probeAsked;  // (g_probeLock) an ask not yet taken
 uint64_t g_probeLaterNs = 0, g_firstFrameNs = 0;
 bool g_probeLifted = false, g_probeLate = false;
 
+const std::string kProbeLift = "at the cover's lift", kProbeLater = "5 s after the cover's lift";  // (amd-3: the asks' words)
 uint32_t probe_bpp(VkFormat f) {
   switch (f) {
   case VK_FORMAT_B8G8R8A8_UNORM: case VK_FORMAT_B8G8R8A8_SRGB: case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SRGB:
@@ -213,6 +214,15 @@ void probe_copy(VkCommandBuffer cmd, VkImage img, VkImageLayout layout, ProbeSho
   barrier(cmd, img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, layout);
   s.taken = true;
 }
+// (amd-3) every point of a taken shot black
+bool probe_black(const ProbeShot& s, const Probe& p) {
+  if (!s.taken)
+    return false;
+  for (uint32_t i = 0; i < kProbePoints; ++i)
+    if (probe_value(s.format, static_cast<const uint8_t*>(p.buf.p) + s.at + i * s.bpp) > 2)
+      return false;
+  return true;
+}
 std::string probe_words(const ProbeShot& s, const Probe& p, const char* what) {
   char b[320];
   if (!s.taken) {
@@ -240,6 +250,9 @@ void probe_read(const Dev& d, Probe& p) {
                "shown: %llu); pictures presented %llu, black frames %llu\n", p.why.c_str(), probe_words(p.pic, p, "the picture handed to the present").c_str(),
                probe_words(p.win, p, "the window's image").c_str(), p.walk.c_str(), static_cast<unsigned long long>(copies),
                static_cast<unsigned long long>(identities), static_cast<unsigned long long>(g_presented), static_cast<unsigned long long>(g_blank));
+  // (amd-3) the lift's and the 5 s probe's picture: the safe way out's evidence (whole.cpp)
+  if (p.why == kProbeLift || p.why == kProbeLater)
+    safe_probe(p.why == kProbeLift, probe_black(p.pic, p));
   if (p.buf.p != nullptr)
     destroy(d, p.buf);
   p.buf = {};

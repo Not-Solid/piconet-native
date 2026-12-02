@@ -520,7 +520,12 @@ bool make_lay(const Device& d, VkFormat format) {
     return true;
   if (s.lay)
     vk::retire([dp = &d, p = s.lay] { destroy_pipeline(*dp, p); });  // (a frame in flight may use it)
-  s.lay = fullscreen(d, "scene load: lay", kLay, s.layLayout, format);
+  // ((amd-3) safe level 2: lay()'s blend, static: the constant's share of the picture over the target)
+  VkPipelineColorBlendAttachmentState blend{};
+  blend.blendEnable = VK_TRUE, blend.colorWriteMask = 0xF, blend.colorBlendOp = blend.alphaBlendOp = VK_BLEND_OP_ADD;
+  blend.srcColorBlendFactor = blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_CONSTANT_COLOR;
+  blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
+  s.lay = fullscreen(d, "scene load: lay", kLay, s.layLayout, format, &blend);
   s.layFormat = format;
   s.made += s.lay != VK_NULL_HANDLE;
   return s.lay != VK_NULL_HANDLE;

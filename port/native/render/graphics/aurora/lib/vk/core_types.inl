@@ -51,6 +51,15 @@ struct Dev {
   VkPhysicalDeviceProperties props{};
   VkPhysicalDeviceMemoryProperties mem{};
   bool vertexInputDyn = false;  // ((amd-0731) logicOpDyn gone: the logic op is never dynamic)
+  // (amd-3) THE SAFE LEVEL (lib/vk/whole.cpp: the start words, the vendor rule, the level remembered for this GPU and driver after a
+  // black picture, a device without libraries): 0 four libraries and a link; 1 and up EVERY PIPELINE MADE WHOLE (`whole`: no
+  // graphics pipeline libraries made or enabled)
+  int level = 0;
+  bool whole = false;
+  // (amd-3) level 2 and up: the colour blend's enable and equation (with them dual-source blending) STATIC in every pipeline, a
+  // pipeline a blend state (pipes::blend_key); else set per draw as data (VK_EXT_extended_dynamic_state3). The write mask stays
+  // dynamic at every level (it is no part of a driver's dual-source choice, and static it multiplied the pipelines)
+  bool blendDyn = true;
   bool arrayDynamic = false, arrayNonUniform = false, waveFragment = false;  // (render1-vk38: the generated texts' arrays and wave)
   bool pipeStats = false, occlusionPrecise = false;  // (render1-vk54: the overdraw count's queries, where the GPU has them)
   VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};

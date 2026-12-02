@@ -70,8 +70,12 @@ void ahead(const void* id, bool own) noexcept;
 bool making() noexcept;
 // (the render worker) every recipe of `recipes` not made yet for `f` made NOW on this thread (a queued one taken from the queue),
 // or waited for where a maker is on it: a draw's pipeline in play, counted ("made by a draw"); `own`: the layout read from its text
-void make(const std::vector<const Recipe*>& recipes, const Formats& f, bool own, uint32_t& made, uint32_t& failed) noexcept;
-Made made(const Recipe& r, const Formats& f, bool own) noexcept;  // (empty: not made yet, or failed: then tried)
+// (amd-3) `blend` (0: none): at safe level 2 the pipeline made with that static blend (blend_key)
+void make(const std::vector<const Recipe*>& recipes, const Formats& f, bool own, uint32_t& made, uint32_t& failed, uint64_t blend = 0) noexcept;
+Made made(const Recipe& r, const Formats& f, bool own, uint64_t blend = 0) noexcept;  // (empty: not made yet, or failed: then tried)
+// (amd-3) SAFE LEVEL 2 (Dev::blendDyn false): a blend state of `count` colour targets as a key (never 0), kept for the process; the
+// pipeline of (text, targets, kind, blend) is made with it static
+uint64_t blend_key(const Att* att, uint32_t count) noexcept;
 std::string line() noexcept;  // the making's counts
 // (render1-vk25) THE EFB CLEAR's PIPELINE (vk.cpp draw_clear: a full-target triangle, the colour a push constant of 16 bytes for
 // the fragment stage, every state dynamic): our own small text, one a target's formats, TOLD AHEAD with every target formats a
@@ -81,7 +85,7 @@ struct Clear {
   VkPipeline pipeline = VK_NULL_HANDLE;
   VkPipelineLayout layout = VK_NULL_HANDLE;
 };
-Clear clear(const Formats& f) noexcept;
+Clear clear(const Formats& f, uint64_t blend = 0) noexcept;  // ((amd-3) blend: level 2's static blend)
 // (render1-vk101) A PIPELINE ITS OWNER MAKES (the EFB copies': gx/copy_vk.cpp): `id` is the owner's name for it (its tag in the
 // high bits: no told text hashes to it), `fn` makes it for target formats `f` on any thread, no lock held. ahead_by(): queued
 // with the told forms and counted as they are (told ahead, made, failed; the cover holds while it is queued or being made). by():
@@ -109,4 +113,6 @@ struct DrawZ {
   const Att* att = nullptr;
 };
 DrawZ draw_z(const Recipe& r, uint32_t z) noexcept;
+// (render1-vk61) the blend `a` an identity where the source's alpha is proven 1 (a draw drawn with blending off: pipelines.cpp)
+bool identity_blend(const Att& a, bool own) noexcept;
 }  // namespace aurora::vk::pipes

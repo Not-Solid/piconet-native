@@ -58,6 +58,10 @@ const char* pipelines_refused() noexcept;
 // whatever HDR asks), bgra (the SDR swap chain B8G8R8A8_UNORM where listed: AMD lists R8G8B8A8_UNORM first). One line at the first
 // ask names the words taken
 bool vk_try(const char* word) noexcept;
+// (amd-3, whole.cpp) the black-screen probe's answer for the picture handed to the present, at the cover's lift (`lift`) and 5 s
+// later: both black -> the next safe level remembered for this GPU and driver from the next start (and said)
+void safe_probe(bool lift, bool pictureBlack) noexcept;
+int safe_level_now() noexcept;  // (amd-3) the made device's safe level (0 before it is made)
 // (gfx/frame.cpp register_draw_type) a custom draw type's label, for the pass census
 void tell_draw_type(uint64_t id, const char* label) noexcept;
 // (the walk, the render worker) a render pass of the frame being walked: the census at the replay frame

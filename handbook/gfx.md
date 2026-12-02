@@ -1852,8 +1852,9 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
 - House run rules apply (handbook/README.md): hidden, muted, no adapter, bounded `--frames`, under the locks, throwaway user
   folders, shots only by the renderer's capture, few of them.
 - **Which GPU drew** (lib/vk/vk_core.inl `make_device`, the choice lib/vk/gpu_choice.hpp `choose_gpu`, hotfix-071c): every
-  device is checked against the requirements' one list (`first_unmet`; 12 since amd-072 added maxPerStageResources >= 8,256,
-  the table's layout's stage total), one line each:
+  device is checked against the requirements' one list (`first_unmet`; 14: amd-072 added maxPerStageResources >= 8,256,
+  the table's layout's stage total; amd-0731 the EDS3 blend states and the vertex input state every draw sets with no fallback,
+  a null call on a device without them before), one line each:
   `[vk]: GPU N: NAME (KIND, api, driver): can present to the window; meets the requirements` (or `lacks WHAT`), then
   `[vk]: using GPU N (NAME): WHY`. The game takes a discrete GPU that presents and meets the list, else an integrated one,
   else (only when no discrete or integrated GPU presents: lavapipe on Linux by `VK_DRIVER_FILES=.../lvp_icd.json`, a
@@ -1885,6 +1886,35 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   One `[vk] AURORA_VK_TRY` line names the words taken (no line by default). Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
   net and gfx only, and its check refuses a row the scanned tree does not read. (The EFB copies AMD made are made with their modules alive until the link
   and no VkPipelineCache: lib/gx/post_vk.cpp `graphics`.)
+- **The safe level** (amd-3; lib/vk/whole.cpp, `Dev::level`, `Dev::whole`): level 0 = four graphics pipeline libraries and an
+  LTO link (the normal way); level 1 = every pipeline (the game's, the EFB clear's, the passes') made WHOLE (vk_core.inl
+  `monolithic`: no library, no link, the libraries' extensions not enabled, the start not needing them); `kTop` the highest level
+  built. A start's level: `AURORA_VK_LEVEL=N` (forced); else `AURORA_VK_PIPELINES=whole` (1) / `=libraries` (0 where the device
+  has libraries); else `AURORA_VK_TRY=nolib` (1); else THE BASE: 1 on a device without VK_EXT_graphics_pipeline_library (AMDVLK
+  on Vega: the game starts there), 1 on AMD's proprietary driver (THE VENDOR RULE, main's call 2026-12-02: every Radeon on
+  Windows that reported was black with libraries; `AURORA_VK_TRY=asamd` takes it too), else 0; raised to the level REMEMBERED
+  for this GPU and driver version in the renderer's data folder's `vk_safe_level.txt` (lines `vendor:device driverVersion LEVEL
+  name`). THE CLIMB: the black-screen probe's picture (below) ALL BLACK at the cover's lift AND 5 s later remembers the level one
+  higher and says `[vk-probe] THE PICTURE IS BLACK ... at safe level N ...: the next start takes safe level N+1 (start the game
+  again)`; at kTop it says `AT THE TOP SAFE LEVEL` and changes nothing; never lowered by itself (delete the file to start over).
+  No remake in the running session (the made pipelines are held by the walk's recipes). `AURORA_TEST_PROBE_BLACK=1` takes both
+  probes as black (the climb's test). One line a start: `[vk]: PIPELINES: safe level N, libraries|WHOLE (...): why (driver id,
+  name, info, version; graphicsPipelineLibraryIndependentInterpolationDecoration)`.
+  Cost of level 1 (amd-3, cold, the menu over the demo race): Vega 11 RADV lifted at 25.3 s vs 23.1 s with libraries, a frame's
+  GPU time equal (1.30 vs 1.34 ms); RTX 4090 56.0 s vs 31.4 s (NVIDIA's compiler; the driver's own cache cold both); pictures equal.
+  Level 2 (`Dev::blendDyn` false): whole, and the colour blend's ENABLE and EQUATION static in every pipeline (not in dynFO, never
+  set by vkCmdSet*: set_state, emit, draw_clear, post_vk set_blend); the write mask stays dynamic at every level. A pipeline is a
+  (text, targets, own, blend) Key; `pipes::blend_key` hashes the blend (mask taken as 0xF) and keeps it for the making. Ahead
+  (pipes::ahead) a recipe is made with the blends its draws can take: the told targets', the depth-less draw's (attNoZ), each
+  also with the first target's blending off where `pipes::identity_blend` holds (the drawer's blendOff); the clear with blending
+  off on every target (no blend-less pipeline is made: vk.cpp resolve takes the told blend's for the draw's layout). vk.cpp emit
+  binds the draw's (text, targets, blend) pipeline, made at the draw if it was not made ahead (counted as a draw's; the first 40
+  a session logged `[vk] (amd-3) level 2: a blend made at a draw ...`: the ahead list's misses). Cost (amd-3, cold, the menu
+  over the demo race): Vega 11 RADV 8101 pipelines (778 at levels 0/1), lifted at 47.1 s (25.4 s level 1, 22.9 s level 0), 0
+  made in play; AMDVLK 2023.Q3.3 (LLPC) lifted at 286 s (45 s level 1); pictures equal to level 0's within the run-to-run noise. post_vk `graphics`/`fullscreen` take the pass's static blend (the scene load's lay: CONSTANT_COLOR over
+  ONE_MINUS_CONSTANT_COLOR). Levels 0 and 1 keep Key::blend 0: their pipelines and pictures as before. Why: yuzu blacklisted
+  EDS3 blend on AMD's Windows driver (its PR 10946), DXVK never makes blend dynamic, and AMD's XGL decides dual-source blending
+  at a pipeline's making from its static blend (with the blend dynamic, `dualSourceBlendEnable` false at the making).
 - **What is dynamic, and the static state rule** (amd-0731; AMD Radeons on Windows: "Preparing graphics", then a black screen,
   no crash). lib/vk/vk_core.inl make_device: the lists Dev::dynVI/dynPR/dynFS/dynFO are the same on every device that meets the
   requirements (the core 1.3 states, VERTEX_INPUT, the EDS3 colour blend enable / equation / write mask and the sample count).

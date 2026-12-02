@@ -35,7 +35,7 @@ void main() {
 )";
 
 VkPipeline graphics(const Device& d, const char* name, const std::string& vertex, const std::string& fragment, VkPipelineLayout layout,
-                    VkFormat format) noexcept {
+                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend) noexcept {
   std::string error;
   const auto vsWords = vk::spirv_of(vertex, vk::Stage::Vertex, error);
   if (vsWords.empty()) {
@@ -50,8 +50,8 @@ VkPipeline graphics(const Device& d, const char* name, const std::string& vertex
   const VkShaderModule vs = vk::module_of(d, vsWords), fs = vk::module_of(d, fsWords);
   vk::Formats formats;
   formats.count = 1, formats.color[0] = format, formats.depth = VK_FORMAT_UNDEFINED;
-  if (vk::vk_try("nolib")) {  // (amd-0731: AURORA_VK_TRY's nolib: one whole pipeline, no libraries)
-    const VkPipeline whole = vk::monolithic(d, s_cache, vs, fs, layout, formats);
+  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries)
+    const VkPipeline whole = vk::monolithic(d, s_cache, vs, fs, layout, formats, nullptr, d.blendDyn ? nullptr : blend);
     vk::vkDestroyShaderModule(d.dev, vs, nullptr);
     vk::vkDestroyShaderModule(d.dev, fs, nullptr);
     return whole;
@@ -72,8 +72,9 @@ VkPipeline graphics(const Device& d, const char* name, const std::string& vertex
   return out;
 }
 
-VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format) noexcept {
-  return graphics(d, name, FullscreenVS, fragment, layout, format);
+VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format,
+                      const VkPipelineColorBlendAttachmentState* blend) noexcept {
+  return graphics(d, name, FullscreenVS, fragment, layout, format, blend);
 }
 
 VkPipeline compute(const Device& d, const char* name, const std::string& glsl, VkPipelineLayout layout) noexcept {
@@ -151,9 +152,9 @@ void begin_draw(const Device& d, VkCommandBuffer cb, const Use& target, VkPipeli
 
 void set_blend(const Device& d, VkCommandBuffer cb, VkBlendFactor src, VkBlendFactor dst, const float constant[4]) noexcept {
   const VkBool32 on = VK_TRUE;
-  if (d.eds3.extendedDynamicState3ColorBlendEnable)
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the pipeline's own: graphics' `blend`)
     vk::vkCmdSetColorBlendEnableEXT(cb, 0, 1, &on);
-  if (d.eds3.extendedDynamicState3ColorBlendEquation) {
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation) {
     const VkColorBlendEquationEXT eq{src, dst, VK_BLEND_OP_ADD, src, dst, VK_BLEND_OP_ADD};
     vk::vkCmdSetColorBlendEquationEXT(cb, 0, 1, &eq);
   }

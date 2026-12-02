@@ -25,10 +25,12 @@ void set_pipeline_cache(VkPipelineCache cache) noexcept;
 
 // The full-screen triangle's vertex stage (every pass's): 3 vertices, no input; gl_FragCoord is the target's pixel
 extern const char* const FullscreenVS;
-VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format) noexcept;
+// ((amd-3) `blend`: at safe level 2 (Device::blendDyn false) the pass's blend, static; null: off, every colour written)
+VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format,
+                      const VkPipelineColorBlendAttachmentState* blend = nullptr) noexcept;
 // The same with a vertex stage of its own (GLSL; no vertex input: a stage reads its vertices from a buffer)
 VkPipeline graphics(const Device& d, const char* name, const std::string& vertex, const std::string& fragment, VkPipelineLayout layout,
-                    VkFormat format) noexcept;
+                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend = nullptr) noexcept;
 // A pass's pipeline destroyed (a full-screen one with its libraries), the device done with it
 void destroy_pipeline(const Device& d, VkPipeline p) noexcept;
 VkPipeline compute(const Device& d, const char* name, const std::string& glsl, VkPipelineLayout layout) noexcept;

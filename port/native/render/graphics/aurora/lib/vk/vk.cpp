@@ -820,11 +820,12 @@ std::deque<DrawKept> g_drawKept;
 // (a miss) the pipeline of `rc` for formats `f` made now on this thread, or waited for; counted as the look counted it before
 void count_made(uint32_t made, uint32_t failed, double ms, const Formats& f, PassCounts& n, uint64_t frameId, uint32_t index,
                 const char* label);
-void make_now(const pipes::Recipe* rc, const Formats& f, bool own, PassCounts& n, uint64_t frameId, uint32_t index, const char* label) {
+void make_now(const pipes::Recipe* rc, const Formats& f, bool own, PassCounts& n, uint64_t frameId, uint32_t index, const char* label,
+              uint64_t blend = 0) {
   const double tm0 = now_ms();
   uint32_t made = 0, failed = 0;
   ++n.texts;
-  pipes::make({rc}, f, own, made, failed);
+  pipes::make({rc}, f, own, made, failed, blend);
   count_made(made, failed, now_ms() - tm0, f, n, frameId, index, label);
 }
 // (render1-vk101) pipelines made at a draw or a copy, counted: under a cover, or MADE IN PLAY (the first 16 printed)
@@ -849,10 +850,12 @@ DrawKept* resolve(DrawKept* k, const void* id, const Formats& f, uint64_t fk, bo
   const pipes::Recipe* rc = id != nullptr ? pipes::recipe(id) : nullptr;
   if (rc == nullptr)
     return nullptr;
-  pipes::Made m = pipes::made(*rc, f, own);
+  // ((amd-3) level 2: the told blend's pipeline, as made ahead (pipes::ahead: no blend-less one); its layout is every blend's)
+  const uint64_t bk = !g.d.blendDyn && f.count != 0 ? pipes::blend_key(rc->att, std::min<uint32_t>(f.count, 4)) : 0;
+  pipes::Made m = pipes::made(*rc, f, own, bk);
   if (!m.tried) {
-    make_now(rc, f, own, n, frameId, index, label);
-    m = pipes::made(*rc, f, own);
+    make_now(rc, f, own, n, frameId, index, label, bk);
+    m = pipes::made(*rc, f, own, bk);
   }
   if (k == nullptr)
     k = &g_drawKept.emplace_back();
@@ -864,7 +867,6 @@ void op_class(PassRec& r, Op& o) {
   o.cls = hidden::classify(*o.rc, o.z, r.f.count, r.depth, r.stencil, o.written, o.why, o.blendOff);
 }
 void put(PassRec& r, Op& o);  // (below emit: recorded now (DIRECT) or listed for record_ops)
-bool identity_blend(const pipes::Att& a, bool own) noexcept;  // (render1-vk61: below, with emit)
 void draw_item(void* user, const fzr::BatchItemView& v) {
   auto& r = *static_cast<PassRec*>(user);
   ++r.n->items;
@@ -895,7 +897,7 @@ void draw_item(void* user, const fzr::BatchItemView& v) {
   // the 4090 rounds a blended write (ONE, ZERO) and a plain one differently in the last bit (a held-clock pair at HDR + MSAA 4 +
   // Motion Blur: ~5% of the pixels 1/255 apart), so a float target keeps the base's rule: dual source, one target)
   const bool unorm = r.f.color[0] != VK_FORMAT_R16G16B16A16_SFLOAT;
-  o.blendOff = v.blendOff && (unorm || r.f.count == 1) && identity_blend(pipes::draw_z(*rc, v.z).att[0], unorm);
+  o.blendOff = v.blendOff && (unorm || r.f.count == 1) && pipes::identity_blend(pipes::draw_z(*rc, v.z).att[0], unorm);
   r.n->blendOff += o.blendOff;
   for (uint32_t s = 0; s < l.sets; ++s) {
     if (l.shape[s] == 0)
@@ -978,7 +980,20 @@ void clear_view(const gfx::clear::DrawData& cl, uint32_t w, uint32_t h, VkViewpo
 }
 bool draw_clear(VkCommandBuffer cb, const gfx::detail::RenderPass& pass, const Formats& f, bool depthTarget, bool stencilTarget,
                 const gfx::clear::DrawData& cl, const VkViewport& vp, const VkRect2D& r) {
-  const pipes::Clear c = f.count != 0 ? pipes::clear(f) : pipes::Clear{};  // (told ahead with the target's formats: render1-vk25)
+  // (amd-3) safe level 2: the clear's blend (off) is its pipeline's own; its masks stay dynamic (below)
+  VkColorComponentFlags masks[4]{};
+  for (uint32_t i = 0; i < f.count && i < 4; ++i)
+    masks[i] = i == 0 ? (cl.clearColor ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT : 0u) |
+                            (cl.clearAlpha ? VK_COLOR_COMPONENT_A_BIT : 0u)
+                      : cl.clearDepth && clears_with_depth(pass.colorAttachments[i].semantic) ? 0xFu : 0u;
+  uint64_t bk = 0;
+  if (!g.d.blendDyn && f.count != 0) {
+    pipes::Att at[4];
+    for (uint32_t i = 0; i < f.count && i < 4; ++i)
+      at[i].blend = VK_FALSE;
+    bk = pipes::blend_key(at, std::min<uint32_t>(f.count, 4));
+  }
+  const pipes::Clear c = f.count != 0 ? pipes::clear(f, bk) : pipes::Clear{};  // (told ahead with the target's formats: render1-vk25)
   if (c.pipeline == VK_NULL_HANDLE)
     return false;
   vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, c.pipeline);
@@ -996,17 +1011,12 @@ bool draw_clear(VkCommandBuffer cb, const gfx::detail::RenderPass& pass, const F
                     cl.marked ? VK_COMPARE_OP_NOT_EQUAL : VK_COMPARE_OP_ALWAYS);
   VkBool32 en[4]{};
   VkColorBlendEquationEXT eq[4];
-  VkColorComponentFlags masks[4]{};
-  for (uint32_t i = 0; i < f.count; ++i) {
+  for (uint32_t i = 0; i < f.count; ++i)
     eq[i] = {VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD};
-    if (i == 0)
-      masks[i] = (cl.clearColor ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT : 0u) |
-                 (cl.clearAlpha ? VK_COLOR_COMPONENT_A_BIT : 0u);
-    else
-      masks[i] = cl.clearDepth && clears_with_depth(pass.colorAttachments[i].semantic) ? 0xFu : 0u;
+  if (g.d.blendDyn) {
+    vkCmdSetColorBlendEnableEXT(cb, 0, f.count, en);
+    vkCmdSetColorBlendEquationEXT(cb, 0, f.count, eq);
   }
-  vkCmdSetColorBlendEnableEXT(cb, 0, f.count, en);
-  vkCmdSetColorBlendEquationEXT(cb, 0, f.count, eq);
   vkCmdSetColorWriteMaskEXT(cb, 0, f.count, masks);
   vkCmdSetVertexInputEXT(cb, 0, nullptr, 0, nullptr);
   vkCmdSetViewportWithCount(cb, 1, &vp);
@@ -1053,26 +1063,6 @@ struct Emit {
   VkDeviceSize vbAt = ~VkDeviceSize{0}, ibAt = ~VkDeviceSize{0};
   VkIndexType ibType = VK_INDEX_TYPE_MAX_ENUM;
 };
-// (render1-vk61, step 3 (a)) THE BLEND AS AN IDENTITY: the one BlendData pipeline's equation (gen_pipeline.cpp: colour src0 + dst x
-// (1 - src1), alpha src0.a + dA x (1 - src1.a)) writes src0 exactly where src1 is 1: its record's class 0, or SA/ISA with the
-// alpha 1 (gen_source.cpp's output). A draw the drawer proved so (BatchItemView::blendOff) is drawn with blending off. A fixed
-// alpha (the blend constant's) keeps blending where it writes alpha
-// (render1-vk79, D7) and the class's own pipeline (no dual source: Motion Blur's second target, or no dual-source blending): the
-// source's alpha proven 1, a source factor of ONE or SRC_ALPHA and a destination factor of ZERO or ONE_MINUS_SRC_ALPHA, added,
-// write the source exactly
-bool identity_blend(const pipes::Att& a, bool own) noexcept {
-  const auto& e = a.eq;
-  const auto src_one = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ONE || f == VK_BLEND_FACTOR_SRC_ALPHA; };
-  const auto dst_none = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ZERO || f == VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; };
-  const bool dual = e.srcColorBlendFactor == VK_BLEND_FACTOR_ONE && e.dstColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR &&
-                    e.colorBlendOp == VK_BLEND_OP_ADD;
-  own = own && src_one(e.srcColorBlendFactor) && dst_none(e.dstColorBlendFactor) && e.colorBlendOp == VK_BLEND_OP_ADD;
-  const bool al = (a.mask & VK_COLOR_COMPONENT_A_BIT) == 0 ||
-                  (dual && e.srcAlphaBlendFactor == VK_BLEND_FACTOR_ONE && e.dstAlphaBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA &&
-                   e.alphaBlendOp == VK_BLEND_OP_ADD) ||
-                  (own && src_one(e.srcAlphaBlendFactor) && dst_none(e.dstAlphaBlendFactor) && e.alphaBlendOp == VK_BLEND_OP_ADD);
-  return a.blend && (dual || own) && al;
-}
 // (render1-vk61) THE BAKED VERTICES' INPUT (fzr geom.hpp "THE BAKED VERTICES"): a layout's 15 locations as the walk sets them,
 // made once a layout on the render worker (the layouts are made once, on the stream thread, and never change)
 VkFormat baked_format(fzr::geom::VFmt f) noexcept {
@@ -1140,8 +1130,42 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
   // (render1-vk61) the state kept: each command recorded only where it changes what the command buffer holds (Emit, Dyn)
   uint32_t& kept = r.n->stateKept;
   uint32_t& set = r.n->stateSet;
-  if (!e.known || e.pipe != o.p)
-    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, o.p), e.pipe = o.p, ++set;
+  // (amd-3) SAFE LEVEL 2: the draw's blend (the same values the dynamic path sets below) is its pipeline's own: the pipeline of
+  // (text, targets, blend), made here if it was not made ahead (counted as a draw's)
+  VkPipeline pipe = o.p;
+  if (!g.d.blendDyn && r.f.count != 0) {
+    const pipes::DrawZ dz0 = pipes::draw_z(rc, o.z);
+    pipes::Att at[4];
+    for (uint32_t i = 0; i < r.f.count && i < 4; ++i)
+      at[i] = dz0.att[i];  // (the write mask: dynamic, set below)
+    if (o.blendOff)
+      at[0].blend = VK_FALSE;
+    const uint64_t bk = pipes::blend_key(at, std::min<uint32_t>(r.f.count, 4));
+    pipes::Made m = pipes::made(rc, r.f, true, bk);
+    if (!m.tried) {
+      static std::atomic<int> s_said{0};
+      if (s_said.fetch_add(1) < 40)  // ((amd-3) which blends the ahead list misses: the first 40 a session)
+        std::fprintf(stderr, "[vk] (amd-3) level 2: a blend made at a draw (frame %llu pass %u): text %016llx, %u target(s), z %08x, "
+                     "blendOff %d, zMasks %d; target 0: blend %u eq %d %d %d / %d %d %d; told: blend %u eq %d %d %d\n",
+                     static_cast<unsigned long long>(r.frameId), static_cast<unsigned>(r.index), static_cast<unsigned long long>(rc.text),
+                     r.f.count, o.z, o.blendOff ? 1 : 0, rc.zMasks ? 1 : 0, at[0].blend, at[0].eq.srcColorBlendFactor,
+                     at[0].eq.dstColorBlendFactor, at[0].eq.colorBlendOp, at[0].eq.srcAlphaBlendFactor, at[0].eq.dstAlphaBlendFactor,
+                     at[0].eq.alphaBlendOp, rc.att[0].blend, rc.att[0].eq.srcColorBlendFactor, rc.att[0].eq.dstColorBlendFactor,
+                     rc.att[0].eq.colorBlendOp);
+      const double t0 = now_ms();
+      uint32_t made = 0, failed = 0;
+      pipes::make({&rc}, r.f, true, made, failed, bk);
+      count_made(made, failed, now_ms() - t0, r.f, *r.n, r.frameId, r.index, r.pass->label.c_str());
+      m = pipes::made(rc, r.f, true, bk);
+    }
+    if (m.pipeline == VK_NULL_HANDLE) {
+      ++r.n->itemNotMade;
+      return;
+    }
+    pipe = m.pipeline;
+  }
+  if (!e.known || e.pipe != pipe)
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe), e.pipe = pipe, ++set;
   else
     ++kept;
   {
@@ -1212,8 +1236,10 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
   });
   if (r.f.count != 0) {
     const size_t n = std::min<uint32_t>(r.f.count, 4);
-    put_if(std::memcmp(k.en, d.en, n * sizeof d.en[0]) != 0, [&] { vkCmdSetColorBlendEnableEXT(cb, 0, r.f.count, d.en); });
-    put_if(std::memcmp(k.eq, d.eq, n * sizeof d.eq[0]) != 0, [&] { vkCmdSetColorBlendEquationEXT(cb, 0, r.f.count, d.eq); });
+    if (g.d.blendDyn) {  // ((amd-3) level 2: the enable and equation are the pipeline's own, above)
+      put_if(std::memcmp(k.en, d.en, n * sizeof d.en[0]) != 0, [&] { vkCmdSetColorBlendEnableEXT(cb, 0, r.f.count, d.en); });
+      put_if(std::memcmp(k.eq, d.eq, n * sizeof d.eq[0]) != 0, [&] { vkCmdSetColorBlendEquationEXT(cb, 0, r.f.count, d.eq); });
+    }
     put_if(std::memcmp(k.mask, d.mask, n * sizeof d.mask[0]) != 0, [&] { vkCmdSetColorWriteMaskEXT(cb, 0, r.f.count, d.mask); });
   }
   put_if(std::memcmp(k.bc, d.bc, sizeof d.bc) != 0, [&] { vkCmdSetBlendConstants(cb, d.bc); });

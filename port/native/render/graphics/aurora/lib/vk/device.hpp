@@ -60,7 +60,8 @@ VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], b
 // One whole pipeline (no libraries) for the target's `formats`, the libraries' static state and every listed state dynamic; `failed`
 // as library's (amd-0731: AURORA_VK_TRY's nolib, the game's and the passes' pipelines made so)
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs, VkPipelineLayout layout = VK_NULL_HANDLE,
-                      const Formats& formats = {}, VkResult* failed = nullptr);
+                      const Formats& formats = {}, VkResult* failed = nullptr,
+                      const VkPipelineColorBlendAttachmentState* blend = nullptr);  // ((amd-3) level 2's static blend; null: off)
 VkPipeline compute_pipeline(const Dev& d, VkPipelineCache cache, VkShaderModule cs, VkPipelineLayout layout);
 // GLSL (the generator's, fzr/text.hpp stages, or a pass's own) to SPIR-V 1.6 for Vulkan 1.3; empty with `error` set when it does
 // not compile

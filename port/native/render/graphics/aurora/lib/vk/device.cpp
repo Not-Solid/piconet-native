@@ -41,11 +41,13 @@
 #include <string>
 
 namespace aurora::vk {
+int safe_level(const VkPhysicalDeviceProperties& p, VkDriverId driver, bool hasLibraries, std::string* why) noexcept;  // (amd-3: whole.cpp)
 bool vk_try(const char* word) noexcept;  // (vk.hpp; amd-0731: the device's "asamd" experiment, vk_core.inl VK_AS_AMD)
 #define VK_TAG "[vk]"
 #define VK_OUT stderr
 #define VK_DEF(...)
 #define VK_AS_AMD() vk_try("asamd")
+#define VK_LEVEL_FOR(p, why) safe_level((p).p2.properties, (p).drv.driverID, (p).hasGpl && (p).gplF.graphicsPipelineLibrary != VK_FALSE, why)
 #include "vk_core.inl"
 
 namespace {

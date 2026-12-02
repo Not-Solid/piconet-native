@@ -12,6 +12,12 @@
 #ifndef VK_AS_AMD
 #define VK_AS_AMD() false
 #endif
+// (amd-3) the safe level of probed device `p` (Dev::level; lib/vk/device.cpp defines it as whole.cpp safe_level, `why` a
+// std::string* or nullptr for the log's reason; the bench: 0): at 1 and up every pipeline is made whole, and graphics pipeline
+// libraries are neither required nor enabled
+#ifndef VK_LEVEL_FOR
+#define VK_LEVEL_FOR(p, why) 0
+#endif
 #define VKB_DECL(n) PFN_##n n = nullptr;
 VKB_FNS(VKB_DECL)
 VKB_IFNS(VKB_DECL)
@@ -178,7 +184,7 @@ const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count
     bool met;
   } needs[] = {
       {"Vulkan 1.3", p.p2.properties.apiVersion >= VK_API_VERSION_1_3},
-      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE},
+      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", (p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE) || VK_LEVEL_FOR(p, nullptr) >= 1},
       {"dynamic rendering (Vulkan 1.3 dynamicRendering)", p.v13.dynamicRendering != VK_FALSE},
       {"synchronization2 (Vulkan 1.3)", p.v13.synchronization2 != VK_FALSE},
       {"shaderDemoteToHelperInvocation (Vulkan 1.3)", p.v13.shaderDemoteToHelperInvocation != VK_FALSE},
@@ -194,6 +200,12 @@ const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count
       // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
       {"multi-draw indirect (multiDrawIndirect)", p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet},
       {"indirect draws with a first instance (drawIndirectFirstInstance)", p.f2.features.drawIndirectFirstInstance != VK_FALSE},
+      // (amd-0731) the states every draw sets as data, called with no fallback (vk.cpp emit / draw_clear, pipelines.cpp
+      // set_draw_state / set_vertex_input): without them those calls were null calls, a crash at the first draw
+      {"the blend set per draw (VK_EXT_extended_dynamic_state3 colorBlendEnable, colorBlendEquation, colorWriteMask)",
+       p.hasEds3 && p.eds3.extendedDynamicState3ColorBlendEnable != VK_FALSE && p.eds3.extendedDynamicState3ColorBlendEquation != VK_FALSE &&
+           p.eds3.extendedDynamicState3ColorWriteMask != VK_FALSE},
+      {"the vertex input set per draw (VK_EXT_vertex_input_dynamic_state)", p.hasVi && p.viF.vertexInputDynamicState != VK_FALSE},
   };
   if (count != nullptr)
     *count = sizeof needs / sizeof needs[0];
@@ -320,6 +332,17 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
                  "swapchain maintenance 1 0 (the subgroup size and fast linking are not branched on)\n");
   }
   d.phys = pr.phys;
+  {  // (amd-3) the safe level: one line says which, why, and the driver it was chosen for
+    std::string why;
+    d.level = VK_LEVEL_FOR(pr, &why);
+    d.whole = d.level >= 1;
+    d.blendDyn = d.level < 2;
+    std::fprintf(VK_OUT, VK_TAG ": PIPELINES: safe level %d, %s: %s (driver id %d, \"%s\" \"%s\", version %u; graphicsPipelineLibrary"
+                 "IndependentInterpolationDecoration %u)\n", d.level, d.whole ? "WHOLE (every pipeline made whole: no libraries, no link)" :
+                 "libraries (four a pipeline, linked with link-time optimisation)", why.c_str(), static_cast<int>(pr.drv.driverID),
+                 pr.drv.driverName, pr.drv.driverInfo, pr.p2.properties.driverVersion,
+                 pr.gplP.graphicsPipelineLibraryIndependentInterpolationDecoration);
+  }
   vkGetPhysicalDeviceMemoryProperties(d.phys, &d.mem);
   d.props = pr.p2.properties;
   const std::vector<VkExtensionProperties>& exts = pr.exts;
@@ -405,8 +428,11 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   tail = &f2E.pNext;
   chain(v13E);
   chain(v12E);
-  chain(gplE);
-  std::vector<const char*> on = {VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME};
+  std::vector<const char*> on;
+  if (!d.whole) {  // ((amd-3) whole pipelines: the libraries' extensions not enabled)
+    chain(gplE);
+    on = {VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME};
+  }
   if (hasVi)
     chain(viE), on.push_back(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
   if (hasEds2)
@@ -489,9 +515,9 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
              VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
   d.dynFS.insert(d.dynFS.end(), ms.begin(), ms.end());
   d.dynFO = {VK_DYNAMIC_STATE_BLEND_CONSTANTS};
-  if (d.eds3.extendedDynamicState3ColorBlendEnable)
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the blend static, a pipeline a blend)
     d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-  if (d.eds3.extendedDynamicState3ColorBlendEquation)
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation)
     d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
   if (d.eds3.extendedDynamicState3ColorWriteMask)
     d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
@@ -507,7 +533,10 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
     const char* part[4] = {"vertex input", "pre-raster", "fragment", "output"};
     int i = 0;
     for (const auto* v : {&d.dynVI, &d.dynPR, &d.dynFS, &d.dynFO}) {
-      names += std::string(i == 0 ? "" : "; ") + part[i++] + ":";
+      if (i != 0)
+        names += "; ";
+      names += std::string(part[i]) + ":";
+      ++i;
       for (VkDynamicState s : *v)
         names += std::string(" ") + dynamic_state_name(s);
     }
@@ -646,9 +675,14 @@ VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], b
 }
 // (amd-0731: AURORA_VK_TRY's nolib) one whole pipeline, no libraries: the same static state (States) and every listed state
 // dynamic (dynAll), for the target's `formats`; `failed` as library's
+// (amd-3) `blend` (null: the States' blend off, every colour written): the static blend of each colour target (level 2: the
+// blend is not dynamic)
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs,
-                      VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE), const Formats& formats VK_DEF({}), VkResult* failed VK_DEF(nullptr)) {
+                      VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE), const Formats& formats VK_DEF({}), VkResult* failed VK_DEF(nullptr),
+                      const VkPipelineColorBlendAttachmentState* blend VK_DEF(nullptr)) {
   States st{formats};
+  for (uint32_t i = 0; blend != nullptr && i < formats.count && i < 4; ++i)
+    st.atts[i] = blend[i];
   VkPipelineShaderStageCreateInfo ss[2]{{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
   ss[0].stage = VK_SHADER_STAGE_VERTEX_BIT, ss[0].module = vs, ss[0].pName = "main";
   ss[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT, ss[1].module = fs, ss[1].pName = "main";
@@ -860,9 +894,9 @@ void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_
   const float bc[4] = {0, 0, 0, 0};
   vkCmdSetBlendConstants(cb, bc);
   const VkBool32 off[4] = {VK_FALSE, VK_FALSE, VK_FALSE, VK_FALSE};
-  if (d.eds3.extendedDynamicState3ColorBlendEnable)
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the blend is the pipeline's own)
     vkCmdSetColorBlendEnableEXT(cb, 0, colors, off);
-  if (d.eds3.extendedDynamicState3ColorBlendEquation) {
+  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation) {
     VkColorBlendEquationEXT eq[4];
     for (auto& e : eq)
       e = {VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD};

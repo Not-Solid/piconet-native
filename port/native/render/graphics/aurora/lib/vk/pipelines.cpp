@@ -13,6 +13,7 @@
 #include "textures.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -176,6 +177,7 @@ namespace {
 struct Key {
   uint64_t text, formats;
   bool own;
+  uint64_t blend = 0;  // ((amd-3) safe level 2: blend_key's static blend; 0 below it)
   auto operator<=>(const Key&) const = default;
 };
 struct Entry {
@@ -472,8 +474,18 @@ VkPipeline link_made(const Dev& d, const VkPipeline libs[4], VkPipelineLayout pl
 
 // (amd-0731) AURORA_VK_TRY's nolib: a told form made as ONE whole pipeline (vk_core.inl monolithic: no libraries, no link, the
 // same static state and dynamic lists), its two modules let go once it is made; a refusal as a link's
+// (amd-3) the static blend of key `blend` (null: none, 0)
+std::mutex g_blendLock;
+std::map<uint64_t, std::array<VkPipelineColorBlendAttachmentState, 4>> g_blends;
+const VkPipelineColorBlendAttachmentState* static_blend(uint64_t blend) {
+  if (blend == 0)
+    return nullptr;
+  std::lock_guard lock{g_blendLock};
+  const auto it = g_blends.find(blend);
+  return it != g_blends.end() ? it->second.data() : nullptr;  // (map nodes stay put: the pointer outlives the lock)
+}
 VkPipeline whole_made(const Dev& d, const std::vector<uint32_t>& vw, const std::vector<uint32_t>& fw, VkPipelineLayout pl, uint64_t text,
-                      const Formats& f) {
+                      const Formats& f, uint64_t blend = 0) {
   if (text != kClearText && test_refuse_first_link()) {
     refused(d, "a whole pipeline (AURORA_TEST_PIPELINE_FAIL: not asked of the driver)", text, VK_ERROR_INITIALIZATION_FAILED);
     return VK_NULL_HANDLE;
@@ -483,12 +495,12 @@ VkPipeline whole_made(const Dev& d, const std::vector<uint32_t>& vw, const std::
   VkPipeline p = VK_NULL_HANDLE;
   {
     const auto serial = try_serial();
-    p = monolithic(d, try_cache(), vm, fm, pl, f, &r);
+    p = monolithic(d, try_cache(), vm, fm, pl, f, &r, static_blend(blend));
   }
   vkDestroyShaderModule(d.dev, vm, nullptr);
   vkDestroyShaderModule(d.dev, fm, nullptr);
   if (p == VK_NULL_HANDLE)
-    refused(d, "a whole pipeline (nolib)", text, r);
+    refused(d, "a whole pipeline", text, r);
   return p;
 }
 
@@ -501,7 +513,7 @@ bool uint_format(VkFormat f) {
 }
 // the clear's pipeline for `f` (no lock held): the colour into the first target by its write mask, zero into the others (the draw
 // sets which it writes), a uint target's zero as uvec4
-Made make_clear(const Dev& d, const Formats& f) {
+Made make_clear(const Dev& d, const Formats& f, uint64_t blend) {
   Made out;
   out.tried = true;
   const std::string vs = "#version 460\nvoid main() {\n  const vec2 p[3] = vec2[](vec2(-1.0, 1.0), vec2(-1.0, -3.0), vec2(3.0, 1.0));\n"
@@ -521,8 +533,8 @@ Made make_clear(const Dev& d, const Formats& f) {
     std::fprintf(stderr, "[vk] the clear's pipeline not made: %s\n", err.empty() ? "no layout" : err.c_str());
     return out;
   }
-  if (vk_try("nolib")) {  // (amd-0731: one whole pipeline, no libraries)
-    out.pipeline = whole_made(d, vw, fw, g_clearLayout, kClearText, f);
+  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries)
+    out.pipeline = whole_made(d, vw, fw, g_clearLayout, kClearText, f, blend);
     return out;
   }
   const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, g_clearLayout, f),
@@ -559,7 +571,7 @@ void let_go_compile_data() {
 // one pipeline made (no lock held)
 Made make_one(const Dev& d, const Key& k, const Formats& f) {
   if (k.text == kClearText)
-    return make_clear(d, f);
+    return make_clear(d, f, k.blend);
   MakeBy fn = nullptr;
   {
     std::lock_guard lock{g_madeLock};
@@ -603,8 +615,8 @@ Made make_one(const Dev& d, const Key& k, const Formats& f) {
   }
   lap(g_ac.layoutMs);
   const VkPipelineLayout pl = lay != nullptr ? lay->layout : VK_NULL_HANDLE;
-  if (vk_try("nolib")) {  // (amd-0731: one whole pipeline, no libraries; the layout null: Dev::layout, as the link's)
-    out.pipeline = whole_made(d, vw, fw, pl, k.text, f);
+  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries; the layout null: Dev::layout, as the link's)
+    out.pipeline = whole_made(d, vw, fw, pl, k.text, f, k.blend);
     lap(g_ac.linkMs);
     out.layout = lay;
     return out;
@@ -740,7 +752,7 @@ void begin(const Dev& d) noexcept {
   if (size_t n = 0; vkGetPipelineCacheData(d.dev, g_cache, &n, nullptr) == VK_SUCCESS)
     g_pcBytesSaved = n;  // (as read: written again only once it grew)
   VkResult viResult = VK_SUCCESS;
-  if (!vk_try("nolib")) {  // (amd-0731: nolib makes no library at all)
+  if (!d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: whole pipelines make no library at all)
     g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, Formats{}, VK_NULL_HANDLE,
                    &viResult);
     if (g_vi == VK_NULL_HANDLE)  // (amd-072: every link then fails, not asked of the driver)
@@ -770,6 +782,7 @@ void ahead(const void* id, bool own) noexcept {
     return;
   Key k{};
   Formats f;
+  std::vector<uint64_t> variants;  // ((amd-3) level 2's blends)
   {
     std::lock_guard lock{g_tellLock};
     const auto it = g_recipes.find(id);
@@ -778,11 +791,44 @@ void ahead(const void* id, bool own) noexcept {
     if (!it->second.fragment)
       return;  // (a form with no fragment stage (a depth-only target's): not drawn on this backend, the owner 11-26: no real shadows)
     k = {it->second.text, formats_key(it->second.f), own}, f = it->second.f;
+    // ((amd-3) level 2: the blends a draw of this recipe can take (vk.cpp emit): the told targets', a depth-less draw's (attNoZ),
+    // and each with the first target's blending off where it is an identity (the drawer's blendOff); any other at a draw)
+    if (safe_level_now() >= 2 && f.count != 0) {
+      const uint32_t n = std::min<uint32_t>(f.count, 4);
+      const bool unorm = f.color[0] != VK_FORMAT_R16G16B16A16_SFLOAT;
+      const auto add = [&](const Att* att) {
+        Att a[4];
+        std::copy(att, att + n, a);
+        for (int off = 0; off < 2; ++off) {
+          if (off == 1) {
+            if (!(unorm || n == 1) || !identity_blend(a[0], unorm))
+              break;
+            a[0].blend = VK_FALSE;
+          }
+          const uint64_t b = blend_key(a, n);
+          if (std::find(variants.begin(), variants.end(), b) == variants.end())
+            variants.push_back(b);
+        }
+      };
+      add(it->second.att);
+      if (it->second.zMasks)
+        add(it->second.attNoZ);
+    }
+  }
+  uint64_t clearBlend = 0;
+  if (!variants.empty()) {  // ((amd-3) level 2: the clear's blend, off on every target: vk.cpp draw_clear)
+    Att off[4];
+    for (Att& a : off)
+      a.blend = VK_FALSE;
+    clearBlend = blend_key(off, std::min<uint32_t>(f.count, 4));
   }
   std::lock_guard lock{g_madeLock};
-  queue(k, f);
+  if (variants.empty())
+    queue(k, f);
+  for (const uint64_t b : variants)
+    queue({k.text, k.formats, k.own, b}, f);
   if (f.count != 0)
-    queue({kClearText, k.formats, false}, f);  // (render1-vk25: the target's clear, once a formats)
+    queue({kClearText, k.formats, false, clearBlend}, f);  // (render1-vk25: the target's clear, once a formats)
 }
 
 bool making() noexcept {
@@ -803,14 +849,14 @@ bool settled() noexcept {
   return false;
 }
 
-Clear clear(const Formats& f) noexcept {
+Clear clear(const Formats& f, uint64_t blend) noexcept {
   Recipe r;
   r.text = kClearText;
-  Made m = made(r, f, false);
+  Made m = made(r, f, false, blend);
   if (!m.tried) {
     uint32_t n = 0, failed = 0;
-    make({&r}, f, false, n, failed);
-    m = made(r, f, false);
+    make({&r}, f, false, n, failed, blend);
+    m = made(r, f, false, blend);
   }
   return {m.pipeline, g_clearLayout};
 }
@@ -837,19 +883,45 @@ VkPipeline by(uint64_t id, const Formats& f, MakeBy fn, uint32_t& now) noexcept 
   return made(r, f, false).pipeline;
 }
 
-Made made(const Recipe& r, const Formats& f, bool own) noexcept {
+uint64_t blend_key(const Att* att, uint32_t count) noexcept {
+  std::array<VkPipelineColorBlendAttachmentState, 4> s{};
+  uint64_t h = 0xcbf29ce484222325ull;
+  const auto mix = [&h](uint64_t v) { h = (h ^ v) * 0x100000001B3ull; };
+  for (uint32_t i = 0; i < 4; ++i) {
+    VkPipelineColorBlendAttachmentState& a = s[i];
+    a.colorWriteMask = 0xF, a.srcColorBlendFactor = a.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;  // (the States' default: off, all written)
+    a.dstColorBlendFactor = a.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    if (i < count) {
+      const Att& t = att[i];
+      a.blendEnable = t.blend;  // (the write mask: dynamic at every level, 0xF here)
+      a.srcColorBlendFactor = t.eq.srcColorBlendFactor, a.dstColorBlendFactor = t.eq.dstColorBlendFactor, a.colorBlendOp = t.eq.colorBlendOp;
+      a.srcAlphaBlendFactor = t.eq.srcAlphaBlendFactor, a.dstAlphaBlendFactor = t.eq.dstAlphaBlendFactor, a.alphaBlendOp = t.eq.alphaBlendOp;
+    }
+    for (const uint32_t v : {static_cast<uint32_t>(a.blendEnable), static_cast<uint32_t>(a.srcColorBlendFactor),
+                             static_cast<uint32_t>(a.dstColorBlendFactor), static_cast<uint32_t>(a.colorBlendOp),
+                             static_cast<uint32_t>(a.srcAlphaBlendFactor), static_cast<uint32_t>(a.dstAlphaBlendFactor),
+                             static_cast<uint32_t>(a.alphaBlendOp), static_cast<uint32_t>(a.colorWriteMask)})
+      mix(v);
+  }
+  h |= 1;  // (never 0)
+  std::lock_guard lock{g_blendLock};
+  g_blends.emplace(h, s);
+  return h;
+}
+
+Made made(const Recipe& r, const Formats& f, bool own, uint64_t blend) noexcept {
   std::lock_guard lock{g_madeLock};
-  const auto it = g_made.find({r.text, formats_key(f), own});
+  const auto it = g_made.find({r.text, formats_key(f), own, blend});
   return it != g_made.end() && it->second.state == 2 ? it->second.m : Made{};
 }
 
-void make(const std::vector<const Recipe*>& recipes, const Formats& f, bool own, uint32_t& made, uint32_t& failed) noexcept {
+void make(const std::vector<const Recipe*>& recipes, const Formats& f, bool own, uint32_t& made, uint32_t& failed, uint64_t blend) noexcept {
   const uint64_t fk = formats_key(f);
   std::vector<Key> mine, waits;
   {
     std::lock_guard lock{g_madeLock};
     for (const Recipe* r : recipes) {
-      const Key k{r->text, fk, own};
+      const Key k{r->text, fk, own, blend};
       if (std::find(mine.begin(), mine.end(), k) != mine.end() || std::find(waits.begin(), waits.end(), k) != waits.end())
         continue;  // (two recipes of one text)
       auto [it, fresh] = g_made.try_emplace(k);
@@ -941,6 +1013,26 @@ void set_draw_z(VkCommandBuffer cb, const Recipe& r, uint32_t z, uint32_t count,
   vkCmdSetColorBlendEnableEXT(cb, 0, count, en);
   vkCmdSetColorBlendEquationEXT(cb, 0, count, eq);
   vkCmdSetColorWriteMaskEXT(cb, 0, count, masks);
+}
+// (render1-vk61, step 3 (a)) THE BLEND AS AN IDENTITY: the one BlendData pipeline's equation (gen_pipeline.cpp: colour src0 + dst x
+// (1 - src1), alpha src0.a + dA x (1 - src1.a)) writes src0 exactly where src1 is 1: its record's class 0, or SA/ISA with the
+// alpha 1 (gen_source.cpp's output). A draw the drawer proved so (BatchItemView::blendOff) is drawn with blending off. A fixed
+// alpha (the blend constant's) keeps blending where it writes alpha
+// (render1-vk79, D7) and the class's own pipeline (no dual source: Motion Blur's second target, or no dual-source blending): the
+// source's alpha proven 1, a source factor of ONE or SRC_ALPHA and a destination factor of ZERO or ONE_MINUS_SRC_ALPHA, added,
+// write the source exactly
+bool identity_blend(const Att& a, bool own) noexcept {
+  const auto& e = a.eq;
+  const auto src_one = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ONE || f == VK_BLEND_FACTOR_SRC_ALPHA; };
+  const auto dst_none = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ZERO || f == VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; };
+  const bool dual = e.srcColorBlendFactor == VK_BLEND_FACTOR_ONE && e.dstColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR &&
+                    e.colorBlendOp == VK_BLEND_OP_ADD;
+  own = own && src_one(e.srcColorBlendFactor) && dst_none(e.dstColorBlendFactor) && e.colorBlendOp == VK_BLEND_OP_ADD;
+  const bool al = (a.mask & VK_COLOR_COMPONENT_A_BIT) == 0 ||
+                  (dual && e.srcAlphaBlendFactor == VK_BLEND_FACTOR_ONE && e.dstAlphaBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA &&
+                   e.alphaBlendOp == VK_BLEND_OP_ADD) ||
+                  (own && src_one(e.srcAlphaBlendFactor) && dst_none(e.dstAlphaBlendFactor) && e.alphaBlendOp == VK_BLEND_OP_ADD);
+  return a.blend && (dual || own) && al;
 }
 DrawZ draw_z(const Recipe& r, uint32_t z) noexcept {
   DrawZ d;
