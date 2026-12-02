@@ -75,6 +75,8 @@ bool pass_end(const vkpost::Device& d, VkCommandBuffer cb, const gfx::detail::Re
 // The last display copy's picture (frame.hpp FramePicture: its image belongs to the texture mirror, never destroyed by the reader;
 // its layout the mirror's); false: none yet, or its texture let go. The render worker
 bool display_copy(vk::FramePicture& out) noexcept;
+// (amd-0731, the render worker's) the display copies since the start, and of them the identities (no copy made: the EFB shown)
+void display_copies(uint64_t& made, uint64_t& identities) noexcept;
 struct PassCounts {
   uint64_t passes = 0, converted = 0, blits = 0, rectBlits = 0, plain = 0, cells = 0, display = 0, leftOut = 0, noTarget = 0;
   uint64_t cellsScaled = 0;  // (render1-vk24: of the cells, the scaled ones: blits; the others plain copies)

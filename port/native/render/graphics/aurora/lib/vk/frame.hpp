@@ -14,6 +14,12 @@ struct FramePicture {
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;  // (its layout when handed over; the tail moves it and leaves it so)
   uint64_t frameId = 0;                            // (the packet's frame it was drawn for)
 };
+// (amd-0731, any thread) the last TRUE frame's walk in words: its frame, passes (drawn), draw commands recorded (batch items, EFB
+// clears), copies (done): the black-screen probe's (frame_tail.cpp)
+std::string last_walk_words() noexcept;
+// (amd-0731; fzr's cover at its lift, any thread) THE BLACK-SCREEN PROBE asked: at the tail's next presented frame (and once more
+// 5 s later) a few pixels of the picture handed to the present and of the window's image read back, one `[vk-probe]` line each
+void probe_ask(const char* why) noexcept;
 // (the render worker's thread, the frame tail's) the last finished picture; the device it lives on is device()
 const FramePicture& finished_picture() noexcept;
 const Dev& device() noexcept;  // (the backend's one device: made at its first use; vk3 makes it with its surface first in a later step)

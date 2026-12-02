@@ -1,5 +1,6 @@
 // The post / scene passes' shared Vulkan part (post_vk.hpp), on render1-vk2's API.
 #include "post_vk.hpp"
+#include "../vk/vk.hpp"  // (amd-0731: vk_try's nolib)
 
 #include <array>
 #include <cstdio>
@@ -49,6 +50,12 @@ VkPipeline graphics(const Device& d, const char* name, const std::string& vertex
   const VkShaderModule vs = vk::module_of(d, vsWords), fs = vk::module_of(d, fsWords);
   vk::Formats formats;
   formats.count = 1, formats.color[0] = format, formats.depth = VK_FORMAT_UNDEFINED;
+  if (vk::vk_try("nolib")) {  // (amd-0731: AURORA_VK_TRY's nolib: one whole pipeline, no libraries)
+    const VkPipeline whole = vk::monolithic(d, s_cache, vs, fs, layout, formats);
+    vk::vkDestroyShaderModule(d.dev, vs, nullptr);
+    vk::vkDestroyShaderModule(d.dev, fs, nullptr);
+    return whole;
+  }
   const VkPipeline libs[4] = {
       vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, formats, layout),
       vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vs, true, formats, layout),
@@ -137,14 +144,8 @@ void begin_draw(const Device& d, VkCommandBuffer cb, const Use& target, VkPipeli
   ri.colorAttachmentCount = 1, ri.pColorAttachments = &a;
   vk::vkCmdBeginRendering(cb, &ri);
   vk::set_state(d, cb, target.width, target.height);
-  if (target.samples != VK_SAMPLE_COUNT_1_BIT) {
-    if (d.eds3.extendedDynamicState3RasterizationSamples)
-      vk::vkCmdSetRasterizationSamplesEXT(cb, target.samples);
-    if (d.eds3.extendedDynamicState3SampleMask) {
-      const VkSampleMask all = ~0u;
-      vk::vkCmdSetSampleMaskEXT(cb, target.samples, &all);
-    }
-  }
+  if (target.samples != VK_SAMPLE_COUNT_1_BIT && d.eds3.extendedDynamicState3RasterizationSamples)
+    vk::vkCmdSetRasterizationSamplesEXT(cb, target.samples);  // ((amd-0731) the sample mask is static: all ones)
   vk::vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 }
 

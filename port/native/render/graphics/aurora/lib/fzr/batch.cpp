@@ -796,6 +796,7 @@ int cover_ready(int phase) noexcept {
       // (render1-vk21) the backend's makers at the lift: every pipeline told ahead must be made by now (main's ruling, 11-26)
       std::fprintf(stderr, "[vk] at the cover's lift (%.0f ms): %s\n", g_coverLiftMs.load(), vk::pipelines_line().c_str());
       thread::times_line("at the cover's lift");  // (AURORA_THREAD_TIMES=1: the start's CPU by thread)
+      vk::probe_ask("at the cover's lift");  // (amd-0731: the black-screen probe: what reached the screen, now and 5 s later)
     }
     if (g_lcUp.exchange(false, std::memory_order_acq_rel)) {  // (render1 step 3 P5 part 2: THE LAYOUT COVER's lift)
       const uint64_t made = g_made.load();

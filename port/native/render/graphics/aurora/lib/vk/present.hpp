@@ -60,6 +60,7 @@ struct Frame {
   VkSemaphore acquired = VK_NULL_HANDLE;  // the frame's submit waits on it (COLOR_ATTACHMENT_OUTPUT | ALL_TRANSFER)
   VkSemaphore rendered = VK_NULL_HANDLE;  // the frame's submit signals it; present() waits on it (one per swap chain image)
   bool hdr10 = false;  // the image is HDR10 (the output pass encodes PQ)
+  bool readable = false;  // (amd-0731) made with TRANSFER_SRC (the surface offers it): the black-screen probe may read it
   uint64_t presentId = 0;  // (VK_KHR_present_id) this present's number, for wait_shown
   // the image's layout is UNDEFINED at acquire (its old contents are not kept); the frame leaves it PRESENT_SRC_KHR
 };

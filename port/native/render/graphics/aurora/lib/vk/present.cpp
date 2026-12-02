@@ -1,6 +1,7 @@
 // render1-vk3: the window and its present on Vulkan directly (present.hpp says what and why).
 #include "present.hpp"
 #include "present_fns.hpp"
+#include "vk.hpp"  // (amd-0731: vk_try's fifo)
 
 #include <algorithm>
 #include <atomic>
@@ -58,6 +59,7 @@ struct Chain {
   std::vector<VkSemaphore> rendered;  // one per image
   std::vector<VkSemaphore> acquiredOf;  // the acquire semaphore last used for each image (handed back to the spares at its next acquire)
   bool outOfDate = false;
+  bool readable = false;  // (amd-0731: made with TRANSFER_SRC)
 };
 Chain g_chain;
 std::vector<VkSemaphore> g_spareAcquire;
@@ -128,8 +130,11 @@ void read_offer(bool say) {
   g_modes.resize(n);
   g_sdrFormat = {};
   g_hdrOffered = false;
+  // (amd-0731) AURORA_VK_TRY's bgra: B8G8R8A8_UNORM taken where listed, whatever comes first (AMD's driver lists R8G8B8A8 first)
+  const bool bgra = vk_try("bgra");
   for (const auto& f : g_formats) {
-    if (f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR && g_sdrFormat.format == VK_FORMAT_UNDEFINED &&
+    if (f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR &&
+        (g_sdrFormat.format == VK_FORMAT_UNDEFINED || (bgra && f.format == VK_FORMAT_B8G8R8A8_UNORM)) &&
         (f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM))
       g_sdrFormat = f;
     if (f.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT &&
@@ -167,6 +172,8 @@ void read_offer(bool say) {
 }
 
 VkPresentModeKHR forced_mode() {
+  if (vk_try("fifo"))  // (amd-0731: AURORA_VK_TRY's fifo: plain FIFO always, no mode switched at a present)
+    return VK_PRESENT_MODE_FIFO_KHR;
   const char* v = SDL_getenv("AURORA_VK_PRESENT_MODE");  // (SDL's environment: the process's, and a test's SDL_setenv)
   if (v == nullptr || v[0] == '\0')
     return VK_PRESENT_MODE_MAX_ENUM_KHR;
@@ -199,7 +206,7 @@ VkPresentModeKHR pick_mode(const Want& w) {
 // (swapchain maintenance 1) the modes a swap chain made in `mode` can switch to at a present
 std::vector<VkPresentModeKHR> switchable_with(VkPresentModeKHR mode) {
   std::vector<VkPresentModeKHR> out{mode};
-  if (!g_dev.swapchainMaintenance1 || !g_surfaceMaint1 || !g_caps2 || g_fns.vkGetPhysicalDeviceSurfaceCapabilities2KHR == nullptr)
+  if (vk_try("fifo") || !g_dev.swapchainMaintenance1 || !g_surfaceMaint1 || !g_caps2 || g_fns.vkGetPhysicalDeviceSurfaceCapabilities2KHR == nullptr)
     return out;
   VkSurfacePresentModeEXT asked{VK_STRUCTURE_TYPE_SURFACE_PRESENT_MODE_EXT, nullptr, mode};
   const VkPhysicalDeviceSurfaceInfo2KHR info{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, &asked, g_surface};
@@ -320,6 +327,7 @@ bool make_chain(const char* why) {
   g_chain.swapchain = made;
   g_chain.format = sf.format, g_chain.space = sf.colorSpace, g_chain.extent = extent, g_chain.mode = mode;
   g_chain.switchable = switchable;
+  g_chain.readable = (usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
   g_chain.outOfDate = false;
   g_presentMode = mode;
   uint32_t n = 0;
@@ -541,6 +549,7 @@ bool acquire(Frame& f) {
       f.acquired = sem;
       f.rendered = g_chain.rendered[index];
       f.hdr10 = g_chain.space == VK_COLOR_SPACE_HDR10_ST2084_EXT;
+      f.readable = g_chain.readable;
       f.presentId = 0;
       return true;
     }

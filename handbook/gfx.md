@@ -1873,9 +1873,46 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   them, one build trying each on such a card: `dropmod` (a stage library's shader module destroyed as soon as its library is
   made: the way before 0.7.2), `nolto`, `nocache`, `serial`, `keepdup`, `nowave`, `nonu`,
   `linkfmt` (the target's rendering info chained into the link), `stagefmt` (stage libraries made with the target's formats);
-  one `[vk] AURORA_VK_TRY` line names the words taken (no line by default). Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
+  (amd-0731, the black screen on the same cards) `asamd` (make_device answers as those Radeons for every answer the code
+  branches on: EDS2 logicOp 0, present id + wait 0, swapchain maintenance 1 0; this PC then runs their lists, state calls and
+  present path; its own line `[vk]: AURORA_VK_TRY asamd: ...`), `nolib` (every game, clear and pass pipeline made whole by
+  vk_core.inl `monolithic`, no library and no link; a refusal said as `a whole pipeline (nolib)`), `fifo` (plain FIFO, no present
+  mode switched; `[vk-present] swap chain ... FIFO`), `sdrsafe` (no VK_EXT_swapchain_colorspace on the instance: the surface lists
+  sRGB only, and the swap chain is SDR whatever HDR asks). Not built: a "no EDS3" word (the blend is set per draw as data: without
+  EDS3 every blend would need its own pipeline, a pipeline key of the blend state: not an experiment's size).
+  `bgra` (the SDR swap chain B8G8R8A8_UNORM where listed: AMD's driver lists R8G8B8A8_UNORM first). An ordinary window instead
+  of Borderless needs no word: Alt+Enter or Options > DISPLAY, or `APP_WINDOW_MODE=1` at the start.
+  One `[vk] AURORA_VK_TRY` line names the words taken (no line by default). Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
   net and gfx only, and its check refuses a row the scanned tree does not read. (The EFB copies AMD made are made with their modules alive until the link
   and no VkPipelineCache: lib/gx/post_vk.cpp `graphics`.)
+- **What is dynamic, and the static state rule** (amd-0731; AMD Radeons on Windows: "Preparing graphics", then a black screen,
+  no crash). lib/vk/vk_core.inl make_device: the lists Dev::dynVI/dynPR/dynFS/dynFO are the same on every device that meets the
+  requirements (the core 1.3 states, VERTEX_INPUT, the EDS3 colour blend enable / equation / write mask and the sample count).
+  NEVER dynamic, their features not enabled: the logic op (enable and op), the sample mask, alpha to coverage: no draw uses them
+  (GX logic ops are blends; the alpha compare by coverage writes gl_SampleMask). Before, a device with EDS2 logicOp 0 and EDS3
+  logicOpEnable 1 (the reports' RX 6650 XT / 6800 XT, AMD's driver) was the only one made with the op's enable dynamic and the op
+  itself static CLEAR (a zeroed create info): spec-valid, but on a driver that takes the static op where the enable is dynamic,
+  every colour write is zeros. THE STATIC STATE RULE (vk_core.inl States, output.cpp, ring.cpp): every static value equals what
+  set_state sets at a pass's start (blend off ONE/ZERO/ADD, mask 0xF, logic op off + COPY, 1 sample, mask all ones, no coverage,
+  depth/stencil tests off with ALWAYS/KEEP/0xFF, CCW, fill); viewport/scissor counts 0 (required with the *_WITH_COUNT states).
+  set_state sets every listed state, the blend's for the pass's colour targets. Every draw of a library pipeline follows set_state
+  in its own command buffer and rendering (walk_pass, post_vk begin_draw; the recorded pieces are secondaries, a pass inside one);
+  the static pipelines (output's blit/PQ, the ring) are bound only in the tail, where the one later dynamic pipeline (the colour
+  filter) goes through begin_draw. A changed list or static value changes every pipeline's driver cache key: the first start after
+  it makes all pipelines again (the SPIR-V cache stays; the old entries stay in vk_pipeline_cache.bin, unread). The log:
+  `[vk]: dynamic states by name: vertex input: ...; ...; static: logic op (off, COPY), sample mask (all), alpha to coverage (off)`.
+- **The black-screen probe** (amd-0731; lib/vk/frame_tail.cpp `probe_*`, asked by fzr batch.cpp at the cover's lift through
+  `vk::probe_ask`): at the next presented frame with a picture, and again 5 s later (and once at 90 s after the first frame when
+  no lift came), 8 x 8 single pixels of the picture handed to the tail (`finished_picture`: the display copy, or with an identity
+  copy the EFB itself) and 8 x 8 of the window's image after the blit and the ring (the swap chain image; HDR10: the float picture
+  before the PQ pass) are copied in the tail's own command buffer (128 one-pixel copies, four layout changes) and read when that
+  slot comes round (no wait). One line each: `[vk-probe] at the cover's lift: the picture handed to the present (WxH, format F,
+  64 points ...): ALL BLACK|NOT BLACK (N of 64 points black, the brightest V/255) | the window's image (...): ... | the last true
+  frame walked: frame N: passes P drawn D, draw commands C (batch items I, EFB clears E), copies K done J; display copies since
+  the start X (identities Y); pictures presented Z, black frames B`. Reading it: picture black = the game's draws (family A:
+  state, driver); picture right and window black = the tail's blit (output.cpp, a plain pipeline) or later; both right and the
+  screen black = the presentation (family B: the swap chain, the compositor). The player's F12 (`gfx_screenshot`) reads the same
+  `finished_picture` (efb_readback.cpp `after_submit_vk`): it proves the picture, never the tail or the present.
 - **A stage library's shader module is kept** (0.7.2, shipped blind as the likely step around AMD's Windows driver crashing in
   our LTO links: amd-072 "driver side" 1): lib/vk/pipelines.cpp `stage_library` keeps the module (`g_keptModules`) as long as
   its library, i.e. for the process, as the EFB copies keep theirs past the link; a twin library let go takes its module with

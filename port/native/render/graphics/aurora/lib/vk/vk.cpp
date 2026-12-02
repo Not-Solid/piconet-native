@@ -318,6 +318,7 @@ struct PassCounts {
   uint32_t gxClears = 0, gxClearsDrawn = 0, gxOther = 0;  // (render1-vk13: the GX path's own draws by kind)
   uint32_t stateSet = 0, stateKept = 0;  // (render1-vk61: the draws' state commands recorded / left out as unchanged: emit's Emit)
   uint32_t blendOff = 0;                 // (render1-vk61: items drawn with blending off, their blend an identity)
+  uint32_t drawsRecorded = 0;            // (amd-0731: every draw command recorded by emit: the black-screen probe's count)
   uint32_t other = 0, gx = 0, made = 0, failed = 0, texts = 0, madeCovered = 0;
   double makeMs = 0, coveredMs = 0;
 };
@@ -1226,6 +1227,7 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
   });
   e.input = input;
   e.known = true;
+  ++r.n->drawsRecorded;
   const bool counted = hidden::draw_begin(r.count, cb, cls, why, how == How::Depth);
   {
     const auto& v = o.iv;
@@ -1469,12 +1471,9 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
     }
   }
   vkCmdBeginRendering(cb, &ri);
-  set_state(g.d, cb, w, h);  // (every dynamic state once; the draws set theirs)
-  if (samples > 1) {
+  set_state(g.d, cb, w, h, f.count);  // (every dynamic state once, the blend's for every colour target; the draws set theirs)
+  if (samples > 1)  // ((amd-0731) the sample mask is static: all ones)
     vkCmdSetRasterizationSamplesEXT(cb, static_cast<VkSampleCountFlagBits>(samples));
-    const VkSampleMask all = ~0u;
-    vkCmdSetSampleMaskEXT(cb, static_cast<VkSampleCountFlagBits>(samples), &all);
-  }
   // (render1-vk54) the viewports and scissors as the draws are resolved: each draw carries the ones it is drawn under (an EFB
   // clear's own stay until the pass sets its next, as before); AURORA_VK_TINY: scaled into a 16 x 9 corner (an instrument)
   const bool tiny = hidden::tiny() && depth != nullptr;
@@ -1678,6 +1677,18 @@ struct Totals {
   double ph[PCount]{};
   uint32_t made = 0, failed = 0, madeCovered = 0;
 } g_totals;
+// (amd-0731) THE LAST TRUE FRAME's WALK IN WORDS, for the black-screen probe (frame_tail.cpp, the tail's line at the cover's lift
+// and 5 s later): what was drawn into the picture the tail shows
+std::mutex g_lastWalkLock;
+std::string g_lastWalk = "no true frame walked yet";
+void note_walk(uint64_t frameId, const WalkCounts& c) {
+  char b[256];
+  std::snprintf(b, sizeof b, "frame %llu: passes %u drawn %u, draw commands %u (batch items %u, EFB clears %u), copies %u done %u",
+                (unsigned long long)frameId, c.passes, c.passesDrawn, c.n.drawsRecorded, c.n.itemsDrawn, c.n.gxClearsDrawn, c.copies,
+                c.copiesDone);
+  std::lock_guard lock{g_lastWalkLock};
+  g_lastWalk = b;
+}
 void say(const WalkCounts& c, uint64_t frameId, const char* why) {
   const PassCounts& n = c.n;
   std::fprintf(stderr,
@@ -2059,6 +2070,8 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   }
   if (wk.count != nullptr)
     hidden::frame_done();
+  if (!between)
+    note_walk(frame.frameId, wk.c);  // (amd-0731: the probe's words of the last true frame)
   {
     const std::vector<uint64_t>& at = shot_frames();
     if (std::find(at.begin(), at.end(), frame.frameId) != at.end()) {
@@ -2073,6 +2086,11 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   } else if (t.frames % 600 == 0) {
     say(wk.c, frame.frameId, "every 600 frames");
   }
+}
+
+std::string last_walk_words() noexcept {
+  std::lock_guard lock{g_lastWalkLock};
+  return g_lastWalk;
 }
 
 void head_work(std::function<void(VkCommandBuffer)> fn) noexcept {

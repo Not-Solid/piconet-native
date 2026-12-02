@@ -412,8 +412,10 @@ VkPipeline make_pipeline(VkFormat format) {
   ba.colorBlendOp = VK_BLEND_OP_ADD, ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE, ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
   ba.alphaBlendOp = VK_BLEND_OP_ADD, ba.colorWriteMask = 0xF;
   VkPipelineColorBlendStateCreateInfo cbs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+  cbs.logicOpEnable = VK_FALSE, cbs.logicOp = VK_LOGIC_OP_COPY;  // (amd-0731: vk_core.inl's static state rule; was 0 = CLEAR)
   cbs.attachmentCount = 1, cbs.pAttachments = &ba;
   VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+  ds.depthCompareOp = VK_COMPARE_OP_ALWAYS, ds.maxDepthBounds = 1.f;  // (no depth target: unread; the rule's values all the same)
   const VkDynamicState dyn[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
   VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
   dy.dynamicStateCount = 2, dy.pDynamicStates = dyn;

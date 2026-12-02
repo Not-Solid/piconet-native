@@ -93,10 +93,15 @@ VkPipeline pipeline_for(bool pq, VkFormat format) {
   VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
   rs.polygonMode = VK_POLYGON_MODE_FILL, rs.cullMode = VK_CULL_MODE_NONE, rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE, rs.lineWidth = 1.f;
   VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-  ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+  ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;  // (no sample mask: all ones; no coverage)
+  // (amd-0731, THE STATIC STATE RULE of vk_core.inl States) blend off with ONE/ZERO/ADD, every colour written, logic op off and COPY
   VkPipelineColorBlendAttachmentState att{};
+  att.blendEnable = VK_FALSE;
+  att.srcColorBlendFactor = VK_BLEND_FACTOR_ONE, att.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO, att.colorBlendOp = VK_BLEND_OP_ADD;
+  att.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE, att.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO, att.alphaBlendOp = VK_BLEND_OP_ADD;
   att.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
   VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+  cb.logicOpEnable = VK_FALSE, cb.logicOp = VK_LOGIC_OP_COPY;
   cb.attachmentCount = 1, cb.pAttachments = &att;
   const VkDynamicState dyn[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
   VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};

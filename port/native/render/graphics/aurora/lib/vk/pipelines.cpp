@@ -470,6 +470,28 @@ VkPipeline link_made(const Dev& d, const VkPipeline libs[4], VkPipelineLayout pl
   return p;
 }
 
+// (amd-0731) AURORA_VK_TRY's nolib: a told form made as ONE whole pipeline (vk_core.inl monolithic: no libraries, no link, the
+// same static state and dynamic lists), its two modules let go once it is made; a refusal as a link's
+VkPipeline whole_made(const Dev& d, const std::vector<uint32_t>& vw, const std::vector<uint32_t>& fw, VkPipelineLayout pl, uint64_t text,
+                      const Formats& f) {
+  if (text != kClearText && test_refuse_first_link()) {
+    refused(d, "a whole pipeline (AURORA_TEST_PIPELINE_FAIL: not asked of the driver)", text, VK_ERROR_INITIALIZATION_FAILED);
+    return VK_NULL_HANDLE;
+  }
+  const VkShaderModule vm = module_of(d, vw), fm = module_of(d, fw);
+  VkResult r = VK_SUCCESS;
+  VkPipeline p = VK_NULL_HANDLE;
+  {
+    const auto serial = try_serial();
+    p = monolithic(d, try_cache(), vm, fm, pl, f, &r);
+  }
+  vkDestroyShaderModule(d.dev, vm, nullptr);
+  vkDestroyShaderModule(d.dev, fm, nullptr);
+  if (p == VK_NULL_HANDLE)
+    refused(d, "a whole pipeline (nolib)", text, r);
+  return p;
+}
+
 bool uint_format(VkFormat f) {
   switch (f) {
   case VK_FORMAT_R8_UINT: case VK_FORMAT_R8G8_UINT: case VK_FORMAT_R8G8B8A8_UINT: case VK_FORMAT_R16_UINT: case VK_FORMAT_R16G16_UINT:
@@ -497,6 +519,10 @@ Made make_clear(const Dev& d, const Formats& f) {
   const auto fw = err.empty() ? spirv_cached(fs, Stage::Fragment, fk, err) : std::vector<uint32_t>{};
   if (vw.empty() || fw.empty() || g_clearLayout == VK_NULL_HANDLE) {
     std::fprintf(stderr, "[vk] the clear's pipeline not made: %s\n", err.empty() ? "no layout" : err.c_str());
+    return out;
+  }
+  if (vk_try("nolib")) {  // (amd-0731: one whole pipeline, no libraries)
+    out.pipeline = whole_made(d, vw, fw, g_clearLayout, kClearText, f);
     return out;
   }
   const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, g_clearLayout, f),
@@ -577,6 +603,12 @@ Made make_one(const Dev& d, const Key& k, const Formats& f) {
   }
   lap(g_ac.layoutMs);
   const VkPipelineLayout pl = lay != nullptr ? lay->layout : VK_NULL_HANDLE;
+  if (vk_try("nolib")) {  // (amd-0731: one whole pipeline, no libraries; the layout null: Dev::layout, as the link's)
+    out.pipeline = whole_made(d, vw, fw, pl, k.text, f);
+    lap(g_ac.linkMs);
+    out.layout = lay;
+    return out;
+  }
   const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, pl, f),
                               stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, pl, f),
                               output_library(d, f)};
@@ -708,10 +740,12 @@ void begin(const Dev& d) noexcept {
   if (size_t n = 0; vkGetPipelineCacheData(d.dev, g_cache, &n, nullptr) == VK_SUCCESS)
     g_pcBytesSaved = n;  // (as read: written again only once it grew)
   VkResult viResult = VK_SUCCESS;
-  g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, Formats{}, VK_NULL_HANDLE,
-                 &viResult);
-  if (g_vi == VK_NULL_HANDLE)  // (amd-072: every link then fails, not asked of the driver)
-    refused(d, "the vertex input library", 0, viResult);
+  if (!vk_try("nolib")) {  // (amd-0731: nolib makes no library at all)
+    g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, Formats{}, VK_NULL_HANDLE,
+                   &viResult);
+    if (g_vi == VK_NULL_HANDLE)  // (amd-072: every link then fails, not asked of the driver)
+      refused(d, "the vertex input library", 0, viResult);
+  }
   {  // (render1-vk25) the clear's layout: its colour, 16 bytes for the fragment stage
     const VkPushConstantRange pr{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16};
     VkPipelineLayoutCreateInfo lc{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -929,7 +963,8 @@ const char* pipelines_refused() noexcept { return pipes::refused_words(); }
 bool vk_try(const char* word) noexcept {
   // (read once: the words between commas; an unknown word is said once and taken as nothing)
   static const std::vector<std::string> s_words = [] {
-    static const char* const known[] = {"dropmod", "nolto", "nocache", "serial", "keepdup", "nowave", "nonu", "linkfmt", "stagefmt"};
+    static const char* const known[] = {"dropmod", "nolto", "nocache", "serial", "keepdup", "nowave", "nonu", "linkfmt", "stagefmt",
+                                                "asamd", "nolib", "fifo", "sdrsafe", "bgra"};  // (amd-0731: the last five)
     std::vector<std::string> w;
     const char* v = std::getenv("AURORA_VK_TRY");
     std::string said;

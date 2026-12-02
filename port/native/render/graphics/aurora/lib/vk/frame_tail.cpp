@@ -11,6 +11,7 @@
 #include "vk.hpp"  // (amd-072: vk_try)
 #include "../gfx/crt.hpp"
 #include "../gx/overlay_vk.hpp"
+#include "../gx/copy_vk.hpp"  // (amd-0731: the probe's display copies)
 #include "../gfx/frame.hpp"
 #include "../gfx/png_io.hpp"
 #include "../screen/screen.hpp"
@@ -27,6 +28,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -81,7 +83,7 @@ swapchain::Want want_now() {
   w.vrr = screen::vrr::in_use();
   w.vrrFifo = screen::vrr::fifo();
   w.crt = gfx::crt::wanted();
-  w.hdr = screen::hdr::on();
+  w.hdr = screen::hdr::on() && !vk_try("sdrsafe");  // (amd-0731: AURORA_VK_TRY's sdrsafe: an SDR swap chain whatever is asked)
   return w;
 }
 bool same(const swapchain::Want& a, const swapchain::Want& b) {
@@ -126,6 +128,146 @@ const TailShot& tail_shot() {
 }
 uint64_t g_acquired = 0;  // (frames that reached the swap chain)
 
+// (amd-0731) THE BLACK-SCREEN PROBE: what reached the screen, in one line a player's log carries. Asked at the cover's lift
+// (fzr batch.cpp: probe_ask), again 5 s later by itself, and once at 90 s after the first frame when no lift came. At the next
+// presented frame with a picture, 8 x 8 single pixels of the picture handed to the present (the display copy / EFB: what the game
+// drew) and 8 x 8 of the window's image after everything is drawn over it (the swap chain image, or HDR10's float picture) are
+// copied into a small host buffer in the tail's own command buffer: 128 one-pixel copies and four layout changes, no wait. They
+// are read when that frame's slot comes round again (its fence already waited) and said as `[vk-probe] WHY: the picture ...: ALL
+// BLACK | NOT BLACK (...)`, with the last true frame's walk (draw commands, passes, copies) and the display copies so far.
+constexpr uint32_t kProbeSide = 8, kProbePoints = kProbeSide * kProbeSide, kProbeMaxBytes = 8;
+struct ProbeShot {
+  bool taken = false;
+  VkFormat format = VK_FORMAT_UNDEFINED;
+  VkExtent2D extent{};
+  VkRect2D area{};
+  uint32_t bpp = 0, at = 0;  // (bytes a point; its first point's offset in the buffer)
+  std::string skipped;       // (not read: why)
+};
+struct Probe {
+  bool pending = false;
+  std::string why, walk;
+  uint64_t frameId = 0;
+  Buf buf{};
+  ProbeShot pic, win;
+};
+Probe g_probe[InFlight];
+std::mutex g_probeLock;
+std::string g_probeAsked;  // (g_probeLock) an ask not yet taken
+uint64_t g_probeLaterNs = 0, g_firstFrameNs = 0;
+bool g_probeLifted = false, g_probeLate = false;
+
+uint32_t probe_bpp(VkFormat f) {
+  switch (f) {
+  case VK_FORMAT_B8G8R8A8_UNORM: case VK_FORMAT_B8G8R8A8_SRGB: case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SRGB:
+  case VK_FORMAT_A2B10G10R10_UNORM_PACK32: case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
+    return 4;
+  case VK_FORMAT_R16G16B16A16_SFLOAT:
+    return 8;
+  default:
+    return 0;
+  }
+}
+float half_to_float(uint16_t h) {
+  const uint32_t e = h >> 10 & 31u, m = h & 1023u;
+  const float v = e == 0 ? std::ldexp(static_cast<float>(m), -24) : e == 31 ? 65504.f : std::ldexp(static_cast<float>(m | 1024u), static_cast<int>(e) - 25);
+  return (h & 0x8000u) != 0 ? -v : v;
+}
+// a point's brightest colour channel in 0-255 units (alpha not read; above white counts as 255)
+uint32_t probe_value(VkFormat f, const uint8_t* p) {
+  float most = 0;
+  switch (f) {
+  case VK_FORMAT_B8G8R8A8_UNORM: case VK_FORMAT_B8G8R8A8_SRGB: case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SRGB:
+    most = std::max({p[0], p[1], p[2]});
+    break;
+  case VK_FORMAT_A2B10G10R10_UNORM_PACK32: case VK_FORMAT_A2R10G10B10_UNORM_PACK32: {
+    uint32_t w;
+    std::memcpy(&w, p, 4);
+    most = std::max({w & 1023u, w >> 10 & 1023u, w >> 20 & 1023u}) * 255.f / 1023.f;
+    break;
+  }
+  case VK_FORMAT_R16G16B16A16_SFLOAT: {
+    uint16_t h[3];
+    std::memcpy(h, p, 6);
+    most = std::max({half_to_float(h[0]), half_to_float(h[1]), half_to_float(h[2]), 0.f}) * 255.f;
+    break;
+  }
+  default:
+    break;
+  }
+  return static_cast<uint32_t>(std::lround(std::min(most, 255.f)));
+}
+// the 8 x 8 points of `area` copied from `img` (in `layout`, a colour image made with TRANSFER_SRC), left in `layout` again
+void probe_copy(VkCommandBuffer cmd, VkImage img, VkImageLayout layout, ProbeShot& s, VkBuffer into) {
+  VkBufferImageCopy r[kProbePoints]{};
+  for (uint32_t i = 0; i < kProbePoints; ++i) {
+    const uint32_t x = s.area.extent.width * (2 * (i % kProbeSide) + 1) / (2 * kProbeSide);
+    const uint32_t y = s.area.extent.height * (2 * (i / kProbeSide) + 1) / (2 * kProbeSide);
+    r[i].bufferOffset = s.at + i * s.bpp;
+    r[i].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    r[i].imageOffset = {s.area.offset.x + static_cast<int32_t>(x), s.area.offset.y + static_cast<int32_t>(y), 0};
+    r[i].imageExtent = {1, 1, 1};
+  }
+  barrier(cmd, img, VK_IMAGE_ASPECT_COLOR_BIT, layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+  vkCmdCopyImageToBuffer(cmd, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, into, kProbePoints, r);
+  barrier(cmd, img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, layout);
+  s.taken = true;
+}
+std::string probe_words(const ProbeShot& s, const Probe& p, const char* what) {
+  char b[320];
+  if (!s.taken) {
+    std::snprintf(b, sizeof b, "%s: not read (%s)", what, s.skipped.empty() ? "no image" : s.skipped.c_str());
+    return b;
+  }
+  uint32_t black = 0, most = 0;
+  for (uint32_t i = 0; i < kProbePoints; ++i) {
+    const uint32_t v = probe_value(s.format, static_cast<const uint8_t*>(p.buf.p) + s.at + i * s.bpp);
+    black += v <= 2, most = std::max(most, v);
+  }
+  std::snprintf(b, sizeof b, "%s (%ux%u, format %d, %u points in %ux%u at %d,%d): %s (%u of %u points black, the brightest %u/255)", what,
+                s.extent.width, s.extent.height, static_cast<int>(s.format), kProbePoints, s.area.extent.width, s.area.extent.height,
+                s.area.offset.x, s.area.offset.y, black == kProbePoints ? "ALL BLACK" : "NOT BLACK", black, kProbePoints, most);
+  return b;
+}
+// (the slot's fence waited) its probe said, its buffer let go
+void probe_read(const Dev& d, Probe& p) {
+  if (!p.pending)
+    return;
+  p.pending = false;
+  uint64_t copies = 0, identities = 0;
+  gx::copy_vk::display_copies(copies, identities);
+  std::fprintf(stderr, "[vk-probe] %s: %s | %s | the last true frame walked: %s; display copies since the start %llu (identities, the EFB "
+               "shown: %llu); pictures presented %llu, black frames %llu\n", p.why.c_str(), probe_words(p.pic, p, "the picture handed to the present").c_str(),
+               probe_words(p.win, p, "the window's image").c_str(), p.walk.c_str(), static_cast<unsigned long long>(copies),
+               static_cast<unsigned long long>(identities), static_cast<unsigned long long>(g_presented), static_cast<unsigned long long>(g_blank));
+  if (p.buf.p != nullptr)
+    destroy(d, p.buf);
+  p.buf = {};
+}
+// (a presented frame's start) the ask to take now, if any: the lift's, 5 s after it, 90 s with no lift
+std::string probe_due() {
+  const uint64_t now = SDL_GetTicksNS();
+  if (g_firstFrameNs == 0)
+    g_firstFrameNs = now;
+  std::lock_guard lock{g_probeLock};
+  if (!g_probeAsked.empty()) {
+    std::string why = std::move(g_probeAsked);
+    g_probeAsked.clear();
+    if (!g_probeLifted)
+      g_probeLifted = true, g_probeLaterNs = now + 5'000'000'000ull;
+    return why;
+  }
+  if (g_probeLaterNs != 0 && now >= g_probeLaterNs) {
+    g_probeLaterNs = 0;
+    return "5 s after the cover's lift";
+  }
+  if (!g_probeLifted && !g_probeLate && now - g_firstFrameNs >= 90'000'000'000ull) {
+    g_probeLate = true;
+    return "90 s after the first frame, the cover not lifted";
+  }
+  return {};
+}
+
 // screen::calculate_present_viewport's fit (the picture's aspect kept, centred), here: it goes with Dawn
 VkRect2D fit(VkExtent2D surface, VkExtent2D content) {
   if (surface.width == 0 || surface.height == 0 || content.width == 0 || content.height == 0)
@@ -168,7 +310,7 @@ namespace {
 Dev made_device(int gpu, SDL_Window* window, void* hostWindow) {
   if (window == nullptr && hostWindow == nullptr)
     return make_device(gpu);
-  const Instance inst = make_instance(swapchain::instance_extensions());
+  const Instance inst = make_instance(swapchain::instance_extensions(), !vk_try("sdrsafe"));  // (amd-0731: sdrsafe, sRGB only)
   const VkSurfaceKHR surface = swapchain::make_surface(inst, window, hostWindow);
   if (surface == VK_NULL_HANDLE)
     return make_device(gpu, inst.inst);  // (said by make_surface: no window to present to)
@@ -261,6 +403,7 @@ bool present_frame(bool between) {
   Commands& c = g_cmds[g_slot];
   if (g_used[g_slot])
     fence_wait(d, c);
+  probe_read(d, g_probe[g_slot]);  // (amd-0731: that frame's probe, if it took one, read now its GPU work is done)
   // (high refresh: in a VSync mode, the present before on the screen first, so this one shows at the next refresh: pace.hpp)
   pace::before_acquire(swapchain::mode());
   swapchain::Frame f;
@@ -278,6 +421,29 @@ bool present_frame(bool between) {
   }
   gpu_passes::Stamps* st = g_stamps[g_slot];
   gpu_passes::begin(d, st, cmd);
+  // (amd-0731) THE BLACK-SCREEN PROBE, when one is due: the picture's points now, before the tail reads it
+  Probe& probe = g_probe[g_slot];
+  bool probing = false;
+  if (const std::string due = probe_due(); !due.empty()) {
+    if (!picture) {
+      std::fprintf(stderr, "[vk-probe] %s: no picture handed to the present yet (%llu pictures presented, %llu black frames); the last "
+                   "true frame walked: %s\n", due.c_str(), static_cast<unsigned long long>(g_presented),
+                   static_cast<unsigned long long>(g_blank), last_walk_words().c_str());
+    } else {
+      probe = Probe{};
+      probe.why = due, probe.walk = last_walk_words(), probe.frameId = pic.frameId;
+      probe.buf = host_buffer(d, 2 * kProbePoints * kProbeMaxBytes, true);
+      probing = true;
+      ProbeShot& s = probe.pic;
+      s.format = pic.format, s.extent = pic.extent, s.area = {{0, 0}, pic.extent}, s.bpp = probe_bpp(pic.format), s.at = 0;
+      if (s.bpp == 0)
+        s.skipped = "a format the probe does not read";
+      else if (pic.layout == VK_IMAGE_LAYOUT_UNDEFINED)
+        s.skipped = "its layout undefined";
+      else
+        probe_copy(cmd, pic.img.i, pic.layout, s, probe.buf.b);
+    }
+  }
   // (render1-vk79, D5) the picture's change to be read, and back after, each in one call with the output's own barrier
   const VkImageMemoryBarrier2 toRead = output::image_barrier(pic.img.i, pic.layout, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                                                              VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
@@ -338,6 +504,29 @@ bool present_frame(bool between) {
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     output::draw_picture(cmd, out, t.view, {{0, 0}, out.extent}, false);
+  }
+  if (probing) {  // (amd-0731) the window's image's points: everything drawn over the picture, before the present's barrier
+    ProbeShot& s = probe.win;
+    s.format = out.format, s.extent = out.extent, s.area = rect, s.bpp = probe_bpp(out.format), s.at = kProbePoints * kProbeMaxBytes;
+    if (pqDirect)
+      s.skipped = "HDR10 from the picture directly: the picture above is what is encoded";
+    else if (filtered)
+      s.skipped = "the colour filter on";
+    else if (!f.hdr10 && !f.readable)
+      s.skipped = "the surface offers no TRANSFER_SRC";
+    else if (s.bpp == 0)
+      s.skipped = "a format the probe does not read";
+    else if (rect.extent.width == 0 || rect.extent.height == 0)
+      s.skipped = "an empty place";
+    else
+      probe_copy(cmd, out.image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, s, probe.buf.b);
+    VkMemoryBarrier2 mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+    mb.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT, mb.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    mb.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT, mb.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+    VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    di.memoryBarrierCount = 1, di.pMemoryBarriers = &mb;
+    vkCmdPipelineBarrier2(cmd, &di);
+    probe.pending = true;
   }
   const float paper = screen::hdr::paper(), peak = screen::hdr::peak();  // (the display's, watched: hdr.cpp)
   if (f.hdr10)
@@ -401,6 +590,8 @@ void shutdown() noexcept {
   if (!g_started)
     return;
   device_wait_idle(device());
+  for (Probe& p : g_probe)  // (amd-0731: a probe taken in the last frames, read now)
+    probe_read(device(), p);
   pace::shutdown(device());
   gx::overlay_vk::shutdown(device());  // (the colour filter's: render1-vk39, once imgui_vk's shutdown's)
   if (g_filterImg.i != VK_NULL_HANDLE)
@@ -414,3 +605,10 @@ void shutdown() noexcept {
   g_started = false;
 }
 } // namespace aurora::vk::tail
+
+namespace aurora::vk {
+void probe_ask(const char* why) noexcept {
+  std::lock_guard lock{tail::g_probeLock};
+  tail::g_probeAsked = why != nullptr ? why : "asked";
+}
+}  // namespace aurora::vk

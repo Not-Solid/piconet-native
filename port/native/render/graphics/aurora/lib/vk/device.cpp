@@ -41,9 +41,11 @@
 #include <string>
 
 namespace aurora::vk {
+bool vk_try(const char* word) noexcept;  // (vk.hpp; amd-0731: the device's "asamd" experiment, vk_core.inl VK_AS_AMD)
 #define VK_TAG "[vk]"
 #define VK_OUT stderr
 #define VK_DEF(...)
+#define VK_AS_AMD() vk_try("asamd")
 #include "vk_core.inl"
 
 namespace {

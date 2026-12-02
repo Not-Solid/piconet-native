@@ -50,7 +50,7 @@ struct Dev {
   uint32_t qfam = 0;
   VkPhysicalDeviceProperties props{};
   VkPhysicalDeviceMemoryProperties mem{};
-  bool vertexInputDyn = false, logicOpDyn = false;
+  bool vertexInputDyn = false;  // ((amd-0731) logicOpDyn gone: the logic op is never dynamic)
   bool arrayDynamic = false, arrayNonUniform = false, waveFragment = false;  // (render1-vk38: the generated texts' arrays and wave)
   bool pipeStats = false, occlusionPrecise = false;  // (render1-vk54: the overdraw count's queries, where the GPU has them)
   VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};

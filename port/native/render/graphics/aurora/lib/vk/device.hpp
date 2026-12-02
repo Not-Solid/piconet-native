@@ -34,7 +34,8 @@ extern PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
 bool open_loader();
 // `wanted`: SDL_Vulkan_GetInstanceExtensions' list (VK_KHR_surface + the platform's); none headless. Where the loader lists them,
 // VK_EXT_swapchain_colorspace, VK_KHR_get_surface_capabilities2 and VK_EXT_surface_maintenance1 are enabled too (Instance's flags)
-Instance make_instance(const std::vector<const char*>& wanted);
+// (amd-0731) `colorspace` false: VK_EXT_swapchain_colorspace left off (AURORA_VK_TRY's sdrsafe: the surface then lists sRGB only)
+Instance make_instance(const std::vector<const char*>& wanted, bool colorspace = true);
 // gpu < 0: the first discrete or integrated GPU (with `surface`: of those that present to it). instance null: a headless instance
 // of its own. With `surface`: the one queue family is graphics + present, VK_KHR_swapchain is on, and where listed (with their
 // features) VK_EXT_hdr_metadata, VK_KHR_present_id + VK_KHR_present_wait, VK_EXT_swapchain_maintenance1 (Dev's flags)
@@ -56,8 +57,10 @@ VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibrar
 // the target's formats chained into the link as its VkPipelineRenderingCreateInfo (null: none, as before)
 VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout = VK_NULL_HANDLE,
                 VkResult* failed = nullptr, const Formats* rendering = nullptr);
-VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs,
-                      VkPipelineLayout layout = VK_NULL_HANDLE);  // (the no-GPL path's shape)
+// One whole pipeline (no libraries) for the target's `formats`, the libraries' static state and every listed state dynamic; `failed`
+// as library's (amd-0731: AURORA_VK_TRY's nolib, the game's and the passes' pipelines made so)
+VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs, VkPipelineLayout layout = VK_NULL_HANDLE,
+                      const Formats& formats = {}, VkResult* failed = nullptr);
 VkPipeline compute_pipeline(const Dev& d, VkPipelineCache cache, VkShaderModule cs, VkPipelineLayout layout);
 // GLSL (the generator's, fzr/text.hpp stages, or a pass's own) to SPIR-V 1.6 for Vulkan 1.3; empty with `error` set when it does
 // not compile
@@ -133,6 +136,7 @@ void barrier_counts(uint64_t& calls, uint64_t& images) noexcept;
 // (render1-vk24) SEVERAL images' layout changes in ONE barrier, as barrier() each (core_types.inl Move): the GPU waits once
 // for all of them (each barrier is a wait and a cache flush: ~12-14 us on the 4090, measured by gpu_passes), not once an image
 void barriers(VkCommandBuffer cb, const Move* moves, uint32_t n);
-// Every dynamic state set once (a w x h viewport and scissor, no depth, no blend): a pass's start; its draws set their own
-void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h);
+// Every dynamic state set once (a w x h viewport and scissor, no depth, no blend for `colors` colour targets): a pass's start; its
+// draws set their own (amd-0731: every state of Dev's lists, at the States' static values)
+void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_t colors = 1);
 }  // namespace aurora::vk

@@ -50,7 +50,13 @@ const char* pipelines_refused() noexcept;
 // EFB copies' are), serial (one game library or link made at a time), keepdup (a stage library two makers made: the twin kept, not
 // destroyed), nowave (the texts without the wave's record), nonu (the texture arrays' index without nonuniformEXT), linkfmt (the
 // target's VkPipelineRenderingCreateInfo chained into the link too), stagefmt (the stage libraries made with the target's formats,
-// a library a stage and target, instead of the default 1 colour + depth). One line at the first ask names the words taken
+// a library a stage and target, instead of the default 1 colour + depth).
+// (amd-0731, the black screen on the same cards) asamd (the device answers as those Radeons for every answer the code branches on:
+// EDS2 logicOp 0, present id + wait 0, swapchain maintenance 1 0: this PC then runs their path), nolib (every pipeline of the game's
+// and the passes' made whole, no libraries and no link: vk_core.inl monolithic), fifo (plain FIFO present, no mode switched at a
+// present), sdrsafe (the instance without VK_EXT_swapchain_colorspace, so the surface lists sRGB formats only, and an SDR swap chain
+// whatever HDR asks), bgra (the SDR swap chain B8G8R8A8_UNORM where listed: AMD lists R8G8B8A8_UNORM first). One line at the first
+// ask names the words taken
 bool vk_try(const char* word) noexcept;
 // (gfx/frame.cpp register_draw_type) a custom draw type's label, for the pass census
 void tell_draw_type(uint64_t id, const char* label) noexcept;

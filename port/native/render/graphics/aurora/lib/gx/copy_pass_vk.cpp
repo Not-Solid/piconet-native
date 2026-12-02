@@ -52,6 +52,11 @@ bool reads_colour(const gfx::detail::RenderPass& p) noexcept {
   return (p.resolveTarget && !is_depth_format(p.resolveFormat)) || !p.cellCopies.empty();
 }
 
+// (amd-0731) the display copies since the start, and of them the identities (the EFB shown, no copy made): the probe's
+void display_copies(uint64_t& made, uint64_t& identities) noexcept {
+  made = g_counts.display, identities = g_counts.direct;
+}
+
 namespace {
 void say(uint64_t frameId) {
   const PassCounts& c = g_counts;
