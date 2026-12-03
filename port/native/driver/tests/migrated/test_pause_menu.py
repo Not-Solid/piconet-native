@@ -11,7 +11,7 @@ presses, read back from the log's "pause: ..." lines. That form set the focus an
   port/native/driver/drive run port/native/driver/tests/migrated/test_pause_menu.py [--size 2560x1440] [--owner-data]"""
 from piconet_driver import expect
 
-PAUSE = ['continue', 'retry', 'rewind', 'quit']   # the pause menu's rows, by their enum names (menu_pause.c keys[])
+PAUSE = ['continue', 'retry', 'rewind', 'music', 'quit']   # the pause menu's rows, by their enum names (menu_pause.c keys[])
 
 
 def seconds(text):

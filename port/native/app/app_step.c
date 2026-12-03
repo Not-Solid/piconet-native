@@ -1092,6 +1092,10 @@ static int step_site_body(void)
         void sim_rule_mines_preload(void), sim_rule_mode_preload(void), sim_rule_mode_story(void);
         void sim_rule_results_preload(void), sim_rule_monitors_preload(void);
         sim_rule_mines_preload();
+        if (s_demo && app_demo_attract && app_r32(CTL_RUNNING) == 0) {
+            void sim_rule_mines_preload_demo(void);   /* (the demo's attract start has no phase 0x27: its race start's) */
+            sim_rule_mines_preload_demo();
+        }
         sim_rule_mode_preload();
         sim_rule_mode_story();
         sim_rule_results_preload();

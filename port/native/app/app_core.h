@@ -90,6 +90,7 @@ typedef struct app_settings {
     int volume;              /* "gameVolume": 0 to 100 (the launch file's "volume"): Options' Master Volume */
     int music_volume;        /* "musicVolume" (native's own): Options' Music Volume, 0 to 100 in fives, 100 by default */
     int effects_volume;      /* "effectsVolume" (native's own): Options' Sound Effects Volume, the same */
+    int music_on;            /* "musicOn" (native's own): Music On / Off, true by default (app_music.h app_music_set) */
     int follow_progression;  /* "followProgression": Options' "Follow the game's progression" (off by default: everything
                               * unlocked; menu/menu_progress.h) */
     int race_chat;           /* "raceChat": Options' "Chat in races": 0 Off, 1 Lobby (the default), 2 All (menu_social.h) */

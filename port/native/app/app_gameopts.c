@@ -82,6 +82,12 @@ int app_gameopts_ask(void)
 }
 
 int app_gameopts_active(void) { return s_state != IDLE; }
+/* (the driver's state "game_options", app_driver.c) the visit's state by its log name and the game's sub-mode now; NULL idle */
+const char *app_gameopts_said(int *sub)
+{
+    *sub = w16(SUBMODE);
+    return s_state == IDLE ? NULL : s_names[s_state];
+}
 /* the pad is the game's in the controller options only (a fact of the pad's owner, app_padowner.c) */
 int app_gameopts_pad(void) { return s_state == IDLE || s_state == OPEN; }
 /* 1 once, after a visit ended: our menu opens on its CONTROLLER page (app_menu.c) */

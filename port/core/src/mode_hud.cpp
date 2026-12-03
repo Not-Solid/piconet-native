@@ -346,6 +346,11 @@ bool UsesClock(const Package& p)
   return Uses(p.code, ACTION_SHOWCLOCK, false);
 }
 
+bool Awards(const Package& p)
+{
+  return Uses(p.code, ACTION_AWARD, false) || !p.points_table.empty();
+}
+
 u32 WindowFlags(const Package& p)
 {
   // the points page holds the only place the game draws the title, so a title takes the results through it, award or none

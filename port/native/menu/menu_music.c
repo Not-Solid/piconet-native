@@ -7,7 +7,10 @@
  * (fn_1_A2210's table), is "2 (final lap)". The classic themes (secret_mc,
  * secret_bb) are the table's two tracks the course table never names but its two special cases (fn_1_A1DCC's 43, 44).
  * The story's tracks by the chapter whose course plays them (the same table, courses 37 on). Pilots' themes: the pilot
- * profiles' (char_bgm); two files of it, arbingordon_t and sharock_t, are left out until their pilots are named.
+ * profiles' (char_bgm), each by the pilot the game plays it for: fn_1_A1964(pilot) plays track .rodata 0x42FC[pilot]
+ * (main.rel's 41 bytes, a pilot by machine id), the pilot named by .data 0x212A8[pilot] (the 41 pilots' names). So
+ * arrows_t (59) is SUPER ARROW's (19), arrowm_t (58) Mrs. ARROW's (20), arbingordon_t THE SKULL's (15), sharock_t
+ * PHOENIX's (40). A saved choice names the file, so a name here changes no playlist's sound.
  * The groups: the course themes (with the classic themes), the pilots' themes, the menus' and modes' tracks, the story's.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <string.h>
@@ -32,10 +35,10 @@ static const menu_music_track TRACKS[] = {
     {"stewart_t", "Dr. Stewart", MM_PILOTS}, {"draq_t", "Draq", MM_PILOTS}, {"gommer_t", "Gomar & Shioh", MM_PILOTS}, {"jacklevin_t", "Jack Levin", MM_PILOTS},
     {"jamesmcloud_t", "James McCloud", MM_PILOTS}, {"jodysummer_t", "Jody Summer", MM_PILOTS}, {"tanaka_t", "John Tanaka", MM_PILOTS},
     {"kate_t", "Kate Alen", MM_PILOTS}, {"leon_t", "Leon", MM_PILOTS}, {"lily_t", "Lily Flyer", MM_PILOTS}, {"michaelchain_t", "Michael Chain", MM_PILOTS},
-    {"gazelle_t", "Mighty Gazelle", MM_PILOTS}, {"ead_t", "Mr. EAD", MM_PILOTS}, {"arrows_t", "Mrs. Arrow", MM_PILOTS}, {"octman_t", "Octoman", MM_PILOTS},
-    {"pico_t", "Pico", MM_PILOTS}, {"pj_t", "PJ", MM_PILOTS}, {"prisia_t", "Princia Ramode", MM_PILOTS}, {"qqq_t", "QQQ", MM_PILOTS}, {"rogerbuster_t", "Roger Buster", MM_PILOTS},
+    {"gazelle_t", "Mighty Gazelle", MM_PILOTS}, {"ead_t", "Mr. EAD", MM_PILOTS}, {"arrowm_t", "Mrs. Arrow", MM_PILOTS}, {"octman_t", "Octoman", MM_PILOTS},
+    {"sharock_t", "Phoenix", MM_PILOTS}, {"pico_t", "Pico", MM_PILOTS}, {"pj_t", "PJ", MM_PILOTS}, {"prisia_t", "Princia Ramode", MM_PILOTS}, {"qqq_t", "QQQ", MM_PILOTS}, {"rogerbuster_t", "Roger Buster", MM_PILOTS},
     {"samuraigoroh_t", "Samurai Goroh", MM_PILOTS}, {"silverneelsen_t", "Silver Neelsen", MM_PILOTS}, {"spade_t", "Spade", MM_PILOTS},
-    {"arrowm_t", "Super Arrow", MM_PILOTS}, {"zoda_t", "Zoda", MM_PILOTS},
+    {"arrows_t", "Super Arrow", MM_PILOTS}, {"arbingordon_t", "The Skull", MM_PILOTS}, {"zoda_t", "Zoda", MM_PILOTS},
 };
 #define TRACKS_N ((int)(sizeof TRACKS / sizeof TRACKS[0]))
 int menu_music_catalogue(const menu_music_track **out)

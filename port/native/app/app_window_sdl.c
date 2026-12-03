@@ -766,13 +766,19 @@ static unsigned vk_of(SDL_Keycode k)
 static uint32_t key_bit(SDL_Keycode k)
 {
     switch (k) {
-    case SDLK_UP: case SDLK_W: return MENU_BTN_UP;
-    case SDLK_DOWN: case SDLK_S: return MENU_BTN_DOWN;
+    case SDLK_W: case SDLK_S: case SDLK_A: case SDLK_D: case SDLK_BACKSPACE:   /* (the arrows' and Esc's twins: none with a
+                                                                                * chat style, menu.h menu_chat_keys) */
+        if (menu_chat_keys)
+            return 0;
+        return k == SDLK_W ? MENU_BTN_UP : k == SDLK_S ? MENU_BTN_DOWN : k == SDLK_A ? MENU_BTN_LEFT
+                                                         : k == SDLK_D ? MENU_BTN_RIGHT : MENU_BTN_BACK;
+    case SDLK_UP: return MENU_BTN_UP;
+    case SDLK_DOWN: return MENU_BTN_DOWN;
     case SDLK_RETURN: case SDLK_KP_ENTER: return MENU_BTN_OK | MENU_BTN_ENTER;   /* (Enter also opens the chat) */
     case SDLK_SPACE: return MENU_BTN_OK;
-    case SDLK_ESCAPE: case SDLK_BACKSPACE: return MENU_BTN_BACK;
-    case SDLK_LEFT: case SDLK_A: return MENU_BTN_LEFT;
-    case SDLK_RIGHT: case SDLK_D: return MENU_BTN_RIGHT;
+    case SDLK_ESCAPE: return MENU_BTN_BACK;
+    case SDLK_LEFT: return MENU_BTN_LEFT;
+    case SDLK_RIGHT: return MENU_BTN_RIGHT;
     case SDLK_Q: return MENU_BTN_L;
     case SDLK_E: return MENU_BTN_R;
     case SDLK_LEFTBRACKET: return MENU_BTN_CLEFT;
@@ -1093,14 +1099,20 @@ static void key_event(const SDL_KeyboardEvent *k)
     extern unsigned app_window_chat_dik;
     const uint8_t dik = dik_of(k->scancode);
     static int esc_start;   /* Esc holds the pad's Enter now (app_window.c: presses only; releases always reach the pad) */
-    const int chat_enter = !typing && app_window_chat_ready && down && dik &&
-                           (dik == app_window_chat_dik || (app_window_chat_dik == 0x1C && dik == 0x9C));
+    const unsigned chat_dik = app_window_chat_ready == 2 ? 0x1Cu : app_window_chat_dik;   /* (2: the box's line, Enter alone) */
+    const int rl = app_window_chat_ready >= 3;   /* (3, 4: "rl", T the line in Lobby, Y in Global; 4 the race's: Esc does
+                                                  * Start, Enter nothing: app_window.c) */
+    const int rl_key = rl && (dik == 0x14 || dik == 0x15) ? (dik == 0x15 ? 2 : 1) : 0;
+    const int rl_enter_off = app_window_chat_ready == 4 && (dik == 0x1C || dik == 0x9C);
+    const int chat_enter = !typing && app_window_chat_ready && down && dik && !(k->mod & SDL_KMOD_ALT) &&
+                           (rl ? rl_key || rl_enter_off : dik == chat_dik || (chat_dik == 0x1C && dik == 0x9C));
     if (chat_enter) {
-        if (!k->repeat)
-            app_window_chat_asked = 1;
+        if (!k->repeat && !rl_enter_off)
+            app_window_chat_asked = rl ? rl_key : 1;
         return;
     }
-    if (!typing && app_window_chat_ready && down && k->key == SDLK_ESCAPE && app_window_chat_dik == 0x1C) {
+    if (!typing && down && k->key == SDLK_ESCAPE &&
+        ((app_window_chat_ready == 1 && app_window_chat_dik == 0x1C) || app_window_chat_ready == 4)) {
         esc_start = 1, s_dik[0x1C] = 1, s_dik_tap[0x1C] = 1;   /* Esc does Enter's job on the keyboard's pad */
         return;
     }
@@ -1135,6 +1147,10 @@ static void key_event(const SDL_KeyboardEvent *k)
     if (typing) {
         text_key(k->key, k->mod);
         return;
+    }
+    if (k->key == SDLK_M && !k->repeat && !(k->mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT)) && !menu_tune_open()) {
+        extern int app_window_music_asked;   /* app_window.c: the M key, Music On / Off (app_menu.c music_key_frame) */
+        app_window_music_asked = 1;
     }
     if (k->key == SDLK_V && (k->mod & SDL_KMOD_CTRL) && !k->repeat && !menu_tune_open())
         paste_ask(1, 0);   /* Ctrl+V: a picture on the clipboard brought in as an emblem, once SDL has read it */
@@ -2233,8 +2249,19 @@ int app_window_driver_close(void)
 }
 
 /* The refresh rate of the window's display (SDL's current mode), 0 when not known */
+/* (a test's APP_TEST_SCREEN_HZ=N: the screen said to run at N Hz; driver/SWITCHES.md) */
+static double sdl_test_screen_hz(void)
+{
+    static int said;
+    const int hz = app_start_test_screen_hz();
+    if (hz > 0 && !said)
+        said = 1, app_say("window: APP_TEST_SCREEN_HZ: the screen said to run at %d Hz (a test's)", hz);
+    return hz;
+}
 double app_window_screen_hz(void)
 {
+    if (sdl_test_screen_hz() > 0)
+        return sdl_test_screen_hz();
     const double hz = atomic_load(&s_screen_hz);
     static double said;
     if (hz > 0 && hz != said) {

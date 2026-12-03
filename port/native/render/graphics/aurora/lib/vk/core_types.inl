@@ -2,7 +2,7 @@
 // (lib/vk/device.hpp: aurora::vk; tests/vk_bench: an anonymous one, through vk_core.inl)
 #ifndef AURORA_VK_CORE_TYPES
 #define AURORA_VK_CORE_TYPES
-#define VKB_FNS(X) X(vkCreateInstance) X(vkEnumerateInstanceVersion) X(vkEnumerateInstanceExtensionProperties)
+#define VKB_FNS(X) X(vkCreateInstance) X(vkEnumerateInstanceVersion) X(vkEnumerateInstanceExtensionProperties) X(vkEnumerateInstanceLayerProperties)
 #define VKB_IFNS(X)                                                                                                            \
   X(vkDestroyInstance) X(vkEnumeratePhysicalDevices) X(vkGetPhysicalDeviceProperties2) X(vkGetPhysicalDeviceFeatures2)        \
   X(vkEnumerateDeviceExtensionProperties) X(vkCreateDevice) X(vkGetDeviceProcAddr) X(vkGetPhysicalDeviceQueueFamilyProperties) \

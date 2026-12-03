@@ -183,7 +183,8 @@ mm::Seen SeenNow(Guest& g, u32 module, u32 phase)
   seen.phase = phase;
   seen.hud_parts = g.Read32(module + game::HUD_PARTS);
   seen.watched = s && s->spectator.shown;
-  seen.overlay = !s || s->spectator.overlay;
+  // (Piconet TV's clean picture keeps our map only when the TV asks for it: --tv-map game, Host::TV_PICTURE_MAP)
+  seen.overlay = !s || s->spectator.overlay || (TheHost().TvPicture() & Host::TV_PICTURE_MAP) != 0;
   seen.practice_paused = s && s->practice && PracticePaused();
   return seen;
 }

@@ -326,6 +326,13 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   the setting changed, the car data is put back to the disc's (`app_fresh_put_cars`) and the core lays the pack as a
   plain game's (`app_core_plain_pack`, `fzgx/core.h` `LayPlainPack`: the car data's values and every seat's constants
   record, as a race whose seats all race one pack has them). Each instance remembers its own lay.
+- The demo's mines come back (the owner, 2026-12-01): its race block carries the lobby's default rule, 200 ms
+  (`sim_demo.c` `sim_demo_race_block`, +308 = 12 steps), so the menu's race, the drive and the lobby's wait (the same
+  race) have it. The attract start has no phase 0x27, so the countdowns' block is taken at the race start's phase
+  instead (`sim_rules_mines.c` `sim_rule_mines_preload_demo`, from `app_step.c` for the demo before its go);
+  `sim_demo_begin` clears the block's word for each demo race. Races of the menu's and the lobby's write their own word
+  (the core's `race_rules::IntoRace`, 0 unless the mode or lobby says), Time Attack and Grand Prix run with the mode
+  word 0 (no rule). Driver state `race.mines_off` / `mines_back`; proof `tests/tree/test_demo_mines.py` (Multiplex).
 - A real race runs alone (`app_alone.h`; the owner's rule, 2026-11-17): every race from the menu becomes the shown
   race in ONE place, `app_direct.c` `race_shown` (the cut to it, or the old way in the demo's place), which ends
   everything else (`app_alone_begin`): the menu off, its music (the Garage's Feather, the engine's decks and preview)
@@ -415,6 +422,20 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   with 0): the pad's input is the same payload in the same frame. The thread sleeps on a condition when nothing is to do.
   NOT PROVEN BY AN AGENT (no test may touch the adapter): the owner's live check. Agents' runs set
   `SDL_JOYSTICK_HIDAPI_GAMECUBE=0` (the adapter forbidden: no thread is made).
+- The first start's presence check. SDL's start makes ONE HID enumeration on the game thread at a first start (no
+  controller settings), as 0.7.32 did (`app_input_adapter_start_scan`): SDL's own GameCube driver is turned off before
+  SDL opens anything when the adapter is there, port 1 is the adapter from the first frame, and the answer seeds the
+  adapter's thread. Every later check (`app_input_adapter_present`: `first_choice`, which `first_start` runs EVERY FRAME
+  of a first start, and the Controllers page's first-start port) only READS what the thread last found (adapter-scan;
+  0.7.32 made a whole enumeration on the game thread at each call: 20-50 ms of every frame of a new player's run). Each
+  call keeps the thread's scan on for one more second: one enumeration each half second on the thread (the open
+  attempts' own enumeration counts as one; the same pace as "a port is set to the adapter and it is not there"), asleep
+  otherwise. Open polish: a slower pace for the first-start-only case. The log's end: `input: the GameCube adapter's
+  presence scans (HID enumerations): the start's 1 (... ms); the game's thread after the start 0; the adapter's thread
+  N (... ms in all, the longest ..., N over 5 ms)`, and a `[pad-time] the adapter's thread` line says a scan over 5 ms
+  (the first, then one each 10 s at most). Test: `APP_TEST_ADAPTER_SCAN=vvvv:pppp`
+  (hex, hidden runs only, latched in `entry_cpu.c`; the adapter's own 057e:0337 refused): the presence check runs in a
+  hidden run against that VID:PID (one that does not exist): enumeration only, never an open (the adapter stays forbidden).
 - SDL is aurora-present's, called through `SIM_HOSTCALL` pointers (`app_input_int.h`). Rumble: the core's
   `RumbleAllowed` (`app_core_rumble_allowed`).
 - The shown window's keys and pointer: Windows `app_window.c` (`window_proc` on the window's thread queues, `handle_msg` on the game thread handles), Linux `app_window_sdl.c` (SDL's events on
@@ -437,6 +458,13 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   (below): the game goes on meanwhile. Linux: `_NET_WM_STATE_FULLSCREEN` by EWMH message + Motif decorations + move/resize
   (unverified: the test Xvfb has no window manager). Tests: `APP_WINDOW_MODE=0|1` at the start, `APP_TEST_WINDOW_TOGGLE=F1,F2`.
 - Options > CONTROLLERS is `app_input_ctl.inc` (in `app_input.c`); the game's own controller screen `app_gameopts.c` (the game's `fze.option.rel`, linked by `app_module.c`).
+  Its menus are the game's 2D (the font queue fn_1_4FD64), drawn only while the HUD's one answer shows (`app_hud.c`):
+  a frame no race draws asks it at its first 2D span (`gfx_frame.c` `gfx_hud_layer_begin`), why APP_HUD_SCREEN. Before
+  (render1-vk144 to 0.7.3) only a race's drawing asked, the menu's "hidden" stayed and the screen was the backdrop alone.
+  Customize's "Save changes?" is drawn by fn_4_63D4 off a byte the input step fn_4_6720 writes (option .bss 0x11E):
+  the drawing's name for it (`fzgx_pool_dirty`) needs its row in `portable/global-places.tsv`; without it the drawing
+  read a host zero, the question was never drawn and the screen said "Please wait a moment..." over nothing.
+  Test: `driver/tests/tree/test_game_options.py` (state `game_options`: the visit's state, the sub-mode, `game_2d`).
 - Which pads work the menus: offline, any pad (and the keyboard). Online (`menu_on_online`: an online page or the
   custom lobby, or `app_core_online_shown`: an online race or watch), only the ports' pads
   (`app_input_menu_ports_only`, set by app_menu.c each frame): another pad's press is left out (one log line a press,
@@ -598,6 +626,7 @@ sound, the menu's parts) with the menu's pages never shown (`app_tv.c/.h`):
 
 ```
 piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-state STATE.json [--tv-names off] [--tv-director leader]
+               [--tv-map off|game] [--tv-tags off|on] [--tv-feed-port N]
 ```
 
 - `--tv URL`: the server; the link (`net_lobby.cpp`, `lobby_session.cpp`) says hello with `broadcast` = the key and takes
@@ -611,23 +640,81 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
 - Every Quick Play race of the seat's lobby is watched: the server's `watchStart` (one per race, a catch-up when the
   race runs already) is held for the game at the demo's next title request (`app_direct.c online_ask`); the launch
   text carries `match.director` (`auto` by default: `fzgx/spectator.h Director`), and the observer's parts are drawn
-  over it (`app_replays.c`, `app_core_watch`). A race watched over on its relay is shown 8 s more, then the demo race.
-  A race the game left while the lobby still races it is started again 2, 4, 8 s later (three times a race).
+  over it (`app_replays.c`, `app_core_watch`). The race's end is the game's (the owner's 12-02 words: no result
+  screen on the TV): at the moment the race ends by its mode's own rule (`layout::END_OVER`, the game's race-over test;
+  the moment the game would show its result screens) the feed says `status` "over", the state file is written at once
+  with `intermission`, `next.stage` "results" and the results (`intermission` for 20 s even when the lobby went
+  with the race), and the game hands back that frame (`watchOver`, `app_lobby_race_stop` 2): the demo race behind
+  the overlay's results page, no result screen of the game's ever drawn. The sound (the owner's 12-02 correction:
+  "the music can play"): the race's end music the game's player starts at that frame (the results' `goal`, 52.7 s)
+  goes on, carried onto a host deck from the sample the game's player is at, once to its file's end, then the bag's
+  next track over `TV_IN_S` (`app_music.c` "Piconet TV's race-end music"); a race taken first stops it. A race whose end the game never sees
+  (joined too late) still goes back when its relay says over, 8 s later at most. A race the game left while the lobby
+  still races it is started again 2, 4, 8 s later (three times a race); one that ended in the game never is.
 - The state file (`net/tv_state.h`): the overlay's `state.json` version 1, `writtenAt` Unix ms, phases `starting`
   (the picture not ready), `waiting` (no lobby), `intermission` (a lobby between races: `next` the vote, the draw, the
-  machines, the start), `race` (a race shown), `offline` (the program's end). Results come from the race's last live
-  snapshot and its seats (`--tv-names off`: machine names only; CPU seats never named). Written whole (`.tmp` and a
-  rename), at least once a second and at each change; a refused rename is tried again next frame, never waited on.
+  machines, the start), `race` (a race shown), `offline` (the program's end); `music` {title, kind} the TV's own track
+  heard between races (none over a race). `race` also has the mode's `badge` and `about` (its vote card), `progress`
+  and `lengthMs` (the server's view of the race, `RaceView.progress`; "laps" from the game when the server has none),
+  `lives` (the lives a racer starts with) and `live` (the feed's "field", every row's name and machine). The results
+  of a race the game saw end are the game's at that moment (`net_lobby.cpp TvEnd`): its order, the mode's columns
+  (`heads`, row `cells`), `followed`; a lap race's racers still racing are `running` and `results.final` false, their
+  finishes taken from the server's live report until the lobby's race is over (then final; the rest `dnf`). A race the
+  game did not see end: its last live snapshot. `--tv-names off`: machine names only; CPU seats never named. Written
+  whole (`.tmp` and a rename) at once at any change but the live numbers, else once a second; a refused rename is
+  tried again next frame, never waited on.
+- The clean picture (the owner's 12-02 words: the race's numbers are the overlay's): over a watched race the game draws
+  no HUD of its own (`app_hud.c` APP_HUD_TV, `h.shown` 0: timer, lap, speed, energy, place, faces, banners, the mode's
+  HUD parts) and none of the observer's (`spectator_frame.cpp`: the spectator view Clean: no standings tower, racer
+  card, camera label, music chip; `Host::TvPicture`), no course map (`minimap_frame.cpp`), no name or mode tag over the
+  machines and no place icons over them (`clean_picture.cpp`). Two words bring parts back for the owner's choice:
+  `--tv-map game` our course map, top right (`app_minimap.inc` Place: 300 px at 1080, 24 px from the edges);
+  `--tv-tags on` the tags over the machines. Neither changes a step: the race stays exact.
+- 60 pictures a second, always (the owner's 12-02 question, "it's not trying to run spectator at 240 fps right?"): the
+  stream is 60, so a TV's settings read high refresh Off whatever `auroraHighRefresh` says (`app_core.cpp`
+  SettingsOf, the one place the setting is read) and its window readies no high refresh (`s_hfr_ready`): no run ahead,
+  no redraw, no pictures between, whatever the screen's rate. Log: `Piconet TV: 60 pictures a second`. Test:
+  `test_tv_race.py::test_crown_sixty` (settings "Up to 240", `APP_TEST_SCREEN_HZ=240`: the presents' `[vk-pace]` lines
+  600 a 10 s, 0 between).
+- The live feed (`net/tv_feed.h/.cpp`; the overlay's README "The live feed"): server-sent events on
+  `http://127.0.0.1:PORT/feed` (`--tv-feed-port`, default 47920, 0 none; loopback only, 16 pages at most), `car` (the
+  followed racer) every displayed frame of a watched race, `field` (everyone) 10 a second and at once when the order,
+  a lap, a racer's state, the followed racer or the status changes, a `: idle` comment every 3 s otherwise. The race's
+  numbers are the core's (`port/core/src/tv_show.cpp TvFrame`, `Host::ShowTv`), mode-neutral, from the mode's package:
+  places (`places` false where RANK is hidden), the board's seat lines as `heads`/`cells` (show_score or the distance
+  first, Points where the mode awards), its global lines as `figures`, the TIMER part's clock and its board label, the
+  finish limit after the winner, `racersIn` (a race with no laps), lives (show_number), WARNING and DISTANCE for the
+  followed racer, the tag as row `mark`. The feed's thread (`piconet-tvfeed`) sleeps on its sockets with nobody
+  connected; the game's thread only copies the numbers and, with a page connected, queues a message with a try-lock;
+  a page that does not read is dropped at 512 KiB waiting. Only a TV's start opens the socket. Log: `tv feed: ...`,
+  `fzgx: tv: ...` (the first numbers told, the race's end with its order).
+- The music (the owner's 12-02 words; `app_music.c` "Piconet TV's music"): while no race is shown (starting, waiting,
+  intermission, and from a watched race's hand-back on: `app_alone() == 3`) the music engine's source is `@tv`, never
+  the demo's choice: a shuffle bag of the catalogue's course themes (the 2 classics with them), pilots' themes and
+  story tracks, less the themes' final-lap parts (`app_music_is_part2`: the game's own fn_1_A2210 table), never
+  `MM_MENUS` (60 tracks: 14, 41, 5). A pass plays every track once in a drawn order (`shuffle_names`, the playlist
+  Shuffle's); the next pass's first is never the last played. A track counts as played when it starts on a deck (one
+  a race cuts short is not heard again that pass). Each plays its loop `TV_LOOPS` (2) times, then crossfades over
+  `CROSS_S` (4 s); the bag fades in over `TV_IN_S` (2 s) at the start and after a race. The demo races leave their
+  music out (`sim_demo_music_pick`) and the game's music voices are out of the mix under the bag; `menu.c` runs the
+  demo's hand-over (`sim_demo_music_switch`) for the TV, which has no page. A race shown plays its own music (the
+  game's: the intro's course_view, the course's theme, its final lap, the results' goal): at its first frame
+  (`app_music_race_alone`) the decks fall over 0.25 s. The pass and its place are written at each track's start to
+  `tv-music-bag.txt` in the TV's folder and read at the next start, so the planned restart goes on with the same pass
+  (a file of another list or version: a new pass, said). Log: `music: Piconet TV: pass N ...` (the order, ten a
+  line), `... NAME (TITLE, GROUP) is track K of N of pass P`; state file `music` {title, kind}; driver state
+  `sound.host_track`. `--tv-music-test-seconds S` (a test's) cuts each track to S seconds. Test:
+  `driver/tests/tree/test_tv_music.py` (a whole pass in the waiting phase; a bot's race and the bag after it).
 - Nothing waits on a person: no title, no pages, no update (`app_update.c`), no Discord status (`app_presence.c`); a
   focus loss only drops held keys. The link reconnects by itself (`lobby_session.cpp`'s backoff).
 - What the stream never shows (`menu_tv`, `app_tv_on`): no told line or notice banner (`menu_told.c`: "Lost the
   connection to the server" is the overlay's offline page's to say), no chat (`menu_social.c`), no pad note
   (`menu_ctl.c`), no "Screenshot saved", no results clock (A), no pointer (`app_window*.c`: hidden while the TV runs),
-  and between races no HUD of the demo's racer nor our course map (`app_hud.c` APP_HUD_TV: the game's HUD and the map
-  are drawn only over a watched race, `app_core_online_shown`). `--tv-names off` takes every player seat's name out of
-  the watched race's match start (`app_core.cpp` TvNamesOut; CPU seats keep "CPU"): the standings and the racer card say
-  the machine (once: `menu_replaybar.c`), the game's result cards the pilot, no name tag stands over a machine. The
-  names are the data window's, which no step reads (`port/core/src/clean_picture.h`): the race stays exact.
+  no result screen, no Now Playing chip in any phase (`menu_nowplaying.c`, the owner's 12-02 rule: not over a race,
+  the demo race, a load or a track's change; the track's name is the state file's `music`), and no HUD at all (`app_hud.c` APP_HUD_TV: between races none of the demo's racer, over a watched
+  race the clean picture above). `--tv-names off` takes every player seat's name out of the watched race's match start
+  (`app_core.cpp` TvNamesOut; CPU seats keep "CPU") and out of the feed and the state file. The names are the data
+  window's, which no step reads (`port/core/src/clean_picture.h`): the race stays exact.
 - The restart point (a long run's memory, until the game's per-race growth is fixed): `--tv-restart-mib N` (default
   3072; Windows the private commit, Linux the resident set, as the races' lines say "the process holds") and
   `--tv-restart-hours H` (default 12), 0 off. Past either, the program ends at the next quiet point
@@ -672,7 +759,9 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   (`render/build-win.sh`; `tools/build-aurora-linux.sh`, in a build folder of the worktree's own beside it,
   `release-render-WT/`; one CMake configured for another tree is refused), the seed the tree's
   (`render/backends/aurora/seed/fzr_imm_seed.bin`), and from `--runtime` (menu-dev's newest build by default) ONLY the
-  third-party libraries (SDL, libpng, zlib, the Visual C++ ones), Velopack's from its own folder, the fonts; then
+  third-party libraries (SDL, libpng, zlib, the Visual C++ ones), Velopack's from its own folder, the fonts; the
+  protocol's headers from `PROTOCOL_GENERATED`, else the tree's own `external/protocol`, else native-dev/runner's, each
+  only at the commit's pin (else refused: set `PROTOCOL_GENERATED` to a checkout at the pin); then
   `DIR/STAGED_FROM`: the commit and every file's MD5, "built" or "runtime". `release-stage.sh check SYSTEM DIR COMMIT`
   refuses a folder whose manifest is missing or names another commit, a file whose MD5 is not the manifest's (another
   build's renderer dropped in), a renderer, seed or program listed as a runtime file, a program stamp that is not the
@@ -843,7 +932,7 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 | `app_os.c`, `app_rt.h` | the OS (virtual clock, arena words, threads recorded, the one-shot worker, interrupts, the machine table's mapping, `app_fail`); what the SDK layer shares (guest address arguments, `app_g`) |
 | `app_dvd.c`, `app_disc.c/.h` | DVD over the disc, model re-reads; the disc (reads `_here`/`_aside`, `app_disc_work`, a mod's overlay `app_disc_overlay`, `app_disc_read_stock`) |
 | `app_hw.c`, `app_pad.c`, `app_card.c/.h` | VI (the frame hook), devices; SI and PAD; the memory card (slot A the player's save; replays, the garage data and emblems as .gci beside it in the Saves folder) and the ghost store over it |
-| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads |
+| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads; Music On / Off's gain (`app_sound_set_music`) and the sound path's numbers for the driver's state (`app_sound_said`) |
 | `app_module.c`, `app_libc.c`, `app_sha1.c` | the SDK's `.rel` linker; the wrapped sprintf (a `%s` copied by its own `put_text`, never the host's snprintf: the game formats every machine's file names onto themselves, `sprintf(buf, "%s_0%d.gma", buf, i)`, and glibc's snprintf empties the destination first; test `tools/libc-test.sh`, run on Linux); SHA-1 |
 | `app_step.c` | `app_step_site`, extra steps, `app_step_worker`, `--rows`, `--trace`, step timing |
 | `app_direct.c`, `app_fresh.c` | the race block's race instead of the menus (direct.py in C), menu races and replays; a fresh boot's state |
@@ -964,7 +1053,8 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   reverse order of registration.
 - `app_step.c` `step_time_report` calls `qsort` with `step_time_cmp`: the pattern the ABI rule bans (a timing report;
   whether it reaches the CRT's qsort on Windows is unverified).
-- The adapter scan runs on the game thread every 0.5 s while the adapter is absent.
+- A first start (no controller settings) keeps the adapter's thread enumerating HID devices each half second for the
+  whole run (off the game thread; its time is said at the end).
 - Win32 code inline across many units (no platform module); ARM gaps (`sim_ctx_switch` has no AArch64 version, per the
   review; unverified).
 - land.sh's inputs and reference traces live in `~/projects/mode-notes/land/`, wincheck's output in

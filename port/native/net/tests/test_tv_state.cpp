@@ -34,8 +34,15 @@ int main(int argc, char** argv)
     const std::string j = tv::Json(s, 1764620130250);
     Expect(Has(j, "\"version\": 1") && Has(j, "\"writtenAt\": 1764620130250") && Has(j, "\"phase\": \"waiting\""),
            "version, writtenAt and the phase");
-    Expect(!Has(j, "lobby") && !Has(j, "race") && !Has(j, "next") && !Has(j, "results") && !Has(j, "playersOnline"),
+    Expect(!Has(j, "lobby") && !Has(j, "race") && !Has(j, "next") && !Has(j, "results") && !Has(j, "playersOnline") &&
+               !Has(j, "music"),
            "nothing unknown written");
+  }
+  {   // the TV's own music between races
+    tv::Seen s;
+    s.phase = tv::Phase::Waiting;
+    s.music = tv::Seen::Music{"Captain Falcon", "pilot"};
+    Expect(Has(tv::Json(s, 1), "\"music\": {\"title\": \"Captain Falcon\", \"kind\": \"pilot\"}"), "the music heard: its title and kind");
   }
   {
     const tv::Phase all[] = {tv::Phase::Starting, tv::Phase::Waiting, tv::Phase::Intermission, tv::Phase::Race, tv::Phase::Offline};

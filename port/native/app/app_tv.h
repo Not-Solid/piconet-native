@@ -13,6 +13,17 @@
  *                       the game's own spectator, as a player watching who touches nothing)
  *   --tv-restart-mib N  end at a quiet point once the process holds N MiB or more (default 3072; 0 off), and
  *   --tv-restart-hours H  ... once it has run H hours (default 12; 0 off): exit code APP_TV_RESTART_EXIT (below)
+ *   --tv-map M          the course map over a watched race: off (default: the clean picture) or game (our course map,
+ *                       top right: x 1596-1896, y 24-324 of 1920 x 1080, where the overlay's ?map=game keeps it free)
+ *   --tv-tags T         the tags the game draws over machines in a watched race (the place icons 1ST 2ND 3RD, players'
+ *                       name tags, a mode's tag such as CROWN): off (default: the clean picture) or on
+ *   --tv-feed-port P    the live feed for the overlay's race page (net/tv_feed.h: server-sent events on
+ *                       http://127.0.0.1:P/feed, loopback only): default 47920; 0 no feed
+ *   --tv-music-test-seconds S  a test's word: each track of the TV's music between races cut to S seconds (its
+ *                       crossfade a quarter of them), so a test hears a whole pass of the bag (app_music.c "Piconet
+ *                       TV's music"); 0 (default) each track plays its loop twice
+ * Between races the stream's sound is the TV's own music, a shuffle bag of the game's course themes (no final-lap
+ * parts), pilots' themes and story tracks, never a menu's (app_music.c "Piconet TV's music"); a race shown plays its own.
  * Nothing waits on a person: no title, no dialog the TV opens, no update (app_update.c), no Discord status
  * (app_presence.c); the link reconnects by itself (lobby_session.cpp), and a focus loss changes nothing. */
 #pragma once
@@ -28,6 +39,13 @@ int app_tv_on(void);
 int app_tv_words(int argc, char **argv, int *i);
 /* the server --tv names (NULL: not a TV) */
 const char *app_tv_url(void);
+/* --tv-music-test-seconds (0: none; app_music.c reads it) */
+double app_tv_music_test_seconds(void);
+/* --tv-map game (1) or off (0, also for a start that is not the TV's); --tv-tags on (1) or off (0); the live feed's port
+ * (--tv-feed-port: default 47920; 0 none, and for a start that is not the TV's) */
+int app_tv_map(void);
+int app_tv_tags(void);
+int app_tv_feed_port(void);
 /* the director the TV's watched races take ("auto", "leader", "off"; NULL: not a TV) */
 const char *app_tv_director(void);
 /* 0 for a TV started with --tv-names off: its watched races' players' names are taken out of their match starts before

@@ -972,6 +972,9 @@ static void sequence_numbers(double t, app_scene_load *n)
  * from that true frame the sequence runs on the menu's demo itself, the demo race driving on through OUT, the void and IN;
  * its "cut" at the void's middle switches nothing; the menu's camera stays the menu's */
 static uint64_t s_demo_at;
+/* menu.c: the Garage's room is drawn over the race (weak: a menu-less build); app_world_change's rule below */
+__attribute__((weak)) int menu_room_shown(void);
+static int room_shown(void) { return menu_room_shown && menu_room_shown(); }
 static void demo_test(void)
 {
     if (!s_demo_at || s_sq.on || gfx_background || app_frame_number() < s_demo_at)
@@ -987,6 +990,11 @@ running:
     sq_clock(&t);
     if (s_sq.own == SL_DEMO && !s_sq.cut && t >= app_sceneload_cut_due())
         app_sceneload_cut_at(t);
+    if (s_sq.own == SL_SWITCH && !s_sq.drive && s_sq.cut && room_shown()) {
+        fprintf(stderr, "app: scene load: the course switch's build ended at once: the Garage's room is over the race\n");
+        app_sceneload_end();   /* (emb-2: app_world_change's rule after the cut: the new course whole under the room) */
+        return;
+    }
     if (app_sceneload_over(t))
         app_sceneload_end();
 }
@@ -1479,6 +1487,19 @@ int app_world_change(app_world to, int anchor, app_whole_by by, int ready)
     if (!app_sceneload_wanted() || gfx_background) {
         s_cut_may = ready;
         return -1;   /* (nothing drawn: Classic, a headless run) */
+    }
+    /* (emb-2) The menu's course switch (the D-pad's, the picker's, a lobby's course) is not played under the Garage's room:
+     * the room is drawn before the post point, so the scene load took it for the course, unbuilt it to the void and built it
+     * back with the stand and the machine (a player placing an emblem: "it acts like it's generating a track"). Nobody sees
+     * the race behind the room: the switch waits, its race ready behind, and plays on the page the player goes back to; one
+     * begun before its cut is let go and begins again then; one past its cut ends at once (demo_test) */
+    if (to == APP_WORLD_MENU && room_shown()) {
+        if (s_sq.on && s_to == (int)to && !s_sq.cut) {
+            fprintf(stderr, "app: world change: the course switch let go before its cut: the Garage's room is over the race\n");
+            app_world_change_drop();
+        }
+        if (!(s_sq.on && s_to == (int)to))
+            return s_cut_may = 0;
     }
     if (to == APP_WORLD_MENU && drive_next(ready))
         return s_cut_may = 0;   /* (a drive's load held whole for this one: it begins once the race is ready) */

@@ -44,6 +44,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "entry_cpu.h"   /* (app_start_chat_style: PICONET_CHAT_STYLE latched at the start) */
 #include "app_input_int.h"
 #include "app_core.h"
 #include "menu.h"
@@ -963,7 +964,9 @@ static void start_sdl(void)
      * out); agents' runs have it off by SDL_JOYSTICK_HIDAPI_GAMECUBE=0 anyway */
     if (hidden_run())   /* (a test's start: SDL's own GameCube driver never opens the adapter either) */
         app_input_adapter_forbidden = 1;
-    const int ours = !app_input_adapter_forbidden && (adapter_wanted() || (s_first_start && app_input_adapter_present()));
+    const int ours = !app_input_adapter_forbidden && (adapter_wanted() || (s_first_start && app_input_adapter_start_scan()));
+    if (app_input_adapter_forbidden && s_first_start)   /* (a hidden run: nothing, unless APP_TEST_ADAPTER_SCAN: the start's */
+        app_input_adapter_start_scan();                  /*  scan against its VID:PID, never opened; ours stays 0) */
     if (ours || hidden_run())
         app_input_sdl_fns.SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE, "0", SDL_HINT_OVERRIDE);
     s_gc_hint = ours;
@@ -1288,6 +1291,7 @@ void app_input_end(void)
         if (s_motor_on[p])
             rumble(p, 0.0);
     app_input_adapter_close();
+    app_input_adapter_report();
     if (s_rumble_passed || s_rumble_held)
         app_say("input: rumble: %llu commands ran a motor, %llu were held back (held while the player does not drive or the race stands)",
                 (unsigned long long)s_rumble_passed, (unsigned long long)s_rumble_held);
@@ -1434,7 +1438,8 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
     if (!app_pad_owner_inside())
         app_pad_owner_around("the menus' buttons");
     app_input_poll();
-    *keys = app_window_keys() | sdl_menu_keys();
+    const uint32_t mask = menu_keys_mask();   /* (a chat style on keyboard and mouse: menu.h menu_keys_off) */
+    *keys = (app_window_keys() | sdl_menu_keys()) & mask;
     *sticks = 0;
     uint32_t b = 0;
     for (int p = 0; p < 4; p++) {
@@ -1442,6 +1447,8 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
         if (!pad->connected || !port_menu_read(p))
             continue;
         const app_input_device *d = port_device(p);
+        if (d && d->keyboard && mask != ~0u)
+            continue;                                 /* (the keyboard port's letters move no menu there) */
         int dir[3] = {s_ports[p].stick_dir, s_ports[p].stick_x_dir, s_ports[p].cstick_x_dir};
         b |= menu_bits(pad, dir, app_input_port_keyboard(p), d && d->keyboard, sticks);
         s_ports[p].stick_dir = dir[0], s_ports[p].stick_x_dir = dir[1], s_ports[p].cstick_x_dir = dir[2];
@@ -1831,9 +1838,13 @@ static void keyboard_glyph(unsigned action, int port, menu_glyph_look *g)
     /* the window's own menu keys (app_window.c key_bit) */
     const char *k = NULL;
     switch (action) {
-    case MENU_BTN_OK: k = "kenney/keyboard_enter"; break;
+    case MENU_BTN_OK:   /* (enter, still: Enter is the chat's, Space confirms; rl: Enter confirms: menu.h menu_chat_style) */
+        k = (app_start_chat_style() & 3) == 1 || (app_start_chat_style() & 3) == 2 ? "kenney/keyboard_space" : "kenney/keyboard_enter";
+        break;
+    case MENU_GLYPH_CHAT_KEY: k = "kenney/keyboard_t"; break;   /* (rl's chat key) */
     case MENU_BTN_ENTER: k = "kenney/keyboard_enter"; break;
     case MENU_BTN_SOCIAL: k = "kenney/keyboard_tab"; break;
+    case MENU_GLYPH_CLICK: k = "kenney/mouse_left"; break;   /* (menu.h menu_hint_glyph: a click where keys no longer act) */
     case MENU_BTN_BACK: k = "kenney/keyboard_escape"; break;
     case MENU_BTN_L: k = "kenney/keyboard_q"; break;
     case MENU_BTN_R: k = "kenney/keyboard_e"; break;
@@ -1886,6 +1897,17 @@ static void app_glyph(unsigned action, menu_glyph_look *g)
             if (s_ports[q].pad.connected)
                 p = q;
     const int set = s_touch.set;
+    if (action == MENU_GLYPH_CLICK) {   /* (no control of a pad's: the mouse's click, menu.h menu_hint_glyph) */
+        keyboard_glyph(action, p, g);
+        return;
+    }
+    if (action == MENU_GLYPH_CHAT_KEY) {   /* (rl's chat key: T on the keyboard, a pad's Z: menu.h) */
+        if (set == GLYPHS_KEYBOARD) {
+            keyboard_glyph(action, p, g);
+            return;
+        }
+        action = MENU_BTN_SOCIAL;
+    }
     char gc, dir;
     const char *control = control_of(action, &gc, &dir);
     if (!control)

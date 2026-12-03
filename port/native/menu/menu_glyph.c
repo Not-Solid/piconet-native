@@ -238,6 +238,16 @@ float menu_button_glyph_plane(unsigned action, float x, float y, float cap, floa
     return w;
 }
 
+const char *menu_glyph_said(unsigned action)
+{
+    static char said[64];
+    menu_glyph_look g;
+    look(action, &g);
+    const char *a = g.n && g.art[0] ? g.art[0] : g.text, *slash = strrchr(a, '/');
+    snprintf(said, sizeof said, "%s", slash ? slash + 1 : a);
+    return said;
+}
+
 const char *menu_hint_key(unsigned action)
 {
     static const struct { unsigned a; const char *k; } keys[] = {

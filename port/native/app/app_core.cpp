@@ -59,6 +59,7 @@
 #include "app_version.h"
 #include "app_tv.h"   // (Piconet TV: the watched races' director)
 #include "../net/net_lobby.h"
+#include "../net/tv_feed.h"   // (Piconet TV's live feed: Host::ShowTv)
 #include "../sim/sim_trail.h"   // (the trails' one level: the racer's TRAIL read and kept)
 #include "app_disc.h"
 #include "../menu/menu_progress.h"
@@ -647,6 +648,45 @@ public:
   SpectatorClick SpectatorClicks() override
   {
     return std::exchange(s_spec_click, SpectatorClick{});
+  }
+  // Piconet TV (app_tv.h): the clean picture of its watched races (our map and the tags over machines only as its
+  // start words keep them) and the race's numbers to its live feed and state file (net/tv_feed.h). A player's game: 0,
+  // and the core reads nothing of this
+  u32 TvPicture() override
+  {
+    if (!app_tv_on())
+      return 0;
+    return TV_PICTURE | (app_tv_map() ? TV_PICTURE_MAP : 0) | (app_tv_tags() ? TV_PICTURE_TAGS : 0);
+  }
+  void ShowTv(const TvShow& show) override
+  {
+    if (!app_tv_on())
+      return;
+    static tv_feed_show f;   // (3 KiB: copied field by field, the feed's header is C)
+    f = tv_feed_show{};
+    f.status = show.status, f.steps = show.steps, f.laps = show.laps, f.lap = show.lap;
+    f.racers = show.racers, f.racers_in = show.racers_in;
+    f.places = show.places, f.clock = show.clock, f.clock_warn = show.clock_warn, f.clock_ms = show.clock_ms;
+    std::memcpy(f.clock_label, show.clock_label, sizeof f.clock_label);
+    f.heads = show.heads, f.figures = show.figures, f.start_lives = show.start_lives, f.follow = show.follow;
+    std::memcpy(f.head, show.head, sizeof f.head);
+    std::memcpy(f.figure_label, show.figure_label, sizeof f.figure_label);
+    std::memcpy(f.figure_text, show.figure_text, sizeof f.figure_text);
+    f.count = std::min<u32>(show.count, 30);
+    for (u32 k = 0; k < f.count; ++k)
+    {
+      const TvRow& r = show.rows[k];
+      tv_feed_row& o = f.rows[k];
+      o.seat = r.seat, o.place = r.place, o.lap = r.lap, o.out = r.out, o.finished = r.finished, o.warning = r.warning;
+      o.time_ms = r.time_ms, o.gap_ms = r.gap_ms, o.lives = r.lives, o.at = r.at;
+      std::memcpy(o.mark, r.mark, sizeof o.mark);
+      std::memcpy(o.cells, r.cells, sizeof o.cells);
+    }
+    const TvCar& c = show.car;
+    f.car.seat = c.seat, f.car.speed = c.speed, f.car.energy = c.energy, f.car.boost = c.boost, f.car.gap = c.gap;
+    f.car.warning = c.warning, f.car.distance = c.distance, f.car.rest = c.rest, f.car.lives = c.lives;
+    f.car.gap_ms = c.gap_ms, f.car.metres = c.metres;
+    tv_feed_frame(&f);
   }
   u32 PracticeAsk() override
   {
@@ -1353,7 +1393,7 @@ app_settings Defaults()
 {
   app_settings s{};
   s.widescreen = 1, s.edges = 1, s.textures = 1, s.volume = 100;
-  s.music_volume = 100, s.effects_volume = 100;   // (native's own: Music Volume, Sound Effects Volume)
+  s.music_volume = 100, s.effects_volume = 100, s.music_on = 1;   // (native's own: Music Volume, Sound Effects Volume)
   s.other_sounds = 1, s.record_replays = 1, s.show_other_emblems = 1, s.hide_swear_words = 1, s.race_chat = 1;
   s.motion_blur = GFX_MOTION_BLUR_DEFAULT;   // (native's own: Motion Blur; its default is gfx_motion_blur.h's)
   s.custom_textures = 1;   // (native's own: Load custom textures, on: nothing happens until a pack is in the Textures folder)
@@ -1467,6 +1507,9 @@ app_settings SettingsOf(const picojson::object& o)
     s.widescreen = MemberWord(o, "widescreen", WIDESCREEN, 3, d.widescreen);
   const int hfr = Member(o, "auroraHighRefresh", 0);
   s.high_refresh = hfr == 120 || hfr == 240 ? static_cast<u32>(hfr) : 0;
+  // (Piconet TV: the stream is 60 a second: high refresh Off whatever the file says, TvSixty)
+  if (app_tv_on())
+    s.high_refresh = 0;
   // a file of before 0.6.0: "refreshRate", the higher of the two (HighRefreshOfFormerRefreshRate)
   if (const picojson::value* r = Find(o, "refreshRate"); r && r->is<std::string>())
   {
@@ -1506,6 +1549,7 @@ app_settings SettingsOf(const picojson::object& o)
   const int music = Member(o, "musicVolume", 100), effects = Member(o, "effectsVolume", 100);
   s.music_volume = music >= 0 && music <= 100 ? music : 100;
   s.effects_volume = effects >= 0 && effects <= 100 ? effects : 100;
+  s.music_on = MemberFlag(o, "musicOn", true);   // Music On / Off (native's own: app_music.h app_music_set)
   // ("inputDelay", the launcher's Input delay: not read. Native has no added delay, rollback covers it: every race's
   // match.delay is 0, NO_ADDED_DELAY. The member stays in the file as read, as every member Options does not write)
   s.follow_progression = MemberFlag(o, "followProgression", false);
@@ -1746,7 +1790,14 @@ extern "C" int app_settings_open(const char* dir, int window)
   // live pass are made ready at the start, and AURORA_RT_SHOWN says whether the rays are shown (Aurora's rt_rays.hpp: every
   // switch of the set applies only while they are); the setting then turns them on and off (app_settings_picture's rays).
   // Off: the set's AURORA_ANISO_GX is left to the setting's own value (the picture's settings hand it over while running).
-  s_hfr_ready = window != 0;
+  // Piconet TV draws 60 pictures a second, always (the owner, 2026-12-02: "it's not trying to run spectator at 240 fps
+  // right?"): the stream is 60, and pictures between on a fast screen would cost a weak GPU for nothing. The settings'
+  // high refresh reads Off (SettingsOf), and the window readies no high refresh at all: no run ahead, no redraw, the
+  // game's own pictures at its own pace, whatever the screen's rate.
+  s_hfr_ready = window != 0 && !app_tv_on();
+  if (window != 0 && app_tv_on())
+    std::fprintf(stderr, "piconet-native: Piconet TV: 60 pictures a second (high refresh off whatever the settings or the "
+                         "screen's rate say: no run ahead, no pictures between)\n");
 #if defined(_WIN32)
   s_rt_ready = window != 0 && app_rays_available();   // (off until reworked with bloom: no ray set at all, app_core.h)
 #else
@@ -1834,6 +1885,7 @@ extern "C" int app_settings_put(const app_settings* s)
   whole("gameVolume", s->volume);
   whole("musicVolume", s->music_volume);
   whole("effectsVolume", s->effects_volume);
+  flag("musicOn", s->music_on);
   m.erase("rumble");   // (the one Rumble switch of before: each port's own since 2026-11-16, app_input.h app_input_tune)
   flag("followProgression", s->follow_progression);
   flag("showOtherEmblems", s->show_other_emblems);

@@ -3517,6 +3517,50 @@ line marked with its channel.
   status privacy. To show what lobby members are doing the protocol needs, per member (PlayerInfo): an activity the
   client reports (menus, Garage, Solo, replays) and the player's own lap.
 
+### Styles: a try of what would make it easy (chat-0731, 2026-12-02)
+
+The owner: "I still feel the chat window is just hard to interact with"; "Enter is used for other things than chat.
+Which probably shouldn't be by default on KB"; "if someone is on KBM, lots of actions can be done just by clicking on
+the UI. You should require that instead of keys for moving around cause it's getting in the way". Today's chat stays
+the default; a try copy starts with `PICONET_CHAT_STYLE` (latched at the start, entry_cpu.c; menu.h `menu_chat_style`,
+`menu_chat_keys`):
+
+- `enter`: wherever the box shows the keyboard's Enter opens its line (the window gives Enter to the chat as in a race:
+  `menu_chat_key(2)`, Enter alone, Esc stays Back) and confirms nothing; after a send or Esc the page has the keys
+  (a pad's line goes back to the box's focus as today). On keyboard and mouse the covered pages (menu.c
+  `menu_keys_off`: main, ONLINE, QUICK PLAY, the lobby with its vote and machine choice, not the host's Edit rules nor
+  a picker) are the pointer's: no key moves or acts there but Esc (Back, Leave held), Enter (the chat) and Tab (the
+  chat's focus) (`menu_keys_mask` on the window's keys; the keyboard port's mapped letters read by no menu there:
+  app_input.c `app_input_menu_sources`). W A S D and Backspace (the arrows' and Esc's twins) act nowhere. A hint whose
+  key no longer acts shows the mouse's click (`menu_hint_glyph`, `MENU_GLYPH_CLICK`, kenney/mouse_left); a hint no click
+  takes (L R Racer, L R Lobbies, Choose) is not drawn there. Elsewhere the keyboard's confirm glyph is Space. A pad is
+  unchanged.
+- `still`: enter, and the box holds still: the pointer over it opens nothing; a click (or the wheel) on it opens the
+  column, a click away closes it (an open line closes with its words kept) and the click goes on to the page; a name's
+  menu opens at the press; at rest with no line showing the corner mark stays (`chat/mark`), Enter's key on it.
+- `-arrows` (`enter-arrows`, `still-arrows`): the arrows and Space stay on the covered pages (a keyboard alone can still
+  move there); the letters do not.
+- `rl` (the owner: "Rocket League's example is probably best since their game is controller based. Just no quick chat
+  messages for us yet"): on the keyboard T opens the line in Lobby (Global outside a lobby) and Y in Global wherever
+  the box shows (the window's chat key, `menu_chat_key(3)`: T and Y only); Enter stays the menus' confirm (its glyph
+  Enter) and sends on the line; Esc cancels; after either the page has the keys at once; Tab changes the channel while
+  typing, focuses the box otherwise (the read back and the names' menu). In a lobby's race T and Y open the race's
+  line (`menu_chat_key(4)`): Enter does nothing there and Esc is the pause (the keyboard port's T, its D-pad up, is the
+  chat's there). The covered pages keep the arrows, Space and Enter; the letters act nowhere there (`menu_chat_keys`
+  2). A pad's Z opens the line with the on-screen keyboard at once; its keyboard has no quick lines
+  (`mui_osk_set_quick`, an empty list); Start sends and the page has the pad at once; B steps back to the box's lines
+  (Up and Down choose, X the name's menu: Reply, Mute, Report), B again the page. The hints and the corner mark show T
+  on the keyboard (`MENU_GLYPH_CHAT_KEY`, kenney/keyboard_t), Z on a pad. The box's place, look and fade stay ours.
+  Tests: driver/tests/bugs/test_chat_rl.py.
+- Not covered yet (their keys stay): the Garage and its rooms, Options, Practice and its pickers, Replays, Create,
+  custom lobbies and the host's rules, the pause menu, the drive. Shortcuts kept everywhere: Ctrl+Z/Y, Delete and the
+  arrows' nudge in the emblem editor (menu_keys()), the replay viewer's keys (app_replays_key), M (music), F12, Alt+Enter,
+  text fields (every key while edited).
+- Today's chat also changed: a line the server refuses (more than 5 in 5 s, a blocked word, a repeat) comes back on
+  the closed line, all chosen (`sent_refused`: Enter sends it again, typing replaces it); a name's menu says its rows
+  in the driver's tree (`chat/menu/reply` ...); a hint's node says the key drawn (menu_glyph.h `menu_glyph_said`).
+- Tests: driver/tests/bugs/test_chat_keys.py, test_chat_rl.py; the walk that measured today's chat: test_chat_walk.py (chat_walk_lib.py).
+
 ### In races
 
 The owner: "It should just be placed at the right side above the minimap as there's nothing there (and should fade
@@ -3678,8 +3722,9 @@ left edge while it shows (its place) and open again after; the logo stays.
   disc (main.rel .data 0x2D7B8, read at the start), each with the name players know: the course themes by the venue
   whose courses play them (fn_1_A1DCC's course-to-track bytes, .rodata 0x437C), a venue's second track "2", the two
   classic themes, the menus' and modes' tracks, the story's by their chapter, the pilots' themes by their pilots. The
-  jingles are left out, and two pilot themes (arbingordon_t, sharock_t) until their pilots are named (the catalogue is
-  menu_music.c since native/music). After "The course's own" come All tracks and the player's playlists (section "The
+  jingles are left out; all 41 pilot themes are in, each by the pilot the game's own table plays it for (main.rel
+  .rodata 0x42FC by machine id, named by .data 0x212A8: arrows_t Super Arrow, arrowm_t Mrs. Arrow, arbingordon_t The
+  Skull, sharock_t Phoenix; the catalogue is menu_music.c since native/music). After "The course's own" come All tracks and the player's playlists (section "The
   music library"). A pick is the music engine's demo choice (app_music.c `app_music_set_demo`): played by the host
   (app_sound.c's decks: read from the disc into host memory on a reader thread, decoded as the Garage's Feather is,
   looped, at the game's level for it), not by a race: the demo races leave their music out while it
@@ -4318,7 +4363,9 @@ and rejoining it").
 
 **What it is.** START in the race (or the window's Esc) pauses the core's practice the way it always did; once the
 core says it stands paused (app_core.h `app_core_practice`), our menu opens over the standing picture: CONTINUE,
-RETRY, REWIND, QUIT, with the rewind's timeline along the bottom. The game's own race pause offers Continue, Retry,
+RETRY, REWIND, MUSIC, QUIT, with the rewind's timeline along the bottom (MUSIC, music-0731: Music On / Off, a switch,
+its value On or Off after the word as the STATS line's; A flips it, Left Off, Right On, and the menu stays up; the live
+form has CONTINUE, MUSIC, LEAVE RACE). The game's own race pause offers Continue, Retry,
 Settings and Quit (fn_1_2EBB8's flags 0x2029, the names read from a RAM dump); we keep its choices and add REWIND. Settings (the game's machine-setting screen) is left out:
 our Options page is a page of the menu over the demo, whose view hook moves the race camera, so showing it over a
 standing race is not cheap.
@@ -5089,7 +5136,7 @@ An independent review found the shape of the unseen start wrong. The work is not
 - **The viewer's controls** (native/rplctl, 2026-11-17; the owner: "A doesn't resume, it goes to the end? ... Start
   ... should probably not do anything. The joystick cannot be used to scrub"). A review of every control, then:
   - *The pad* (core spectator.cpp `Map`, scrub_move.cpp `PadScrub`): A pauses or plays (at the end: again from the
-    start); Start does nothing; the stick's x scrubs by the practice rewind's own curve (practice.h `ScrubSpeed`: a
+    start); Start turns the music on or off (Music On / Off, music-0731: it did nothing before); the stick's x scrubs by the practice rewind's own curve (practice.h `ScrubSpeed`: a
     quarter of the race's speed just off the centre, the race's own at half tilt, eight times at full tilt), playing
     or paused, and let go the replay goes on as it was; L and R held are exactly four steps a frame (they were three
     back and five on: the jump was counted from the next step, not from the picture); the pad's scrub is silent. The
@@ -5100,10 +5147,12 @@ An independent review found the shape of the unseen start wrong. The work is not
     B and the hints were the standard ones).
   - *The keyboard* (app_replays.c `app_replays_key`, from app_window.c's key messages): the recomp's keys through the
     core's own table (fzgx/replay_keys.h): Space, Left and Right five seconds (they repeat), Home, End, the comma and
-    the full stop a frame; the brackets take the racer in race order and Up and Down the camera kind, as the D-pad.
+    the full stop a frame; the brackets take the racer in race order and Up and Down the camera kind, as the D-pad. M
+    turns the music on or off, as everywhere (app_menu.c `music_key_frame`).
     A port whose device is the keyboard reads at rest in a replay (app_pad.c), so an arrow is not the stick as well.
     Windows only (the Linux program has no window keyboard of its own yet).
-  - *The hints* (menu_replaybar.c): the pad's row (A, the stick and L R, the D-pad, X, Y, Z, B) or the keyboard's,
+  - *The hints* (menu_replaybar.c): the pad's row (A, the stick and L R, the D-pad, X, Y, Z, START Music, B) or the
+    keyboard's (its M Music),
     by the device last touched (`menu_glyphs_keyboard`); the stick's glyph is the new action `MENU_GLYPH_STICK`.
   - Test: `APP_REPLAYS_SCRIPT` has `key:VK` (a key of the window's by its virtual-key code).
 - **The camera on a change of racer** (native/rplctl, 2026-11-17; sim_rules_spectate.c `replay_chase`). The owner:

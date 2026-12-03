@@ -1140,13 +1140,14 @@ static float sheet_hint(mpick_sheet *s, float x, int right, unsigned action, con
     const float size = big ? 46 : 30;
     const int face = big ? MENU_DISPLAY : MENU_UI;
     const float cap = menu_label_cap(face, size), gap = menu_button_glyph_gap(cap);
-    const float kw = menu_button_glyph_width(action, cap), ww = m2_tw(face, word, size), total = kw + gap + ww;
+    const unsigned glyph = menu_hint_glyph(action);   /* (a chat style's pointer: the click where the key no longer acts) */
+    const float kw = menu_button_glyph_width(glyph, cap), ww = m2_tw(face, word, size), total = kw + gap + ww;
     const float x0 = right ? x - total : x, y = 1020;
-    menu_button_glyph(action, x0, y, cap, a);
+    menu_button_glyph(glyph, x0, y, cap, a);
     m2_tx(x0 + kw + gap, y, face, word, size, 0, WHITE);
     s->hint_btn[slot] = action;
     m2_hit(s->hit_base + SH_HINT + slot, x0 - 6, y - 32, x0 + total + 6, y + 32);
-    mt_node(menu_hint_key(action), MT_BUTTON, word, s->hit_base + SH_HINT + slot, 0, NULL);
+    mt_node(menu_hint_key(action), MT_BUTTON, word, s->hit_base + SH_HINT + slot, 0, menu_glyph_said(glyph));
     return right ? x0 - 40 : x0 + total + 48;
 }
 static void sheet_draw(mpick_sheet *s, double now, float appear, float scrim);

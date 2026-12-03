@@ -62,6 +62,7 @@ typedef int sock_t;
 #endif
 
 #include "app_core.h"
+#include "app_music.h"   /* the state's "sound" (app_sound_said) */
 #include "app_driver_proto.h"
 #include "app_input.h"
 #include "app_launch.h"
@@ -515,6 +516,32 @@ static void host_mb(adp_out *o)
     ao_raw(o, "}");
 #endif
 }
+/* the sound path's own numbers (app_music.h app_sound_said, published by app_sound.c from the heard output): Music On /
+ * Off as the mixer has it, the music's two gains and the other voices' now, the level handed to the device, the game's
+ * music voice's continuity (its advance since the start, the lists measured, stalls, jumps, the track word), a host
+ * deck's place and its track's name (app_music_host_track) */
+static double r4(double v) { return round(v * 10000.0) / 10000.0; }
+static void sound(adp_out *o)
+{
+    app_sound_said d;
+    memset(&d, 0, sizeof d);
+    app_sound_said_get(&d);
+    ao_raw(o, ",\"sound\":{\"music\":"), ao_bool(o, d.music_on);
+    ao_raw(o, ",\"music_gain\":"), ao_num(o, r4(d.music));
+    ao_raw(o, ",\"host_music_gain\":"), ao_num(o, r4(d.host_music));
+    ao_raw(o, ",\"effects_gain\":"), ao_num(o, r4(d.effects));
+    ao_raw(o, ",\"level\":"), ao_num(o, round(d.level * 1e6) / 1e6);
+    ao_raw(o, ",\"music_voices\":"), ao_int(o, d.music_voices);
+    ao_raw(o, ",\"music_track\":"), ao_int(o, d.music_track);
+    ao_raw(o, ",\"music_played\":"), ao_int(o, (long long)d.music_played);
+    ao_raw(o, ",\"music_lists\":"), ao_int(o, (long long)d.music_lists);
+    ao_raw(o, ",\"music_stalls\":"), ao_int(o, (long long)d.music_stalls);
+    ao_raw(o, ",\"music_jumps\":"), ao_int(o, (long long)d.music_jumps);
+    if (d.deck_heard)
+        ao_raw(o, ",\"deck_s\":"), ao_num(o, round(d.deck_s * 100.0) / 100.0);
+    ao_raw(o, ",\"host_track\":"), ao_str(o, app_music_host_track());   /* (the host deck's track heard, "" none) */
+    ao_raw(o, "}");
+}
 static void state_json(adp_out *o, int take_perf)
 {
     const uint64_t f = app_frame_number();
@@ -571,12 +598,32 @@ static void state_json(adp_out *o, int take_perf)
         ao_raw(o, ","), ao_num(o, round(rf.z * 10) / 10), ao_raw(o, "]");
         ao_raw(o, ",\"finished\":"), ao_bool(o, rf.finished);
         ao_raw(o, ",\"out\":"), ao_bool(o, rf.out);
+        /* mines that come back (sim_rules_mines.c): how many went off and came back in this race; left out with no
+         * countdowns' block (the rule off) */
+        uint32_t off, back;
+        if (sim_img_mines_counts(&off, &back))
+            ao_raw(o, ",\"mines_off\":"), ao_int(o, off), ao_raw(o, ",\"mines_back\":"), ao_int(o, back);
     }
+    /* a live race watched (a lobby's race spectated; a racer out or finished who watches): the seat the picture follows
+     * (the spectator's: app_core_watch), beside `seat`, which stays the player's own */
+    app_core_replay_view wv;
+    if (race && !replay && !loading && app_core_watch(&wv) && wv.follow < 30)
+        ao_raw(o, ",\"followed\":"), ao_int(o, wv.follow);
     double mean, most;
     uint64_t longs, since;
     app_frame_perf_take(take_perf, &mean, &most, &longs, &since);
     ao_raw(o, "},\"flow\":{\"where\":");   /* (where the player is: app_flow.c's line) */
     ao_str(o, app_flow_where());
+    /* the game's own controller options while a visit is under way (app_gameopts.c): its state, the game's sub-mode, and
+     * whether the game's 2D (every item and text of its menus) is drawn this frame: the HUD's one answer (gfx_hud_hidden) */
+    const char *app_gameopts_said(int *sub);
+    int go_sub;
+    const char *go = app_gameopts_said(&go_sub);
+    if (go) {
+        ao_raw(o, "},\"game_options\":{\"state\":"), ao_str(o, go);
+        ao_raw(o, ",\"sub\":"), ao_int(o, go_sub);
+        ao_raw(o, ",\"game_2d\":"), ao_bool(o, !gfx_hud_hidden());
+    }
     ao_raw(o, "},\"perf\":{\"frame_ms_mean\":");
     ao_num(o, round(mean * 100) / 100);
     ao_raw(o, ",\"frame_ms_max\":");
@@ -586,6 +633,7 @@ static void state_json(adp_out *o, int take_perf)
     ao_raw(o, ",\"since\":");
     ao_int(o, (long long)since);
     ao_raw(o, "}");
+    sound(o);
     host_mb(o);
     ao_raw(o, "}");
 }

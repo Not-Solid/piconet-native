@@ -1682,6 +1682,24 @@ virtual SDL pad through our mapping calibrated to +-101 / 71 (the GC octagon our
 otherwise. A GC adapter port bypasses our layer (app_input.c port_status: the adapter's raw status), so the game's
 calibration is the only one a real GC controller meets.
 
+**Its menus not drawn, render1-vk144 to 0.7.3** (native/gcopt-1, 2026-12-01; the owner: "Set up in the game ... is just
+broken"). The screen showed the game's backdrop and nothing else: the visit reached OPEN (sub-mode 0x4D), the game queued
+its ~130 menu packets a frame and drew them, but with their colour writes off. The game's 2D (fn_1_4FD64's row
+gfx_hud_layer_begin) is drawn only while the HUD's one answer shows (app_hud.c, render1-vk144, 2026-11-29), and that answer
+was asked only at a race's drawing start (fn_1_37AA8): in Options (mode 3) no race draws, so the demo's last answer under the
+menu ("hidden") stood for the whole visit. Fixed in gfx_frame.c: every shown frame asks it, a frame no race draws at its
+first 2D span; app_hud.c says APP_HUD_SCREEN there (the menu is hidden, so the 2D shows). Seen 0.7.1 and 0.7.3 (0.7.0's
+program was not at hand; vk144 is in it by the history). Driver test: tests/tree/test_game_options.py.
+
+**Customize's "Save changes?" never drawn** (native/gcopt-1, found by its test). B in Customize after a change: the
+game asks "Save changes?" and waits for YES or NO (fn_4_6720, state 1), but the screen said "Please wait a moment..."
+over nothing, and only a blind A saved. The drawing (fn_4_63D4) draws the question when option .bss 0x11E is not 0;
+the input step writes that byte as lbl_4_bss_C4__fzgx_offset_5A (placed at 0x11E), the drawing reads it as
+fzgx_pool_dirty, which had no row in portable/global-places.tsv: a host object, always 0. The row places it (read off
+the split's asm: fn_4_63D4 lbz 0x11e(r29), r29 = lbl_4_bss_0). Calibration's question was drawn (its own names are
+placed). Since the game's options came to native (2026-11-15), by my reading; every other option .bss definition is in
+the arena (tables/bss.tsv).
+
 **The race's sounds stop at the hand-back** (native/sndexit, 2026-11-15). The owner heard the engines in the game's
 Options. MD_GAME's exit (fn_1_37E98; also the title's _epilog when its demo race ran) stops the race's sound with
 fn_1_A0AA4: stop commands to every channel (0xA6000000, 0xA5100000, 0xA0000300/400/100), then a wait on 0x6EAA4 for

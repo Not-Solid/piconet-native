@@ -1116,12 +1116,23 @@ int mo_hint_owns(int id) { return id >= HIT_HINT && id < HIT_HINT + 10 && s_hint
 uint32_t mo_hint_click(int id) { return mo_hint_owns(id) && id - HIT_HINT != s_hint_hold ? s_hint_btn[id - HIT_HINT] : 0; }
 void mo_hint_hover(int id) { s_hint_hover = mo_hint_owns(id) ? id - HIT_HINT : -1; }
 /* the row by actions (MENU_BTN_*), its right end at `right`; returns its left end */
-float mo_hint_row(const unsigned *acts, const char *const *words, int n, float right, float y, float a)
+float mo_hint_row(const unsigned *acts_in, const char *const *words_in, int n_in, float right, float y, float a)
 {
+    /* (a chat style's pointer, menu.h menu_hint_glyph: a key that no longer acts shows the click where the hint takes
+     * one, and a hint that takes no click (two buttons: L R, Rows) is not drawn) */
+    unsigned acts[10];
+    const char *words[10];
+    int n = 0;
+    for (int i = 0; i < n_in && n < 10; i++) {
+        const int one = !(acts_in[i] & (acts_in[i] - 1));
+        if (menu_hint_glyph(acts_in[i]) == MENU_GLYPH_CLICK && !one)
+            continue;
+        acts[n] = acts_in[i], words[n++] = words_in[i];
+    }
     s_hint_hold = -1;
     float w = 0;
     for (int i = 0; i < n; i++)
-        w += menu_button_glyph_width(acts[i], menu_label_cap(MENU_UI, 32)) + menu_button_glyph_gap(menu_label_cap(MENU_UI, 32)) +
+        w += menu_button_glyph_width(menu_hint_glyph(acts[i]), menu_label_cap(MENU_UI, 32)) + menu_button_glyph_gap(menu_label_cap(MENU_UI, 32)) +
              mui_text_width(MENU_UI, words[i], 32) + 34 +
              (leave_hint(acts[i], words[i])
                   ? 2 * fmaxf(0, leave_ring_r(menu_label_cap(MENU_UI, 32)) + 4 - menu_button_glyph_width(acts[i], menu_label_cap(MENU_UI, 32)) / 2)
@@ -1133,7 +1144,7 @@ float mo_hint_row(const unsigned *acts, const char *const *words, int n, float r
     mt_push("hints", MT_LIST, NULL, 0, 0);   /* (the driver's tree: the open page's hints, each by its button) */
     for (int i = 0; i < n; i++) {
         const float hx = x;
-        hint(&x, y, acts[i], words[i], a);
+        hint(&x, y, menu_hint_glyph(acts[i]), words[i], a);
         const uint32_t b = i < 10 && !(acts[i] & (acts[i] - 1)) ? acts[i] : 0;   /* (one button) */
         if (i < 10)
             s_hint_btn[i] = b, s_hint_hold = leave_hint(acts[i], words[i]) ? i : s_hint_hold;
@@ -1141,7 +1152,7 @@ float mo_hint_row(const unsigned *acts, const char *const *words, int n, float r
             mui_hit(HIT_HINT + i, hx - 6, y - 30, x - 28, y + 30);
         if (b && i == s_hint_hover)   /* (the menu off: the tone of the replay bar's hints; on, menu.c draw_tone's) */
             mui_rrect(hx - 6, y - 30, x - 28, y + 30, 6, alpha(0xFFFFFF3Cu, a));
-        mt_node(menu_hint_key(acts[i]), MT_BUTTON, words[i], b ? HIT_HINT + i : 0, MT_IF(leave_hint(acts[i], words[i]) && s_leave.amount > 0.001f, MT_BUSY), NULL);
+        mt_node(menu_hint_key(acts[i]), MT_BUTTON, words[i], b ? HIT_HINT + i : 0, MT_IF(leave_hint(acts[i], words[i]) && s_leave.amount > 0.001f, MT_BUSY), menu_glyph_said(menu_hint_glyph(acts[i])));   /* (its value: the key drawn) */
         mui_tree_rect(hx, y - 30, x - 34, y + 30);
     }
     mt_pop();

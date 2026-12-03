@@ -26,6 +26,7 @@
 #include "nax/nax.h"
 #include "sim_arena.h"   /* sim_on_worker */
 #include "app_launch.h"   /* app_at_end */
+#include "app_music.h"    /* app_sound_said, Music On / Off */
 void app_worker_give_up(const char *why);   /* app_worker.cpp: a rollback worker's job ends here, never returns */
 int app_worker_front(void);                 /* app_worker.cpp: this thread runs the replay's front edge's steps */
 const uint8_t *app_worker_front_aram(void); /* ... and the race's ARAM for them */
@@ -317,6 +318,21 @@ static SIM_INST int s_rs_buffers, s_rs_matched, s_rs_said = -1;
  * mix is the console's to the bit and at any level no race's state changes (audio is presentation). */
 #define MIX_LISTS 10                  /* 50 ms */
 static int s_mix_music = 100, s_mix_effects = 100;
+/* Music On / Off (settings.json "music"; Options' Music, the pause menu's MUSIC, the replay viewer's Music, the M key:
+ * app_menu.c app_music_set): off is Music Volume 0 where the music's two gains take it (the game's music voices'
+ * s_mx_music below, the host's players' hm_volume_step), ramped the same 50 ms, so no edge clicks. Nothing else
+ * changes: every music player runs on unheard (the game's two ADX players, the host's decks, Feather, the preview), so
+ * turning it on again finds each track where it would be. Music Volume itself is kept, so On gives it back. */
+static int s_music_on = 1;
+static int music_mix(void) { return __atomic_load_n(&s_music_on, __ATOMIC_RELAXED) ? s_mix_music : 0; }
+void app_sound_set_music(int on)
+{
+    on = on != 0;
+    if (on != __atomic_load_n(&s_music_on, __ATOMIC_RELAXED))
+        app_say("sound: the music %s (Music Volume %d kept)", on ? "on" : "off", s_mix_music);
+    __atomic_store_n(&s_music_on, on, __ATOMIC_RELAXED);
+}
+int app_sound_music_on(void) { return __atomic_load_n(&s_music_on, __ATOMIC_RELAXED); }
 static SIM_INST int32_t s_mx_music = 32768, s_mx_effects = 32768;   /* (Q15, ramped) */
 static int32_t mix_q15(int v) { return v <= 0 ? 0 : v >= 100 ? 32768 : (int32_t)(v * 32768 / 100); }
 static int32_t mix_ramp(int32_t now, int32_t to)
@@ -353,18 +369,22 @@ void app_sound_race_sounds(int heard)
         s_rs_gain = heard ? 32768 : 0;   /* the first word (the menu's start) at once: no fade at the program's start */
 }
 
-/* APP_MUSIC_LOG=1 (a test's; app_music.c logs what starts): the music's continuity, heard without ears. Each command
- * list (5 ms) the first music voice's play position (its PB's current address, in its ADX buffer in ARAM) is taken;
- * its advance from the list before, round the buffer, is the music going on. Once a second (200 lists) the log says
- * the advance, the lists with none (stalls: the music stood still) and those with a jump (more than three times the
- * mean and 64: the music put somewhere else, as a restore of the sound system's memory did), and how many other voices
- * ran (the sound effects: a voice left running after a rewind shows as a count that stays up). It reads the PBs the
- * mixer is given; nothing is written. */
+/* The music's continuity, heard without ears (always measured; APP_MUSIC_LOG=1, a test's, also says it: app_music.c
+ * logs what starts). Each command list (5 ms) the first music voice's play position (its PB's current address, in its
+ * ADX buffer in ARAM) is taken; its advance from the list before, round the buffer, is the music going on. Once a
+ * second (200 lists) the log says the advance, the lists with none (stalls: the music stood still) and those with a
+ * jump (more than three times the mean and 64: the music put somewhere else, as a restore of the sound system's memory
+ * did), and how many other voices ran (the sound effects: a voice left running after a rewind shows as a count that
+ * stays up). The sums since the start (played, stalls_all, jumps_all) are the driver's state's (app_sound_said): music
+ * turned off and on again mid-race plays on where it would be. It reads the PBs the mixer is given; nothing is
+ * written, and every gain stays as it was (32768 with the mix full: the console's mix to the bit). */
 static int s_ml = -1;
 static SIM_INST struct {
     int have, seen;                     /* a position taken last list / this list */
     uint32_t prev, now, size;
     uint64_t lists, adv_all, lists_all;
+    uint64_t played;                    /* (since the start: the advance of every list with no jump) */
+    uint32_t stalls_all, jumps_all;     /* (since the start) */
     uint32_t adv, stalls, jumps, others, others_most, others_sum, n;
     int st, track;                      /* the game's music player 0: its ADXT state, the track word */
 } s_mlg = {.st = -2, .track = -1};
@@ -380,11 +400,11 @@ static void music_log_list(void)
         const uint32_t d = (s_mlg.now - s_mlg.prev + s_mlg.size) % s_mlg.size;
         const double mean = s_mlg.lists_all > 50 ? (double)s_mlg.adv_all / (double)s_mlg.lists_all : 0;
         if (d == 0)
-            s_mlg.stalls++;
+            s_mlg.stalls++, s_mlg.stalls_all++;
         else if (mean > 0 && d > 3 * mean + 64)
-            s_mlg.jumps++;
+            s_mlg.jumps++, s_mlg.jumps_all++;
         else
-            s_mlg.adv_all += d, s_mlg.lists_all++;
+            s_mlg.adv_all += d, s_mlg.lists_all++, s_mlg.played += d;
         s_mlg.adv += d;
     }
     s_mlg.have = s_mlg.seen, s_mlg.prev = s_mlg.now, s_mlg.seen = 0;
@@ -392,14 +412,15 @@ static void music_log_list(void)
         const uint32_t hs = app_r32(RACE_SOUNDS_HANDLES), h = hs ? app_r32(hs) : 0;
         const int st = h >= 0x80000000u && h < 0x81800000u ? (int8_t)*app_g(h + 1u) : -1;
         const int track = *app_g(SIM_BSS(0x6EAC4));   /* (sound.c's music word +0x10: the track started last) */
-        if (st != s_mlg.st || track != s_mlg.track)
+        if ((st != s_mlg.st || track != s_mlg.track) && music_log_on())
             app_say("music: log: list %llu: the game's music player: state %d (3 playing), track word %d", (unsigned long long)s_mlg.lists, st, track);
         s_mlg.st = st, s_mlg.track = track;
     }
     s_mlg.others_sum += s_mlg.others, s_mlg.others_most = s_mlg.others > s_mlg.others_most ? s_mlg.others : s_mlg.others_most;
     s_mlg.others = 0;
     if (++s_mlg.n >= 200) {
-        app_say("music: log: list %llu: the music's voice advanced %u over %u lists (mean %.0f a list), stalls %u, jumps %u; "
+        if (music_log_on())
+            app_say("music: log: list %llu: the music's voice advanced %u over %u lists (mean %.0f a list), stalls %u, jumps %u; "
                 "other voices running %.1f a list, %u at most",
                 (unsigned long long)s_mlg.lists, s_mlg.adv, s_mlg.n,
                 s_mlg.lists_all ? (double)s_mlg.adv_all / (double)s_mlg.lists_all : 0.0, s_mlg.stalls, s_mlg.jumps,
@@ -423,16 +444,13 @@ static void race_sounds_list(void)
                 state ? "heard" : heard ? "off: the race stands" : "off under the menus", s_rs_matched, s_rs_buffers);
     }
     s_rs_matched = 0, s_rs_buffers = 0;
-    s_mx_music = mix_ramp(s_mx_music, mix_q15(s_mix_music));
+    s_mx_music = mix_ramp(s_mx_music, mix_q15(music_mix()));
     s_mx_effects = mix_ramp(s_mx_effects, mix_q15(s_mix_effects));
     {
         const int32_t to = (int32_t)(s_gm_to * 32768.0f), step = (int32_t)(s_gm_step * 32768.0f) + 1;
         s_gm = s_gm < to ? (s_gm + step > to ? to : s_gm + step) : (s_gm - step < to ? to : s_gm - step);
     }
-    if (music_log_on())
-        music_log_list();
-    if (s_rs_gain == 32768 && s_mx_music == 32768 && s_mx_effects == 32768 && s_gm == 32768 && !music_log_on())
-        return;
+    music_log_list();
     const uint32_t handles = app_r32(RACE_SOUNDS_HANDLES);
     for (uint32_t k = 0; handles && k < 2; k++) {
         const uint32_t h = app_r32(handles + 4u * k), rna = h ? app_r32(h + 0x0Cu) : 0;
@@ -452,14 +470,15 @@ static int32_t race_sounds_gain(void *user, uint32_t pb_addr, const uint16_t pb[
     if (lists != s_rs_list)
         s_rs_list = lists, race_sounds_list();
     const int full = s_rs_gain == 32768 && s_mx_music == 32768 && s_mx_effects == 32768 && s_gm == 32768;
-    if ((full && !music_log_on()) || pb[NAX_PB_RUNNING] != 1)
+    if (pb[NAX_PB_RUNNING] != 1)
         return 32768;
     const uint32_t cur = ((uint32_t)pb[NAX_PB_CUR_HI] << 16) | pb[NAX_PB_CUR_HI + 1];
     for (int i = 0; i < s_rs_buffers; i++)
         if (cur >= s_rs_music[i].lo && cur <= s_rs_music[i].hi) {
-            if (i == 0 && !s_mlg.seen)   /* (the log: the first buffer's voice, its position this list) */
+            if (i == 0 && !s_mlg.seen)   /* (the continuity: the first buffer's voice, its position this list) */
                 s_mlg.seen = 1, s_mlg.now = cur - s_rs_music[0].lo, s_mlg.size = s_rs_music[0].hi - s_rs_music[0].lo;
-            return full ? 32768 : (s_rs_matched++, (int32_t)(((int64_t)s_mx_music * s_gm) >> 15));
+            s_rs_matched++;
+            return full ? 32768 : (int32_t)(((int64_t)s_mx_music * s_gm) >> 15);
         }
     s_mlg.others++;
     return full ? 32768 : (int32_t)(((int64_t)s_rs_gain * s_mx_effects) >> 15);
@@ -1149,7 +1168,7 @@ static void hm_seek(hmusic *m, uint64_t played)
 static float s_hm_vol = 1.0f;
 static void hm_volume_step(int frames, int heard)
 {
-    const float to = (float)s_mix_music / 100.0f, step = (float)(frames / (0.05 * app_sound_rate));
+    const float to = (float)music_mix() / 100.0f, step = (float)(frames / (0.05 * app_sound_rate));
     s_hm_vol = !heard ? to : s_hm_vol < to ? fminf(s_hm_vol + step, to) : fmaxf(s_hm_vol - step, to);
 }
 
@@ -1587,6 +1606,62 @@ static void lf_mix(int16_t *lr, int frames)
 /* the speakers pace the program: the game makes its sound at the console's rate (200 lists a second), and the queue
  * the device has not played yet is kept under 60 ms (12 lists) by waiting; a queue far behind (a stall) is dropped
  * to 20 ms rather than played late */
+/* ---- the sound path's own numbers (app_music.h app_sound_said; the driver's state "sound", app_driver.c) ----
+ * Published from the heard race's output (sound_out, never a background race's) for a reader on any thread: the music's
+ * two gains as the mixer has them now (the game's music voices: Music Volume, Music On / Off and the course music's
+ * hand-over; the host's players), the other voices' (the sound effects, the menus' gate), the music voices in the last
+ * list, the first music voice's continuity (s_mlg) and the level of what is handed to the device (the RMS over the last
+ * quarter second, of full scale: before the device's own gain, Master Volume, so a muted test hears it the same). */
+static struct {
+    int music_on, voices, track, deck_heard;
+    float music, host_music, effects, level, deck_s;
+    uint64_t played, lists;
+    uint32_t stalls, jumps;
+} s_said;
+static int s_said_lock;              /* (a spin over a copy: the reader is the game's thread, once a state request) */
+static double s_said_sq;
+static int s_said_n;
+static void said_take(const int16_t *lr, int frames)
+{
+    for (int i = 0; i < frames; i++)
+        s_said_sq += (double)lr[2 * i] * lr[2 * i] + (double)lr[2 * i + 1] * lr[2 * i + 1];
+    s_said_n += frames;
+    const int window = (int)(app_sound_rate / 4);
+    float level = -1;
+    if (s_said_n >= (window > 0 ? window : 8000)) {
+        level = (float)(sqrt(s_said_sq / (2.0 * s_said_n)) / 32768.0);
+        s_said_sq = 0, s_said_n = 0;
+    }
+    int deck = -1;
+    for (int d = 0; d < DECKS && deck < 0; d++)
+        if (deck_heard(&s_dk[d]))
+            deck = d;
+    while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
+        ;
+    s_said.music_on = app_sound_music_on();
+    s_said.music = (float)(((int64_t)s_mx_music * s_gm) >> 15) / 32768.0f;
+    s_said.host_music = s_hm_vol;
+    s_said.effects = (float)(((int64_t)s_rs_gain * s_mx_effects) >> 15) / 32768.0f;
+    s_said.voices = s_rs_matched;
+    s_said.track = s_mlg.track, s_said.played = s_mlg.played, s_said.lists = s_mlg.lists;
+    s_said.stalls = s_mlg.stalls_all, s_said.jumps = s_mlg.jumps_all;
+    s_said.deck_heard = deck >= 0;
+    s_said.deck_s = deck >= 0 ? (float)app_sound_deck_played(deck) : 0;
+    if (level >= 0)
+        s_said.level = level;
+    __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
+}
+void app_sound_said_get(app_sound_said *o)
+{
+    while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
+        ;
+    o->music_on = s_said.music_on, o->music = s_said.music, o->host_music = s_said.host_music, o->effects = s_said.effects;
+    o->level = s_said.level, o->music_voices = s_said.voices, o->music_track = s_said.track;
+    o->music_played = s_said.played, o->music_lists = s_said.lists, o->music_stalls = s_said.stalls;
+    o->music_jumps = s_said.jumps, o->deck_heard = s_said.deck_heard, o->deck_s = s_said.deck_s;
+    __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
+}
+
 static void sound_out(const int16_t *lr_game, int frames)
 {
     if (app_race_background) {   /* a background race is never heard (app_races.h), but a live fade's outgoing one */
@@ -1627,6 +1702,7 @@ static void sound_out(const int16_t *lr_game, int frames)
         }
         tone_mix(mixed, frames);
     }
+    said_take(lr, frames);   /* (the numbers a test reads: app_sound_said) */
     if (s_wav) {
         fwrite(lr, 4, (size_t)frames, s_wav);   /* host order: the WAV's little-endian on x86-64 */
         s_wav_frames += (uint64_t)frames;

@@ -1,6 +1,6 @@
 /* menu_pause.h: our pause menu over a Solo race or a practice (menu_pause.c; README.md "The pause menu"). The race
  * stands the core's way (a practice paused: the picture of one moment, every presentation of it running) and this
- * draws over it: CONTINUE, RETRY, REWIND, QUIT (the game's own pause offers Continue, Retry, Settings and Quit in a
+ * draws over it: CONTINUE, RETRY, REWIND, MUSIC (On / Off), QUIT (the game's own pause offers Continue, Retry, Settings and Quit in a
  * race: flags 0x2029 of fn_1_2EBB8; Settings is left out, see the README) and the rewind's timeline along the bottom.
  * Pad, keyboard and mouse: the pointer goes through the menu's shared hit test (menu.c menu_pointer_at, menu_hover,
  * menu_click), as every page's does.
@@ -29,11 +29,15 @@ typedef struct mpz_view {
     int pad_kind;           /* ... that pad's kind (menu_ctl.h MCTL_*) */
     int pad_out;            /* ... missing now: dimmed, an unplugged-cable glyph; 0: back, lit */
     int pad_port;           /* ... its port (0..3) */
-    int live;               /* a race of the lobby (app_pause.c): it never stands, so the menu is CONTINUE and LEAVE RACE
-                               only (MPZ_CONTINUE, MPZ_QUIT), no timeline; the race goes on beneath it */
+    int live;               /* a race of the lobby (app_pause.c): it never stands, so the menu is CONTINUE, MUSIC and LEAVE
+                               RACE only (MPZ_CONTINUE, MPZ_MUSIC_*, MPZ_QUIT), no timeline; the race goes on beneath it */
+    int music;              /* Music On / Off now (app/app_music.h app_music_on): MUSIC's value */
 } mpz_view;
 
-enum { MPZ_NONE, MPZ_CONTINUE, MPZ_RETRY, MPZ_QUIT };
+/* the answers: the menu closes on CONTINUE, RETRY and QUIT; MUSIC's (Off or On asked) leave it up */
+enum { MPZ_NONE, MPZ_CONTINUE, MPZ_RETRY, MPZ_QUIT, MPZ_MUSIC_OFF, MPZ_MUSIC_ON };
+/* the rows by their ids (mpz_choose_row; a race of the lobby shows CONTINUE, MUSIC and QUIT as LEAVE RACE) */
+enum { MPZ_ROW_CONTINUE, MPZ_ROW_RETRY, MPZ_ROW_REWIND, MPZ_ROW_MUSIC, MPZ_ROW_QUIT };
 
 void mpz_open(double now, const mpz_view *v, uint32_t held);   /* `held`: the buttons held now (not taken as presses) */
 void mpz_close(double now);
@@ -52,8 +56,8 @@ int mpz_focusable(int item);
 void mpz_hover(int item);                       /* the pointer moved onto it: a row takes the focus */
 void mpz_click(int item, uint32_t button);      /* taken by the next mpz_update */
 void mpz_pointer(float x, float y, int valid, int held);   /* the bar's drag while held */
-/* tests (app_pause.c's script): the timeline's moment, asked at the next update; a row chosen (0 CONTINUE .. 3 QUIT;
- * live: 0 CONTINUE, 1 LEAVE RACE) */
+/* tests (app_pause.c's script): the timeline's moment, asked at the next update; a row chosen by its id (MPZ_ROW_*; a
+ * row the menu does not show: none) */
 void mpz_set_pos(double step);
 void mpz_choose_row(int row);
 /* flat, fixed to the view, over the race (menu.c menu_overlay while the menu itself is off) */

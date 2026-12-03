@@ -82,6 +82,9 @@ def test_long_chat_history(game):
             field.type(f'line {i + 1}')
             game.key('Enter')
             expect(game.find(id='chat/field')).value('')
+            # (the server takes 5 lines in 5 s from a player, ServerOptions ChatBurst/ChatWindowMs: a faster test had
+            # the rest refused, "history 15 of 24" (chat-0731); a line a second stays under it)
+            game.advance(66)
         history = game.find(id='chat/history')
         game.wait(until={'node': {'id': 'chat/history'}})
         game.wait(still=20)

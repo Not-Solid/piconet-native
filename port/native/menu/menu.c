@@ -271,6 +271,8 @@ static const char *const s_page_key[PAGES] = {
     [PAGE_REPLAYS] = "replays", [PAGE_CUSTOM] = "custom", [PAGE_CREATE] = "create", [PAGE_MODS] = "mods",
     [PAGE_BALANCE] = "balance", [PAGE_TIMEATTACK] = "timeattack", [PAGE_GRANDPRIX] = "grandprix"};
 int menu_tv;
+int menu_chat_style;   /* menu.h */
+int menu_chat_keys;    /* menu.h */
 const char *menu_page_key(int pg) { return pg >= 0 && pg < PAGES ? s_page_key[pg] : "none"; }
 /* the main page's X Drive hint: its hit region is the title view's row 7 (HIT_ROW: the title takes no row hits; the
  * main page's own 0..6 are its seven rows) */
@@ -897,6 +899,7 @@ int (*menu_drive_ok)(void);   /* menu.h */
 int (*menu_drive_later)(void);   /* menu.h */
 void (*menu_demo_chosen)(uint32_t course, const char *music, int switch_now);   /* menu.h */
 double (*menu_screenshot_age)(int *on_way);       /* menu.h */
+double (*menu_music_told)(int *on);                /* menu.h */
 int (*menu_race_overlay)(int draw);   /* menu.h */
 int (*menu_chat_key)(int ready);      /* menu.h */
 int (*menu_race_go)(void);            /* menu.h */
@@ -1700,6 +1703,12 @@ void menu_update(double seconds)
     if (!M.on) {
         if (app_music_frame)   /* a race of the menu's (Solo, Practice, online): the course's music as the player set it */
             app_music_frame(0);
+        if (menu_tv) {   /* (Piconet TV: no page ever, so the demo's music hand-over runs here: its own music faded out
+                          * by the game's fade once the TV's music is given it, as under the pages; a demo race only) */
+            const char *said = sim_demo_music_switch();
+            if (said)
+                fprintf(stderr, "menu: music: %s\n", said);
+        }
         return;
     }
     M.now += seconds;
@@ -5845,6 +5854,40 @@ void menu_click(int row, uint32_t button)
 static int s_look;
 int menu_pointer_kind(void) { return s_look; }
 static int bars_take(float x, float y);
+/* ==== a chat style's keys (menu.h menu_chat_keys; chat-0731): on keyboard and mouse the pages the pointer covers are
+ * the pointer's. Covered (every act there has a click: README.md "The chat box", "Styles", the audit): the main page,
+ * ONLINE, QUICK PLAY, the lobby with its vote and machine choice (not the host's Edit rules), the chat; a question over
+ * them (its YES and NO take clicks). Elsewhere (the Garage, Options, Practice, Replays, Create, custom lobbies, the
+ * pickers, the drive, the pause menu) the keys stay as they are until each page's own audit. */
+static int keys_page(int pg)
+{
+    return pg == PAGE_MAIN || pg == PAGE_ONLINE || pg == PAGE_QUICK || pg == PAGE_LOBBY;
+}
+int menu_keys_off(void)
+{
+    if (!menu_chat_keys || !M.on || !keys_page(M.page) || (M.tr_on && !keys_page(M.tr_to)) || mpk_open_now() ||
+        (M.page == PAGE_LOBBY && mcl_edit_shown()))
+        return 0;
+    return menu_chat_keys;
+}
+uint32_t menu_keys_mask(void)
+{
+    const int k = menu_keys_off();
+    if (!k)
+        return ~0u;
+    uint32_t off = MENU_BTN_L | MENU_BTN_R | MENU_BTN_X | MENU_BTN_Y | MENU_BTN_Z | MENU_BTN_CLEFT | MENU_BTN_CRIGHT |
+                   MENU_BTN_DLEFT | MENU_BTN_DRIGHT | MENU_BTN_START;
+    if (k == 1)
+        off |= MENU_BTN_UP | MENU_BTN_DOWN | MENU_BTN_LEFT | MENU_BTN_RIGHT | MENU_BTN_OK;
+    return ~off;
+}
+unsigned menu_hint_glyph(unsigned action)
+{
+    if (!menu_keys_off() || !menu_glyphs_keyboard() || (action & ~menu_keys_mask()) == 0)
+        return action;
+    return MENU_GLYPH_CLICK;
+}
+
 int menu_pointer_wheel(float x, float y, float turns)
 {
     return bars_take(x, y) && mui_bars_wheel(x, y, turns);
@@ -6518,16 +6561,17 @@ static void draw_main_hints(void)
         /* (X taken, waiting for the course switch: the word on the chosen item's green plate says the drive comes) */
         const int waiting = i == 0 && M.drive_wait;
         const char *word = waiting ? "Drive once the course is in" : hints[i].word;
-        const float h = 52, y = 1030, ww = m2_tw(MENU_UI, word, 30), kw = menu_button_glyph_width(hints[i].action, cap);
+        const unsigned glyph = menu_hint_glyph(hints[i].action);   /* (a chat style's pointer: the click, menu.h) */
+        const float h = 52, y = 1030, ww = m2_tw(MENU_UI, word, 30), kw = menu_button_glyph_width(glyph, cap);
         const float x0 = x - (kw + gap + ww);
         if (waiting)
             m2_plate(x0 + kw + gap - 10, y, ww + 22, 44, TC(MENU_ACCENT));
-        menu_button_glyph(hints[i].action, x0, y, cap, a);
+        menu_button_glyph(glyph, x0, y, cap, a);
         m2_tx(x0 + kw + gap, y, MENU_UI, word, 30, 0, waiting ? TC(MENU_BLACK) : TC(MENU_WHITE));
         m2_hit(HIT_ROW(PAGE_MAIN, hints[i].row), x0 - 6, y - h / 2 - 6, x0 + kw + gap + ww + 6, y + h / 2 + 6);
         if (MT_ON) {
             mt_node_(i == 0 ? "drive" : i == 1 ? "course_music" : "course", MT_BUTTON, word, HIT_ROW(PAGE_MAIN, hints[i].row),
-                    MT_IF(waiting, MT_BUSY), NULL);
+                    MT_IF(waiting, MT_BUSY), menu_glyph_said(glyph));
             m2_tree_rect(x0 - 6, y - h / 2 - 6, x0 + kw + gap + ww + 6, y + h / 2 + 6);
         }
         x = x0 - 34;
@@ -6747,17 +6791,33 @@ static void draw_online(void)
 /* "Screenshot saved" (menu.h menu_screenshot_age): the screenshot key's answer, in the frame rate's plate with the accent's dot before the words, at the bottom's middle over the hints' line: no page and no race
  * HUD stands there. In over 0.2 s (D's EaseOut), there 1.6 s, out over 0.35 s; at once with Reduced motion. Not drawn
  * while a screenshot is on its way (it is never in a picture). saved_amount: how much of it shows now (0 none). */
-static float saved_amount(void)
+static float notice_of_age(double age)
 {
-    if (menu_tv)
-        return 0;   /* (Piconet TV: no "Screenshot saved" on the stream) */
-    int on_way = 0;
-    const double age = menu_screenshot_age ? menu_screenshot_age(&on_way) : -1;
-    if (age < 0 || on_way || age >= 0.2 + 1.6 + 0.35)
+    if (age < 0 || age >= 0.2 + 1.6 + 0.35)
         return 0;
     if (opt_reduced())
         return age < 0.2 + 1.6 ? 1.0f : 0.0f;
     return age < 0.2 ? ease_d((float)(age / 0.2)) : age < 1.8 ? 1.0f : 1 - ease_in((float)((age - 1.8) / 0.35));
+}
+/* the notice in that plate now: "Screenshot saved", or "Music off" / "Music on" (menu.h menu_music_told: the M key, the
+ * replay viewer's Music), the newer of the two when both would show; its words and its key in the driver's tree */
+static const char *s_notice_words = "Screenshot saved", *s_notice_key = "screenshot_saved";
+static float saved_amount(void)
+{
+    if (menu_tv)
+        return 0;   /* (Piconet TV: no "Screenshot saved" on the stream) */
+    int on_way = 0, on = 0;
+    const double age = menu_screenshot_age ? menu_screenshot_age(&on_way) : -1;
+    const double music = menu_music_told ? menu_music_told(&on) : -1;
+    if (on_way)
+        return 0;   /* (no screenshot holds a notice) */
+    const float a = notice_of_age(age), b = notice_of_age(music);
+    if (b > 0 && (!(a > 0) || music < age)) {
+        s_notice_words = on ? "Music on" : "Music off", s_notice_key = "music_told";
+        return b;
+    }
+    s_notice_words = "Screenshot saved", s_notice_key = "screenshot_saved";
+    return a;
 }
 static void draw_saved(float a)
 {
@@ -6765,14 +6825,14 @@ static void draw_saved(float a)
         return;
     const float W = m2_frame(M.aspect, M.picture_width);
     m2_group(0, 1, 1);
-    static const char *const words = "Screenshot saved";
+    const char *const words = s_notice_words;
     const float size = 26, tw = m2_tw(MENU_UI, words, size), pad = 18, dot = 6, gap = 12;
     const float width = pad + dot * 2 + gap + tw + pad, x0 = (W - width) / 2, y0 = 930, y1 = y0 + 52, ty = (y0 + y1) / 2;
     m2_rrect(x0, y0, x0 + width, y1, 6, with_alpha(0x171917FFu, 0.86f * a));
     m2_disc(x0 + pad + dot, ty, dot, with_alpha(TC(MENU_ACCENT), a));
     m2_tx(x0 + pad + dot * 2 + gap, ty, MENU_UI, words, size, 0, with_alpha(TC(MENU_WHITE), a));
     if (MT_ON) {   /* (the driver's tree: a root notice) */
-        mt_node_("screenshot_saved", MT_TEXT, words, 0, 0, NULL);
+        mt_node_(s_notice_key, MT_TEXT, words, 0, 0, NULL);
         m2_tree_rect(x0, y0, x0 + width, y1);
     }
 }
@@ -6905,6 +6965,9 @@ static float room_amount(void)
     const char *gt = env_once("GARAGE_TEST", &gt_l, &gt_v);   /* tests: the room at this much, any page */
     return gt ? (float)atof(gt) : garage_amount();
 }
+/* (app_sceneload.c app_world_change) the Garage's room is drawn over the race (its way in and out too): the post point,
+ * where the scene load acts on everything drawn, comes after it, so a world change would take the room for the course */
+int menu_room_shown(void) { return M.on && room_amount() > 0; }
 static int menu_posts(void)
 {
     return M.on && !drive_rest() && s_rs.phase == RS_NONE && (M.overridden || M.viewed) && room_amount() > 0;

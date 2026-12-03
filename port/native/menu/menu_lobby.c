@@ -260,7 +260,7 @@ static int watching(void) { return s_watch; }
  * there, which then followed an unrelated machine of the menu's race) */
 static int followed_seat(void) { return watching() ? sim_seat_view() : -1; }
 int ml_followed_seat(void) { return followed_seat(); }
-/* A (or L R, the chat's VIEW) on a racer: the spectator follows it while the lobby's race is watched (its own follow, the
+/* A (or L R: racer_step, the chat's VIEW) on a racer: the spectator follows it while the lobby's race is watched (its own follow, the
  * one writer of the view's racer); over the menu's race the lobby's race is not shown: nothing follows */
 void ml_follow_racer(int seat)
 {
@@ -337,6 +337,30 @@ static int followed_index(const menu_online_view *v)
         if (seat >= 0 && v->player[L.list[k]].racing && v->player[L.list[k]].seat == seat)
             return k;
     return -1;
+}
+/* L R (the column's, and its Full view's: ml_watch_update): the racer `by` places before or after the one followed. While
+ * the lobby's race is watched, every racer the spectator may follow, in the race's order, CPUs too: the same step as the
+ * D-pad's right and left (menu_replaybar.c mrb_racer_by, the core's spectator::ByRank), the focus on that racer's row
+ * when it has one. (lobby-0731: L R stepped the roster's rows alone, and a CPU takes no row: with one player racing
+ * among CPUs they followed nobody new.) Over the menu's race (nothing is followed there) or before the watched race's
+ * order is known: the roster's racers, the focus moved */
+static void racer_step(const menu_online_view *v, int by)
+{
+    const uint32_t seat = watching() ? mrb_racer_by(by) : 0xFFFFFFFFu;
+    if (seat != 0xFFFFFFFFu) {
+        follow_set((int)seat);
+        for (int k = 0; k < L.nlist; k++)
+            if (v->player[L.list[k]].racing && v->player[L.list[k]].seat == (int)seat)
+                L.focus = L.nk + k;
+        return;
+    }
+    const int f = followed_index(v);
+    int k = f >= 0 ? f : L.focus >= L.nk ? L.focus - L.nk : by > 0 ? -1 : L.nlist;
+    do
+        k += by;
+    while (k >= 0 && k < L.nlist && !(v->player[L.list[k]].racing && v->player[L.list[k]].seat >= 0));
+    if (k >= 0 && k < L.nlist)
+        L.focus = L.nk + k, follow_set(v->player[L.list[k]].seat);
 }
 static void roster_show(int k)                     /* the pad's focus kept in the view */
 {
@@ -451,15 +475,8 @@ int ml_update(double now, uint32_t pressed, uint32_t held, double dt)
         const mo_player *p = &v->player[L.list[L.focus - L.nk]];   /* (the C-stick: X drives the menu's race) */
         fprintf(stderr, "menu lobby: kick %s (%s)\n", p->name, p->id);
         mo_act(MO_ACT_KICK, p->id);
-    } else if (pressed & (MENU_BTN_L | MENU_BTN_R)) {  /* L R: the racer before, after, followed at once */
-        const int f = followed_index(v);
-        int k = f >= 0 ? f : L.focus >= L.nk ? L.focus - L.nk : (pressed & MENU_BTN_R) ? -1 : L.nlist;
-        do
-            k += (pressed & MENU_BTN_R) ? 1 : -1;
-        while (k >= 0 && k < L.nlist && !(v->player[L.list[k]].racing && v->player[L.list[k]].seat >= 0));
-        if (k >= 0 && k < L.nlist)
-            L.focus = L.nk + k, follow_set(v->player[L.list[k]].seat);
-    }
+    } else if (pressed & (MENU_BTN_L | MENU_BTN_R))   /* L R: the racer before, after, followed at once */
+        racer_step(v, (pressed & MENU_BTN_R) ? 1 : -1);
     if ((pressed & (MENU_BTN_UP | MENU_BTN_DOWN | MENU_BTN_L | MENU_BTN_R)) && L.focus >= L.nk)
         roster_show(L.focus - L.nk);
     return MO_STAY;
@@ -1282,6 +1299,14 @@ void ml_watch_update(double now, uint32_t pressed, uint32_t held, double dt)
         s_full = !s_full;
         fprintf(stderr, "menu lobby: the watch's %s\n", s_full ? "Full view" : "column again");
         mrb_column(s_full ? 2 : 1);
+        return;
+    }
+    if (s_full && (pressed & (MENU_BTN_L | MENU_BTN_R))) {   /* (the Full view: L R step the racer as in the column) */
+        const menu_online_view *v = mo_view();
+        if (v && v->in_lobby) {
+            refresh(v);
+            racer_step(v, (pressed & MENU_BTN_R) ? 1 : -1);
+        }
         return;
     }
     if (!s_full)

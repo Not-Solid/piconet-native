@@ -135,6 +135,10 @@ uint16_t app_input_adapter_buttons(int chan);
 void app_input_adapter_output(int chan, int on, int allowed);
 /* an adapter is plugged in (SDL's hid enumeration; nothing is opened) */
 int app_input_adapter_present(void);
+/* SDL's start at a first start: the one presence scan on the game's thread (as 0.7.32), seeding the thread's answer */
+int app_input_adapter_start_scan(void);
+/* the presence scans' counts and times, said in the log (the input's end) */
+void app_input_adapter_report(void);
 void app_input_adapter_close(void);
 extern int app_input_adapter_forbidden;
 /* why the last try to open it failed ("" none plugged in), SDL's own words (the helper's adapter line) */

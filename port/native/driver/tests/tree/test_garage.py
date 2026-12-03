@@ -258,6 +258,8 @@ def test_emblem_drawn_saved(game):
 def test_emblem_import_folder(game):
     garage(game)
     game.find(id='garage/stations/emblem').click()
+    expect(game.find(id='garage/emblem')).state('open')
+    game.wait(still=20)   # (the panel slides in: a click while it moves meets IMPORT unfocused, which focuses it only)
     game.find(id='garage/emblem/import').click()
     expect(game.find(id='garage/emblem/folders')).visible()
     game.wait(until={'node': {'id': 'garage/emblem/files'}, 'not': ['busy']})
@@ -266,3 +268,32 @@ def test_emblem_import_folder(game):
     no_unnamed(game)
     game.pad().press('b')
     expect(game.find(id='garage/emblem/new')).visible()
+
+
+def test_course_switch_waits_for_the_room(game):
+    """A course switch behind the menu (the D-pad's course here; a lobby's course the same) is not played under the
+    Garage's room: the scene load would take the room for the course and unbuild and build it, stand and machine (a
+    player's "it acts like it's generating a track while I'm placing an emblem", 2026-12-01). It waits until the room
+    is gone and plays on the page left to."""
+    game.wait(page='main')
+    before = game.state()['scene']['course']
+    game.pad().press('dright')                            # (the next course: switched to once the D-pad rests 0.4 s)
+    game.advance(30)
+    game.find(id='main/garage').press()
+    game.wait(page='garage')
+    game.find(id='garage/stations/emblem').click()
+    expect(game.find(id='garage/emblem')).state('open')
+    game.find(id='garage/emblem/shelves/samples').click()
+    game.find(id='garage/emblem/shelf/sample_3').click()
+    expect(game.find(id='garage/emblem/done')).visible()   # (PLACE)
+    for _ in range(30):                                   # (the next race loads in about 2 s; its load is 4 s more)
+        sc = game.state()['scene']
+        assert not sc.get('loading') and sc['course'] == before, f'a course switch played under the Garage: {sc}'
+        game.advance(12)
+    game.pad().press('b')                                 # (PLACE given up, the station closed, the Garage left)
+    expect(game.find(id='garage/emblem/slots')).visible()
+    game.pad().press('b')
+    expect(game.find(id='garage/emblem/slots')).gone()
+    leave(game)
+    game.wait(state=('scene.course', '!=', before), frames=1200)
+    game.wait(state=('scene.loading', '==', False), frames=1200)

@@ -19,8 +19,9 @@
  *
  * The hints are the viewer's controls on the device last touched (menu_glyph.h): a pad's A pauses or plays, its stick
  * (or L and R held) scrubs, the D-pad's sides take the racer and its up and down the camera, X the leader, Y the
- * closest battle, Z what is drawn over the picture, B goes back; the keyboard's Space, arrows (five seconds), comma and
- * full stop (a frame), brackets (the racer), up and down (the camera), Home and End, Esc. Start does nothing. The part under a pointer that shows is toned; the pointer hides at rest as over a race
+ * closest battle, Z what is drawn over the picture, START the music on or off, B goes back; the keyboard's Space, arrows
+ * (five seconds), comma and full stop (a frame), brackets (the racer), up and down (the camera), Home and End, M (the
+ * music, as everywhere: app/app_menu.c), Esc. The part under a pointer that shows is toned; the pointer hides at rest as over a race
  * (no screen takes it). What was asked waits in mrb_asked for the program (app/app_replays.c), which hands it to the
  * core's own controls (Host::ReplayKeys, ReplayScrub, SpectatorClicks): nothing here acts on the replay itself.
  * Over a live race watched (mrb_view.live: no bar) the pointer has the race order, the camera's name and their hints.
@@ -52,6 +53,7 @@ static const char *const s_kind[10] = {"CHASE 1", "CHASE 2", "CHASE 3", "TV", "A
 /* the pointer's items (menu/README.md "Pointer item ranges": 0x4900-0x49FF) */
 enum { IT_BAR = 0x4900, IT_PLAY, IT_CAMERA, IT_PICTURE, IT_HINT_PLAY, IT_HINT_RACER, IT_HINT_CAMERA,
        IT_HINT_BACK, IT_HINT_NONE /* a hint with no click of its own: the plain pointer, a click does nothing */,
+       IT_HINT_MUSIC /* Music On / Off (app/app_music.h; the pad's START, the keyboard's M) */,
        IT_ROW0 = 0x4920 /* + the seat, 30 */, IT_END = 0x49FF };
 #define NONE 0xFFFFFFFFu
 
@@ -185,6 +187,8 @@ void mrb_click(int item, uint32_t button)
         B.ask.follow = mrb_racer_by(1);
     else if (item == IT_HINT_BACK)
         B.ask.leave = 1;
+    else if (item == IT_HINT_MUSIC)
+        B.ask.music = 1;
     else if (item >= IT_ROW0 && item < IT_ROW0 + 30)
         B.ask.follow = (uint32_t)(item - IT_ROW0);
 }
@@ -210,7 +214,7 @@ int mrb_asked(mrb_ask *out)
         ask_clear();                                       /* (no bar: nothing was asked) */
     *out = B.ask;
     ask_clear();
-    return out->pause || out->leave || out->kind >= 0 || out->follow != NONE || out->scrub != NONE;
+    return out->pause || out->leave || out->kind >= 0 || out->follow != NONE || out->scrub != NONE || out->music;
 }
 /* the tone of the part under the pointer (menu.c draw_tone's: white at 60 of 255, D's 6 corners) */
 static void tone(int item, float x0, float y0, float x1, float y1, float a)
@@ -536,6 +540,7 @@ static void draw_hints(float x, float a)
         hint(&x, MENU_BTN_CLEFT | MENU_BTN_CRIGHT, "Racer", a, B.v.view == 0 ? IT_HINT_RACER : 0);
         hint(&x, MENU_BTN_UP | MENU_BTN_DOWN, "Camera", a, B.v.view == 0 ? IT_HINT_CAMERA : 0);
         hint_keys(&x, "kenney/keyboard_home", "kenney/keyboard_end", "Start, end", a, 0, "home_end");
+        hint_keys(&x, "kenney/keyboard_m", NULL, "Music", a, IT_HINT_MUSIC, "m");   /* (the M key: everywhere, app_menu.c) */
         hint(&x, MENU_BTN_BACK, "Back", a, IT_HINT_BACK);
         return;
     }
@@ -547,5 +552,6 @@ static void draw_hints(float x, float a)
     hint(&x, MENU_BTN_X, "Leader", a, 0);
     hint(&x, MENU_BTN_Y, "Battle", a, 0);
     hint(&x, MENU_BTN_Z, "View", a, 0);
+    hint(&x, MENU_BTN_START, "Music", a, IT_HINT_MUSIC);   /* (START: Music On / Off, app/app_replays.c) */
     hint(&x, MENU_BTN_BACK, "Back", a, IT_HINT_BACK);
 }

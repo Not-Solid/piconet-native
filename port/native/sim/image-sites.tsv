@@ -168,7 +168,7 @@ address	what	function	site file	class	key	native
 801EEB7C	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
 801EF060	mode_begin	fn_1_34924	port/image/sites_mode.py	race	MODES+4, MODE_BLOCK run count, HOST_MODE	rule-sites-mode.tsv
 801EF0C4	mode_rolls	fn_1_34924	port/image/sites_mode.py	race	MODES+4, MODE_HUD_FLAGS (rolling_start)	rule-sites-mode.tsv
-801F116C	ghost_make	fn_1_36330	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	-
+801F116C	ghost_make	fn_1_36330	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
 801F2274	frame	fn_1_37AA8	port/image/sites.py	frame	MODE	sim_frame.c (with mines_preload: sim_rules_mines.c sim_rule_mines_preload; mode_story, results_preload, monitors_preload: sim_rules_preload.c, from app_step.c)
 801F2354	present_draw	fn_1_37AA8	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
 801F23B0	tags	fn_1_37AA8	port/image/sites.py	presentation	MODE	-
@@ -197,7 +197,7 @@ address	what	function	site file	class	key	native
 80208660	hm_sprite	fn_1_4DEC0	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
 8020A4A0	hm_flush	fn_1_4FD64	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
 8020EF60	mark_deferred	fn_1_547F8	port/image/sites_marks.py	presentation	MODE	rule-sites-picture.tsv
-80211034	ghost_shadow	fn_1_568F8	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	-
+80211034	ghost_shadow	fn_1_568F8	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
 802118B0	shadow_follow	fn_1_56D4C	port/image/sites_shadow.py	presentation	MODE, CONTROL, SMOOTH	-
 8021319C	effect_draw_58a60	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
 802131F0	effect_draw_58ab4	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
@@ -229,9 +229,9 @@ address	what	function	site file	class	key	native
 8023DAEC	custom_name	fn_1_83070	port/image/sites_custom.py	setup	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-seat.tsv
 8023EE7C	custom_record	fn_1_8472C	port/image/sites_custom.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID, CUSTOM_RECORD	rule-sites-picture.tsv
 8023EF9C	mark_body	fn_1_84860	port/image/sites_marks.py	presentation	MODE	rule-sites-picture.tsv
-8023F4F4	ghost_pilot	fn_1_84860	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	-
+8023F4F4	ghost_pilot	fn_1_84860	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
 8023F4F8	custom_paint	fn_1_84860	port/image/sites_custom.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID, CUSTOM_RECORD	rule-sites-picture.tsv
-8023F6D8	mode_look	fn_1_84860	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-modehud.tsv (the ghost look drawn as the game draws it until sites_ghostdraw.py is native)
+8023F6D8	mode_look	fn_1_84860	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-modehud.tsv
 8023F7FC	mark_body_end	fn_1_84860	port/image/sites_marks.py	presentation	MODE	rule-sites-picture.tsv
 8023F888	mode_pair	fn_1_850C4	port/image/sites_mode.py	race	MODES+4, MODE_NC, MODE_TOUCH	rule-sites-mode.tsv
 8023F99C	wreck_step	fn_1_850C4	port/image/sites_wreck.py	race	MODE, RACE_WRECK_SLIDE	rule-sites-mode.tsv
@@ -260,7 +260,7 @@ address	what	function	site file	class	key	native
 8025E138	oso_lean_end	fn_1_A3654	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
 8025E438	oso_slide	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
 8025E460	oso_slide_next	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
-8025E538	ghost_voice	fn_1_A3D5C	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	-
+8025E538	ghost_voice	fn_1_A3D5C	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
 80261744	true_aspect	fn_1_A6FE8	port/image/sites_view.py	presentation	MODE, CONTROL, TRUE_ASPECT	-
 80261A5C	pilot_model_a7320	fn_1_A7294	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 80261A74	pilot_model_a7338	fn_1_A7294	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv

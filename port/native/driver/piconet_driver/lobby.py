@@ -56,14 +56,17 @@ class LocalServer:
     """the test server; options as Online.Server's words: laps, course, vote_seconds, choose_seconds, voting_minimum,
     cpu_fill ('always' fills the lobby with CPUs, so a lone player gets a race), straggler_wait_seconds; bridge: the
     relay's UDP bridged for a Windows game (None: when the game is Windows, said by WINDOWS=True); broadcast_channel:
-    the server set up for Piconet TV (--broadcast-channel, the test key TEST_BROADCAST_KEY as its broadcaster key)"""
+    the server set up for Piconet TV (--broadcast-channel, the test key TEST_BROADCAST_KEY as its broadcaster key);
+    extra: more of Online.Server's words as they are (e.g. ['--allow-ai-inputs'] for AI-driven bots, Bots below)"""
 
     def __init__(self, port, name='driver-test', laps=1, course=1, vote_seconds=30, choose_seconds=30,
                  voting_minimum=None, cpu_fill=None, straggler_wait_seconds=None, bridge=True, bridge_seconds=200,
-                 broadcast_channel=None):
+                 broadcast_channel=None, extra=()):
         self.port, self.name = port, name
-        self.words = ['--laps', str(laps), '--course', str(course), '--vote-seconds', str(vote_seconds),
-                      '--choose-seconds', str(choose_seconds)]
+        # (laps or course None: the word left out: a Quick Play rotation's modes say them, --quick-play in extra)
+        self.words = (['--laps', str(laps)] if laps is not None else []) + \
+            (['--course', str(course)] if course is not None else []) + \
+            ['--vote-seconds', str(vote_seconds), '--choose-seconds', str(choose_seconds)]
         self.env = None
         if broadcast_channel:
             self.words += ['--broadcast-channel', broadcast_channel]
@@ -72,6 +75,7 @@ class LocalServer:
                         ('--straggler-wait-seconds', straggler_wait_seconds)):
             if v is not None:
                 self.words += [word, str(v)]
+        self.words += list(extra)
         self.bridge = UdpBridge(port + 1, bridge_seconds) if bridge else None
         self.address = address(port)
 
@@ -114,28 +118,119 @@ class LocalServer:
             return ''.join(f.readlines()[-n:])
 
 
+
+def build_of(exe):
+    """the build a game names to the server (net_lobby.cpp: its program's SHA-1, three times): bots that name it share
+    that game's lobbies"""
+    import hashlib
+    with open(exe, 'rb') as f:
+        h = hashlib.sha1(f.read()).hexdigest()
+    return f'{h}/{h}/{h}'
+
+
+def server_status(port):
+    """the test server's /api/status ({} when it does not answer)"""
+    import json
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/status', timeout=2) as r:
+            return json.loads(r.read().decode())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def lobby_racing(port):
+    """the server's first lobby whose stage is racing, or None"""
+    for lo in server_status(port).get('lobbies', []) or []:
+        if str(lo.get('stage', '')).lower() == 'racing':
+            return lo
+    return None
+
+
+class Bots:
+    """test players (TREE_SERVICE's Online.Bots) on the test server at PORT, naming BUILD (build_of: the game's own, so
+    they share its lobbies), the game's AI driving them (the server needs --allow-ai-inputs: LocalServer's extra); ended
+    by their own process handle (timeout's), never by name
+
+        with LocalServer(47950, cpu_fill='always', extra=['--allow-ai-inputs']), Bots(47950, build_of(exe)):
+            ...
+    """
+
+    def __init__(self, port, build, count=1, seconds=170, voters=1, line='0.7'):
+        assert os.path.isfile(BOTS), f'no built Online.Bots at {BOTS} (TREE_SERVICE: a built piconet-service checkout)'
+        self.port = port
+        self.args = ['timeout', '-k', '5', str(seconds), 'dotnet', BOTS, '--server', address(port), '--no-checksums',
+                     '--name-prefix', 'BOT', '--count', str(count), '--build', build, '--line', line,
+                     '--timeout', str(seconds), '--ai-steady', '--frames', str(seconds * 60),
+                     '--start-voters', str(voters)]
+
+    def __enter__(self):
+        import time
+        for _ in range(150):   # (the server answering first: a bot does not try again; 30 s at most)
+            if server_status(self.port):
+                break
+            time.sleep(0.2)
+        self.log = tempfile.NamedTemporaryFile('w+', prefix='driver-bots-', suffix='.log', delete=False)
+        self.p = subprocess.Popen(self.args, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        print(f'lobby: bots, their process {self.p.pid} (log {self.log.name})', flush=True)
+        return self
+
+    def __exit__(self, *exc):
+        if self.p.poll() is None:
+            self.p.terminate()
+            try:
+                self.p.wait(10)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait(5)
+        self.log.close()
+        if exc[0] is None:
+            os.unlink(self.log.name)   # (kept after a failure, for its lines)
+        return False
+
+    def tail(self, n=30):
+        with open(self.log.name, encoding='utf-8', errors='replace') as f:
+            return ''.join(f.readlines()[-n:])
+
+# (one socket towards the server for each of the game's sockets: a game's next race opens a new relay socket, and the
+# server keys a relay's seat by its address, so a single shared socket made the next race's link look like the last
+# race's silent one, never joined: test_tv_race.py's next race)
 BRIDGE = r"""
 $ErrorActionPreference = 'Stop'
 $lo = New-Object System.Net.Sockets.UdpClient([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, {port}))
-$up = New-Object System.Net.Sockets.UdpClient(0)
+# (SIO_UDP_CONNRESET off: a datagram to a game's socket closed since (its last race's) makes Windows fail the next
+# receive with a reset; the bridge goes on)
+$off = [byte[]](0, 0, 0, 0)
+[void]$lo.Client.IOControl(-1744830452, $off, $null)
 $to = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Parse('{wsl}'), {port})
-$game = $null
+$ups = @{{}}
 $end = (Get-Date).AddSeconds({seconds})
 Write-Output "bridge: up, Windows PID $PID"
 while ((Get-Date) -lt $end) {{
   $r = New-Object System.Collections.ArrayList
-  [void]$r.Add($lo.Client); [void]$r.Add($up.Client)
+  [void]$r.Add($lo.Client)
+  foreach ($u in $ups.Values) {{ [void]$r.Add($u.up.Client) }}
   [System.Net.Sockets.Socket]::Select($r, $null, $null, 200000)
   while ($lo.Available -gt 0) {{
-    $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0); $b = $lo.Receive([ref]$ep); $game = $ep
-    [void]$up.Send($b, $b.Length, $to)
+    $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+    try {{ $b = $lo.Receive([ref]$ep) }} catch {{ continue }}
+    $k = $ep.ToString()
+    if (-not $ups.ContainsKey($k)) {{
+      $u = New-Object System.Net.Sockets.UdpClient(0)
+      [void]$u.Client.IOControl(-1744830452, $off, $null)
+      $ups[$k] = @{{ up = $u; game = $ep }}
+    }}
+    [void]$ups[$k].up.Send($b, $b.Length, $to)
   }}
-  while ($up.Available -gt 0) {{
-    $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0); $b = $up.Receive([ref]$ep)
-    if ($game) {{ [void]$lo.Send($b, $b.Length, $game) }}
+  foreach ($u in $ups.Values) {{
+    while ($u.up.Available -gt 0) {{
+      $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+      try {{ $b = $u.up.Receive([ref]$ep) }} catch {{ break }}
+      try {{ [void]$lo.Send($b, $b.Length, $u.game) }} catch {{ }}
+    }}
   }}
 }}
-Write-Output 'bridge: its time is up'
+Write-Output "bridge: its time is up ($($ups.Count) game sockets bridged)"
 """
 
 

@@ -122,6 +122,8 @@ struct Ref {
 struct Mv {
   float m[2][12];
   uint64_t at[2] = {0, 0};  // (the frame each half was written in: half g_frame & 1 this frame's)
+  uint64_t place = 0;       // (start-1) the picture place its rows were drawn into (place_of: the render viewport)
+  uint32_t k = 0;           // (its count among the frame's rows of its number in that place)
 };
 struct Number {
   uint64_t key = 0, mat = 0;
@@ -131,11 +133,11 @@ struct Number {
   const kit::MeshKit* matKit = nullptr;
   std::vector<Ref> refs;
   uint64_t countFrame = 0;
-  uint32_t count = 0;
-  std::vector<Mv> mv;  // (by the row's count among the frame's rows of this number)
+  std::vector<Mv> mv;  // (by the row's place and its count among the frame's rows of this number there)
+  std::vector<std::pair<uint64_t, uint32_t>> counts;  // (this frame's: the rows of this number so far, by place)
 };
 std::vector<Number> g_no(kNumbers);
-void forget_number(Number& n) noexcept { n.known = false, n.geo = n.matKit = nullptr, n.refs.clear(), n.countFrame = 0; }
+void forget_number(Number& n) noexcept { n.known = false, n.geo = n.matKit = nullptr, n.refs.clear(), n.countFrame = 0, n.counts.clear(); }
 
 struct ViewSlot {
   const uint32_t* w = nullptr;
@@ -314,12 +316,38 @@ void motion_of(uint32_t mark, const Marker& m, uint32_t& cls, uint32_t& flags) n
   else
     cls = m.worldClass;
 }
+// (start-1, 2026-12-02) A NUMBER NOW ANOTHER THING's HAS NO "BEFORE": the game thread's numbers are one thread's table (cleared
+// when half full) and a cut hands the shown stream to another thread's, so one number names one thing in a frame and another in
+// the next. Its kept model-views were the other thing's: taken as this one's "before" they give a row another thing's place and
+// turn (at a lobby race's cut: 15-70 rows in the frame the stream changed hands, a frame with no blur of its own). Forgotten with
+// the thing, as an immediate row's (imm_before). The first frames where it happened are told (THE ROW BEFORE CHECK: no motion)
+uint64_t g_otherFrame = 0, g_otherFrames = 0;
+uint32_t g_otherRows = 0;
+void another_thing_told() noexcept {
+  if (g_otherRows != 0 && g_otherFrames <= 12)
+    std::fprintf(stderr, "[fzr] THE ROW BEFORE CHECK: frame %llu: %u rows' numbers named another thing the frame before: no motion "
+                 "for them (its place, taken as theirs, smeared them)\n", (unsigned long long)g_otherFrame, g_otherRows);
+  g_otherRows = 0;
+}
+void another_thing(Number& n) noexcept {
+  bool fresh = false;
+  for (const Mv& v : n.mv)
+    fresh = fresh || v.at[0] + 1 >= g_frame || v.at[1] + 1 >= g_frame;
+  n.mv.clear();
+  if (!fresh)
+    return;
+  if (g_otherFrame != g_frame)
+    another_thing_told(), g_otherFrame = g_frame, ++g_otherFrames;
+  ++g_otherRows;
+}
 // the row's number's slot, checked by its three (a first sight: the kits by their keys); null: no kit
 Number* number_of(const Row& r) noexcept {
   if (r.no == 0 || r.no >= kNumbers)
     return ++g_st.noNumber, nullptr;
   Number& n = g_no[r.no];
   if (!n.known || n.key != r.key || n.mat != r.matKey || n.thing != r.thing) {
+    if (n.key != r.key || n.mat != r.matKey || n.thing != r.thing)
+      another_thing(n);
     forget_number(n);
     ++g_st.firstSights;
     n.key = r.key, n.mat = r.matKey, n.thing = r.thing, n.known = true;
@@ -332,19 +360,56 @@ Number* number_of(const Row& r) noexcept {
   }
   return n.geo != nullptr ? &n : nullptr;
 }
-// the row's model-view of the true frame before (by its count among this frame's rows of its number); this frame's kept
-const float* before_of(Number& n, const Row& r) noexcept {
+// the row's model-view of the true frame before (by its place and its count among this frame's rows of its number there); this
+// frame's kept. (start-1, 2026-12-02) BY ITS PLACE: one number is drawn into more than one picture place in a frame when the game
+// draws a machine again for a picture of its own (its drop shadow's silhouette, shadowmap.c CarShadowPreRend: once, the frame its
+// record asks for it; after a lobby race's cut for every machine, app_races.c shown_shadows_again). Counted with the machine's own
+// rows, that drawing was the first row of the number in its frame, and the machine's body the next frame took the silhouette's
+// model-view as its "before": the anchor machine smeared, as if spun, for one picture (THE ROW BEFORE CHECK tells such frames)
+uint64_t place_of(const ViewVals& v) noexcept {
+  uint64_t h = 0x9E3779B97F4A7C15ull;
+  for (int i = 0; i < 4; ++i) {
+    uint32_t b;
+    std::memcpy(&b, &v.vp[i], 4);
+    h = (h ^ b) * 0xFF51AFD7ED558CCDull;
+  }
+  return h ^ h >> 29;
+}
+uint64_t g_placesFrame = 0, g_placesFrames = 0;
+uint32_t g_placesRows = 0;
+void places_told() noexcept {
+  if (g_placesRows != 0 && g_placesFrames <= 12)
+    std::fprintf(stderr, "[fzr] THE ROW BEFORE CHECK: frame %llu: %u rows of a number drawn into a second picture place (a machine's "
+                 "shadow picture): each place's rows matched to its own of the frame before\n", (unsigned long long)g_placesFrame, g_placesRows);
+  g_placesRows = 0;
+}
+const float* before_of(Number& n, const Row& r, uint64_t place) noexcept {
+  if (n.countFrame != g_frame)
+    n.countFrame = g_frame, n.counts.clear();
   uint32_t k = 0;
-  if (n.countFrame == g_frame)
-    k = n.count++;
-  else
-    n.countFrame = g_frame, n.count = 1;
-  if (k >= n.mv.size())
-    n.mv.resize(k + 1);  // (growth only)
-  Mv& v = n.mv[k];
+  bool found = false;
+  for (auto& [p, c] : n.counts)
+    if (p == place)
+      k = c++, found = true;
+  if (!found) {
+    n.counts.emplace_back(place, 1u);
+    if (n.counts.size() == 2) {  // (a second place of this number in the frame)
+      if (g_placesFrame != g_frame)
+        places_told(), g_placesFrame = g_frame, ++g_placesFrames;
+      ++g_placesRows;
+    }
+  }
+  Mv* v = nullptr;
+  for (Mv& x : n.mv)
+    if (x.place == place && x.k == k) {
+      v = &x;
+      break;
+    }
+  if (v == nullptr)
+    v = &n.mv.emplace_back(), v->place = place, v->k = k;  // (growth only: a number's places are few)
   const uint32_t h = static_cast<uint32_t>(g_frame & 1u);
-  std::memcpy(v.m[h], r.m0, 48), v.at[h] = g_frame;
-  return v.at[h ^ 1u] == g_frame - 1 ? v.m[h ^ 1u] : r.m0;
+  std::memcpy(v->m[h], r.m0, 48), v->at[h] = g_frame;
+  return v->at[h ^ 1u] == g_frame - 1 ? v->m[h ^ 1u] : r.m0;
 }
 uint64_t key_hash(const Key& k) noexcept {
   uint64_t h = (uint64_t{k.pipeline} << 32 | k.z) * 0x9E3779B97F4A7C15ull;
@@ -865,7 +930,7 @@ void row(const Marker& m, const uint8_t* p, LayerTab& tab, WorkerBase base, uint
   motion_of(r.mark, m, cls, flags);
   if (m.layer == 0)
     gx::redraw::mark_check_row(r.mark, cls, m.machineClass0, 1u | flags << 1);  // (render1-vk118: THE MARK CHECK over the rows)
-  const float* before = before_of(*n, r);
+  const float* before = before_of(*n, r, place_of(vw.v));
   maxClass = std::max(maxClass, cls);
   const uint64_t samplers = e->page < 64 && material::vk_sampler_newest(e->page) != 0 ? material::vk_sampler_newest(e->page) : e->samplers;
   const uint32_t anchor = anchor_row(r.mark, false) ? 1u : 0u;  // (render1-vk121: the scene load's anchor, kept for its late marker)
@@ -1126,6 +1191,7 @@ void expand(const gfx::detail::FramePacket& frame, std::shared_ptr<kit::Events>&
     g_heldFiles = static_cast<uint32_t>(g_files.size()), g_heldMeshes = meshes;
   }
   const std::lock_guard lock{g_lock};
+  another_thing_told(), places_told();
   ++g_frame, ++g_st.frames;
   entries_frame(g_frame, g_clock);
   if (g_clock)

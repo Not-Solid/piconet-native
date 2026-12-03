@@ -13,7 +13,9 @@
 #       the commit, and every file's MD5 with where it came from ("built" from the commit, "runtime" from RT).
 #       The renderer's build folders (CMake's; incremental): RENDER_BUILD_WIN, RENDER_BUILD_LINUX [beside the worktree:
 #       ~/projects/release-render-WT/win/build and .../linux/build]; a folder CMake configured for another tree is refused.
-#       Windows' renderer build: render/build-win.sh's -j16 and locks; JOBS for build-fast.sh (16).
+#       Windows' renderer build: render/build-win.sh's -j16 and locks; JOBS for build-fast.sh (16). The protocol's
+#       generated headers: PROTOCOL_GENERATED, else this tree's external/protocol, else ~/projects/native-dev/runner's,
+#       each only when checked out at the commit's pin (refused otherwise).
 #   release-stage.sh check win|linux DIR COMMIT [--pack] [--manifest FILE]
 #       Exit 0 when DIR holds the release files of COMMIT, else "REFUSED" lines and exit 3: FILE (default DIR/STAGED_FROM)
 #       names COMMIT and the system; the program, the renderer and the seed are "built" lines and DIR's files have their
@@ -68,8 +70,20 @@ build)
     [ -n "$RT" ] && [ -d "$RT" ] || die "no runtime folder (--runtime RT; default menu-dev's newest build)"
     for f in $DLLS; do [ "$f" = "$REND" ] || [ -f "$RT/$f" ] || die "the runtime $RT has no $f"; done
   fi
-  say "$SYS stage of ${COMMIT:0:12} into $D: the program (build-fast.sh $SYS), the renderer ($RB)${RT:+, the third-party libraries from $RT}"
-  PROTOCOL_GENERATED=${PROTOCOL_GENERATED:-$HOME/projects/native-dev/runner/external/protocol/protocol/generated} \
+  # the protocol's generated headers: PROTOCOL_GENERATED when set; else the tree's own external/protocol, else the main
+  # checkout's, each only at the commit's pin (0.7.3's first stage took the main checkout's older protocol and failed)
+  PROTO=${PROTOCOL_GENERATED:-}
+  if [ -z "$PROTO" ]; then
+    pin=$(git -C "$repo" ls-tree HEAD external/protocol | awk '{print $3}')
+    [ -n "$pin" ] || die "the commit pins no external/protocol"
+    for c in "$repo/external/protocol" "$HOME/projects/native-dev/runner/external/protocol"; do
+      [ -f "$c/protocol/generated/launch_file.g.h" ] && [ "$(git -C "$c" rev-parse HEAD 2>/dev/null)" = "$pin" ] &&
+        { PROTO=$c/protocol/generated; break; }
+    done
+    [ -n "$PROTO" ] || refuse "no protocol checkout at the commit's pin ${pin:0:8} (this tree's external/protocol and the main checkout's are empty or at another commit: PROTOCOL_GENERATED=the protocol/generated of a checkout at the pin)"
+  fi
+  say "$SYS stage of ${COMMIT:0:12} into $D: the program (build-fast.sh $SYS), the renderer ($RB)${RT:+, the third-party libraries from $RT}; the protocol $PROTO"
+  PROTOCOL_GENERATED=$PROTO \
     flock -s "$LAND_NOTES/game240.lock" flock -s -o "$LAND_NOTES/heavy.lock" "$native/build-fast.sh" "$SYS" --to "$D" ||
     die "the program's build failed"
   [ -f "$D/$PROG" ] || die "the program's build made no $D/$PROG"

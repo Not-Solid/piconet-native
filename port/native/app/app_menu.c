@@ -67,6 +67,7 @@ void menu_gx_view_keep(int v, int scale);   /* ... a view's (app_races.h "Views"
 #include "../net/net_lobby.h"
 #include "sim_demo.h"
 #include "app_input.h"
+#include "app_music.h"   /* Music On / Off: app_music_set */
 #include "app_flow.h"
 #include "app_padowner.h"
 #include "menu_ctl.h"
@@ -1798,6 +1799,7 @@ static int option_look(int item, int port, menu_opt_look *o)
         break;
     }
     case MENU_OPT_NOTICES_SILENT: toggle(o, s.notices_silent); break;
+    case MENU_OPT_MUSIC: toggle(o, s.music_on); break;
     case MENU_OPT_AVATAR:   /* (an action row: the menu draws its picture and name, menu_options.c; the words for the log) */
         o->kind = MENU_OPT_ACTION;
         snprintf(o->value, sizeof o->value, "%.16s", !s.avatar[0] ? "Machine emblem" : !strcmp(s.avatar, "none") ? "None" : s.avatar);
@@ -2030,6 +2032,79 @@ void app_display_mode_toggle(const char *why)
     else
         app_window_set_mode(to);
 }
+/* Music On / Off (app_music.h): the one place the setting changes outside Options' row (the pause menu's MUSIC, the
+ * replay viewer's Music, the M key), kept in settings.json as the row keeps it, the mixer told at once. told: the
+ * notice "Music off" / "Music on" at the bottom's middle (menu.h menu_music_told), for the places that show no row */
+static double s_music_told_at = -1;
+static int s_music_told_on;
+int app_music_on(void)
+{
+    if (!app_settings_on())
+        return app_sound_music_on();
+    app_settings s;
+    app_settings_get(&s);
+    return s.music_on != 0;
+}
+void app_music_set(int on, int told, const char *from)
+{
+    on = on != 0;
+    app_say("menu: Music %s (%s)", on ? "on" : "off", from);
+    if (told)
+        s_music_told_at = now_s(), s_music_told_on = on;
+    if (!app_settings_on()) {
+        app_sound_set_music(on);
+        return;
+    }
+    app_settings s;
+    app_settings_get(&s);
+    if ((s.music_on != 0) == on) {
+        app_sound_set_music(on);
+        return;
+    }
+    s.music_on = on;
+    put(&s, MENU_OPT_MUSIC);
+    app_sound_set_music(on);
+}
+/* the notice's age (menu.h menu_music_told): seconds since the last told change, -1 none; *on its word */
+static double music_told(int *on)
+{
+    *on = s_music_told_on;
+    return s_music_told_at < 0 ? -1 : now_s() - s_music_told_at;
+}
+/* The M key (app_window.c, app_window_sdl.c: app_window_music_asked, never while a field or the chat takes the keys, nor
+ * with Ctrl or Alt): Music flipped anywhere, menus, races, replays. Not while a control is being set (the key is the
+ * capture's), nor when a keyboard port has M as one of its controls (the player's own key then: the game's) */
+extern int app_window_music_asked;   /* app_window.c / app_window_sdl.c */
+static int m_is_a_control(void)
+{
+    for (int port = 0; port < 4; port++) {
+        if (!app_input_port_keyboard(port))
+            continue;
+        for (int i = 0; i < MENU_OPT_CONTROLS; i++) {
+            char t[64];
+            const char *k = app_input_control_text(port, s_control_keys[i], t, sizeof t);
+            if (k && (!strcmp(k, "M") || !strcmp(k, "m")))
+                return 1;
+        }
+    }
+    return 0;
+}
+static void music_key_frame(void)
+{
+    if (!app_window_music_asked)
+        return;
+    app_window_music_asked = 0;
+    int mctl_capturing(void), app_menu_capturing(void);
+    if (app_menu_capturing() || mctl_capturing()) {
+        app_say("menu: the M key: a control is being set: no Music change");
+        return;
+    }
+    if (m_is_a_control()) {
+        app_say("menu: the M key is one of a keyboard port's controls: no Music change");
+        return;
+    }
+    app_music_set(!app_music_on(), 1, "the M key");
+}
 /* the picture's width on the screen: the window's, at the game's shape (the bars left out); 0 without a window */
 static uint32_t picture_across(void)
 {
@@ -2075,14 +2150,14 @@ static int chat_key(int ready)
             name = CHAT_KEY, dik = app_input_key_code(name);
         }
         app_window_chat_dik = (unsigned)dik;
-        ms_race_key_enter = dik == 0x1C;
+        ms_race_key_enter = dik == 0x1C && menu_chat_style != 3;   /* (rl: T and Y, never Enter: menu.h menu_chat_key) */
         if (dik != 0x1C)
             fprintf(stderr, "menu chat: the race's chat key is %s (Enter stays the keyboard's Start)\n", name);
     }
     app_window_chat_ready = ready;
     const int asked = app_window_chat_asked;
     app_window_chat_asked = 0;
-    return asked && ready;
+    return asked && ready ? asked : 0;   /* (1; rl's Y: 2) */
 }
 /* the race shown is after its go (menu.h menu_race_go): the game's phase, read only (sim_image.h: 0x28 the countdown,
  * 0x29 the race) */
@@ -2130,6 +2205,7 @@ static void apply_now(const app_settings *s)
     app_window_set_mode(s->window_mode);   /* Display mode: the window's style and place at once (app_window.c) */
     custom_textures_apply(s);
     menu_set_reduced_motion(s->reduced_motion);
+    app_sound_set_music(s->music_on);   /* Music On / Off: the music's gains at once, 50 ms ramp (app_sound.c) */
     gfx_set_motion_blur(s->motion_blur);          /* Motion Blur, game-wide (gfx.h): from the next picture */
     gfx_set_motion_blur_shutter_ms(s->motion_blur_shutter);   /* (and its shutter, the same way) */
     gfx_set_per_pixel_lighting(s->per_pixel_lighting);   /* Per-pixel lighting (gfx.h): once its pipelines are made */
@@ -2245,6 +2321,7 @@ static void option_step(int item, int port, int step)
     case MENU_OPT_SHOW_EMBLEMS: flag = &s.show_other_emblems; break;
     case MENU_OPT_HIDE_SWEAR_WORDS: flag = &s.hide_swear_words; break;
     case MENU_OPT_NOTICES_SILENT: flag = &s.notices_silent; break;   /* (app_sound.c reads it at each notice) */
+    case MENU_OPT_MUSIC: flag = &s.music_on; break;   /* (apply_now tells the mixer: app_sound_set_music) */
     default: break;
     }
     if (flag) {
@@ -2629,10 +2706,23 @@ void app_menu_start(void)
     app_create_start();                     /* Create's pages: the mods' and the stat packs' lists and acts (app_create.c) */
     menu_drive_later = app_demo_switch_asked;   /* ... after a course switch the player asked for (app_step.c) */
     menu_screenshot_age = screenshot_age;       /* "Screenshot saved" (menu.h; app_window.c's count) */
+    menu_music_told = music_told;               /* "Music off" / "Music on" (menu.h; app_music_set) */
     menu_chat_key = chat_key, menu_race_go = race_go;   /* the race's chat (menu.h; menu_social.c) */
         menu_race_overlay = race_overlay;       /* our course map over a race (menu.h; app_minimap.inc) */
     menu_hud_clear = hud_clear;             /* the told line's place over a race (menu.h) */
     menu_tv = app_tv_on();                  /* Piconet TV: the observer's parts only (menu.h) */
+    menu_chat_style = app_start_chat_style() & 3;   /* PICONET_CHAT_STYLE: a try of the chat's alternatives (menu.h) */
+    menu_chat_keys = !menu_chat_style ? 0 : (app_start_chat_style() & 16) || menu_chat_style == 3 ? 2 : 1;
+    if (menu_chat_style)
+        fprintf(stderr, "menu chat: keys on keyboard and mouse: %s on the pages the pointer covers\n",
+                menu_chat_style == 3 ? "the arrows, Enter, Space, Esc, Tab and the chat's T and Y"
+                : menu_chat_keys == 2 ? "the arrows, Space, Esc, Enter (the chat's) and Tab" : "Esc, Enter (the chat's) and Tab only");
+    if (menu_chat_style == 3)
+        fprintf(stderr, "menu chat: style rl (PICONET_CHAT_STYLE): T opens the line in Lobby, Y in Global; Enter confirms "
+                        "in the menus and sends on the line; no quick lines on the pad's keyboard\n");
+    else if (menu_chat_style)
+        fprintf(stderr, "menu chat: style %s (PICONET_CHAT_STYLE): the keyboard's Enter is the chat's where the box shows, Space confirms%s\n",
+                menu_chat_style == 2 ? "still" : "enter", menu_chat_style == 2 ? "; the box holds still" : "");
     if (menu_init(app_arena, &c) != 0)
         app_fail("the menu does not start (menu_init, fonts in %s)", app_menu_fonts);
     extern int app_start_hold;   /* app_main.c: the program's first race picture waits for Aurora once */
@@ -2912,6 +3002,7 @@ void app_menu_frame(void)
     /* the keyboard's own keys (the editors' shortcuts: menu.h MENU_KEY_*): a script's, else the window's while the keys
      * are a menu owner's and not a field's letters */
     menu_set_keys(app_menu_script ? s_skeys : app_pad_owner_menu_keys(window_menu_keys()));
+    music_key_frame();   /* the M key: Music On / Off anywhere (app_music_set) */
     static int pointer_log = -1;   /* (a test's switch, read once) */
     if (pointer_log < 0)
         pointer_log = getenv("APP_INPUT_POINTER_LOG") != NULL;

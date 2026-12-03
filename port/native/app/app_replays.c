@@ -30,6 +30,7 @@
 #endif
 
 #include "app_core.h"
+#include "app_music.h"   /* Music On / Off: the viewer's Music (START, its hint) */
 #include "app_sceneload.h"
 #include "app_rt.h"
 #include "sim_facts.h"
@@ -537,6 +538,9 @@ void app_replays_frame(uint32_t held, double dt)
         S.leaving = 1;
         app_say("replays: B at step %u: the replay hands back to the Replays page", cv.played);
     }
+    /* START (the pad's: app_padowner.c R_REPLAY): Music On / Off, as the M key anywhere (app_music.h), told by the notice */
+    if (!S.leaving && (pressed & MENU_BTN_START))
+        app_music_set(!app_music_on(), 1, "the replay viewer's START");
     /* the bar's pointer (menu_replaybar.c): what it asked since the last frame, to the core's own controls; nothing
      * while the start is still covered (a second click of the PLAY that started it would pause a replay nobody sees) */
     mrb_ask ask;
@@ -547,10 +551,13 @@ void app_replays_frame(uint32_t held, double dt)
             app_core_replay_click(ask.follow, ask.kind);
         if (ask.scrub != 0xFFFFFFFFu)
             app_core_replay_scrub(ask.scrub);
+        if (ask.music)
+            app_music_set(!app_music_on(), 1, "the replay viewer's Music");
         if (ask.scrub == 0xFFFFFFFFu || !S.scrubbing)
-            app_say("replays: the pointer at frame %u:%s%s%s%s%s (step %u shown)", S.frames - 1, ask.pause ? " pause or play" : "",
+            app_say("replays: the pointer at frame %u:%s%s%s%s%s%s (step %u shown)", S.frames - 1, ask.pause ? " pause or play" : "",
                     ask.leave ? " back" : "", ask.follow != 0xFFFFFFFFu ? " a racer" : "",
-                    ask.kind >= 0 ? " a camera kind" : "", ask.scrub != 0xFFFFFFFFu ? " the bar held" : "", cv.played);
+                    ask.kind >= 0 ? " a camera kind" : "", ask.scrub != 0xFFFFFFFFu ? " the bar held" : "",
+                    ask.music ? " Music" : "", cv.played);
         if (ask.leave) {
             S.leaving = 1;
             app_say("replays: Back clicked at step %u: the replay hands back to the Replays page", cv.played);

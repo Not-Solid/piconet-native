@@ -76,6 +76,28 @@ def test_music_list_all_tracks(game):
     assert after != before, (before, after)
 
 
+def test_music_pilot_themes_named(game):
+    """the pilots' themes by the game's own table (main.rel .rodata 0x42FC by pilot, named by .data 0x212A8; menu_music.c):
+    Super Arrow's is arrows_t and Mrs. Arrow's arrowm_t (a player heard them swapped); The Skull's and Phoenix's are in"""
+    course_music(game)
+    game.find(id='course_music/tabs/music').click()
+    expect(game.find(id='course_music/tabs/music')).state('selected')
+    want = {'arrow': {'arrows_t': 'Super Arrow', 'arrowm_t': 'Mrs. Arrow'}, 'skull': {'arbingordon_t': 'The Skull'},
+            'phoenix': {'sharock_t': 'Phoenix'}}
+    for word, tracks in want.items():
+        game.find(id='course_music/rows/search').click()   # (the pointer: the keyboard types at once)
+        game.key('Escape')                                # (the search emptied)
+        game.find(id='course_music/rows/search').click()
+        game.text(word)
+        for f, name in tracks.items():
+            row = game.find(id=f'course_music/rows/track_{f}')
+            expect(row).visible()
+            assert row.node()['label'] == name, (f, row.node())
+        game.shot(f'music-search-{word}')
+    game.key('Escape')
+    no_unnamed(game)
+
+
 def test_preset_saved(game):
     name = 'Garage Test'
     game.wait(page='main')

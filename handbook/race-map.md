@@ -161,7 +161,11 @@ The draw manager's tasks (once per viewport, DRAW) include `fn_1_E95B4` PhysShad
 GameCalcLight: they are draw tasks, not simulation tasks [code]. Others: `fn_1_8DD54` SetAllCarLOD, `fn_1_9A7BC`
 BackGroundDisp, `fn_1_58994` and `fn_1_12907C` rank markers, `fn_1_1050D0` StarterDisp, `fn_1_15C36C` HUD, `fn_1_D27B8`
 FaceDisp, and `fn_1_7BAF8`, `7E9C4`, `78EBC`, `E38D4`, `E39F0`, `F78D8`, `545B8`, `F23E8`, `58D38`, `3F8EC`, `7EAE8`,
-`58C6C`.
+`58C6C`. A race whose mode draws ghosts (window flag GHOST_TASK: seat.look ghost or GHOST_GAP) has one more, ours:
+the ghost task at GhostDisp's priority 0x1A (sim_rules_ghost.c, put in the set by fn_1_36330's set-up after fn_1_E9770, bound
+at the key 0x8180FFD0): each seat `mode_look` set aside, Time Attack's two passes (fn_1_EE530), then GHOST_GAP. Drawing only. The burner is its own deferred
+draw (fn_1_98F28), so an invisible seat's flames are a row of their own (ghost_burner: look 2 draws none); a ghost's
+flames stay full, as in the recomp.
 
 ### 2.4 Inside the car task `fn_1_83858(M)` [code]
 

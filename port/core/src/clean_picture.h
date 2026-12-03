@@ -8,6 +8,9 @@
 //     playback) and a mode's own `tag` texts: a seat without a player name gets no ordinary tag, and a seat whose
 //     window tag byte is 0 no mode tag; the names' first bytes and the tag bytes are written 0 (the results' rows
 //     then show the pilots' names).
+// Piconet TV's race (Host::TvPicture: a watched race of the TV's) has the clean picture too: always the CHECK sign,
+// and, unless the TV keeps the tags (--tv-tags on: Host::TV_PICTURE_TAGS), the name tags, the mode's tags and the place
+// icons over the leaders' machines (1ST, 2ND, 3RD: the window's RANK word, which only the drawing reads, rankicons.py).
 // Once a frame, after the frame's steps and the mode's HUD pass (which writes the tag bytes every frame), before the
 // drawing (core.cpp's DRAW_ASK). Drawing only: the Check task writes a viewport's gap before its own compare reads it,
 // and the sign is the gaps' only other reader (the decomp: fn_1_128F10 sets them up, fn_1_128F54 writes them,
@@ -21,6 +24,7 @@
 
 namespace fzgx::clean_picture
 {
-// The frame's part, when the race's mode says `hud clean` (the window's flag); nothing otherwise.
+// The frame's part, when the race's mode says `hud clean` (the window's flag) or the host is Piconet TV; nothing
+// otherwise.
 void Frame(Guest& g);
 }  // namespace fzgx::clean_picture

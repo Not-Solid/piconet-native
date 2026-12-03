@@ -30,6 +30,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "entry_cpu.h"
 #include <string.h>
 
 #include <time.h>
@@ -63,6 +64,9 @@ int app_window_typing_early;
 /* The race's chat (menu.h menu_chat_key, app_menu.c): while `ready` the keyboard's Enter opens its typing line and is
  * never the keyboard's pad's (its Start); `asked` 1 once it was pressed for it (taken by app_menu.c) */
 int app_window_chat_ready, app_window_chat_asked;
+/* The M key (app_menu.c music_key_frame): Music On / Off anywhere; never while a field or the chat takes the keys (typing),
+ * the tuning panel is open, or with Ctrl or Alt; a press, not its repeat. Set by the window's keys (here, app_window_sdl.c) */
+int app_window_music_asked;
 unsigned app_window_chat_dik = 0x1C;   /* the race chat's key (DIK_*; app_menu.c sets it): RETURN unless changed */
 void (*app_window_drop_to)(const char *utf8);
 
@@ -220,13 +224,18 @@ void app_replays_key(unsigned vk, int repeat);   /* app_replays.c: a replay that
 static uint32_t key_bit(WPARAM vk)
 {
     switch (vk) {
-    case VK_UP: case 'W': return MENU_BTN_UP;
-    case VK_DOWN: case 'S': return MENU_BTN_DOWN;
+    case 'W': case 'S': case 'A': case 'D': case VK_BACK:   /* (the arrows' and Esc's twins: none with a chat style) */
+        if (menu_chat_keys)
+            return 0;
+        return vk == 'W' ? MENU_BTN_UP : vk == 'S' ? MENU_BTN_DOWN : vk == 'A' ? MENU_BTN_LEFT : vk == 'D' ? MENU_BTN_RIGHT
+                                                                                                  : MENU_BTN_BACK;
+    case VK_UP: return MENU_BTN_UP;
+    case VK_DOWN: return MENU_BTN_DOWN;
     case VK_RETURN: return MENU_BTN_OK | MENU_BTN_ENTER;   /* (Enter also opens the chat: menu_online.c) */
     case VK_SPACE: return MENU_BTN_OK;
-    case VK_ESCAPE: case VK_BACK: return MENU_BTN_BACK;
-    case VK_LEFT: case 'A': return MENU_BTN_LEFT;
-    case VK_RIGHT: case 'D': return MENU_BTN_RIGHT;
+    case VK_ESCAPE: return MENU_BTN_BACK;
+    case VK_LEFT: return MENU_BTN_LEFT;
+    case VK_RIGHT: return MENU_BTN_RIGHT;
     case 'Q': return MENU_BTN_L;      /* the Garage's shelves and tabs */
     case 'E': return MENU_BTN_R;
     case VK_OEM_4: return MENU_BTN_CLEFT;    /* [ and ]: the Garage's stations (the C-stick) */
@@ -1032,9 +1041,16 @@ static void handle_msg(const qmsg *q)
      * (a key pressed before the chat could open is never left held). */
     static int esc_start;   /* Esc holds the pad's Enter now */
     const unsigned key_dik = ((unsigned)(lp >> 16) & 0x7Fu) | ((lp >> 24) & 1 ? 0x80u : 0u);
+    /* (ready 2: the box's line (menu.h menu_chat_style): the Enter key alone, Esc stays the menu's Back; 3, 4: "rl", T
+     * the line in Lobby, Y in Global; 4 the race's: Esc does Start, Enter nothing) */
+    const int rl = app_window_chat_ready >= 3;
+    const unsigned chat_dik = app_window_chat_ready == 2 ? 0x1Cu : app_window_chat_dik;
+    const int rl_key = rl && (key_dik == 0x14 || key_dik == 0x15) ? (key_dik == 0x15 ? 2 : 1) : 0;   /* (T, Y) */
+    const int rl_enter_off = app_window_chat_ready == 4 && (key_dik == 0x1C || key_dik == 0x9C);
     const int chat_enter = !typing && app_window_chat_ready && m == WM_KEYDOWN &&
-                           (key_dik == app_window_chat_dik || (app_window_chat_dik == 0x1C && key_dik == 0x9C));
-    const int chat_esc = !typing && app_window_chat_ready && m == WM_KEYDOWN && wp == VK_ESCAPE && app_window_chat_dik == 0x1C;
+                           !alt_enter && (rl ? rl_key || rl_enter_off : key_dik == chat_dik || (chat_dik == 0x1C && key_dik == 0x9C));
+    const int chat_esc = !typing && m == WM_KEYDOWN && wp == VK_ESCAPE &&
+                         ((app_window_chat_ready == 1 && app_window_chat_dik == 0x1C) || app_window_chat_ready == 4);
     if (chat_esc)
         esc_start = 1, s_dik[0x1C] = 1;
     else if (esc_start && m == WM_KEYUP && wp == VK_ESCAPE)
@@ -1059,14 +1075,16 @@ static void handle_msg(const qmsg *q)
             return;
         }
         if (chat_enter) {   /* the race's chat: its typing line opens (app_menu.c takes it) */
-            if (!(lp & (1 << 30)))
-                app_window_chat_asked = 1;
+            if (!(lp & (1 << 30)) && !rl_enter_off)
+                app_window_chat_asked = rl ? rl_key : 1;
             return;
         }
         if (typing) {
             text_key(wp);
             return;
         }
+        if (wp == 'M' && !(lp & (1 << 30)) && !key_held(VK_CONTROL) && !menu_tune_open())
+            app_window_music_asked = 1;   /* the M key: Music On / Off (app_menu.c music_key_frame) */
         if (wp == 'V' && key_held(VK_CONTROL) && !(lp & (1 << 30)) && !menu_tune_open())
             eimp_paste_key();   /* Ctrl+V: a picture on the clipboard brought in as an emblem (menu_emblem_import.h) */
         if (!menu_tune_open())
@@ -1801,8 +1819,19 @@ int app_window_driver_close(void)
 }
 
 /* The refresh rate of the screen the window is on now (its monitor's current mode), 0 when not known */
+/* (a test's APP_TEST_SCREEN_HZ=N: the screen said to run at N Hz, the window's rate otherwise unread; driver/SWITCHES.md) */
+static double win_test_screen_hz(void)
+{
+    static int said;
+    const int hz = app_start_test_screen_hz();
+    if (hz > 0 && !said)
+        said = 1, app_say("window: APP_TEST_SCREEN_HZ: the screen said to run at %d Hz (a test's)", hz);
+    return hz;
+}
 double app_window_screen_hz(void)
 {
+    if (win_test_screen_hz() > 0)
+        return win_test_screen_hz();
     if (!s_hwnd)
         return 0;
     MONITORINFOEXW mi;

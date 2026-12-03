@@ -48,6 +48,9 @@ unsigned menu_button_action_of(const char *gc_name);
 /* a hint's key in the driver's tree (menu_tree.h), by its action, never its words: "a" "b" "x" "y" "z" "start" "l" "r"
  * "lr" "updown" "leftright" "dpad" ... (an action of several buttons not named here: "btn" and its bits in hex) */
 const char *menu_hint_key(unsigned action);
+/* the glyph an action draws now, in words for the driver's tree (a hint's value): its first picture's name without its
+ * folder ("keyboard_space", "xbox_button_color_a") or the text in its key ("A"); "" none (chat-0731) */
+const char *menu_glyph_said(unsigned action);
 /* 1 while the glyphs are the keyboard's keys (the device last touched): pages whose keys differ by device */
 int menu_glyphs_keyboard(void);
 /* a look given whole (not an action's: Options > CONTROLLERS' mapped inputs), drawn and measured as above */

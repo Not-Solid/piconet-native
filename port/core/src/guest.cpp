@@ -99,6 +99,15 @@ SpectatorClick Host::SpectatorClicks()
   return {};
 }
 
+u32 Host::TvPicture()
+{
+  return 0;
+}
+
+void Host::ShowTv(const TvShow&)
+{
+}
+
 void Host::ReplayTimeline(const Timeline&)
 {
 }

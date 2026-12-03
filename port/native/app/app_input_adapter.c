@@ -15,6 +15,9 @@
  *   a failure   a read that fails closes it; the scan opens it again
  *   the thread  (nogxF) the scan's open, the start byte, the rumble writes and the close are the adapter's own thread's
  *               ("the adapter's thread", below); the game's thread asks and reads
+ *   presence    (adapter-scan) "is one plugged in?" (a first start's port 1, app_input_adapter_present) is the thread's
+ *               HID enumeration each half second while asked (a second after the last ask), published as not known
+ *               yet / no / yes: the game's thread never enumerates (0.7.32 did, every frame of a first start)
  *
  * SDL_JOYSTICK_HIDAPI_GAMECUBE=0 (agents' runs, the house rule: the owner's adapter is never taken) forbids it here too.
  *
@@ -34,6 +37,7 @@
 #endif
 
 #include "app_input_int.h"
+#include "entry_cpu.h"   /* (app_start_test_adapter_scan: APP_TEST_ADAPTER_SCAN latched at the start) */
 
 #define VID 0x057e
 #define PID 0x0337
@@ -152,20 +156,19 @@ static double now_s(void)
 #endif
 }
 
-int app_input_adapter_present(void)
+/* APP_TEST_ADAPTER_SCAN (entry_cpu.h app_start_test_adapter_scan): the presence scan in a hidden run, against a VID:PID
+ * that is not the adapter's; never an open (app_input_adapter_forbidden stays set) */
+static int test_scan(unsigned *vid, unsigned *pid)
 {
-    if (fake_on())
-        return fake_state() != 1;
-    if (!app_input_sdl_on || app_input_adapter_forbidden)
-        return 0;
-    if (s_dev)
-        return 1;
-    SDL_hid_device_info *list = app_input_sdl_fns.hid_enumerate(VID, PID);
-    const int found = list != NULL;
-    if (list)
-        app_input_sdl_fns.hid_free_enumeration(list);
-    return found;
+    static int asked = -1;
+    static unsigned v, p;
+    if (asked < 0)
+        asked = app_start_test_adapter_scan(&v, &p);
+    if (vid)
+        *vid = asked ? v : VID, *pid = asked ? p : PID;
+    return asked;
 }
+
 
 int app_input_adapter_open(void) { return is_open(); }
 const char *app_input_adapter_error(void)
@@ -231,21 +234,64 @@ static struct {
     int failed;                 /* an open failed since the game's thread last looked: why, error */
     uint8_t rumble[4], sent[4]; /* the motors' bytes asked, and those last written */
     char why[256], error[256], start_why[256];
+    double scan_until;          /* (the game's) the presence scan is wanted until then (now_s): app_input_adapter_present */
+    double scan_next;           /* the thread's next presence scan (now_s): each half second; the start's scan sets the first */
+    int idle;                   /* the thread sleeps with nothing to do (no timeout): a new ask wakes it */
+    int present;                /* (the thread's) -1 not known yet, 0 not plugged in, 1 plugged in: its last scan or open */
+    uint64_t scans, slow;       /* the thread's HID enumerations, and those over 5 ms */
+    double scan_ms, scan_max, slow_last_ms;
 } A;
+static uint64_t s_g_enums;      /* HID enumerations made on the game's thread after the start's: none (the proof line's 0) */
+static int s_at_start;          /* (the game's thread) the start's one scan is being made: counted as the start's */
+static uint64_t s_start_enums;  /* the start's scans (app_input_adapter_start_scan: one), and their time */
+static double s_start_ms;
 static int s_want_g;            /* (the game's thread) what it last asked for */
 
-/* GCAdapter.cpp Setup: one attempt (the thread's, nothing held) */
-static SDL_hid_device *open_once(char *why, char *error, int *start_bad, char *start_why)
+#ifdef _WIN32
+static DWORD s_thread_id;
+static int on_thread(void) { return A.on && GetCurrentThreadId() == s_thread_id; }
+#else
+static pthread_t s_thread_id;
+static int on_thread(void) { return A.on && pthread_equal(pthread_self(), s_thread_id); }
+#endif
+/* one HID enumeration of VID:PID: 1 found (plugged in), 0 not. The thread's (nothing held): counted with its time; one on
+ * any other thread is counted as the game's (the proof line: there are none) */
+static int enumerate(unsigned vid, unsigned pid)
+{
+    const int mine = on_thread();
+    const double t0 = now_s();
+    SDL_hid_device_info *list = app_input_sdl_fns.hid_enumerate((unsigned short)vid, (unsigned short)pid);
+    const double ms = (now_s() - t0) * 1e3;
+    if (list)
+        app_input_sdl_fns.hid_free_enumeration(list);
+    if (!mine) {
+        if (s_at_start)
+            s_start_enums++, s_start_ms += ms;
+        else
+            s_g_enums++;
+        return list != NULL;
+    }
+    mx_lock();
+    A.scans++, A.scan_ms += ms;
+    if (ms > A.scan_max)
+        A.scan_max = ms;
+    if (ms > 5.0)
+        A.slow++, A.slow_last_ms = ms;
+    mx_unlock();
+    return list != NULL;
+}
+
+/* GCAdapter.cpp Setup: one attempt (the thread's, nothing held); *present: plugged in (opened, or listed) */
+static SDL_hid_device *open_once(char *why, char *error, int *start_bad, char *start_why, int *present)
 {
     SDL_hid_device *dev = app_input_sdl_fns.hid_open(VID, PID, NULL);
     *start_bad = 0;
+    *present = dev != NULL;
     if (!dev) {
         snprintf(why, 256, "%s", app_input_sdl_fns.GetError());
-        /* (as app_input_adapter_present: plugged in and not opened = in use or no driver, its reason kept; else "") */
-        SDL_hid_device_info *list = app_input_sdl_fns.hid_enumerate(VID, PID);
-        snprintf(error, 256, "%s", list ? why : "");
-        if (list)
-            app_input_sdl_fns.hid_free_enumeration(list);
+        /* (plugged in and not opened = in use or no driver, its reason kept; else "") */
+        *present = enumerate(VID, PID);
+        snprintf(error, 256, "%s", *present ? why : "");
         return NULL;
     }
     const unsigned char start = 0x13;   /* the adapter's begin: payloads from here */
@@ -294,10 +340,11 @@ static void adapter_thread_body(void)
             }
             next = t + (A.want == 2 ? 2.0 : 0.5);   /* (only the ports page's wait for a press: a slower look) */
             char why[256] = "", error[256] = "", start_why[256] = "";
-            int start_bad = 0;
+            int start_bad = 0, present = 0;
             mx_unlock();
-            SDL_hid_device *dev = open_once(why, error, &start_bad, start_why);
+            SDL_hid_device *dev = open_once(why, error, &start_bad, start_why, &present);
             mx_lock();
+            A.present = present;
             if (dev) {
                 A.dev = dev, A.handed = 1, A.start_bad = start_bad;
                 memcpy(A.start_why, start_why, sizeof A.start_why);
@@ -308,7 +355,24 @@ static void adapter_thread_body(void)
             }
             continue;
         }
+        if (!A.dev && now_s() < A.scan_until) {   /* the presence scan (app_input_adapter_present): each half second */
+            const double t = now_s();
+            if (t < A.scan_next) {
+                sleep_thread((A.scan_next - t) * 1000.0);
+                continue;
+            }
+            A.scan_next = t + 0.5;
+            unsigned vid, pid;
+            test_scan(&vid, &pid);   /* (a hidden run's APP_TEST_ADAPTER_SCAN: another VID:PID, never opened) */
+            mx_unlock();
+            const int present = enumerate(vid, pid);
+            mx_lock();
+            A.present = present;
+            continue;
+        }
+        A.idle = 1;
         sleep_thread(-1);   /* nothing to do: asleep until the game's thread asks */
+        A.idle = 0;
     }
 }
 #ifdef _WIN32
@@ -326,26 +390,49 @@ static void *adapter_thread(void *u)
     return NULL;
 }
 #endif
+/* (the game's thread) the thread made, once: 1 it runs */
+static int thread_make(void)
+{
+    if (A.on)
+        return 1;
+    static int failed;
+    if (failed)
+        return 0;
+    mx_init();
+    A.present = -1;
+#ifdef _WIN32
+    HANDLE t = CreateThread(NULL, 0, adapter_thread, NULL, CREATE_SUSPENDED, &s_thread_id);
+    if (!t) {
+        failed = 1;
+        return 0;
+    }
+    A.on = 1;
+    ResumeThread(t);
+    CloseHandle(t);
+#else
+    A.on = 1;   /* (before the thread runs: on_thread reads it; the id is set before any enumeration under s_mx) */
+    mx_lock();
+    if (pthread_create(&s_thread_id, NULL, adapter_thread, NULL) != 0) {
+        A.on = 0, failed = 1;
+        mx_unlock();
+        return 0;
+    }
+    pthread_detach(s_thread_id);
+    mx_unlock();
+#endif
+    app_say("input: the GameCube adapter's USB work (its presence scan, its open, its start, the motors, its close) on a "
+            "thread of its own");
+    return 1;
+}
+
 /* (the game's thread) what is wanted told to the thread, made at the first want */
 static void ask(int want)
 {
     if (!A.on) {
         if (!want)
             return;
-        mx_init();
-#ifdef _WIN32
-        HANDLE t = CreateThread(NULL, 0, adapter_thread, NULL, 0, NULL);
-        if (!t)
+        if (!thread_make())
             return;
-        CloseHandle(t);
-#else
-        pthread_t t;
-        if (pthread_create(&t, NULL, adapter_thread, NULL) != 0)
-            return;
-        pthread_detach(t);
-#endif
-        A.on = 1;
-        app_say("input: the GameCube adapter's USB work (its scan, its start, the motors, its close) on a thread of its own");
     }
     if (want == s_want_g)
         return;
@@ -355,6 +442,103 @@ static void ask(int want)
     wake_thread();
     mx_unlock();
 }
+/* (the game's thread) the presence scan kept on for another second (the thread made at the first ask; woken when asleep
+ * with nothing to do), and what it last found: -1 not known yet, 0 not plugged in, 1 plugged in. Never waits on USB:
+ * the lock is held by the thread only between its calls */
+static int keep_scanning(void)
+{
+    if (!thread_make())
+        return -1;
+    const double t = now_s();
+    mx_lock();
+    A.scan_until = t + 1.0;
+    if (A.idle)
+        wake_thread();
+    const int present = A.present;
+    mx_unlock();
+    return present;
+}
+
+/* (the game's thread, at a poll) a scan of the thread's over 5 ms: a [pad-time] line, the first and then one each 10 s at
+ * most, with how many since */
+static void said_slow(void)
+{
+    static uint64_t said;
+    static double said_at = -1e9;
+    if (!A.on)
+        return;
+    mx_lock();
+    const uint64_t slow = A.slow, scans = A.scans;
+    const double last = A.slow_last_ms, total = A.scan_ms;
+    mx_unlock();
+    const double t = now_s();
+    if (slow == said || t - said_at < 10.0)
+        return;
+    app_say("[pad-time] the adapter's thread, field %llu: a presence scan (a HID enumeration) %.2f ms; %llu over 5 ms since "
+            "the last such line, the thread's %llu scans %.0f ms in all (none on the game's thread after the start)",
+            (unsigned long long)app_frame_number(), last, (unsigned long long)(slow - said), (unsigned long long)scans, total);
+    said = slow, said_at = t;
+}
+
+/* SDL's start at a first start (app_input.c start_sdl, as 0.7.32): ONE presence scan on the game's thread, the answer
+ * known from the first frame (SDL's own GameCube driver off before SDL opens anything when the adapter is there; port 1
+ * the adapter at once), and the thread's answer seeded with it: every later look is the thread's */
+int app_input_adapter_start_scan(void)
+{
+    if (fake_on())
+        return fake_state() != 1;
+    unsigned vid, pid;
+    const int test = test_scan(&vid, &pid);   /* (a hidden run's APP_TEST_ADAPTER_SCAN: its VID:PID, never the adapter's) */
+    if (!app_input_sdl_on || (app_input_adapter_forbidden && !test))
+        return 0;
+    if (s_dev)
+        return 1;
+    s_at_start = 1;
+    const int found = enumerate(vid, pid);
+    s_at_start = 0;
+    if (thread_make()) {
+        const double t = now_s();
+        mx_lock();
+        A.present = found;
+        A.scan_until = t + 1.0, A.scan_next = t + 0.5;
+        if (A.idle)
+            wake_thread();
+        mx_unlock();
+    }
+    return found;
+}
+
+/* StandardLayouts.FirstStart's question, "is an adapter plugged in?", after SDL's start: answered from the adapter's
+ * thread's last scan (adapter_thread_body; the start's scan seeds it): the game's thread never enumerates. "Not known
+ * yet" (only when SDL's start made no scan) is answered "no"; first_start asks every frame and moves port 1 to the
+ * adapter when the thread's "yes" arrives */
+int app_input_adapter_present(void)
+{
+    if (fake_on())
+        return fake_state() != 1;
+    if (!app_input_sdl_on || (app_input_adapter_forbidden && !test_scan(NULL, NULL)))
+        return 0;
+    if (s_dev)
+        return 1;
+    return keep_scanning() == 1;
+}
+
+void app_input_adapter_report(void)
+{
+    uint64_t scans = 0, slow = 0;
+    double ms = 0, longest = 0;
+    if (A.on) {
+        mx_lock();
+        scans = A.scans, slow = A.slow, ms = A.scan_ms, longest = A.scan_max;
+        mx_unlock();
+    }
+    app_say("input: the GameCube adapter's presence scans (HID enumerations): the start's %llu (%.0f ms); the game's thread "
+            "after the start %llu; the adapter's thread %llu (%.0f ms in all, the longest %.2f ms, %llu over 5 ms)%s",
+            (unsigned long long)s_start_enums, s_start_ms, (unsigned long long)s_g_enums,
+            (unsigned long long)scans, ms, longest, (unsigned long long)slow,
+            test_scan(NULL, NULL) ? "; APP_TEST_ADAPTER_SCAN: a VID:PID that is not the adapter's" : "");
+}
+
 /* (the game's thread) the adapter read no longer: the thread stops its motors and closes it. `wait`: until it is closed
  * (the program's end, the helper's hand-over: three seconds at most), else not waited for (in play) */
 static void let_go(int wait, int want_after)
@@ -470,6 +654,7 @@ static void payload(const uint8_t *data)
 
 void app_input_adapter_poll(int wanted)
 {
+    said_slow();
     if (fake_on()) {
         if (!wanted) {
             app_input_adapter_close();

@@ -11,6 +11,7 @@
 #include "entry_cpu.h"
 #include "app_races.h"
 #include "../net/net_lobby.h"
+#include "../net/tv_feed.h"
 
 void app_say(const char *fmt, ...);
 int app_step_demo_running(void);   /* app_step.c: the demo race runs (shown) */
@@ -18,34 +19,61 @@ int app_core_online_shown(void);   /* app_core.h: a race of the lobby shown past
 
 static const char *s_url, *s_key_file, *s_state, *s_director = "auto";
 static int s_names = 1;
+static int s_map, s_tags;            /* --tv-map game, --tv-tags on (off, the clean picture, by default) */
+static int s_feed_port = 47920;      /* --tv-feed-port: the live feed's (0 off) */
 /* the restart point's limits (app_tv.h): MiB the process holds, hours it has run; 0 off */
 static double s_restart_mib = 3072, s_restart_hours = 12;
+static double s_music_test_s;   /* --tv-music-test-seconds (a test's) */
 static time_t s_t0;   /* (the TV's begin: the hours' clock) */
 
 int app_tv_on(void) { return s_url != NULL; }
 const char *app_tv_url(void) { return s_url; }
 const char *app_tv_director(void) { return s_url ? s_director : NULL; }
 int app_tv_names(void) { return !s_url || s_names; }
+double app_tv_music_test_seconds(void) { return s_url ? s_music_test_s : 0; }
+int app_tv_map(void) { return s_url && s_map; }
+int app_tv_tags(void) { return s_url && s_tags; }
+int app_tv_feed_port(void) { return s_url ? s_feed_port : 0; }
 
 int app_tv_words(int argc, char **argv, int *i)
 {
     const char *w = argv[*i];
     if (strcmp(w, "--tv") && strcmp(w, "--tv-key-file") && strcmp(w, "--tv-state") && strcmp(w, "--tv-names") &&
-        strcmp(w, "--tv-director") && strcmp(w, "--tv-restart-mib") && strcmp(w, "--tv-restart-hours"))
+        strcmp(w, "--tv-director") && strcmp(w, "--tv-restart-mib") && strcmp(w, "--tv-restart-hours") &&
+        strcmp(w, "--tv-music-test-seconds") && strcmp(w, "--tv-map") && strcmp(w, "--tv-tags") && strcmp(w, "--tv-feed-port"))
         return 0;
     if (*i + 1 >= argc) {
         fprintf(stderr, "piconet-native: %s needs its value\n", w);
         return -1;
     }
     const char *v = argv[++*i];
-    if (!strcmp(w, "--tv-restart-mib") || !strcmp(w, "--tv-restart-hours")) {
+    if (!strcmp(w, "--tv-feed-port")) {
+        char *end = NULL;
+        const long port = strtol(v, &end, 10);
+        if (!end || end == v || *end || port < 0 || port > 65535) {
+            fprintf(stderr, "piconet-native: --tv-feed-port takes a port, 1 to 65535, or 0 (no feed), not %s\n", v);
+            return -1;
+        }
+        s_feed_port = (int)port;
+        return 1;
+    }
+    if (!strcmp(w, "--tv-map") || !strcmp(w, "--tv-tags")) {
+        const int map = !strcmp(w, "--tv-map");
+        if (strcmp(v, "off") && strcmp(v, map ? "game" : "on")) {
+            fprintf(stderr, "piconet-native: %s off or %s (not %s)\n", w, map ? "game" : "on", v);
+            return -1;
+        }
+        *(map ? &s_map : &s_tags) = strcmp(v, "off") != 0;
+        return 1;
+    }
+    if (!strcmp(w, "--tv-restart-mib") || !strcmp(w, "--tv-restart-hours") || !strcmp(w, "--tv-music-test-seconds")) {
         char *end = NULL;
         const double x = strtod(v, &end);
         if (!end || end == v || *end || !(x >= 0) || x > 1e7) {
             fprintf(stderr, "piconet-native: %s takes a number, 0 or more (0: off), not %s\n", w, v);
             return -1;
         }
-        *(!strcmp(w, "--tv-restart-mib") ? &s_restart_mib : &s_restart_hours) = x;
+        *(!strcmp(w, "--tv-restart-mib") ? &s_restart_mib : !strcmp(w, "--tv-restart-hours") ? &s_restart_hours : &s_music_test_s) = x;
         return 1;
     }
     if (!strcmp(w, "--tv"))
@@ -72,6 +100,8 @@ int app_tv_words(int argc, char **argv, int *i)
 
 static int picture_ready(void) { return app_step_demo_running(); }
 static int race_shown(void) { return app_core_online_shown(); }
+const char *app_music_tv_track(const char **kind);   /* app_music.h */
+static const char *APP_LOBBY_PROGCALL music_now(const char **kind) { return app_music_tv_track(kind); }
 
 /* the key's file: its first line, its ends' spaces dropped. 0, or -1 (why in `why`) */
 static int key_of_file(const char *path, char *key, size_t n, const char **why)
@@ -125,21 +155,27 @@ int app_tv_begin(void)
     }
     app_start_tv_key_forget();
     s_t0 = time(NULL);
+    /* the live feed for the overlay's race page (net/tv_feed.h): its socket only here, a TV's start */
+    if (s_feed_port > 0 && tv_feed_start(s_feed_port) == 0)
+        atexit(tv_feed_stop);
     static char state[1100];
     if (s_state)
         snprintf(state, sizeof state, "%s", s_state);
     else if (app_path_file(APP_PATH_PROGRAM, "tv-state.json", 1, state, sizeof state) != 0)
         state[0] = 0;
-    app_lobby_tv_ready = picture_ready, app_lobby_tv_shown = race_shown;
+    app_lobby_tv_ready = picture_ready, app_lobby_tv_shown = race_shown, app_lobby_tv_music = music_now;
     app_lobby_set_tv(key, state, s_names);
     {   /* (the link holds its own copy now) */
         volatile char *p = key;
         for (size_t i = 0; i < sizeof key; i++)
             p[i] = 0;
     }
-    app_say("Piconet TV: the server %s, the key from %s (never said), the state file %s, names %s, director %s; started "
-            "again at a quiet point past %.0f MiB held or %.1f h run (0: off)", s_url, from,
-            state[0] ? state : "(none: no folder for it)", s_names ? "on" : "off", s_director, s_restart_mib, s_restart_hours);
+    app_say("Piconet TV: the server %s, the key from %s (never said), the state file %s, names %s, director %s, the race's "
+            "picture clean (our course map %s, the tags over machines %s), the live feed %s%d; started "
+            "again at a quiet point past %.0f MiB held or %.1f h run (0: off)%s", s_url, from,
+            state[0] ? state : "(none: no folder for it)", s_names ? "on" : "off", s_director, s_map ? "kept: --tv-map game" : "off",
+            s_tags ? "kept: --tv-tags on" : "off", s_feed_port ? "on 127.0.0.1:" : "off: --tv-feed-port ", s_feed_port, s_restart_mib, s_restart_hours,
+            s_music_test_s > 0 ? "; a test's music: each track cut short (--tv-music-test-seconds)" : "");
     return 0;
 }
 

@@ -29,7 +29,10 @@ extern "C" {
  * reads the block): +16 laps 0, +20 race type 3, +264 Restore 1, +304 flow 1 (the game's own out verdict, 1 in
  * every race of a build since the word came, raceend.py; with 0, the rule of the recordings made before it, f2 among
  * them, a machine that explodes or falls is retired even under Restore: f2 met it at step 78762, seat 0 destroyed in
- * contact). Every other word (course, machines, CPU level, seeds, grid) is the caller's. */
+ * contact), +308 mines that come back after SIM_DEMO_MINE_REGEN_MS (the host's rule, sim_rules_mines.c; the demo's
+ * block of countdowns is taken at its race start, sim_rule_mines_preload_demo). Every other word (course, machines,
+ * CPU level, seeds, grid) is the caller's. */
+#define SIM_DEMO_MINE_REGEN_MS 200u   /* the lobby's default (fzmode `mine_regen on`): 12 steps */
 void sim_demo_race_block(void);
 
 /* ---- GX's own attract demo (the title module, fze.title.rel, which the native program does not have) ----

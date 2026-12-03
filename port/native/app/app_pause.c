@@ -26,8 +26,8 @@
  *
  * Tests: APP_PAUSE_SCRIPT="F:WORD,..." at this unit's frame F (from the first frame a practice tells its bar): start
  * (Start on the game's pad: the core pauses), back:N / ahead:N / to:STEP (the timeline), continue, retry, quit,
- * here (A on REWIND), row:N (the focus to row N), save / load (D-pad right / left on the game's pad: the practice's
- * saved moment). Each action is said in the log ("pause: ..."). Over a race of the lobby F counts the frames a race of
+ * here (A on REWIND), row:N (the focus to the row whose id is N: menu_pause.h MPZ_ROW_*), save / load (D-pad right /
+ * left on the game's pad: the practice's saved moment). Each action is said in the log ("pause: ..."). Over a race of the lobby F counts the frames a race of
  * the lobby was shown, every one of the process's: start (the menu opens), continue, leave (LEAVE RACE), row:N.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdint.h>
@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "app_music.h"   /* Music On / Off: the pause menu's MUSIC */
 #include "app_core.h"
 #include "app_sceneload.h"
 #include "app_rt.h"
@@ -321,6 +322,7 @@ void app_pause_frame(uint32_t held, double dt)
     v.stats = app_balance_label(app_race_pack_name());
     /* RETRY past the rewind's reach in a practice from a launch file: no race to ask again (a race from the menu is) */
     v.retry_off = cv.first != S.race_first && !app_core_menu_race() ? "Too far into the race to go back to its start" : NULL;
+    v.music = app_music_on();   /* MUSIC's value (app_music.h) */
     char word[16];
     long arg = 0;
     const int scripted = script_word(S.frames, word, sizeof word, &arg);
@@ -404,11 +406,11 @@ void app_pause_frame(uint32_t held, double dt)
         } else if (!strcmp(word, "continue"))
             held |= MENU_BTN_START;
         else if (!strcmp(word, "here"))
-            mpz_choose_row(2), held |= MENU_BTN_OK;
+            mpz_choose_row(MPZ_ROW_REWIND), held |= MENU_BTN_OK;
         else if (!strcmp(word, "retry"))
-            mpz_choose_row(1), held |= MENU_BTN_OK;
+            mpz_choose_row(MPZ_ROW_RETRY), held |= MENU_BTN_OK;
         else if (!strcmp(word, "quit"))
-            mpz_choose_row(3), held |= MENU_BTN_OK;
+            mpz_choose_row(MPZ_ROW_QUIT), held |= MENU_BTN_OK;
         else if (!strcmp(word, "row"))
             mpz_choose_row((int)arg);
     }
@@ -416,6 +418,10 @@ void app_pause_frame(uint32_t held, double dt)
     const int what = mpz_update(S.now, held, &v, &seek);
     if (seek >= 0)
         app_core_practice_seek((uint32_t)seek);
+    if (what == MPZ_MUSIC_OFF || what == MPZ_MUSIC_ON) {   /* (MUSIC: the setting, the menu stays up) */
+        app_music_set(what == MPZ_MUSIC_ON, 0, "the pause menu");
+        return;
+    }
     if (what != MPZ_NONE) {
         S.open = 0, PD.dropped = 0;
         act(what, &cv);
@@ -443,6 +449,7 @@ static void app_live_frame(uint32_t held, int shown)
     mpz_view v;
     memset(&v, 0, sizeof v);
     v.live = 1;
+    v.music = app_music_on();   /* MUSIC's value (app_music.h) */
     v.stats = app_core_race_pack();   /* (the lobby's pack, from the race's match start: never the menu's last race's) */
     char word[16];
     long arg = 0;
@@ -481,11 +488,15 @@ static void app_live_frame(uint32_t held, int shown)
         if (!strcmp(word, "continue"))
             held |= MENU_BTN_START;
         else if (!strcmp(word, "leave"))
-            mpz_choose_row(1), held |= MENU_BTN_OK;
+            mpz_choose_row(MPZ_ROW_QUIT), held |= MENU_BTN_OK;
         else if (!strcmp(word, "row"))
             mpz_choose_row((int)arg);
     }
     const int what = mpz_update(S.now, held, &v, &seek);
+    if (what == MPZ_MUSIC_OFF || what == MPZ_MUSIC_ON) {   /* (MUSIC: the setting, the menu stays up, the race goes on) */
+        app_music_set(what == MPZ_MUSIC_ON, 0, "the pause menu over a race of the lobby");
+        return;
+    }
     if (what == MPZ_QUIT) {
         L.quitting = 1;
         app_say("pause: LEAVE RACE: the race of the lobby hands back to the menu (kept for a rejoin while its racer raced)");

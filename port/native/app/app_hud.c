@@ -16,11 +16,12 @@ extern int app_race_background;
 int app_menu_driving(void);   /* app_menu.c: X .. START */
 int app_direct_way_back(void);   /* app_direct.c: a way back as a world change, from its ask to its cut */
 int app_tv_on(void);             /* app_tv.h: Piconet TV's start */
+int app_tv_map(void);            /* app_tv.h: --tv-map game */
 int app_core_online_shown(void); /* app_core.h: a race of the lobby shown past its catch-up */
 
 static const char *const WHY[APP_HUD_WHYS] = {
     "a race", "the drive: the speed alone", "a scene load fades it in", "a scene load holds it", "the column over a watched race",
-    "the menu over the race", "Piconet TV's waiting picture"};
+    "the menu over the race", "Piconet TV's clean picture", "the game's own screen, no race"};
 static app_hud s_now = {.shown = 1, .map = 1, .opacity = 1, .why = APP_HUD_RACE};
 static unsigned long long s_frames[APP_HUD_WHYS];
 /* THE CHECK's own counts: the part mask found written by another between the answer's put and the next frame's drawing */
@@ -29,6 +30,7 @@ static uint8_t *s_mask_at;    /* the race's mask word as last put (its host plac
 static uint32_t s_mask_put;
 
 #define HUD_PARTS SIM_DATA(0x3D544)   /* viewport 0's HUD part mask (port/facts/game.tsv HUD_PARTS): only drawing reads it */
+#define MD_GAME 2                     /* the game's mode word (.bss 0x960): its race */
 #define HUD_SPEED 0x08000000u         /* the speedometer's bit (mode_hud.h PART_BITS[PART_SPEED]) */
 
 /* (the static names are the file's own on purpose: winabi's table (tools/winabi.py) keys functions by name, static ones too;
@@ -43,9 +45,10 @@ static app_hud hud_answer(void)
         h.opacity = (float)word;
     if (menu_hud_over())                  /* the menu's pages or title view: no race HUD and none of ours behind them */
         h.shown = 0, h.map = 0, h.why = APP_HUD_MENU;
-    else if (app_tv_on() && !app_core_online_shown())   /* Piconet TV between races: the demo's racer is nobody's, its HUD
-                                                         * and our map never on the stream (a watched race: the observer's) */
-        h.shown = 0, h.map = 0, h.why = APP_HUD_TV;
+    else if (app_tv_on())   /* Piconet TV: never the game's HUD on the stream: between races the demo's racer is nobody's,
+                             * over a watched race the overlay's race page carries what a viewer needs (tv_show.cpp: the
+                             * clean picture); our map only over a watched race, and only with --tv-map game */
+        h.shown = 0, h.map = app_tv_map() && app_core_online_shown(), h.why = APP_HUD_TV;
     else if (menu_hud_column() ||         /* the lobby's column over a watched race: the game's HUD off, our map kept ... */
              (s_now.why == APP_HUD_COLUMN && app_direct_way_back()))
         h.shown = 0, h.why = APP_HUD_COLUMN;   /* ... and kept so through a way back begun under it (START, the watch's end:
@@ -57,6 +60,8 @@ static app_hud hud_answer(void)
         h.why = APP_HUD_FADE;
     else if (app_menu_driving())
         h.why = APP_HUD_DRIVE;
+    else if ((int16_t)app_r16(SIM_BSS(0x960)) != MD_GAME)
+        h.map = 0, h.why = APP_HUD_SCREEN;   /* a frame no race draws (the game's own Options: app_gameopts.c): its 2D shown */
     h.speed_alone = app_menu_driving();
     return h;
 }
@@ -69,7 +74,8 @@ static void hud_said(const app_hud *was, const app_hud *h)
             h->shown && h->speed_alone ? " (the speed alone)" : "", h->map ? "on" : "off", WHY[h->why]);
 }
 
-/* gfx's owner (gfx.h gfx_set_hud_owner): asked at the shown race's drawing's start; 1 = the HUD hidden this frame */
+/* gfx's owner (gfx.h gfx_set_hud_owner): asked once every shown frame (at the shown race's drawing's start, or at the first 2D
+ * span of a frame no race draws); 1 = the HUD hidden this frame */
 static int hud_owner(void)
 {
     if (s_mask_at && s_mask_at == app_g(HUD_PARTS) && sim_ld32(s_mask_at) != s_mask_put) {
@@ -127,9 +133,10 @@ static void hud_end_line(void)
         all += s_frames[k];
     const int fail = s_mask_around != 0 || rows != 0 || open != 0;
     fprintf(stderr, "[hud] THE HUD's ONE ANSWER: %llu frames (a race %llu, the drive %llu, fading in %llu, held %llu, under the "
-            "column %llu, under the menu %llu, the TV's waiting %llu); THE CHECK: the part mask written around it %llu, host rows inside the HUD's pass %llu, "
+            "column %llu, under the menu %llu, the TV's clean picture %llu, the game's own screens %llu); THE CHECK: the part mask written around it %llu, host rows inside the HUD's pass %llu, "
             "HUD passes never ended %llu: %s\n", all, s_frames[APP_HUD_RACE], s_frames[APP_HUD_DRIVE], s_frames[APP_HUD_FADE],
-            s_frames[APP_HUD_BUILD], s_frames[APP_HUD_COLUMN], s_frames[APP_HUD_MENU], s_frames[APP_HUD_TV], s_mask_around, rows, open,
+            s_frames[APP_HUD_BUILD], s_frames[APP_HUD_COLUMN], s_frames[APP_HUD_MENU], s_frames[APP_HUD_TV], s_frames[APP_HUD_SCREEN],
+            s_mask_around, rows, open,
             fail ? "FAILURE" : "PASS");
 }
 

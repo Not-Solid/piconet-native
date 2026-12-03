@@ -30,9 +30,13 @@
  * 0x4000..): the rows, the bar, the hints, and OFF for anywhere else while open */
 enum { IT_ROW0 = 0x4800, IT_BAR = 0x4810, IT_HINT_A, IT_HINT_START,
        IT_DRIVE_BAR = 0x48F0, IT_DRIVE_RESUME, IT_DRIVE_BACK, IT_DRIVE_ON, IT_OFF = 0x48FF };
-enum { ROW_CONTINUE, ROW_RETRY, ROW_REWIND, ROW_QUIT, ROWS };
-static const char *const s_words[ROWS] = {"CONTINUE", "RETRY", "REWIND", "QUIT"};
-static const char *const s_live_words[2] = {"CONTINUE", "LEAVE RACE"};   /* (a race of the lobby: mpz_view.live) */
+/* the rows (menu_pause.h MPZ_ROW_*): their ids; a race of the lobby shows three of them (s_live_rows), QUIT as LEAVE RACE.
+ * MUSIC is a switch (Music On / Off, the setting everywhere: app/app_music.h): A flips it, Left Off, Right On, and the
+ * menu stays */
+enum { ROW_CONTINUE = MPZ_ROW_CONTINUE, ROW_RETRY = MPZ_ROW_RETRY, ROW_REWIND = MPZ_ROW_REWIND, ROW_MUSIC = MPZ_ROW_MUSIC,
+       ROW_QUIT = MPZ_ROW_QUIT, ROWS };
+static const char *const s_words[ROWS] = {"CONTINUE", "RETRY", "REWIND", "MUSIC", "QUIT"};
+static const int s_live_rows[3] = {ROW_CONTINUE, ROW_MUSIC, ROW_QUIT};   /* (a race of the lobby: mpz_view.live) */
 
 #define T_OPEN 0.200f       /* Standard */
 #define T_SHUT 0.150f
@@ -48,7 +52,7 @@ static const char *const s_live_words[2] = {"CONTINUE", "LEAVE RACE"};   /* (a r
 static struct {
     int open;
     double opened_at, closed_at, now;
-    int chosen, from;       /* the plate's glide: from row `from` at from_y ... */
+    int chosen, from;       /* the plate's glide: from row `from` at from_y ... (places shown: row_id names them) */
     float from_y;
     double slid_at;
     double rewind_at;       /* REWIND took or left the focus (the bar's growth) */
@@ -101,9 +105,19 @@ static uint32_t mix(uint32_t a, uint32_t b, float t)
 }
 static uint32_t alpha(uint32_t rgba, float a) { return (rgba & 0xFFFFFF00u) | (uint32_t)((float)(rgba & 0xFF) * clamp01(a) + 0.5f); }
 
-/* the rows shown: four, or a race of the lobby's two */
-static int rows(void) { return P.v_ok && P.v.live ? 2 : ROWS; }
-static const char *word(int i) { return P.v_ok && P.v.live ? s_live_words[i] : s_words[i]; }
+/* the rows shown: five, or a race of the lobby's three; the row shown at place i, its id; its word */
+static int rows(void) { return P.v_ok && P.v.live ? 3 : ROWS; }
+static int row_id(int i) { return P.v_ok && P.v.live ? s_live_rows[i >= 0 && i < 3 ? i : 0] : i; }
+static int row_at(int id)
+{
+    for (int i = 0; i < rows(); i++)
+        if (row_id(i) == id)
+            return i;
+    return -1;
+}
+static const char *word(int i) { return P.v_ok && P.v.live && row_id(i) == ROW_QUIT ? "LEAVE RACE" : s_words[row_id(i)]; }
+/* MUSIC's value as drawn (the standard On / Off) */
+static const char *music_word(void) { return P.v.music ? "On" : "Off"; }
 
 static int retry_off(void) { return P.v_ok && !P.v.live && P.v.retry_off && P.v.retry_off[0]; }
 static float slide_now(double now) { return opt_reduced() ? 1.0f : ease((float)((now - P.slid_at) / T_SLIDE)); }
@@ -127,7 +141,7 @@ void mpz_open(double now, const mpz_view *v, uint32_t held)
 {
     P.open = 1, P.opened_at = P.now = now, P.closed_at = -1e9;
     P.chosen = P.from = ROW_CONTINUE, P.slid_at = -1e9;
-    P.from_y = P.row_y[ROW_CONTINUE];
+    P.from_y = P.row_y[0];
     P.rewind_on = 0, P.rewind_at = -1e9;
     P.pos = v ? v->shown : 0;
     P.held = held, P.dir_since = -1;
@@ -213,34 +227,45 @@ int mpz_update(double now, uint32_t held, const mpz_view *v, double *seek)
     const int click = P.click;
     const uint32_t btn = P.click_btn;
     P.click = -1;
-    int act = -1;
+    int act = -1;                                          /* (a row's id) */
     if (click >= 0 && btn == MENU_BTN_OK) {
         if (click >= IT_ROW0 && click < IT_ROW0 + nrows)
-            choose(click - IT_ROW0, now), act = click - IT_ROW0;
+            choose(click - IT_ROW0, now), act = row_id(click - IT_ROW0);
         else if (click == IT_BAR && !live)
-            P.drag = 1, P.drag_moved = 0, choose(ROW_REWIND, now);
+            P.drag = 1, P.drag_moved = 0, choose(row_at(ROW_REWIND), now);
         else if (click == IT_HINT_A)
-            act = P.chosen;
+            act = row_id(P.chosen);
         else if (click == IT_HINT_START)
             act = ROW_CONTINUE;
     }
     if (pressed & (MENU_BTN_START | MENU_BTN_BACK))
         act = ROW_CONTINUE;                                /* Start or B: back to the race, as the game's pause */
     else if (act < 0 && (pressed & MENU_BTN_OK))
-        act = P.chosen;
+        act = row_id(P.chosen);
     else if ((pressed | rep) & MENU_BTN_UP)
         choose(P.chosen > 0 ? P.chosen - 1 : 0, now);
     else if ((pressed | rep) & MENU_BTN_DOWN)
         choose(P.chosen < nrows - 1 ? P.chosen + 1 : nrows - 1, now);
+    /* MUSIC (a switch, as Options' On / Off rows: A flips it, Left Off, Right On): answered, the menu stays up */
+    if (row_id(P.chosen) == ROW_MUSIC && act < 0) {
+        if ((pressed & MENU_BTN_LEFT) && P.v.music)
+            act = ROW_MUSIC;
+        else if ((pressed & MENU_BTN_RIGHT) && !P.v.music)
+            act = ROW_MUSIC;
+    }
+    if (act == ROW_MUSIC) {
+        fprintf(stderr, "menu: pause: MUSIC %s asked\n", P.v.music ? "Off" : "On");
+        return P.v.music ? MPZ_MUSIC_OFF : MPZ_MUSIC_ON;
+    }
     if (live) {                                            /* (no timeline: the race goes on beneath) */
         if (act < 0)
             return MPZ_NONE;
-        fprintf(stderr, "menu: pause: %s (a race of the lobby: it went on)\n", word(act));
+        fprintf(stderr, "menu: pause: %s (a race of the lobby: it went on)\n", act == ROW_QUIT ? "LEAVE RACE" : s_words[act]);
         mpz_close(now);
-        return act == 0 ? MPZ_CONTINUE : MPZ_QUIT;
+        return act == ROW_CONTINUE ? MPZ_CONTINUE : MPZ_QUIT;
     }
     /* REWIND: left and right scrub; L and R jump five seconds on any row */
-    const int on_rewind = P.chosen == ROW_REWIND;
+    const int on_rewind = row_id(P.chosen) == ROW_REWIND;
     if (on_rewind != P.rewind_on)
         P.rewind_on = on_rewind, P.rewind_at = now;
     const uint32_t dir = held & (MENU_BTN_LEFT | MENU_BTN_RIGHT);
@@ -279,7 +304,7 @@ void mpz_set_pos(double step)
     set_pos(step);
     P.drag_moved = 1;
 }
-void mpz_choose_row(int row) { choose(row, P.now); }
+void mpz_choose_row(int row) { choose(row_at(row), P.now); }
 
 int mpz_owns(int item) { return item >= IT_ROW0 && item <= IT_OFF; }
 int mpz_focusable(int item) { return item >= IT_ROW0 && item < IT_ROW0 + rows(); }
@@ -462,8 +487,9 @@ static void draw_now(double now, float aspect, uint32_t picture_width)
     const float x0 = 360, cs = 66, ph = 88, gap = 100, top = 330;   /* (right of the face board: the racers' portraits down the left) */
     const int nrows = rows(), live = P.v_ok && P.v.live;
     float widest = 0;
+    const float vs = 0.6f;                                 /* (MUSIC's value: the UI face at this share of its row's size) */
     for (int i = 0; i < nrows; i++) {
-        const float w = m2_tw(MENU_DISPLAY, word(i), cs);
+        const float w = m2_tw(MENU_DISPLAY, word(i), cs) + (row_id(i) == ROW_MUSIC ? 22 + m2_tw(MENU_UI, "Off", cs * vs) : 0);
         widest = w > widest ? w : widest;
         P.row_y[i] = top + gap * (float)i;
     }
@@ -473,17 +499,23 @@ static void draw_now(double now, float aspect, uint32_t picture_width)
     m2_plate(x0 - 40, plate_y(now), pw, ph, TC(MENU_ACCENT));
     for (int i = 0; i < nrows; i++) {
         const float amt = i == P.chosen ? s : i == P.from && P.from != P.chosen ? 1 - s : 0;
-        const uint32_t white = i == ROW_RETRY && !live && retry_off() ? TC(MENU_DIM) : TC(MENU_WHITE);
+        const int id = row_id(i);
+        const uint32_t white = id == ROW_RETRY && !live && retry_off() ? TC(MENU_DIM) : TC(MENU_WHITE);
         const uint32_t ink = mix(white, TC(MENU_BLACK), amt);
-        m2_tx(x0, P.row_y[i], MENU_DISPLAY, word(i), cs * (IDLE + (1 - IDLE) * amt), 0, ink);
+        const float size = cs * (IDLE + (1 - IDLE) * amt);
+        m2_tx(x0, P.row_y[i], MENU_DISPLAY, word(i), size, 0, ink);
+        if (id == ROW_MUSIC)                               /* its value after the word, as the STATS line's */
+            m2_tx(x0 + m2_tw(MENU_DISPLAY, word(i), size) + 22 * size / cs, P.row_y[i], MENU_UI, music_word(), size * vs, 0, ink);
         m2_hit(IT_ROW0 + i, x0 - 48, P.row_y[i] - gap / 2, x0 - 40 + pw + 12, P.row_y[i] + gap / 2);
-        /* (a row's key its enum name: a lobby race's LEAVE RACE is QUIT's place, MPZ_QUIT) */
-        static const char *const keys[ROWS] = {"continue", "retry", "rewind", "quit"};
-        mt_node(live ? (i == 0 ? "continue" : "quit") : keys[i], MT_ROW, word(i), IT_ROW0 + i,
-                MT_IF(i == P.chosen, MT_FOCUSED) | MT_IF(i == ROW_RETRY && !live && retry_off(), MT_DISABLED), NULL);
+        /* (a row's key its enum name: a lobby race's LEAVE RACE is QUIT's, MPZ_QUIT; MUSIC a switch, its value On / Off) */
+        static const char *const keys[ROWS] = {"continue", "retry", "rewind", "music", "quit"};
+        mt_node(keys[id], id == ROW_MUSIC ? MT_SWITCH : MT_ROW, word(i), IT_ROW0 + i,
+                MT_IF(i == P.chosen, MT_FOCUSED) | MT_IF(id == ROW_RETRY && !live && retry_off(), MT_DISABLED) |
+                    MT_IF(id == ROW_MUSIC && P.v.music, MT_CHECKED),
+                id == ROW_MUSIC ? music_word() : NULL);
     }
     /* a RETRY that cannot be taken: why, under the rows while it has the focus (brighter for a second after an A) */
-    if (!live && retry_off() && P.chosen == ROW_RETRY) {
+    if (!live && retry_off() && row_id(P.chosen) == ROW_RETRY) {
         const float lit = now - P.refused_at < 1.0 ? 1.0f : 0.0f;
         m2_tx(x0, top + gap * (float)nrows - 20, MENU_UI, P.v.retry_off, 32, 0, mix(TC(MENU_DIM), TC(MENU_WHITE), lit));
         if (MT_ON) {

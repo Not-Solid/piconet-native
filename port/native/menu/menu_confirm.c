@@ -204,7 +204,7 @@ static void hint(float *x, unsigned action, const char *word, int item, float a)
     menu_button_glyph(action, x0, y, cap, a);
     m2_tx(x0 + kw + gap, y, MENU_UI, word, 30, 0, TC(MENU_WHITE));
     m2_hit(item, x0 - 6, y - h / 2 - 6, x0 + kw + gap + ww + 6, y + h / 2 + 6);
-    mt_node(menu_hint_key(action), MT_BUTTON, word, item, 0, NULL);
+    mt_node(menu_hint_key(action), MT_BUTTON, word, item, 0, menu_glyph_said(action));   /* (its value: the key drawn) */
     m2_tree_rect(x0 - 6, y - h / 2 - 6, x0 + kw + gap + ww + 6, y + h / 2 + 6);
     *x = x0 - 34;
 }

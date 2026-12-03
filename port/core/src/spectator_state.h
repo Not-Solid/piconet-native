@@ -58,5 +58,10 @@ struct SpectatorState
   u32 moved_on = 0;  // ... of them: the racer followed went out and the view took the game's own camera's next (MovedOn)
   u16 pad_before = 0;
   u32 gone = 0;  // for the log: the racers (a bit each) a watcher may not pick, out with the body gone (Pickable)
+  // Piconet TV's race told to its host (tv_show.cpp): the lives a racer starts with as first shown (-1 none yet), the
+  // status told last, the frames told, the log's first line said
+  s32 tv_lives = -1;
+  u32 tv_status = 0, tv_frames = 0;
+  bool tv_said = false;
 };
 }  // namespace fzgx::net

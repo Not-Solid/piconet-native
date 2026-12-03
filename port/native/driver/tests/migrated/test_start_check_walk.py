@@ -1,8 +1,9 @@
 """Migrated: the start check's walk (land.sh's gate "start-check"), each row found by what it is. From the main page
 (Skip title screen's default), with the demo behind the menu changing course every 250 of its frames: GARAGE opened
-with its machine on the stand while a course switch comes behind it, left, opened and left again across another
-switch, then PRACTICE, its first mode (Race: the game's own rules) and down its rows to START: a race from the menu
-started in the same process. The rows by id, the course switches by the program's state (`scene.course`), the race
+with its machine on the stand while a course switch comes due behind it (it waits: never played under the Garage's
+room, 9728403; it plays once the main page is back), left, opened and left again across another switch, then
+PRACTICE, its first mode (Race: the game's own rules) and down its rows to START: a race from the menu started in the
+same process. The rows by id, the course switches by the program's state (`scene.course`), the race
 by `scene.kind`; no press counted, no frame counted to reach anything. With a course kept in Course & Music
 (settings.json "demoCourse", the owner's data: app_direct.c app_demo_course_pick, "while a course is kept the demo's
 frames switch nothing") the same walk proves the other side: the kept course stays behind the menu and the Garage.
@@ -52,16 +53,21 @@ def a_switch(game, c0, kept):
 
 
 def garage_visit(game, kept):
-    """GARAGE from the main page: the machine on the stand, a course switch behind it, B back to the main page"""
+    """GARAGE from the main page: the machine on the stand while the demo's switch comes due behind it and waits (never
+    played under the Garage's room: app_sceneload.c app_world_change, 9728403), B back to the main page, where it plays"""
     c0 = course(game)
     game.find(id='main/garage').press()
     game.wait(page='garage', frames=900)
     expect(game.find(id='garage/rooms/showroom')).state('selected')
     expect(game.find(id='garage/build')).visible(frames=900)          # (the machine on the stand: its name)
-    a_switch(game, c0, kept)
+    for _ in range(20):                                               # (600 frames: two switches' time at 250)
+        sc = game.state()['scene']
+        assert sc['course'] == c0 and not sc.get('loading'), f'a course switch played under the Garage: {sc}'
+        game.advance(30)
     expect(game.find(id='garage/build')).visible()
     game.pad().press('b')
     game.wait(page='main', frames=900)
+    a_switch(game, c0, kept)                                          # (the waiting switch, on the main page)
     return c0, course(game)
 
 

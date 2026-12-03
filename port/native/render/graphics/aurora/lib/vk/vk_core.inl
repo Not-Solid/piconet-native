@@ -82,6 +82,20 @@ Instance make_instance(const std::vector<const char*>& wanted, bool colorspace V
     if (r.surfaceCaps2)
       opt(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME, r.surfaceMaintenance1);
   }
+  // (obs-win-1) the layers the loader offers: the game enables none itself, but an implicit layer (a capture hook such as OBS's
+  // VK_LAYER_OBS_HOOK, an overlay: Steam's, Overwolf's, ReShade's ...) loads into the process by itself; said once for support
+  {
+    uint32_t ln = 0;
+    std::string names;
+    if (vkEnumerateInstanceLayerProperties != nullptr && vkEnumerateInstanceLayerProperties(&ln, nullptr) == VK_SUCCESS && ln > 0) {
+      std::vector<VkLayerProperties> lp(ln);
+      if (vkEnumerateInstanceLayerProperties(&ln, lp.data()) == VK_SUCCESS)
+        for (uint32_t i = 0; i < ln; ++i)
+          names += std::string(i ? ", " : "") + lp[i].layerName;
+    }
+    std::fprintf(stderr, VK_TAG ": Vulkan layers the loader offers (the game asks for none; implicit ones, overlays and capture hooks, "
+                         "load by themselves): %u%s%s\n", ln, ln ? ": " : "", names.c_str());
+  }
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
   app.pApplicationName = VK_TAG;
   app.apiVersion = VK_API_VERSION_1_3;

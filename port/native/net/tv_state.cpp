@@ -79,6 +79,20 @@ void RowOut(std::string& o, const Row& r)
     Key(o, f, "timeMs"), Num(o, static_cast<double>(*r.timeMs));
   if (r.ko)
     Key(o, f, "ko"), o += "true";
+  if (r.running)
+    Key(o, f, "running"), o += "true";
+  if (r.dnf)
+    Key(o, f, "dnf"), o += "true";
+  if (r.followed)
+    Key(o, f, "followed"), o += "true";
+  if (!r.cells.empty())
+  {
+    Key(o, f, "cells");
+    o += '[';
+    for (std::size_t i = 0; i < r.cells.size(); ++i)
+      o += i ? ", " : "", Str(o, r.cells[i]);
+    o += ']';
+  }
   o += '}';
 }
 }  // namespace
@@ -139,6 +153,18 @@ std::string Json(const Seen& s, std::int64_t writtenAtMs)
     Key(o, g, "mode"), Str(o, s.race->mode);
     Key(o, g, "laps"), Num(o, s.race->laps);
     Key(o, g, "racers"), Num(o, s.race->racers);
+    if (!s.race->badge.empty())
+      Key(o, g, "badge"), Str(o, s.race->badge);
+    if (!s.race->about.empty())
+      Key(o, g, "about"), Str(o, s.race->about);
+    if (!s.race->progress.empty())
+      Key(o, g, "progress"), Str(o, s.race->progress);
+    if (s.race->lengthMs)
+      Key(o, g, "lengthMs"), Num(o, static_cast<double>(*s.race->lengthMs));
+    if (s.race->lives)
+      Key(o, g, "lives"), Num(o, *s.race->lives);
+    if (!s.race->live.empty())
+      Key(o, g, "live"), o += s.race->live;
     o += '}';
   }
   if (s.next)
@@ -174,11 +200,30 @@ std::string Json(const Seen& s, std::int64_t writtenAtMs)
     Key(o, g, "course"), Str(o, s.results->course);
     Key(o, g, "mode"), Str(o, s.results->mode);
     Key(o, g, "laps"), Num(o, s.results->laps);
+    if (!s.results->heads.empty())
+    {
+      Key(o, g, "heads");
+      o += '[';
+      for (std::size_t i = 0; i < s.results->heads.size(); ++i)
+        o += i ? ", " : "", Str(o, s.results->heads[i]);
+      o += ']';
+    }
+    if (s.results->final)
+      Key(o, g, "final"), o += *s.results->final ? "true" : "false";
     Key(o, g, "rows");
     o += '[';
     for (std::size_t i = 0; i < s.results->rows.size(); ++i)
       o += i ? ", " : "", RowOut(o, s.results->rows[i]);
     o += ']';
+    o += '}';
+  }
+  if (s.music)
+  {
+    Key(o, f, "music");
+    bool g = true;
+    o += '{';
+    Key(o, g, "title"), Str(o, s.music->title);
+    Key(o, g, "kind"), Str(o, s.music->kind);
     o += '}';
   }
   o += "}\n";

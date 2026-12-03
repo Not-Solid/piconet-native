@@ -152,6 +152,7 @@ typedef struct mrb_ask {
     int kind;               /* a camera kind to take (the core's spectator::Kind; -1 none) */
     uint32_t follow;        /* a racer's seat to follow (0xFFFFFFFF none) */
     uint32_t scrub;         /* the step under the pointer while the bar is held (0xFFFFFFFF none) */
+    int music;              /* Music On / Off flipped (its hint clicked: as START) */
 } mrb_ask;
 int mrb_asked(mrb_ask *out);
 /* the racer `by` places after the one followed in the race order, round (0xFFFFFFFF: no other), and the camera kind

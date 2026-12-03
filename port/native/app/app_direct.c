@@ -233,6 +233,7 @@ bind:
     sim_image_bind("race_over", IMG_RACE_OVER);
     sim_image_bind("demo_rule", SIM_DEMO_RULE_GUEST);   /* the demo's frame rule and rules installer (sim_demo.h), */
     sim_image_bind("demo_rules", SIM_DEMO_RULES_GUEST); /* not image routines */
+    sim_image_bind("ghost_disp", SIM_GHOST_DISP_GUEST); /* a Ghost race's draw task (sim_rules_ghost.c) */
 }
 
 /* mode_machine's mm_seats, each frame with the image's mode word set: the hooks where the game has its own */

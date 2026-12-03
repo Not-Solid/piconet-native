@@ -133,6 +133,7 @@ fzgx_pool_field	option:.bss	0x11A	fn_4_4DF8: lbz 0x11A(r29), compared with 0x119
 fzgx_pool_state	option:.bss	0x11B	fn_4_4DF8: lbz 0x11B(r29), compared with 2..5
 fzgx_pool_choice	option:.bss	0x11C	fn_4_4DF8: lbz 0x11C(r29) (state 4's choice)
 fzgx_pool_rumble	option:.bss	0x11D	fn_4_4DF8: lbz 0x11D(r29) (1 - it: the rumble row's choice)
+fzgx_pool_dirty	option:.bss	0x11E	fn_4_63D4 +0x64CC: r29 = lbl_4_bss_0; lbz r0, 0x11e(r29), state 1's "Save changes?" (fn_4_2D4) when not 0; fn_4_6720 (r31 = lbl_4_bss_0) lbz/stb 0x11e(r31), the decomp's lbl_4_bss_C4__fzgx_offset_5A. Unplaced, the drawing read a host zero: Customize's question was never drawn (native/gcopt-1)
 fzgx_pool_lbl_4_data_57C_text	option:.data	0x584	fn_4_2D4: r30 + 0x584, lwzx by language * 4; 6 words lbl_4_data_578, C, C, C, C, 57C
 fzgx_pool_lbl_4_data_5A0_text	option:.data	0x5A8	fn_4_2D4: r30 + 0x5A8, lwzx by language * 4; 6 words lbl_4_data_59C, C, C, C, C, 5A0
 fzgx_pool_init_tab_E8	option:.data	0xE8	fn_4_467C +0x4718: addi r5, r30, 0xe8

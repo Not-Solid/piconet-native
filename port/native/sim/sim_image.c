@@ -17,6 +17,7 @@ static routine s_routines[] = {
     {"race_over", (sim_fn_any)sim_img_race_over, 0},
     {"demo_rule", (sim_fn_any)sim_demo_rule, 0},   /* the native program's (sim_demo.h), not the image's */
     {"demo_rules", (sim_fn_any)sim_demo_rules, 0},
+    {"ghost_disp", (sim_fn_any)sim_img_ghost_disp, 0},   /* the native program's key (SIM_GHOST_DISP_GUEST) */
 };
 #define N_ROUTINES (sizeof s_routines / sizeof s_routines[0])
 

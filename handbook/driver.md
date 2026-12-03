@@ -170,21 +170,22 @@ label a player reads:
 | an Options tab | `options/tabs/display` ... `about`, `prev`, `next` |
 | a hint button | its button (`menu_hint_key`: `a b x y start lr social` ...) under `PAGE/hints` |
 | a seat, a vote card; a pip | its number from 1 (`lobby/roster/7`, `lobby/vote/3`); from 0 (`lobby/status/pips/0`) |
-| a chat line | its sequence number (`chat/history/41`); chat is a root container (`chat/field` ...) |
+| a chat line | its sequence number (`chat/history/41`); chat is a root container (`chat/field` ...); a name's menu `chat/menu/reply mute view hide report`; the corner mark `chat/mark` |
+| a hint's key | the hint node's value: the glyph drawn (`keyboard_space`, `mouse_left`, `xbox_button_color_a`: menu_glyph.h `menu_glyph_said`; mo_hint_row's and the questions') |
 | a Quick Play row, a custom lobby | the server's lobby id, lower case, other bytes `_` (`mt_kid`) |
 | the custom editor's rows | the rule's name (`custom_rules.h` `RowId`; `mo_rule_row.key`) |
 | a mode in the modes list | `file_` + its file (the player's), else the server's name for it |
 | the on-screen keyboard | `keyboard/kROW_COL` |
 | a list's scroll bar | `scroll` (a slider, 0..100) |
 | a mode's row (Practice) | the parameter's own name in the mode's file (`menu.h` `menu_mode_param.key`); `cpu_racers`, `machine_setting`, `laps`, `cpu_level`; Practice's own `course`, `machine`, `start`, `stats` |
-| a pause menu row | its enum name (`pause/continue`, `retry`, `rewind`, `quit`; a lobby race's LEAVE RACE is `quit`) |
+| a pause menu row | its enum name (`pause/continue`, `retry`, `rewind`, `music` (a switch, On / Off), `quit`; a lobby race's LEAVE RACE is `quit`) |
 | the C-stick rewind's parts | `rewind/timeline`, `rewind/controls/a l r cstick_up cstick_down`, `rewind/hints/cstick_left cstick_up cstick_down dpad` |
 | a replay (REPLAYS) | its file's name without `.fzrp`, as `mt_kid` makes it (`replays/list/20261121-035804-solo-ba64111d`); a date group `groupN` (its order); a result in its details by its place from 1 |
 | the replay bar's racer | its seat from 1 (`replay/order/6`); the bar `replay/bar` (its value the time played), `replay/play` (checked while it plays) |
 | a mod (MODS) | its id, the manifest's (its folder's name); a tree row `ID.NODE` (`chooser.NODE` in the chooser); a waiting file `wait_` + its name; chips and buttons by their act (`add_folder add_file show stop`, `remove sure keep pack import cancel`) |
 | a stat pack (BALANCE) | its file (a player's, `drivertest.fzstats`), else its name (`gx_unleashed`, `stock`) |
 | our parts over a race | under the root `race` (role `hud`): `map`, `frame_rate`, `inputs`, `now_playing`, `chat`, `lobby`, `results_clock` |
-| a notice | at the root: `preparing` (a meter), `screenshot_saved`, `banner`, `told`, `motd`, `pad_note`, `pad_missing` |
+| a notice | at the root: `preparing` (a meter), `screenshot_saved`, `music_told` ("Music off" / "Music on"), `banner`, `told`, `motd`, `pad_note`, `pad_missing` |
 | the Garage's places | `garage/rooms/showroom workshop`, `garage/stations/paint emblem setting shop` (each `open` while its panel is) |
 | a machine (Garage, a page's sheet) | `machine_N` (its number), `custom_N` (its place in `garage-builds.json`), `new` (+ NEW) under `machines/grid`; shelves `machines/shelves/custom mods stock` (the count as value); a page's sheet is `PAGE/machines` (`practice/machines`, `lobby/machines`) |
 | a part, a pilot | `part_N` by part id (0-24 bodies, 25-49 cockpits, 50-74 boosters) under `parts/grid`; kinds `parts/kinds/body cockpit booster pilot`; pilots `parts/pilots/grid/machine_N` |
@@ -204,8 +205,11 @@ hidden Solo pages (`MAIN_SOLO` 0), the old Garage rows (`PAGE_PARTS`); not cover
 ## State and the start report
 
 `game.state()`: frames, the scene (menu, race, replay, practice; the course; loading), `race` (on, online, demo,
-lap, laps, laps_done, seat, place, racers, speed, pos, finished, out, paused) in a race, a practice, a replay, an
-online race and the menu's demo, `perf` (frame times since the last read), `mem` (host_mb, commit_mb, images of
+lap, laps, laps_done, seat, place, racers, speed, pos, finished, out, paused; mines_off, mines_back with the mine rule's
+block; followed in a live race watched) in a race, a practice, a replay, an online race and the menu's demo,
+`game_options` (state, sub, game_2d: only during a visit to the game's own controller options), `perf` (frame times since the last read), `sound` (the sound path's own numbers,
+app_sound.c `app_sound_said`: Music On / Off, the music's gains and the effects', the level handed to the device, the
+game's music voice's advance, stalls, jumps and track word; `host_track` the host deck's track heard), `mem` (host_mb, commit_mb, images of
 images_pool). Read from the program's own state (`app_core_race_facts_of`, one read-only accessor), never by address;
 the seat is the player's own (a replay's: the followed racer; the demo's: the menu camera's); nothing is said while
 `scene.loading`. A member the program cannot say is left out; a wait on it fails at once (`no-state`).
@@ -262,7 +266,8 @@ EXACT_PAR=1 EXACT_WITH="python3 -I $PWD/port/native/app/tools/driver-raw.py --re
   (`test_gate_as_player.py`: land.sh's gate `start-report`, `app/tools/start-report-gate.sh`).
 - `tests/tree/`: each page's walk (Options, Practice, the pause menu, Replays and the bar, Create, Mods, Balance, the
   Garage, Course & Music, the lobby on a local server ...), each read back from what the program saved;
-  `test_every_page.py` (every page a player reaches, one line a page).
+  `test_every_page.py` (every page a player reaches, one line a page); `test_game_options.py` (the game's own controller
+  options with a virtual GameCube-type pad: drawn, worked, a button setting and a calibration saved into the record).
 - `tests/migrated/`: old scripted tests moved onto the driver (`APP_PAUSE_SCRIPT`, seam-online.sh, start-check.sh's walk).
 - `tests/perf/` (measurements, not gates): `test_idle_threads.py` and `test_idle_online.py` put the game in a state and
   read every thread's CPU, wakes and waits there (`app/tools/threadcpu.exe`; handbook/app.md "How a thread waits").
@@ -289,8 +294,17 @@ place, `TREE_SERVICE` (`piconet_driver/lobby.py`; also tests/tree's lobby walks 
 checkout with `dotnet build` done (Online.Server's and Online.Bots' bin/Debug) and its protocol's stat pack
 (`external/protocol/protocol/packs/gx-unleashed.fzstats`, the pack the server ships with); default the server
 candidate the release ships with, `~/projects/rel-server-out/service`. A missing server or pack fails the part and
-says so (a server of 0.7.0 refuses a pack with no version line, as the old default's was). Ports: `SMOKE_LOBBY_PORT`
-(47970) for online, `TREE_PORT` (47962) for pages-online, each with the next one for the relay.
+says so (a server of 0.7.0 refuses a pack with no version line, as the old default's was). Racers of the server's
+own: `lobby.Bots` (Online.Bots from the same checkout, naming the game's build: `build_of`; the server started with
+`extra=['--allow-ai-inputs']`), as `tests/tree/test_lobby_spectate.py` does. Ports: `SMOKE_LOBBY_PORT`
+(47970) for online, `TREE_PORT` (47962) for pages-online, each with the next one for the relay. A Windows game's
+relay UDP reaches the WSL server through `lobby.UdpBridge`: one socket towards the server for each socket of the
+game's (a game's next race opens a new relay socket, and the server keys a relay seat by its address), Windows'
+UDP reset report off. `LocalServer(laps=None, course=None)` leaves those words out: a Quick Play rotation of the
+test's own (`extra=['--quick-play', FOLDER]`) says them, as `tests/tree/test_tv_race.py` does (Piconet TV over a lap
+race, Knockout joined late, Death Race with `--tv-map game --tv-tags on`, Crown, a player's game: ports
+`TV_RACE_PORT` 47880 and its relay, the feed `TV_RACE_FEED_PORT` 47890; read through `curl.exe` on Windows;
+`TV_RACE_RECORD=DIR` keeps the feed's text and every state file seen).
 
 One game a test, one after another (the session's slot: `DRIVE_GAME_LOCK=FILE` takes an exclusive flock a game).
 Around every game the health hooks (`piconet_driver/health.py`): at the start, once its first page stands still,

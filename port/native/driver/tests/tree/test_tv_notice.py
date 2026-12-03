@@ -3,6 +3,7 @@ broadcast channel, the lobby's recording light (LIVE ON PICONET TV, beside the l
 game, started here as Piconet TV with the test server's test broadcaster key) watches that Quick Play lobby; never in a
 custom lobby. Quick Play's own page says nothing about the TV. Pictures by game.shot.
   port/native/driver/drive run port/native/driver/tests/tree/test_tv_notice.py --exe OUT"""
+import json
 import os
 
 from piconet_driver import Game, expect
@@ -33,10 +34,13 @@ def quick(game):
 
 
 def tv_game(game):
-    """Piconet TV on the test server (its own sandbox), hidden and muted as every test game"""
+    """Piconet TV on the test server (its own sandbox), hidden and muted as every test game: the run's own program and
+    start words (`drive run --exe X`, handed to tests as DRIVE_START_OPTS, as test_chat_handover.py takes them)"""
     tv_key_file(KEY_DIR)
-    return Game.start(exe=os.environ.get('DRIVE_EXE') or None, name='tv', pictures='off',
-                      args=['--tv', ADDRESS, '--tv-key-file', KEY_AS_GAME], frames=600, cap_s=170.0)
+    opts = json.loads(os.environ.get('DRIVE_START_OPTS') or '{}')
+    o = {k: v for k, v in opts.items() if k not in ('args', 'settings', 'pictures', 'name', 'trace', 'frames', 'cap_s')}
+    return Game.start(name='tv', pictures='off', args=['--tv', ADDRESS, '--tv-key-file', KEY_AS_GAME], frames=600,
+                      cap_s=170.0, **o)
 
 
 def test_light(game):

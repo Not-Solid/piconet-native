@@ -65,7 +65,7 @@ def test_lobby_race_and_back(game):
             game.wait(gone={'id': 'lobby/machines'}, frames=60 * 40)
             # the race: our parts over it (the course map) and `state`; A held, the machine moves
             game.wait(node={'id': 'race/map'}, frames=60 * 60)
-            game.wait(state=('race.online', '==', True), frames=60 * 30)
+            game.wait(state=[('race.online', '==', True), ('scene.loading', '==', False)], frames=60 * 30)
             pad = game.pad()
             pad.hold('a')
             game.wait(state=('race.speed', '>', 30), frames=60 * 40)
@@ -78,8 +78,15 @@ def test_lobby_race_and_back(game):
             recorded = sorted(recordings(game) - before)
             print(f'the machine chosen: {chosen.get("label")}; the race recorded: {recorded}')
             assert len(recorded) == 1, f'the lobby race left {len(recorded)} new recordings in the sandbox: {recorded}'
-            expect(game.find(id='lobby/ready')).visible()
-            mine = [n for n in game.all(role='slot', under='lobby/roster').nodes() if 'checked' in (n.get('is') or [])]
-            assert len(mine) == 1, [n.get('id') for n in mine]
+            # the lobby again: READY and the player's seat, or (one voter enough, CPUs fill it: the server's next match
+            # may be on already, as smoke/test_online.py meets it) that match's machine sheet, closed with B
+            game.wait(until={'any': [{'node': {'id': 'lobby/ready'}}, {'node': {'id': 'lobby/machines'}}]}, frames=600)
+            if game.all(id='lobby/machines').count:
+                print('back in the lobby: the next match\'s machine sheet is up already (closed with B)')
+                game.pad().press('b')
+                game.wait(gone={'id': 'lobby/machines'}, frames=300)
+            else:
+                mine = [n for n in game.all(role='slot', under='lobby/roster').nodes() if 'checked' in (n.get('is') or [])]
+                assert len(mine) == 1, [n.get('id') for n in mine]
         except Exception as e:
             raise AssertionError(f'{e}\nthe server said:\n{server.tail()}') from e

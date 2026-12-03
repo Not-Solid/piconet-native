@@ -1094,7 +1094,10 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   it is always on. At the host's first named set, EVERY named set of the seed (32-33 sets, ~1,940 distinct GX states) is told to fzr's sink:
   the engine's generated forms and, by default, the route's too (`AURORA_FZR_PREPARE_ROUTE=0`: the engine's alone, main's (A); with
   it a warm start met 1,527 route items it had never made), every job holding THE COVER. The route also reads a stock list
-  `fzr_seed_imm.bin` beside the program (a kept list from a walk). THE PREPARING SCREEN: the cover plus one thin ring at the centre
+  `fzr_seed_imm.bin` beside the program (a kept list from a walk). The engine's forms come from the disc walk (lib/fzr/disc_walk.cpp walk_gma), each mesh's set-up run with the
+  defaults and again for every runtime state the game draws it with, BY RULE from the disc's records ("THE RUNTIME VARIANTS BY
+  RULE": haze, Big Blue's hook, scene alpha, silhouettes, Sand Ocean, emblems, and the machines' ghost pass: fn_80074A60(4, 1)'s
+  additive blend, with the scene alpha for a 0x100 mesh; ghost-1: +92 forms, none made after the lift in a 30-ghost race). THE PREPARING SCREEN: the cover plus one thin ring at the centre
   (faint track, white arc = jobs made / asked), drawn only while veiled and preparing, now with the words "Preparing graphics" under it, by the ring's own pass
   (`lib/vk/ring.cpp`, render1-vk39: ImGui is gone from the renderer, the same triangles and glyphs). Measured
   on this PC (load 3-7): ~3,040 jobs, all made by 56-61 s cold (the host's 45 s cap lifts the cover first), warm the cover lifts at
@@ -1366,6 +1369,15 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   of builds before it (picture sums 791 of 791 equal on Loop Cross, exact.json, 2560x1440); with the switch on, blurred
   pictures differ from those builds only where blocks reach the clamp (up to 0.14% of pixels beyond 8/255); unblurred
   pictures and races do not change.
+  A row's "before" (its model-view of the true frame before: fzr `models_draw.cpp` `before_of`) is the same draw's: the
+  same number (the game thread's mesh, material and thing), in the same picture place (the render viewport, `place_of`),
+  the same count among that number's rows there. A number that names another thing than the frame before has none
+  (`another_thing`, as an immediate row's `imm_before`). The place held a one-picture smear of the anchor machine after a
+  lobby race's cut (start-1, 2026-12-02; 0.7.3 too): the game draws each machine once more for its drop shadow's picture
+  (`app_races.c` `shown_shadows_again`, 6 machines a frame after the cut) under the machine's own number and mark;
+  counted with the body, that silhouette was the number's first row, and the next frame the body took its model-view.
+  Machine 0's shadow lands next to the cut's own frame, so the spectate path (its anchor any racer) showed it most.
+  `[fzr] THE ROW BEFORE CHECK` tells the first 12 frames where either happened (those rows given no wrong "before").
   `AURORA_MBLUR_FAST` (fzr batch 12; the default since batch 14): the gather's form, the value naming the taps it fetches
   before it weighs them: unset or `8` = eight (THE DEFAULT), `4` = four, `0` = the old form (one tap at a time; kept for
   one release). All three draw the same taps, weights and order: Loop Cross and Big Blue at 2560x1440, exact.json, 791 of
@@ -1804,6 +1816,14 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
   keep/lay families (`menu_gx_rect_aside/_back`, `menu_gx_picture_keep/_back`, `menu_gx_layer_keep`, the
   `KEY_T0..T2` blur keys) are EFB round trips inside the live frame: handbook/menu.md.
 - `gfx_render_size`: render vs logical size, so a copy can be 1:1 (`menu_gx_rect_exact`).
+- **Capture programs (OBS)**: OBS's Game Capture hooks the swap chain through its implicit Vulkan layer
+  (`VK_LAYER_OBS_HOOK`); the game enables no layer and disables none. The start says the layers the loader offers
+  (`[vk]: Vulkan layers the loader offers ...`, lib/vk/vk_core.inl `make_instance`); the swap chain's size, format,
+  colour space and present mode at the start and at each remaking (`[vk-present] swap chain N (why)`), the window
+  mode (`app: window:`) and the GPU (`[vk]: using GPU`) were already said. Window match: title `Piconet`, class
+  `PiconetNative`, exe `Piconet.exe` in installed copies. Measured 2026-12-02 (OBS 32.0.2, RTX 4090, HDR desktop;
+  agent_docs/obs-win-1/STATE.md): hooked in every mode and through every swap chain remaking; HDR10 needs the source's
+  RGB10A2 space Rec. 2100 (PQ); BitBlt is black; WGC needs Force SDR on an HDR desktop.
 
 ## Invariants
 

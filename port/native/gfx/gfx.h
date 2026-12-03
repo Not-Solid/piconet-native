@@ -428,8 +428,9 @@ int gfx_fifo_catch_up(uint32_t over);
  * the step reads (fn_1_3EF14 copies the race info only while G+0x12 is set; zeroed, the sound's fn_1_A24CC read a
  * null seat at the go), and the step runs between the view hooks (fn_1_407C). The joined program's app-sites.tsv
  * row asks gfx_hud_hidden() beside the game's own test.
- * THE WORD HAS ONE OWNER (render1-vk144; app/app_hud.h): `owner` is asked once a frame at the shown race's drawing's start
- * (gfx_run_frame_layers, draw_body) and its answer (1 hidden) is the word until the next; there is no setter. The outgoing
+ * THE WORD HAS ONE OWNER (render1-vk144; app/app_hud.h): `owner` is asked once EVERY shown frame, at the shown race's drawing's
+ * start (gfx_run_frame_layers, draw_body) or, in a frame no race draws (the game's own Options, app_gameopts.c), at the
+ * frame's first 2D span (gfx_hud_layer_begin), and its answer (1 hidden) is the word until the next; there is no setter. The outgoing
  * race of a live fade (a background race's layer 1) never draws the HUD. */
 void gfx_set_hud_owner(int (*owner)(void));
 int gfx_hud_hidden(void);

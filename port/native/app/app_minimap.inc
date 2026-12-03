@@ -90,6 +90,13 @@ float EaseOut(float p)
 Box Place(const Box& picture)
 {
   const float w = picture.x1 - picture.x0, h = picture.y1 - picture.y0;
+  // Piconet TV's map (--tv-map game): the top right, where the overlay's race page keeps it free (its ?map=game: x 1596
+  // to 1896, y 24 to 324 of 1920 x 1080), clear of the followed racer's card at the bottom right
+  if (app_tv_map())
+  {
+    const float side = std::round(h * 300.0f / 1080.0f), edge = std::round(h * 24.0f / 1080.0f);
+    return {picture.x1 - edge - side, picture.y0 + edge, picture.x1 - edge, picture.y0 + edge + side};
+  }
   const float side = std::round(std::min(0.23f * h, 0.20f * w));
   const float cx = picture.x1 - std::max(0.19f * h, side / 2 + 0.02f * w);
   const float lowest = picture.y0 + (SPEED_TOP - SPEED_GAP) * h;  // the square's bottom at most here

@@ -192,6 +192,19 @@ int gfx_hud_hidden(void) { return __atomic_load_n(&s_hud_hidden, __ATOMIC_RELAXE
 static int s_hud_pass;   /* the HUD's pass open (from the post to the overlay's start: gfx_hud_end) */
 static int s_overlay_now;   /* the overlay's hook runs (overlay_call) */
 static unsigned long long s_hud_rows, s_hud_open;   /* THE CHECK: host rows inside the pass; passes never ended */
+/* The answer is EVERY shown frame's, a race drawn in it or not: taken at the shown race's drawing's start (post_frame_begin)
+ * or, in a frame no race draws (the game's own screens: its Options in the title's place, app_gameopts.c), at the frame's
+ * first 2D span (gfx_hud_layer_begin: the main loop's font queue, fn_1_4FD64). Asked once a frame (s_hud_asked, cleared at
+ * the frame's end, gfx_run_overlay_hook). Before (render1-vk144 to 0.7.3) only a race's drawing asked: the game's Options
+ * kept the last demo frame's "hidden" (the menu over the race) and its whole 2D, every item and text, was drawn with its
+ * colour writes off (the owner, 2026-12-01: "Set up in the game ... is just broken": the backdrop alone). */
+static int s_hud_asked;
+static void hud_ask(void)
+{
+    if (s_hud_owner)
+        __atomic_store_n(&s_hud_hidden, s_hud_owner() ? 1 : 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_hud_asked, 1, __ATOMIC_RELAXED);
+}
 static void hud_frame_begin(void)   /* (the shown race's drawing's start: post_frame_begin) */
 {
     if (s_hud_pass) {
@@ -200,8 +213,7 @@ static void hud_frame_begin(void)   /* (the shown race's drawing's start: post_f
                     "picture kept at its post never laid back)\n");
         s_hud_pass = 0;
     }
-    if (s_hud_owner)
-        __atomic_store_n(&s_hud_hidden, s_hud_owner() ? 1 : 0, __ATOMIC_RELAXED);
+    hud_ask();
 }
 static void host_cmd32(unsigned sub, uint32_t a, uint32_t b, int two);
 void gfx_hud_end(void)
@@ -679,8 +691,10 @@ void gfx_run_overlay_hook(void)
     if (gfx_split_on && !gfx_background)
         gfx_split_at[1] = sim_split_tsc(), gfx_split_ours[1] = gfx_split_ours_now();
     gfx_fzr_frame_mark(GFX_FRAME_END);   /* (render1-vk111: no packet) the game's own drawing of the frame is over */
-    if (!gfx_background)
+    if (!gfx_background) {
         draw_parts_frame();
+        __atomic_store_n(&s_hud_asked, 0, __ATOMIC_RELAXED);   /* (the next frame's answer is its own: hud_ask) */
+    }
     if (!s_overlay_hook || gfx_background) {
         if (gfx_split_on && !gfx_background)
             gfx_split_at[2] = gfx_split_at[3] = sim_split_tsc(), gfx_split_ours[2] = gfx_split_ours_now();
@@ -710,6 +724,8 @@ static __thread int s_hud_span;   /* (per thread: a view's runner draws its own 
 static __thread uint8_t s_span_colour, s_span_alpha;
 int gfx_hud_layer_begin(void)
 {
+    if (!gfx_background && !__atomic_load_n(&s_hud_asked, __ATOMIC_RELAXED))
+        hud_ask();   /* (a frame no race draws: its answer here, at its first 2D span) */
     if (!gfx_hud_hidden() || s_hud_span)
         return 0;
     const uint32_t cmode0 = sim_g32(sim_g32(GX_DATA) + 0x1D0u);

@@ -138,7 +138,13 @@ int32_t sim_img_race_over(void);
 /* raceend.py's text: the race is over by the machines and the host's rule; behind = how many steps the clock word is
  * behind the boundary (1 before an extra step, else 0). endtest (frame_replay.py) wraps it with its guards. */
 int sim_img_raceend(uint32_t behind);
+/* the race's mines that went off and came back (sim_rules_mines.c); 0: no countdowns' block (the rule off) */
+int sim_img_mines_counts(uint32_t *went_off, uint32_t *came_back);
 int sim_img_endtest(uint32_t behind);
+/* The ghost task (sites_ghostdraw.py ghost_disp; sim_rules_ghost.c): a Ghost race's draw task, which the race's set-up
+ * puts in the draw tasks' set at this key (the native program's own, in the image's range, beside sim_demo.h's) */
+#define SIM_GHOST_DISP_GUEST 0x8180FFD0u
+void sim_img_ghost_disp(void *arg);
 
 /* The image's routines by name (the bundle's symbols.json) at the addresses the snapshot's image has them: binds each
  * routine that has C to its address, for sim_fn_host. 0 on success; an unknown name is ignored (most have no C:

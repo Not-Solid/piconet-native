@@ -96,6 +96,7 @@ void sim_rule_mine_regen(void *obj_h, int32_t index, void *collider_h)
 typedef uint32_t (*sim_heap_alloc_fn)(uint32_t heap, uint32_t size);
 typedef void (*sim_heap_free_fn)(uint32_t heap, uint32_t block, const char *name, int line);
 
+static void mines_take(void);
 void sim_rule_mines_preload(void)
 {
     if (!sim_img_race_on())                  /* the frame routine is entered only in a race (sites.py `frame`) */
@@ -105,6 +106,24 @@ void sim_rule_mines_preload(void)
     if ((int16_t)sim_g16(SIM_BSS(0x960)) != 2 || (int16_t)sim_g16(SIM_PHASE) != 0x27
         || sim_g32(SIM_BSS(0x26C28)) != 1)
         return;
+    mines_take();
+}
+/* The menu's demo race (sim_demo.h: its attract start has no course intro, so no frame of phase 0x27 with the intro's
+ * countdown at 1, and mines_preload never took its block): the same block, taken on its first frame of the race start's
+ * phase (0x28, or 0x29 the frame after), before its go. Its caller (app_step.c) calls it only for the demo's race,
+ * before the go; sim_demo_begin clears the word for each demo race (the last one's block went with its heap). */
+void sim_rule_mines_preload_demo(void)
+{
+    if (!sim_img_race_on() || sim_g32(SIM_IMG_MINES) != 0 || (int16_t)sim_g16(SIM_BSS(0x960)) != 2)
+        return;
+    const int16_t phase = (int16_t)sim_g16(SIM_PHASE);
+    if (phase != 0x28 && phase != 0x29)
+        return;
+    mines_take();
+}
+/* the countdowns' block: state 3, then (the rule not 0, room for it) taken from the main heap and state 1 */
+static void mines_take(void)
+{
     sim_s32(SIM_IMG_MINES, 3);
     if (sim_img_race(SIM_IMG_RACE_MINE_REGEN) == 0)
         return;
@@ -128,6 +147,17 @@ void sim_rule_mines_preload(void)
         sim_s32(block + at, 0);
     sim_s32(SIM_IMG_MINES + 4u, block);
     sim_s32(SIM_IMG_MINES, 1);
+}
+
+/* the race's mines that went off and came back (its countdowns' block's counters: the driver's state, app_driver.c);
+ * 0 with no block (the rule off, or not taken yet) */
+int sim_img_mines_counts(uint32_t *went_off, uint32_t *came_back)
+{
+    const uint32_t block = sim_g32(SIM_IMG_MINES) == 1 ? sim_g32(SIM_IMG_MINES + 4u) : 0;
+    if (block == 0)
+        return 0;
+    *went_off = sim_g32(block + MINE_WENT_OFF), *came_back = sim_g32(block + MINE_CAME_BACK);
+    return 1;
 }
 
 /* mode_preload (sites_mode.py: the frame routine `frame`, on the black frame before the start gate, after

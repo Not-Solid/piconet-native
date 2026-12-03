@@ -25,6 +25,9 @@ bool StartPlayback(Guest& g, const std::string& path);
 // displayed frame's choices into the game's cameras, after SpectateReplay; their line at the end.
 void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module);
 void SpectatorSummary(const Session& s);
+// tv_show.cpp: Piconet TV's race told to its host (fzgx/host.h TvShow), once a displayed frame of a race the TV
+// watches, after the spectator's controls; nothing for a host that is not the TV (Host::TvPicture).
+void TvFrame(Guest& g, Session& s, u32 step, u32 module);
 // observer_frame.cpp: the observer HUD's numbers added to what the overlay is told (a displayed frame's, at `step`);
 // the game's own HUD hidden behind it in every view but the game's, put back for the game's (followed_races: the
 // racer followed still races) and, with the overlay told to go (racing: the local racer races again, else the race

@@ -81,6 +81,7 @@ static const opt_row s_graphics[] = {
     {-1, 0, 0}};
 static const opt_row s_sound[] = {
     {MENU_OPT_VOLUME, "Master volume", "Everything the game plays."},
+    {MENU_OPT_MUSIC, "Music", "Off: no music anywhere; the sound effects stay. The M key turns it on or off anywhere."},
     {MENU_OPT_MUSIC_VOLUME, "Music volume", "The music of the menus and the races."},
     {MENU_OPT_EFFECTS_VOLUME, "Sound effects volume", "Engines, hits, the announcer and the menus' sounds."},
     {MENU_OPT_LOBBY_VOLUME, "Lobby sounds volume", 0},
@@ -204,6 +205,7 @@ const char *opt_item_key(int item)
         [MENU_OPT_HIDE_SWEAR_WORDS] = "hide_swear_words",
         [MENU_OPT_MOTION_BLUR] = "motion_blur",
         [MENU_OPT_MOTION_BLUR_SHUTTER] = "motion_blur_shutter",
+        [MENU_OPT_MUSIC] = "music",
         [MENU_OPT_MUSIC_VOLUME] = "music_volume",
         [MENU_OPT_EFFECTS_VOLUME] = "effects_volume",
         [MENU_OPT_SKIP_TITLE] = "skip_title",

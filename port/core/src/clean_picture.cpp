@@ -1,4 +1,5 @@
-// The clean picture (a game mode's `hud clean`): clean_picture.h says what it takes off and why each is drawing only.
+// The clean picture (a game mode's `hud clean`; Piconet TV's race): clean_picture.h says what it takes off and why each
+// is drawing only.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "clean_picture.h"
@@ -7,6 +8,8 @@
 #include "internal.h"
 #include "mode_hud.h"
 #include "rollback.h"
+
+#include "fzgx/host.h"
 
 namespace fzgx::clean_picture
 {
@@ -17,14 +20,22 @@ constexpr u32 VIEWPORTS = 4;  // the Check task's gaps: a float a viewport
 
 void Frame(Guest& g)
 {
-  if (!(g.Read32(layout::MODE_HUD + mode::hud::WINDOW_FLAGS) & mode::hud::HUD_CLEAN))
+  const bool mode_clean = (g.Read32(layout::MODE_HUD + mode::hud::WINDOW_FLAGS) & mode::hud::HUD_CLEAN) != 0;
+  const u32 tv = TheHost().TvPicture();
+  const bool tv_on = (tv & Host::TV_PICTURE) != 0, tv_tags = (tv & Host::TV_PICTURE_TAGS) != 0;
+  if (!mode_clean && !tv_on)
     return;
   // the name tags: no seat has a player name, and no game mode's tag stands
-  for (u32 seat = 0; seat < static_cast<u32>(limits::SEATS); ++seat)
-  {
-    g.Write8(boot::NAMES + seat * boot::NAME_SIZE, 0);
-    g.Write8(layout::MODE_HUD + mode::hud::WINDOW_TAGS + seat, 0);
-  }
+  if (mode_clean || !tv_tags)
+    for (u32 seat = 0; seat < static_cast<u32>(limits::SEATS); ++seat)
+    {
+      g.Write8(boot::NAMES + seat * boot::NAME_SIZE, 0);
+      g.Write8(layout::MODE_HUD + mode::hud::WINDOW_TAGS + seat, 0);
+    }
+  // Piconet TV's: the place icons over the leaders' machines too (the window's RANK word: the mode's HUD pass writes it
+  // every frame before this one; with no mode nobody else does)
+  if (tv_on && !tv_tags)
+    g.Write32(layout::MODE_HUD + mode::hud::WINDOW_RANK, 1);
   // the CHECK sign: every viewport's gap to the rival behind is "none" (main.rel's .bss is there once it is linked)
   if (!g.Ram(net::MODULE_POINTER, 4) || g.Read32(net::MODULE_POINTER) != layout::MAIN_REL)
     return;

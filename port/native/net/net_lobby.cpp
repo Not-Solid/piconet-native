@@ -61,6 +61,7 @@ extern "C" __attribute__((weak)) void app_at_end(void (*fn)(void));
 #include "lobby_numbers.h"
 #include "quick_when.h"
 #include "net_thread.h"
+#include "tv_feed.h"
 #include "tv_state.h"
 
 // app/app_sha1.c compiled once more as the lobby's own (fastbuild.py net_units): the program's app_sha1.o is winabi's
@@ -2016,8 +2017,14 @@ struct Host
   // (the camera director chooses the racer: app_core.cpp's "director"). A start of another race while one is watched or
   // held replaces it (the old is stopped: watchOver). The same race again (the server's token given again) changes
   // nothing. A game that left the race while the lobby still races it (its relay lost, a hang) is started on it again
-  // with the same start: 2, 4, then 8 s later, three times a race. The race watched over on its relay is held 8 s more
-  // (the game's own finish pictures) before the game goes back to the waiting picture.
+  // with the same start: 2, 4, then 8 s later, three times a race. The race's end is the game's: the moment its race
+  // ends by the mode's own rule (the field's status "over", tv_feed_last: port/core/src/tv_show.cpp, the game's race-over
+  // test) the game hands back at once (no result screen is drawn: the TV's between-race picture and music), and the state
+  // file says intermission with next.stage "results" and the results the game had, written at once (TvEnd). Racers still
+  // racing then are rows "running" (results.final false) and take their finishes from the server's live report until
+  // the lobby's race is over (then final; the rest DNF). A race the game never saw end (joined too late, its end
+  // missed) still goes back when its relay says over, 8 s later at most, as before; a race that ended in the game is
+  // never started again.
   std::optional<lobby::MatchStart> tvStart;   // the last race's start (its set-up: course, laps, seats' names)
   std::optional<Effect> tvEffect;             // ... as the session gave it (started again: TvAgain)
   int tvAgain = 0;                            // starts again of that race so far
@@ -2031,6 +2038,14 @@ struct Host
   tv::Phase tvPhaseSaid = tv::Phase::Offline;
   bool tvPhaseKnown = false;
   bool tvReady = false;                       // the TV's picture was ready once (app_lobby_tv_ready)
+  std::string tvEndedOf;                      // the last race that ended in the game (TvEnd): never shown again
+  std::int64_t tvEndedAt = -1;                // ... when (host clock)
+  tv_feed_show tvShow{};                      // the race's last numbers from the game (tv_feed_last), of tvShowOf
+  std::string tvShowOf;
+  std::vector<int> tvResultSeats;             // tvResults' rows' seats (TvEnd's results: rewritten as finishes come)
+  std::map<std::string, lobby::VoteCard> tvCards;   // (each match's vote card: its mode's badge and about)
+  std::uint32_t tvLiveSeq = 0;
+  bool tvStatusOn = false;                    // the status asked every 5 s while a race is watched (its RaceView)
 
   void TvStart(const Effect& e)
   {
@@ -2067,7 +2082,8 @@ struct Host
         ":" + std::to_string(s.relay.port) + " (watched: handed to the game at its next title request)");
   }
 
-  // the race watched seen over on its relay: held 8 s more on the TV (a player's watch stops at once)
+  // the race watched seen over on its relay: on the TV held 8 s at most (the game's own end comes first and hands back at
+  // once: TvEnd; a watch whose end the game never sees still goes back); a player's watch stops at once
   bool TvOverHeld(std::int64_t now)
   {
     if (!g_tv.on)
@@ -2075,16 +2091,127 @@ struct Host
     if (tvOverSince < 0)
     {
       tvOverSince = now;
-      Say("tv: the race watched (" + raceMatch + ") is over on its relay: shown 8 s more");
+      Say("tv: the race watched (" + raceMatch + ") is over on its relay: the game's own end awaited, 8 s at most");
     }
     return now - tvOverSince >= 8000;
+  }
+
+  // a seat of a race's start as the overlay names it: its machine, and its name (names on, a player's seat)
+  void TvSeatRow(const lobby::MatchStart& s, int seatNo, tv::Row& row) const
+  {
+    const lobby::SeatSetup* seat = nullptr;
+    for (const auto& st : s.setup.seats)
+      if (st.seat == seatNo)
+        seat = &st;
+    const int machine = seat && !seat->custom ? seat->machine : -1;
+    row.machine = seat && seat->custom ? "Custom machine" : machine >= 0 && machine <= 40 ? kTvMachines[machine] : "";
+    if (g_tv.names && seat && seat->playerId && !seat->name.empty())   // (a CPU seat: no player)
+      row.name = seat->name;
+  }
+
+  // The race ended in the game by its mode's rule (the field's status "over"): the game hands back now (no result
+  // screen), the results are the game's order and columns at that moment
+  void TvEnd()
+  {
+    const auto& s = *tvStart;
+    tvEndedOf = s.matchId, tvEndedAt = NetNowMs();
+    watchOver = true;
+    tv::Seen::Results r;
+    r.course = CourseName(s.setup.course);
+    r.mode = TvModeOf(s.matchId);
+    r.laps = static_cast<int>(tvShow.laps);
+    for (std::uint32_t i = 0; i < tvShow.heads && i < 3; ++i)
+      r.heads.emplace_back(tvShow.head[i]);
+    tvResultSeats.clear();
+    int running = 0;
+    for (std::uint32_t i = 0; i < tvShow.count && i < 30; ++i)
+    {
+      const auto& x = tvShow.rows[i];
+      tv::Row row;
+      row.place = x.place;
+      TvSeatRow(s, x.seat, row);
+      if (x.finished)
+        row.timeMs = x.time_ms;
+      row.ko = x.out != 0;
+      row.running = tvShow.laps > 0 && !x.finished && !x.out;   // (a race with no laps is over for everyone at its end)
+      running += row.running;
+      row.followed = x.seat == tvShow.follow;
+      for (std::uint32_t c = 0; c < r.heads.size(); ++c)
+        row.cells.emplace_back(x.cells[c]);
+      r.rows.push_back(std::move(row));
+      tvResultSeats.push_back(x.seat);
+    }
+    if (running)
+      r.final = false;
+    tvResults = std::move(r);
+    tvResultsOf = s.matchId;
+    Say("tv: the race (" + s.matchId + ") is over in the game by its mode's rule (step " + std::to_string(tvShow.steps) +
+        "): the game hands back at once (no result screen), the results now: " + std::to_string(tvResults->rows.size()) +
+        " rows" + (running ? ", " + std::to_string(running) + " still racing (not final)" : std::string(", final")));
+  }
+
+  // TvEnd's results not final: the server's live report's finishes into the rows still racing; final when the lobby's
+  // race is over (the rest DNF) or nobody races
+  void TvResultsMore(bool lobbyOver)
+  {
+    if (!tvResults || !tvResults->final || *tvResults->final || tvResultsOf != tvEndedOf)
+      return;
+    auto& rows = tvResults->rows;
+    int running = 0;
+    for (std::size_t i = 0; i < rows.size() && i < tvResultSeats.size(); ++i)
+    {
+      if (!rows[i].running)
+        continue;
+      if (tvLive)
+        for (const auto& x : tvLive->racers)
+          if (x.seat == tvResultSeats[i] && (x.state == "finished" || x.state == "out"))
+          {
+            rows[i].running = false;
+            if (x.state == "finished")
+              rows[i].timeMs = x.totalMs;
+            else
+              rows[i].ko = true;
+            Say("tv: the results of " + tvResultsOf + ": seat " + std::to_string(x.seat) + " " + x.state +
+                (x.state == "finished" ? " in " + std::to_string(x.totalMs) + " ms" : std::string()));
+          }
+      running += rows[i].running;
+    }
+    if (running && !lobbyOver)
+      return;
+    for (auto& row : rows)
+      if (row.running)
+        row.running = false, row.dnf = true;
+    // the places: finished by time first (the game's order for the rest)
+    std::vector<std::size_t> order(rows.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+      order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+      const bool fa = rows[a].timeMs.has_value() && !rows[a].ko, fb = rows[b].timeMs.has_value() && !rows[b].ko;
+      if (fa != fb)
+        return fa;
+      return fa && *rows[a].timeMs < *rows[b].timeMs;
+    });
+    std::vector<tv::Row> sorted;
+    std::vector<int> seats;
+    for (std::size_t k = 0; k < order.size(); ++k)
+    {
+      sorted.push_back(rows[order[k]]);
+      if (order[k] < tvResultSeats.size())
+        seats.push_back(tvResultSeats[order[k]]);
+    }
+    if (tvResults->laps > 0)
+      for (std::size_t k = 0; k < sorted.size(); ++k)
+        sorted[k].place = static_cast<int>(k + 1);
+    rows = std::move(sorted), tvResultSeats = std::move(seats);
+    tvResults->final = true;
+    Say("tv: the results of " + tvResultsOf + " are final" + (running ? ": " + std::to_string(running) + " not finished (DNF)" : std::string()));
   }
 
   // the race left by the game while the lobby still races it: started again (TvStart's rule)
   void TvRaceLeft()
   {
-    if (!g_tv.on || !session || !tvStart || !tvEffect)
-      return;
+    if (!g_tv.on || !session || !tvStart || !tvEffect || tvEndedOf == tvStart->matchId)
+      return;   // (a race that ended in the game is never started again: TvEnd handed it back)
     const auto& lo = session->Lobby();
     const bool still = lo && lo->stage == "racing" && lo->race && lo->race->matchId == tvStart->matchId && !lo->race->over;
     if (!still || pending)
@@ -2111,14 +2238,7 @@ struct Host
     {
       tv::Row row;
       row.place = x.place > 0 ? x.place : x.rank + 1;
-      const lobby::SeatSetup* seat = nullptr;
-      for (const auto& st : s.setup.seats)
-        if (st.seat == x.seat)
-          seat = &st;
-      const int machine = seat && !seat->custom ? seat->machine : -1;
-      row.machine = seat && seat->custom ? "Custom machine" : machine >= 0 && machine <= 40 ? kTvMachines[machine] : "";
-      if (g_tv.names && seat && seat->playerId && !seat->name.empty())   // (a CPU seat: no player)
-        row.name = seat->name;
+      TvSeatRow(s, x.seat, row);
       if (x.state == "finished")
         row.timeMs = x.totalMs;
       row.ko = x.state == "out";
@@ -2142,9 +2262,12 @@ struct Host
   {
     tv::Seen v;
     const bool ready = tvReady;   // (the start's picture, once: a race shown later is no start)
-    const bool shown = racing && watchingRace && (!app_lobby_tv_shown || app_lobby_tv_shown());
+    const bool ended = tvStart && tvEndedOf == tvStart->matchId && raceMatch == tvEndedOf;   // (handed back: TvEnd)
+    const bool shown = racing && watchingRace && !ended && (!app_lobby_tv_shown || app_lobby_tv_shown());
     const auto* lo = session && session->Lobby() ? &*session->Lobby() : nullptr;
-    v.phase = !ready ? tv::Phase::Starting : shown ? tv::Phase::Race : lo ? tv::Phase::Intermission : tv::Phase::Waiting;
+    // (a race just ended in the game: its results' moment even when the lobby is gone with it, 20 s at most)
+    const bool justEnded = tvStart && tvEndedOf == tvStart->matchId && tvEndedAt >= 0 && now - tvEndedAt < 20000;
+    v.phase = !ready ? tv::Phase::Starting : shown ? tv::Phase::Race : lo || justEnded ? tv::Phase::Intermission : tv::Phase::Waiting;
     if (session && session->Seated())
       v.playersOnline = session->PlayersOnline();
     const std::int64_t unix = UnixNowMs();
@@ -2213,17 +2336,54 @@ struct Host
         v.next = std::move(n);
       }
     }
-    if (tvStart && (shown || (racing && watchingRace)))
+    if (tvStart && !ended && (shown || (racing && watchingRace)))
     {
+      const std::string& id = tvStart->matchId;
       tv::Seen::Race r;
       r.course = CourseName(tvStart->setup.course);
-      r.mode = TvModeOf(tvStart->matchId);
-      r.laps = tvStart->setup.laps;
+      r.mode = TvModeOf(id);
+      const bool numbers = tvShowOf == id && raceMatch == id;   // (the game's numbers of this race)
+      r.laps = numbers ? static_cast<int>(tvShow.laps) : tvStart->setup.laps;
       r.racers = static_cast<int>(tvStart->setup.seats.size());
+      // the mode's words: its vote card's (badge, about), the server's view of the race (badge, progress, length)
+      const lobby::RaceView* view = nullptr;
+      for (const auto& x : served.races)
+        if (x.id == id)
+          view = &x;
+      if (const auto c = tvCards.find(id); c != tvCards.end())
+        r.badge = c->second.badge.value_or(""), r.about = c->second.about.value_or("");
+      if (r.badge.empty() && view && view->badge)
+        r.badge = *view->badge;
+      if (view && view->progress && !view->progress->kind.empty() && view->progress->kind != "score_leader")
+      {
+        r.progress = view->progress->kind;
+        if (r.progress == "time_left" && view->progress->lengthMs && *view->progress->lengthMs > 0)
+          r.lengthMs = *view->progress->lengthMs;
+      }
+      else if (numbers && tvShow.laps > 0)
+        r.progress = "laps";
+      if (numbers && tvShow.start_lives > 0)
+        r.lives = tvShow.start_lives;
+      if (numbers)
+        r.live = tv_feed_field_json(tvShow, "race", tvLiveSeq);
       v.race = r;
     }
     if (tvResults)
       v.results = tvResults;
+    // the moment a race ends in the game, and until the lobby says what comes next: its results ("results")
+    if (!v.next && !shown && tvResults && tvStart && tvResultsOf == tvStart->matchId && (lo || justEnded))
+    {
+      tv::Seen::Next n;
+      n.stage = "results";
+      v.next = std::move(n);
+    }
+    if (app_lobby_tv_music && !shown)   // (the TV's own music between races: a race plays its own)
+    {
+      const char* kind = "";
+      const char* title = app_lobby_tv_music(&kind);
+      if (title && *title)
+        v.music = tv::Seen::Music{title, kind ? kind : ""};
+    }
     return v;
   }
 
@@ -2280,9 +2440,19 @@ struct Host
       const auto& chosen = session->CourseChosen();
       if (chosen && chosen->card && !chosen->card->mode.empty())
         tvModes[chosen->matchId] = chosen->card->mode;
+      if (chosen && chosen->card)
+        tvCards[chosen->matchId] = *chosen->card;
+      // the game's numbers of the race it shows (the feed's last field), and the race's end by its mode's rule
+      if (racing && watchingRace && raceMatch == tvStart->matchId && tv_feed_last(&tvShow))
+      {
+        tvShowOf = raceMatch, ++tvLiveSeq;
+        if (tvShow.status == 3 && tvEndedOf != raceMatch)
+          TvEnd();
+      }
       // the race over (the lobby moved on from it, or its relay's end): its results from its last snapshot
       const auto& lo = session->Lobby();
       const bool over = !lo || !lo->race || lo->race->matchId != tvStart->matchId || lo->race->over || lo->stage != "racing";
+      TvResultsMore(over);
       if (over && tvLive && tvResultsOf != tvStart->matchId && !tvLive->racers.empty())
       {
         tvResults = TvResultsOf(*tvStart, *tvLive);
@@ -2300,6 +2470,9 @@ struct Host
       Say("tv: race " + s.matchId + " started again (" + std::to_string(tvAgain) + " of 3)");
     }
     tvReady = tvReady || !app_lobby_tv_ready || app_lobby_tv_ready();
+    // the public status while a race is watched: its RaceView (the mode's progress, the clock's length, the badge)
+    if (const bool want = racing && watchingRace; want != tvStatusOn)
+      tvStatusOn = want, feed.Watch(want);
     if (g_tv.statePath.empty())
       return;
     tv::Seen seen = TvSeen(now);
@@ -2310,7 +2483,15 @@ struct Host
       Say(std::string("tv: phase ") + tv::PhaseName(seen.phase));
       tvPhaseSaid = seen.phase, tvPhaseKnown = true;
     }
-    const std::string body = tv::Json(seen, 0);
+    // written at once when anything but the race's live numbers changes (the phase, next.stage, the results), else once a
+    // second (race.live: the feed has them every frame)
+    std::string body;
+    {
+      tv::Seen key = seen;
+      if (key.race)
+        key.race->live.clear();
+      body = tv::Json(key, 0);
+    }
     if (!ending && body == tvText && now - tvWroteAt < 1000)
       return;
     std::string why;
@@ -3971,6 +4152,7 @@ int (*app_lobby_board_reader)(app_lobby_snapshot* out) = nullptr;
 int (*app_lobby_pack_judge)(const char* stats_json, char* why, std::size_t n) = nullptr;
 int (*app_lobby_tv_ready)(void) = nullptr;
 int (*app_lobby_tv_shown)(void) = nullptr;
+const char* (APP_LOBBY_PROGCALL* app_lobby_tv_music)(const char** kind) = nullptr;
 void (*app_lobby_attention)(int moment) = nullptr;
 
 extern "C" int app_lobby_on(void) { return g_host ? 1 : 0; }
@@ -4167,6 +4349,17 @@ extern "C" void app_lobby_race_taken(int running)
     g_host->lastSerial = 0;
     g_host->lastReportMs = -1000000;
     g_host->lastReport.reset();
+    if (fzgx::net::g_tv.on && spectate)   // (Piconet TV's live feed: a new race, its seats' names and machines)
+    {
+      tv_feed_begin();
+      if (g_host->tvStart && g_host->tvStart->matchId == id)
+        for (const auto& st : g_host->tvStart->setup.seats)
+        {
+          fzgx::net::tv::Row row;
+          g_host->TvSeatRow(*g_host->tvStart, st.seat, row);
+          tv_feed_name(st.seat, row.name ? row.name->c_str() : nullptr, row.machine.c_str());
+        }
+    }
     g_host->Say("race " + id + (spectate ? ": the game watches it" : ": the game races it"));
     return;
   }
@@ -4215,6 +4408,11 @@ extern "C" void app_lobby_race_link(int lost, int seconds_left, int left)
 }
 
 extern "C" int app_lobby_race_stop(void) { return !g_host ? 0 : g_host->stopAsked ? 1 : g_host->watchOver ? 2 : 0; }
+// Piconet TV: the race the game watched last ended in the game by its mode's rule (TvEnd), not left or lost
+extern "C" int app_lobby_tv_ended(void)
+{
+  return g_host && fzgx::net::g_tv.on && !g_host->raceMatch.empty() && g_host->tvEndedOf == g_host->raceMatch ? 1 : 0;
+}
 
 // the racer's machine's emblems (net_lobby.h): named by their pictures' bytes, told with the racer's next telling
 extern "C" void app_lobby_set_emblems(const app_lobby_emblem_slot* slots, int n)
@@ -4457,7 +4655,7 @@ extern "C" int app_lobby_start_with(const char* url, const char* name, int menus
            (h->config.key ? ", the player's key sent" : ", no key (a random tag each visit)") +
            (h->askOff ? "; PICONET_TEST_EMBLEM_NO_ASK: no picture is asked of the server" : ""));
   }
-  if (menus)
+  if (menus || g_tv.on)   // (Piconet TV: the status's view of the race watched: its mode's progress and length, TvFrame)
     h->feed.Start(url, o.caBundle);
   h->Say("the network thread runs: " + std::string(url) + " (" + h->config.racer.name + ")" +
          (g_tv.on ? ", Piconet TV: a broadcaster seat (the key from the TV's start; never said)"

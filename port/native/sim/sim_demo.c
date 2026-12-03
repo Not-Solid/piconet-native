@@ -19,6 +19,10 @@ void sim_demo_race_block(void)
      * game's own verdict, which keeps Restore's machines in. A block from a recording made before it (0: f2, 0.1.0)
      * retires every machine that falls or explodes (flags2 0x90) whatever Restore says (sim_seat.c, the uniform rules) */
     sim_s32(SIM_IMG_RACE + SIM_IMG_RACE_FLOW, 1);
+    /* mines that come back (the owner, 2026-12-01: "In the menu race mines should respawn": the free run never ends, so a
+     * mine set off was gone for good): the lobby's default, `mine_regen on`'s 200 ms, in the race's steps (60 a second,
+     * port/core files_match.cpp ModeIntoRace) */
+    sim_s32(SIM_IMG_RACE + SIM_IMG_RACE_MINE_REGEN, SIM_DEMO_MINE_REGEN_MS * 60u / 1000u);
 }
 
 /* the demo's courses (sim_demo.h): Quick Play's from the protocol (gen/sim_courses.h); the title's own, fn_8_BE4's
@@ -59,7 +63,14 @@ int sim_demo_attract_course_ready(uint32_t course)
 
 static SIM_INST int s_ending;
 void sim_demo_end(void) { s_ending = 1; }
-void sim_demo_begin(void) { s_ending = 0; }
+void sim_demo_begin(void)
+{
+    s_ending = 0;
+    /* its mines' countdowns' block not taken yet (sim_rules_mines.c sim_rule_mines_preload_demo, at its race start): a
+     * demo race set up in the last one's arena would keep that one's address, whose heap the title request made again */
+    sim_s32(SIM_IMG_MINES, 0);
+    sim_s32(SIM_IMG_MINES + 4u, 0);
+}
 int sim_demo_ending(void) { return s_ending; }
 /* fn_1_36B10 (game.c 10955): a frame rule's result 2 hands the race back (1 would skip the frame, 4 stand the step) */
 int32_t sim_demo_rule(void) { return s_ending ? 2 : 0; }

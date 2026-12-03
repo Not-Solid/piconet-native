@@ -11,6 +11,7 @@ START = {'watchdog_s': 165, 'cap_s': 175.0}
 
 def test_render_scale_set_and_saved(game):
     """Render scale (render1 step 8): a bar of 50-100% on GRAPHICS; set with the pad, read back from the tree and settings.json"""
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.row('OPTIONS').press()
     game.wait(page='options')
     game.find(id='options/tabs/graphics').click()
@@ -26,6 +27,7 @@ def test_render_scale_set_and_saved(game):
 def test_resolution_borderless_then_windowed(game):
     """Resolution (render1 step 8): in Borderless the screen's size, locked; in Windowed one of the screen's modes, set with
     the pad, the window's client area following it"""
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.row('OPTIONS').press()
     game.wait(page='options')
     game.find(id='options/tabs/display').click()

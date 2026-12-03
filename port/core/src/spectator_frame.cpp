@@ -333,6 +333,14 @@ void SpectatorFrame(Guest& g, Session& s, u32 step, u32 module)
   if (!st.controls)
   {
     st.controls = MakeControls(g, live.value_or(sp::Role::Replay), seat, count);
+    // Piconet TV (Host::TvPicture): the clean picture from the first frame, its race told to the stream's overlay
+    // (tv_show.cpp): neither the game's HUD nor the observer's parts (the order, the racer's card, the camera's name),
+    // and our course map only where the TV asks for it (minimap_frame.cpp)
+    if (live == sp::Role::Spectator && (TheHost().TvPicture() & Host::TV_PICTURE) != 0)
+    {
+      st.controls->SetView(sp::View::Clean);
+      Notice("fzgx: spectator: Piconet TV: the clean picture (no HUD of the game's, no observer's parts)");
+    }
     // the camera director, for a game nobody sits at (a racer who is out keeps its own controls)
     const sp::Direction direction = sp::DirectionOf(TheOptions().director.c_str());
     if (direction != sp::Direction::Off && st.controls->role() != sp::Role::KnockedOut)

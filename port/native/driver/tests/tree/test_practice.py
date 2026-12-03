@@ -8,7 +8,7 @@ import os
 from piconet_driver import expect
 
 ROWS = ['laps', 'cpu_level', 'cpu_racers', 'course', 'machine']   # the race with no mode: its rows, then Practice's own
-PAUSE = ['continue', 'retry', 'rewind', 'quit']                    # the pause menu's rows, by their enum names
+PAUSE = ['continue', 'retry', 'rewind', 'music', 'quit']                    # the pause menu's rows, by their enum names
 
 
 def no_unnamed(game):
@@ -53,6 +53,7 @@ def test_practice_page(game):
 
 def test_practice_race_paused(game):
     # the frame rate on (Options > Display), read back from settings.json
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.find(id='main/options').press()
     game.wait(page='options')
     game.find(id='options/tabs/display').click()

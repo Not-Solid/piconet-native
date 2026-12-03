@@ -1,19 +1,23 @@
 /* app_hud.h: THE GAME's HUD, ONE ANSWER A FRAME (render1-vk144, 2026-11-29; fzgx-docs agent_docs/render1/hud-owner.md).
  *
- * What of the game's race HUD is drawn, at what opacity, and why, is answered by ONE function from the program's state, once a
- * frame at the shown race's drawing's start (gfx.h gfx_set_hud_owner: gfx asks it and keeps the answer as its word; there is no
- * other way to set that word). Nothing saves or restores it: every former writer is a state the answer reads.
+ * What of the game's race HUD is drawn, at what opacity, and why, is answered by ONE function from the program's state, once
+ * EVERY shown frame (gfx.h gfx_set_hud_owner: at the shown race's drawing's start, or at the first 2D span of a frame no race
+ * draws; gfx keeps the answer as its word; there is no other way to set that word). Nothing saves or restores it: every former writer is a state the answer reads.
  *
  *   the state (in this order)                        the game's HUD   our course map   why
  *   the menu's pages or its title view over the race  off              off              APP_HUD_MENU
- *   Piconet TV between its races (the demo's race:     off              off              APP_HUD_TV
- *     a racer nobody follows; app_tv.h)
+ *   Piconet TV (app_tv.h): between its races (the       off              off; over a      APP_HUD_TV
+ *     demo's race: a racer nobody follows) and over a                     watched race on
+ *     race it watches (the overlay carries the race:                      with --tv-map
+ *     tv_show.cpp's clean picture)                                        game
  *   the lobby's column over a watched race, and a      off              on               APP_HUD_COLUMN
  *     way back begun under it, to its cut
  *   a scene load holds it (its word 0: from the cut    off              (under the hold) APP_HUD_BUILD
  *     until the build is whole; a way out's end)
  *   a scene load fades it (its word between 0 and 1)   on, opacity      on               APP_HUD_FADE
  *   the drive (the menu's race driven, at rest)        the speed alone  on               APP_HUD_DRIVE
+ *   a frame no race draws (the game's own Options     on (its 2D)      off              APP_HUD_SCREEN
+ *     in the title's place: app_gameopts.c)
  *   anything else (a race, Practice, a replay, Full    on               on               APP_HUD_RACE
  *     view, a pause)
  *
@@ -33,7 +37,7 @@
 #pragma once
 #include <stdint.h>
 
-typedef enum { APP_HUD_RACE, APP_HUD_DRIVE, APP_HUD_FADE, APP_HUD_BUILD, APP_HUD_COLUMN, APP_HUD_MENU, APP_HUD_TV, APP_HUD_WHYS } app_hud_why;
+typedef enum { APP_HUD_RACE, APP_HUD_DRIVE, APP_HUD_FADE, APP_HUD_BUILD, APP_HUD_COLUMN, APP_HUD_MENU, APP_HUD_TV, APP_HUD_SCREEN, APP_HUD_WHYS } app_hud_why;
 typedef struct {
     int shown;          /* the game's HUD drawn (gfx's word: hidden = !shown) */
     int speed_alone;    /* its parts: the speedometer alone, the faces board off (the drive) */

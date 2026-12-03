@@ -66,11 +66,15 @@ script or page uses).
 | `--lobby-name` | app/app_main.c start | the racer's name for the lobby | app/tools/hold-gate.sh:206, app/tools/seam-online.sh:96 | route | Options > Online racer name by type() (test_options.py) |
 | `--tv` | app/app_tv.c app_tv_words | Piconet TV: the server the TV watches from (the broadcaster seat; app/app_tv.h) | - | player | the TV's own start: the driver starts one only as test_tv_notice.py's second game, on its local test server (start.py local_only checks --tv) |
 | `--tv-director` | app/app_tv.c app_tv_words | Piconet TV: auto or leader, the watched races' camera director (match.director) | - | tune | stays (the TV's) |
+| `--tv-feed-port` | app/app_tv.c app_tv_words | Piconet TV: the live feed's loopback port (http://127.0.0.1:N/feed; default 47920, 0 none; net/tv_feed.h) | driver/tests/tree/test_tv_race.py | redirect | stays (the TV's; tests use 47890-47899) |
 | `--tv-key-file` | app/app_tv.c app_tv_words | Piconet TV: the broadcast key's file (else PICONET_TV_KEY) | - | redirect | never |
+| `--tv-map` | app/app_tv.c app_tv_words | Piconet TV: off (default) or game: our course map top right over a watched race (the owner's choice; the clean picture has none) | driver/tests/tree/test_tv_race.py | tune | stays (the owner's choice) |
+| `--tv-music-test-seconds` | app/app_tv.c app_tv_words | Piconet TV, a test's: each track of the TV's music between races cut to S seconds (app_music.c "Piconet TV's music"), so a test hears a whole pass of the bag | driver/tests/tree/test_tv_music.py | tune | stays (a test's TV) |
 | `--tv-names` | app/app_tv.c app_tv_words | Piconet TV: on or off, no racer's name on the stream (the picture and the results' rows) | - | tune | stays (the TV's) |
 | `--tv-restart-hours` | app/app_tv.c app_tv_words | Piconet TV: the restart point's running time in hours (default 12; 0 off): the program ends at a quiet point with exit code 75 | - | tune | stays (the TV's) |
 | `--tv-restart-mib` | app/app_tv.c app_tv_words | Piconet TV: the restart point's memory in MiB (default 3072; 0 off): the program ends at a quiet point with exit code 75 | - | tune | stays (the TV's) |
 | `--tv-state` | app/app_tv.c app_tv_words | Piconet TV: the overlay's state.json (default tv-state.json beside settings.json) | - | redirect | never |
+| `--tv-tags` | app/app_tv.c app_tv_words | Piconet TV: off (default) or on: the name and mode tags over the machines in a watched race (the owner's choice) | driver/tests/tree/test_tv_race.py | tune | stays (the owner's choice) |
 | `--lobby-official` | app/app_main.c start | the official server | - | route | never (house rule) |
 | `--lobby-queue` | app/app_main.c start | the link queued at once (no menu press) | app/tools/seam-online.sh:69 | route | ONLINE > QUICK PLAY > JOIN by press() (tests/migrated/test_lobby_race.py) |
 | `--lobby-script` | app/app_main.c start | the lobby link driven by acts from FILE with no menu | handbook/app.md:731 | input | the lobby's pages by press()/set()/type(): tests/migrated/test_lobby_race.py, test_lobby.py |
@@ -250,6 +254,7 @@ script or page uses).
 | `APP_TA_LOG` | app/app_timeattack.c ta_racing | Time Attack in the log | - | observe | never |
 | `APP_TEST_2D` | gfx/gfx_fzr_hud.c gfx_fzr_hud_start | 1: the 2D draws counted by tag and said in the log (the native renderer's HUD part) | - | observe | never |
 | `APP_TEST_2D_EVERY` | gfx/gfx_fzr_hud.c gfx_fzr_hud_start | `APP_TEST_2D`'s count said every N shown copies (120 by default) | - | observe | never |
+| `APP_TEST_ADAPTER_SCAN` | app/entry_cpu.c latch | vvvv:pppp (hex, hidden runs only; 057e:0337 refused): the GameCube adapter's presence scan runs in a hidden run against that VID:PID, enumeration only, never an open (app_input_adapter.c test_scan) | - | test | stays (no driver call scans USB) |
 | `APP_TEST_CLOCK_FIELDS` | app/app_os.c app_time_advance | the OS clock advanced in whole fields (two runs read the same clock) | - | decide | never (determinism) |
 | `APP_TEST_CRASH` | app/app_crash.c app_crash_begin | a crash on purpose (end, gone ...) | driver/README.md:67, driver/selftest/real/test_crash.py:1, handbook/app.md:108 | fault | never; README "Test-only decisions" |
 | `APP_TEST_DROP` | app/app_window.c test_drop | a file dropped on the window at a frame | - | input | after: a driver drop call |
@@ -261,6 +266,7 @@ script or page uses).
 | `APP_TEST_ONLINE_CHIP` | app/app_menu.c app_menu_frame; app/app_pause.c app_pause_frame | an offline race taken as online here (the online chip, no pause) | - | decide | after: the online chip read from an online race on a local server (smoke/test_online.py reaches one) |
 | `APP_TEST_PASS_LATE_MS` | app/app_races.c test_pass_late | the hand-over to a new race's thread made late by N ms | handbook/gfx.md:801 | fault | never |
 | `APP_TEST_RACES_WHOLE` | app/app_races.c garage_job_slice; app/app_races.c races_frame | a background race's or the Garage's loads run whole in one frame (exact runs) | app/tools/wincheck.sh:30, driver/README.md:66, driver/tests/real/test_pictures_frames.py:12 | decide | never; README "Test-only decisions" (determinism) |
+| `APP_TEST_SCREEN_HZ` | app/entry_cpu.c latch | the screen the window is on said to run at N Hz (app_window*.c app_window_screen_hz: high refresh and VRR follow it): a test of the rate on a screen this PC has not | driver/tests/tree/test_tv_race.py | test | stays (a test's screen) |
 | `APP_TEST_SCREENSHOT_AT` | app/app_window.c screenshot_frame | a screenshot at frame N (a comma list: each in turn) | handbook/app.md:445 | observe | shot(name) |
 | `APP_TEST_START_AS_PLAYER` | app/entry_cpu.c latch | a hidden start decides as a player's shown one | app/tools/start-report-gate.sh:3, driver/README.md:67, driver/tests/real/test_gate_as_player.py:2 | decide | never; README "Test-only decisions" (the as-player tests) |
 | `APP_TEST_START_LOG` | app/entry_cpu.c latch | the start's latch in the log | handbook/app.md:47 | observe | report() |
@@ -398,6 +404,7 @@ script or page uses).
 | `PICONET_AURORA_HIDDEN_OWN` | app/entry_cpu.c latch | Aurora's hidden window does not make the start hidden | handbook/app.md:45 | redirect | never |
 | `PICONET_CA_BUNDLE` | net/net_lobby.cpp app_lobby_start_with | the lobby link's CA bundle | net/tests/ws_edges.py:13 | redirect | a local HTTPS server (after) |
 | `PICONET_CHAT_KEY` | app/app_menu.c chat_key | the chat's key name | - | redirect | never (unverified) |
+| `PICONET_CHAT_STYLE` | app/entry_cpu.c latch | a try of the chat's alternatives (chat-0731): enter, still, enter-arrows, still-arrows, rl (menu.h menu_chat_style, menu_chat_keys) | driver/tests/bugs/test_chat_keys.py, test_chat_rl.py | decide | never; the start word of a try copy until the owner chooses |
 | `PICONET_DISCORD_GAP_MS` | app/app_presence.c decide | the Discord status' gap | app/tools/presence-test.sh:137, handbook/app.md:556 | tune | never |
 | `PICONET_DISCORD_PIPE` | app/app_presence.c decide | Discord's pipe at a sandbox endpoint | app/tools/presence-test.sh:110, driver/README.md:64, driver/piconet_driver/start.py:635 | redirect | never (how a test stays in its sandbox); README "Test-only decisions" (Linux) |
 | `PICONET_DOCUMENTS` | app/app_install.c app_classes_xdg; app/app_install.c app_install_start; app/app_paths.c app_paths_init | the player's files' root (the sandbox) | app/tools/appimage-run.sh:5, app/tools/film.sh:9, app/tools/hold-gate.sh:16 | redirect | never (house rule) |

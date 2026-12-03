@@ -29,10 +29,23 @@ void app_lobby_set_tv(const char *key, const char *state_path, int names);
  * preparing done, the demo race shown), and a race of the lobby is shown past its catch-up (app_core_online_shown) */
 extern int (*app_lobby_tv_ready)(void);
 extern int (*app_lobby_tv_shown)(void);
+/* ... and the TV's own music heard between races (app_music.h app_music_tv_track: its name, its kind in *kind; "" none):
+ * the state file's `music`. SysV's convention written on the pointer and on the function given (app/README-windows.md
+ * "Calls"; as sim_os.h SIM_PROGCALL): this C++ unit keeps Windows' convention, the program's functions take SysV's, and
+ * an argument passed the other way lands in another register (the first try wrote through a stray pointer) */
+#if defined(_WIN32)
+#define APP_LOBBY_PROGCALL __attribute__((sysv_abi))
+#else
+#define APP_LOBBY_PROGCALL
+#endif
+extern const char *(APP_LOBBY_PROGCALL *app_lobby_tv_music)(const char **kind);
 /* Piconet TV's restart point (app_tv.c): 1 when the program may end now to be started again (no race in the game, held
  * or due; no lobby, a lobby gathering with no countdown, or a course vote with 10 s or more left; `between` 1: any
  * moment between two races too; never a race or its results), what the point is in `why`; 0 not now (or not a TV) */
 int app_lobby_tv_quiet(char *why, int n, int between);
+/* Piconet TV: 1 when the race the game watched last ended in the game by its mode's rule (its results moment: the
+ * race-end music plays on, app_music.c); 0 for a race left or lost, or not a TV */
+int app_lobby_tv_ended(void);
 /* the program ends to be started again: the state file's last write says `starting`, not `offline` */
 void app_lobby_tv_restarting(void);
 void app_lobby_set_emblem_files(const char *cache_dir, const char *hide_file);

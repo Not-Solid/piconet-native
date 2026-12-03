@@ -23,8 +23,9 @@ The program side is [app_menu.c](../port/native/app/app_menu.c).
 2. `app_menu_frame`, each frame: replays' frame, `menu_tune_frame`, `menu_input(held)`, the race/practice/lobby/exit
    asks, then `menu_update(dt)`. `dt` is one field (1/60 s under a script, 1001/60000 s off the clock), else the
    host clock. So two lockstep runs give equal pictures.
-3. While the game draws: `menu_view(BEFORE)` writes the menu's camera into viewport 0's camera record and hides the
-   race HUD with gfx's switch (`gfx_set_hud_hidden`, never the game's HUD byte G+0x10, which the step reads). The
+3. While the game draws: `menu_view(BEFORE)` writes the menu's camera into viewport 0's camera record; the race HUD
+   is hidden under the pages by the HUD's one answer (`app_hud.c`, asked every shown frame; never the game's HUD byte
+   G+0x10, which the step reads). The
    game's own `fn_1_5948` builds the view from it. `menu_view(after=0)` adds the lens shift.
 4. `menu_overlay` ([menu.c](../port/native/menu/menu.c)) draws last: the race stays sharp; the words' dark backing
    is a mask pass (`menu_gx_halo_begin`/`_end`, the words drawn once as mask) then the real pass (`draw_menu`). The
@@ -70,7 +71,8 @@ README "High refresh: every picture on its path"; the graphics side is [gfx.md](
 - Pointer: `menu_pointer_at`, `menu_hover`, `menu_click` in menu.c. Hit regions are ids in EFB pixels
   (`menu_gx_hit*`); 3D rows are `HIT_ROW(pg, i)` = 0x100 + pg*8 + i. Flat pages use their own id ranges, listed in
   menu/README.md "Pointer item ranges" (a new piece takes a free one).
-- Music per view is chosen in one place: `menu_music` in menu.c. The engine is app's
+- Music per view is chosen in one place: `menu_music` in menu.c (Piconet TV, no page: its own bag, handbook/app.md
+  "Piconet TV"). The engine is app's
   [app_music.c](../port/native/app/app_music.c); the catalogue is [menu_music.c](../port/native/menu/menu_music.c).
   A demo race's set-up starts the course's music unless the engine has given it the player's track first
   (`sim_demo_music_pick`): the engine takes a turn before every demo set-up (`app_music_demo_setup`, from
@@ -83,9 +85,15 @@ README "High refresh: every picture on its path"; the graphics side is [gfx.md](
   and, once a second, where the heard track is (a jump, a stall); `APP_MUSIC_TEST_DEMO=F=CHOICE,...` sets the demo's
   music at program frame F, `APP_MUSIC_TEST_COURSE=N:CHOICE,...` courses' music (menu/README.md "Course music").
 - The demo course switch behind the menu: `menu_course_switch_start`/`_cut`/`_cancel` in menu.c. With the scene load
-  on it is a scene load (app_sceneload.c `app_sceneload_switch_cover`), except under the lobby's held TV camera
-  (`menu_scene_load_unframed`): there the lobby's picture stays until the new race is warm, then a plain cut (the
-  load's anchor is not in that camera's view: its void was a black picture behind the lobby's pages).
+  on it is a world change (app_sceneload.c `app_world_change`, APP_WORLD_MENU: the D-pad's, the picker's, a lobby's
+  course; and the demo's own switch once its race has run `app_demo_frames`, the title's 11040 steps, about 3 min 4 s,
+  with nobody pressing: app_step.c), the lobby's page too. Not under the Garage's room (menu.c `menu_room_shown`, its way in and out too): the
+  room is drawn before the post point, where the scene load acts on everything drawn, so the room, stand and machine
+  were unbuilt to the void and built back as the course (a player: "it acts like it's generating a track", emb-2
+  2026-12-01). The switch waits, its race ready behind, and plays on the page the player goes back to; one begun
+  before its cut is let go, one past its cut ends at once (`demo_test`). Test: test_garage.py
+  `test_course_switch_waits_for_the_room`; the demo's own switch, a player left in the Garage (0.7.3: "the view goes
+  through the scene load"): test_garage_idle.py.
 - The D-pad's course (owner 2026-11-19): on the main page (rows focused) and in the drive at rest, a pad's D-pad Left
   and Right (menu.h `MENU_BTN_DLEFT`/`DRIGHT`, set beside `MENU_BTN_LEFT`/`RIGHT` by app_input.c for a pad's D-pad
   only, never the stick, the keys or the keyboard port's mapped D-pad) step Course & Music's course (menu_picker.c
@@ -299,8 +307,8 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
 - [menu_options.c](../port/native/menu/menu_options.c) (`opt_*`): tabs DISPLAY, GRAPHICS, SOUND, CONTROLLERS,
   ONLINE, REPLAYS, GAME, STORAGE, ABOUT (`s_tab_word`). The rows are setting rows; the values are the program's through
   `menu_option_look/_step/_amount/_text/_capturing` (menu.h), filled in app_menu.c. The inventory of every setting is
-  [app/OPTIONS.md](../port/native/app/OPTIONS.md). SOUND: Master, Music, Sound effects and Lobby sounds volume,
-  Other racers' sounds. ONLINE: Racer name, Avatar (its picture and name as the value; A opens the emblem shelf under the
+  [app/OPTIONS.md](../port/native/app/OPTIONS.md). SOUND: Master volume, Music (On / Off), Music, Sound effects and
+  Lobby sounds volume, Other racers' sounds. ONLINE: Racer name, Avatar (its picture and name as the value; A opens the emblem shelf under the
   row, `avatar_*` in menu_options.c, Machine emblem and None its two lead cells; A keeps, B leaves), Show other players' emblems, Hide swear words, Chat in races, Discord status,
   Silent notices, Server (Official / Custom / None) and, with Custom, Server address (a text row: the page's field and
   on-screen keyboard, `edit_long` shows its field over the keyboard as STORAGE's paths; `menu_option_text` takes the item).
@@ -420,7 +428,18 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
 - "Screenshot saved" (the screenshot key's answer, F12): menu.c `saved_amount` / `draw_saved`, the hook
   `menu_screenshot_age` (app_menu.c `screenshot_age` over app_window.c's count of written screenshots). At the bottom's
   middle, in the menu's path after "Preparing graphics" and in the race overlay's before the frame rate; never drawn
-  while a screenshot is on its way (`app_screenshot_on_way`), so no screenshot holds the notice of the one before.
+  while a screenshot is on its way (`app_screenshot_on_way`), so no screenshot holds the notice of the one before. The
+  same plate says "Music off" / "Music on" (tree `music_told`) when the M key or the replay viewer's Music changed it
+  (hook `menu_music_told`, app_menu.c `music_told`); the newer of the two shows.
+- Music On / Off (settings.json `musicOn`; app/app_music.h, app_menu.c `app_music_set`, the one place it changes
+  outside its Options row): Options' SOUND row "Music" above Music volume; the pause menu's MUSIC (a switch: A flips it,
+  Left Off, Right On, the menu stays: `MPZ_MUSIC_OFF/_ON`, app_pause.c, also over a race of the lobby); the replay
+  viewer's Music (pad START, keyboard M, its hint clickable: `mrb_ask.music`, app_replays.c; START is the bar's in
+  app_padowner.c R_REPLAY); the M key anywhere (app_window.c / app_window_sdl.c `app_window_music_asked`, read by
+  app_menu.c `music_key_frame`: never while a field or the chat types, the tuning panel is open, Ctrl or Alt is held, a
+  control is being set, or a keyboard port has M as one of its controls). The silence is the music's two gains in
+  app_sound.c (`music_mix`: the game's music voices' `s_mx_music`, the host players' `hm_volume_step`), the same 50 ms
+  ramp as Music volume; every player runs on unheard. Presentation only.
 - Pause menu over a Solo race or practice: [menu_pause.c](../port/native/menu/menu_pause.c) (`mpz_*`). The program
   side ([app_pause.c](../port/native/app/app_pause.c)) owns the race and acts on the answer.
 - Online, Quick Play, lobby: [menu_online.c](../port/native/menu/menu_online.c) (`mo_*`); the view comes from
@@ -446,6 +465,12 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   (menu_quick.c `seat_grid`): the same, five across, the race's CPUs as a count apart. Quick Play with no lobby: the
   card is a new lobby's thirty seats, the player's own first (their racer name), and the button says NEW LOBBY; no
   caption stands over the lobby the card names.
+- L R over a lobby's race spectated (the column and its Full view: menu_lobby.c `racer_step`; app_padowner.c R_WATCH,
+  R_WATCH_FULL give the column L, R and the triggers) follow the racer before / after in the race's order, CPUs too,
+  the same step as the D-pad's (menu_replaybar.c `mrb_racer_by`); the focus goes to that racer's row when it has one.
+  Over the menu's race (nothing followed) they move the focus over the roster's racers. Proof: driver
+  `tests/tree/test_lobby_spectate.py` (a bot racing among CPUs on a local server; an XInput pad's triggers, a
+  GameCube-type pad's, the keyboard's Q and E).
 - The lobby column (menu_lobby.c `ml_draw`) is as tall as what it holds: the head (the course once known, n/m), the
   plate (only its name's height with no figure), the lap row while a race runs, the race's facts (`facts_block`:
   MODE, LAPS, STATS and Quick Play's other rule lines, label over value; a rule off Quick Play's own in amber), the
@@ -485,6 +510,17 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   race (`S.typing`): only the player's Enter, Esc or B close it; no page, stage, load, race start or end does; it has
   the keys only where it shows. The box is drawn last of the menu's frame (`ms_draw_top`). On a page the keyboard's
   Enter is the page's A (Tab or Z focuses the box, Enter types there). menu/README.md "The chat box" (chat-072).
+  A line the server refuses comes back on the closed line, all chosen (`sent_refused`). A try of the alternatives:
+  `PICONET_CHAT_STYLE` (entry_cpu.c latch; menu.h `menu_chat_style`, `menu_chat_keys`): `enter` (the keyboard's Enter is
+  the chat's wherever the box shows, through the window's chat key, `menu_chat_key(2)`; on keyboard and mouse the main
+  page, ONLINE, QUICK PLAY and the lobby are the pointer's: no key acts there but Esc, Enter and Tab, `menu_keys_off`,
+  `menu_keys_mask`, hints show the click, `menu_hint_glyph`; W A S D and Backspace act nowhere), `still` (enter, and the
+  box holds still: a click opens it, a click away closes it, its mark stays at rest), `-arrows` (the arrows and Space
+  stay), `rl` (Rocket League's: T opens the line in Lobby, Y in Global, through the window's chat key,
+  `menu_chat_key(3)`, in a race `(4)`: Enter does nothing there, Esc the pause; Enter stays the menus' confirm and
+  sends on the line; a send or Esc gives the keys back at once; a pad's Z opens the line with its keyboard at once, no
+  quick lines; the menus' letters act nowhere the box shows, as `-arrows`). menu/README.md "The chat box", "Styles"
+  (chat-0731).
 - Told: [menu_told.c](../port/native/menu/menu_told.c) (`mtd_*`): the server's notice banner (tiers; every page
   but the title view and the drive; closed by focusing the chat box), the message of the day (the Online page), and the
   link's reason line (menu_online.h `told`: a

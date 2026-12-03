@@ -176,8 +176,11 @@ conditions that were false, each `{"cond":LEAF,"instead":what was there}`],"wait
 
 `{"frame":F,"frames":{"shown":F,"steps":S},"scene":{"kind":"menu"|"race"|"replay"|"practice"|"load",
 "course":N,"loading":bool},"race":{"on":bool,"online":bool,"demo":bool,"lap":N,"laps":N,"laps_done":N,"seat":N,
-"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"paused":bool},"flow":{"where":TEXT},"perf":{"frame_ms_mean":..,
-"frame_ms_max":..,"long_frames":N,"since":F},"mem":{"host_mb":..,"commit_mb":..,"images":N,"images_pool":N}}`
+"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"paused":bool,"mines_off":N,"mines_back":N,
+"followed":N},"flow":{"where":TEXT},"game_options":{"state":TEXT,"sub":N,"game_2d":bool},"perf":{"frame_ms_mean":..,
+"frame_ms_max":..,"long_frames":N,"since":F},"sound":{"music":bool,"music_gain":G,"host_music_gain":G,"effects_gain":G,
+"level":L,"music_voices":N,"music_track":N,"music_played":N,"music_lists":N,"music_stalls":N,"music_jumps":N,"deck_s":S,"host_track":T},
+"mem":{"host_mb":..,"commit_mb":..,"images":N,"images_pool":N}}`
 
 Read from the program's own state (the core's race view, the frame times `app_frame` keeps), never from the game's
 memory by address. `perf` counts since the last `state` request. A member the program cannot say now is left out
@@ -190,9 +193,25 @@ memory by address. `perf` counts since the last `state` request. A member the pr
   the game's seat routines use); a replay's the racer the picture follows; the demo's the machine the menu's camera
   follows (`race.demo` true). `lap` = `laps_done` + 1, at most `laps`; `place` is the racer's rank + 1 (an online
   race's place is the core's rank too, not the lobby board's, which is 0 unless a mode places).
+- `mines_off`, `mines_back`: the race's mines that went off and came back (`sim_rules_mines.c sim_img_mines_counts`:
+  the mine rule's countdowns' block); left out with no block (the rule off). `followed`: in a live race watched (a
+  lobby's race spectated, a racer out or finished who watches) the seat the picture follows (`app_core_watch`); `seat`
+  stays the player's own.
+- `sound` (app_sound.c `app_sound_said`, published from the heard output, never a background race's): `music` Music On /
+  Off as the mixer has it; the gains now, 0..1 (`music_gain` the game's music voices': Music volume, On / Off and the
+  course music's hand-over; `host_music_gain` the host's players'; `effects_gain` every other voice's); `level` the RMS
+  of what goes to the device over the last quarter second, of full scale, before Master volume (a muted run says it
+  too); the game's first music voice: `music_voices` in the last list, `music_track` the track word its player started
+  last, `music_played` its advance since the start (jumps left out), `music_lists` the lists measured, `music_stalls`
+  and `music_jumps` the lists it stood or jumped; `deck_s` the seconds played of a host deck that plays (only then), `host_track` its track's file name ("" none: the game's own music or nothing; app_music.h app_music_host_track).
 - `flow.where`: where the player is, as the game's own line says it at each change (`[flow] where at frame F: top ... |
   world ... | lobby ... | pad ...`, app/app_flow.c): the page or what is over the race, the world shown (the menu's race,
   driven, a lobby's race raced or spectated, a load's phase), the lobby's stage as the server tells it, the pad's owner.
+- `game_options` (only while a visit to the game's own controller options is under way, app/app_gameopts.c
+  `app_gameopts_said`): `state` the visit's state as its log line names it (`asked options loading opening open
+  leaving`), `sub` the game's sub-mode now (0x4D its controller menu, 0x50 Calibration, 0x52 Customize, 0x4C its save
+  screen; -1 between two), `game_2d` the game's 2D (its menus' every item and text) drawn this frame: the HUD's one
+  answer, `gfx_hud_hidden` (app/app_hud.c).
 - `mem.host_mb` the working set, `mem.commit_mb` the commit (Windows' private bytes; Linux's data pages), `mem.images`
   the menu's image slots in use of `mem.images_pool`.
 

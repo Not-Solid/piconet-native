@@ -346,6 +346,10 @@ void walk_gma(const std::vector<uint8_t>& d, const std::string& name, Walk& w) {
   //   toolkit fade, whatever model the entry draws; course 28's demo race drew 5 such forms after the lift (not walked)
   // - THE SILHOUETTES (render1-vk89): a machine file's mesh (vehicle/, vehicle_parts/) under the mesh hook fn_1_56724 (the shadow
   //   pass CarShadowPreRend draws every machine so: gma.cpp hook_flat)
+  // - THE GHOSTS (ghost-1): a machine file's mesh in Time Attack's ghost pass (fn_1_EE530, and a Ghost race's seats drawn the same
+  //   way: the program's sim_rules_ghost.c): the blend factors' override fn_80074A60(4, 1), SRCALPHA / ONE (additive); with the
+  //   draw's alpha (fn_1_875EC) too for a mesh with the vertex colours' flag 0x100, as SCENE ALPHA. The K2 tint is register data
+  //   (its stage is always in the form). Without them the first Ghost race made its machines' additive forms at GO
   static const std::array<uint8_t, 0x128> casBlock = [] {
     std::array<uint8_t, 0x128> b{};
     const uint8_t ids[5] = {0x49, 0x4A, 0x4B, 0x4C, 0x64};
@@ -382,10 +386,11 @@ void walk_gma(const std::vector<uint8_t>& d, const std::string& name, Walk& w) {
     hazeFile = hazeFile || (course && (m.code == 1 || m.code == 2));
   for (const auto& m : meshes) {
     const material::Records& rec = m.rec;
-    enum : uint32_t { kBase, kHaze, kCas, kAlpha, kFlat, kSand, kEmblem };
-    for (uint32_t var = kBase; var <= kEmblem; ++var) {
+    enum : uint32_t { kBase, kHaze, kCas, kAlpha, kFlat, kSand, kEmblem, kGhost, kGhostAlpha };
+    for (uint32_t var = kBase; var <= kGhostAlpha; ++var) {
       if ((var == kHaze && (!hazeFile || m.code == 2)) || (var == kCas && (!course || !casId(m.code))) ||
-          (var == kAlpha && (rec.renderFlags & 0x100u) == 0) || ((var == kFlat || var == kEmblem) && !machine) || (var == kSand && !sandFile))
+          ((var == kAlpha || var == kGhostAlpha) && (rec.renderFlags & 0x100u) == 0) ||
+          ((var == kFlat || var == kEmblem || var == kGhost || var == kGhostAlpha) && !machine) || (var == kSand && !sandFile))
         continue;
       // THE SET-UP's RUNTIME GLOBALS (gma::Values) the walk runs it with: the lit channel's attenuation function and light mask as
       // the game sets them in every scene measured (lbl_801A6D64 = GX_AF_SPOT, lbl_801A6D74 = 1: render1-a3k's line, Loop Cross and
@@ -404,6 +409,11 @@ void walk_gma(const std::vector<uint8_t>& d, const std::string& name, Walk& w) {
         vv.matHook = gma::kHookSand;
       else if (var == kEmblem)  // (render1-vk90) the emblems' mesh hook fn_1_FCF50 on a machine's meshes (gma.cpp hook_emblem)
         vv.meshHook = gma::kHookEmblem;
+      else if (var == kGhost || var == kGhostAlpha) {  // (ghost-1) the ghost pass's additive blend (fn_80074A60(4, 1))
+        vv.blendSrcOv = GX_BL_SRCALPHA, vv.blendDstOv = GX_BL_ONE;
+        if (var == kGhostAlpha)
+          vv.scene[3] = 0.5f;
+      }
       gma::Out out;
       gx::ShaderConfig sc{};
       if (!gma::program_from_gma(rec, m.idx, vv, out, nullptr, &sc)) {
@@ -418,7 +428,7 @@ void walk_gma(const std::vector<uint8_t>& d, const std::string& name, Walk& w) {
           fl.push_back(rec.renderFlags);
       }
       g_walkSc.insert(sc_id(sc));
-      static const char* const kTag[7] = {"", "+haze", "+cas", "+alpha", "+flat", "+sand", "+emblem"};
+      static const char* const kTag[9] = {"", "+haze", "+cas", "+alpha", "+flat", "+sand", "+emblem", "+ghost", "+ghost+alpha"};
       for (uint32_t g = 0; g < 2; ++g)
         if ((rec.dlFlags & (1u << g)) != 0)
           ++w.lists, keys_of(sc, out, w, cls + kTag[var], name + kTag[var]);

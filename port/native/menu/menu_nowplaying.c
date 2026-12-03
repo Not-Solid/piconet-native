@@ -17,6 +17,7 @@
  * rests rather than leaves: the piece is there to be looked at whenever the player wonders what plays, and on the main
  * page it is the pointer's way to the music. Reduced motion: no slide and no change of size, plain fades (the bars
  * stand still: mpk_bars).
+ * Never in Piconet TV (menu_tv; the owner, 2026-12-02: "the now playing widget should never show").
  * Host memory only; nothing of the game's is written.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <math.h>
@@ -211,6 +212,12 @@ void mnp_draw(double now, float aspect, uint32_t picture_width, int want, float 
 {
     const double dt = S.last < 0 || now < S.last ? 0 : fmin(now - S.last, 0.1);
     S.last = now;
+    if (menu_tv) {   /* (Piconet TV, the stream's rule (menu_tv: what the stream never shows): the owner, 2026-12-02: "the
+                      * now playing widget should never show": not over a race, the demo race, a load or a track's
+                      * change; nothing drawn, no tree node. The track's name is the state file's `music`) */
+        S.pres = S.open = 0, s_bottom = 0;
+        return;
+    }
     const int reduced = opt_reduced();
     if (S.hold)
         want = 0;

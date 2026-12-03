@@ -7,7 +7,7 @@ from piconet_driver import expect
 ROWS = {
     'display': ['display_mode', 'resolution', 'widescreen', 'vertical_sync', 'high_refresh', 'vrr', 'show_frame_rate'],
     'graphics': ['render_scale', 'anti_aliasing', 'anisotropic', 'motion_blur', 'hdr'],
-    'sound': ['volume', 'music_volume', 'effects_volume', 'lobby_volume', 'other_sounds'],
+    'sound': ['volume', 'music', 'music_volume', 'effects_volume', 'lobby_volume', 'other_sounds'],
     'controllers': [],
     'online': ['name', 'avatar', 'show_emblems', 'hide_swear_words', 'race_chat', 'discord', 'server'],
     'replays': ['record_races', 'record_practice', 'replay_folder'],
@@ -24,6 +24,7 @@ def no_unnamed(game):
 
 
 def test_every_options_page(game):
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.row('OPTIONS').press()
     game.wait(page='options')
     for tab, rows in ROWS.items():
@@ -36,6 +37,7 @@ def test_every_options_page(game):
 
 
 def test_switch_set_and_saved(game):
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.row('OPTIONS').press()
     game.wait(page='options')
     game.find(id='options/tabs/game').click()
@@ -51,6 +53,7 @@ def test_server_address_typed(game):
     """a field typed with the keyboard's text and finished with the pad's START; the tree's value and settings.json
     agree (an address of this PC's: the program links to a server only at its start, so nothing is reached)"""
     address = 'ws://127.0.0.1:47962/ws'
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
     game.row('OPTIONS').press()
     game.wait(page='options')
     game.find(id='options/tabs/online').click()

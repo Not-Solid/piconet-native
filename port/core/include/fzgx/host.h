@@ -175,6 +175,59 @@ struct SpectatorClick
   u32 jump = 0xFFFFFFFF;    // a step to jump to (an event on the timeline: spectators and replays only)
 };
 
+// Piconet TV's race for the stream's overlay (tv_show.cpp; the overlay's README "The live feed"): a watched race read
+// once a displayed frame, in the words of no one mode (the mode's places, its clock, its board's columns, its tags,
+// WARNING and DISTANCE as its displays hold them), given to a host whose TvPicture() says it is the TV. Picture only:
+// these numbers are read from the race, nothing of it is written.
+struct TvRow
+{
+  u8 seat = 0;
+  u8 place = 0;               // the mode's own place, 1 first (the standing's rank: the mode's places where it sets them)
+  u8 lap = 0;                 // the lap it is on, 1 first (a race with laps; 0 none)
+  bool out = false, finished = false, warning = false;
+  u32 time_ms = 0;            // finished: its finishing time
+  s32 gap_ms = -1;            // ms behind the leader (observer::GapOf); -1: none (the leader is 0)
+  s32 lives = -1;             // lives left, this machine included (the mode's spare machines + 1); -1: no lives shown
+  float at = -1;              // 0 to 1 along the lap; -1 not known
+  char mark[16] = {};         // the mode's tag on it ("CROWN"); empty: none
+  char cells[3][16] = {};     // the mode's columns (TvShow head), as text
+};
+struct TvCar
+{
+  u32 seat = 0xFFFFFFFF;      // 0xFFFFFFFF: no racer followed
+  float speed = 0;            // km/h as the speedometer
+  float energy = 0;           // 0 to 1 of its full energy
+  bool boost = false;
+  s32 lives = -1;
+  bool gap = false;           // the comparison the mode shows where it hides places: ms behind the leader
+  s32 gap_ms = 0;
+  bool warning = false;
+  bool distance = false;      // the mode's DISTANCE for it: metres; `rest`: metres still to drive (the REST label)
+  float metres = 0;
+  bool rest = false;
+};
+struct TvShow
+{
+  u32 status = 0;             // 1 the countdown (before GO), 2 racing, 3 over: the game's race-over test said so
+  u32 steps = 0;              // the race clock since GO (60 a second); 0 before GO
+  u32 laps = 0, lap = 0;      // the race's laps (0: none: a race with no laps) and the leader's lap
+  u32 racers = 0, racers_in = 0;  // racers who started; racers not out
+  bool places = true;         // false: the mode hides the place (RANK) from the racer followed
+  bool clock = false;         // a countdown the mode shows (TIMER), or the finish limit after the winner
+  u32 clock_ms = 0;
+  char clock_label[24] = {};
+  bool clock_warn = false;
+  u32 heads = 0;              // the mode's columns
+  char head[3][24] = {};
+  u32 figures = 0;            // a mode's figures with no other home (its board's race-wide lines)
+  char figure_label[2][24] = {}, figure_text[2][24] = {};
+  s32 start_lives = -1;       // the lives a racer starts with (-1: none shown)
+  u32 follow = 0xFFFFFFFF;    // the racer followed
+  u32 count = 0;              // rows, in the mode's order
+  std::array<TvRow, 30> rows{};
+  TvCar car;
+};
+
 // Our course map (fzgx/minimap.h, minimap_frame.cpp): the course's road as the game's map camera sees it, given once
 // a course (Host::MinimapCourseLoaded), and the racers' dots, given once a displayed frame of a race
 // (Host::ShowMinimap). Places are the map's own: x right and y up, -1 to 1 across the square the game's map picture
@@ -373,6 +426,12 @@ public:
   // The spectator overlay (SpectatorShow, SpectatorClick above); the defaults show nothing and click nothing.
   virtual void ShowSpectator(const SpectatorShow& show);
   virtual SpectatorClick SpectatorClicks();
+  // Piconet TV (TvShow above): what its picture wants, asked once a displayed frame (bits TV_PICTURE_*; 0, the
+  // default: not the TV, and nothing of this is read or changed), and its race, once a displayed frame of a race it
+  // watches (the default shows nothing).
+  static constexpr u32 TV_PICTURE = 1, TV_PICTURE_MAP = 2, TV_PICTURE_TAGS = 4;
+  virtual u32 TvPicture();
+  virtual void ShowTv(const TvShow& show);
   // The racer timeline (Timeline above), when it changed; the default shows nothing.
   virtual void ReplayTimeline(const Timeline& line);
   // Our course map (MinimapCourse, MinimapShow above), on the game's thread: the road once a course, the dots once a

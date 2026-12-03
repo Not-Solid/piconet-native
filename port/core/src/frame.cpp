@@ -683,7 +683,10 @@ void NormalStep(Guest& g, Session& s)
   FollowTheLocalRacer(g, s, module);
   ResultsCamera(g, s, module);
   if (!s.playback)
+  {
     SpectatorFrame(g, s, step, module);  // (a live watcher's controls; a playback's come with PlaybackFrame)
+    TvFrame(g, s, step, module);         // (Piconet TV's race for the stream's overlay: a TV's watch only)
+  }
   {
     FZGX_TIME(SendInput);
     SendLocalInput(g, s, step, module);

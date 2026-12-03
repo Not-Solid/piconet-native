@@ -257,6 +257,9 @@ void BeginRun(Guest& g, u32 block);
 // changes them in the race): the story's pictures when its code shows a story part; the points page when it awards
 // points (`award`: the race side writes each record's +0x4 at the end, mode.cpp).
 u32 WindowFlags(const Package& p);
+// Whether a package awards points (`award`, or a points table): the block's POINTS hold each seat's, the game's
+// results show them (Piconet TV's columns, tv_show.cpp).
+bool Awards(const Package& p);
 // A mode's break on the results (D6): the points page under the title MODE ERROR, every run of the step, so a step run
 // again that does not break puts the mode's own back. Every game breaks at the same step.
 void ShowFault(Guest& g, const Package& p, bool broken);

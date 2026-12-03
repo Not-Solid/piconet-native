@@ -77,6 +77,13 @@ const char *app_music_source(void);
 /* what is heard as a word that changes only when it starts anew: the host's track (kept through a change of source
  * that plays the same track on), "own:COURSE:TRACK" the game's course music; "" none known */
 const char *app_music_stream(void);
+/* the track a host deck plays and is heard now ("" none: the game's own music, or nothing) */
+const char *app_music_host_track(void);
+/* Piconet TV (app_tv.h; app_music.c "Piconet TV's music"): while no race is shown the engine plays the TV's shuffle bag
+ * (the course themes without their final-lap parts, the pilots' themes, the story's tracks; never a menu's). The bag's
+ * track heard now, by its catalogue name ("Mute City"), and its kind in *kind ("course", "pilot", "story"); "" none (a
+ * race shown, or no TV): the state file's `music` (net/tv_state.h) */
+const char *app_music_tv_track(const char **kind);
 /* the next (+1) or the previous (-1) track of the playlist playing */
 void app_music_skip(int dir);
 /* a track heard alone for a moment (the picker's preview): NULL ends it and what played comes back */
@@ -99,4 +106,30 @@ int app_music_race_part1(int own);
 int app_music_race_part2(uint32_t course, int own);
 int app_music_race_seq(uint32_t course, int own);
 int app_music_race_switch(uint32_t course);
+/* ---- Music On / Off (settings.json "musicOn"; app_menu.c app_music_set, the one place the setting changes; app_sound.c
+ * the gain): off silences every music (the game's music voices, the host's decks, Feather, the preview) with a 50 ms
+ * ramp, never the sound effects or the announcer; every player runs on unheard. Presentation only: nothing a step reads.
+ * ---- */
+void app_sound_set_music(int on);       /* app_sound.c: the mixer's word (Music Volume kept) */
+int app_sound_music_on(void);
+/* the setting, changed where the player asked (`from`: the log's word, "the M key"); told 1: the "Music off" / "Music
+ * on" notice (menu.h menu_music_told). Kept in settings.json when there are settings; the mixer at once either way. */
+void app_music_set(int on, int told, const char *from);
+int app_music_on(void);
+/* The sound path's own numbers (app_sound.c, from the heard output; the driver's state "sound"): */
+typedef struct app_sound_said {
+    int music_on;          /* the mixer's word */
+    float music;           /* the game's music voices' gain now, 0..1 (Music Volume, On / Off, the course music's hand-over) */
+    float host_music;      /* the host's players' Music gain now, 0..1 (the decks, Feather, the preview) */
+    float effects;         /* every other voice's gain now, 0..1 (Sound Effects Volume, the menus' gate) */
+    float level;           /* what goes to the device: RMS of full scale over the last quarter second (before Master) */
+    int music_voices;      /* the game's music voices in the last command list */
+    int music_track;       /* the track word the game's music player started last */
+    uint64_t music_played; /* the first music voice's advance since the start (its jumps left out) */
+    uint64_t music_lists;  /* the command lists measured */
+    uint32_t music_stalls, music_jumps;   /* lists where it stood, where it jumped elsewhere */
+    int deck_heard;        /* a host deck plays */
+    float deck_s;          /* ... the seconds of its track played */
+} app_sound_said;
+void app_sound_said_get(app_sound_said *out);
 #endif

@@ -491,7 +491,7 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
 | sim_trail.h | a boost trail colour held to the trails' one level (`sim_trail_locked`): the picture's sites, the Garage and the settings |
 | sim_state.h/.c | MachineState and StateChecksum over an arena (the comparison's) |
 | sim_seat.c | the image's seat routines (standin*, outtest, raceend) in C |
-| sim_rules_*.c | the rule sites' C: core (CPU, generator, seed), mode (combat, wrecks), mines (mines, grid, gap popup, effects clear), follow, hud (HUD moves), modehud, results, picture, ident (Aurora draw identities), mute, othersound, preload, rumble, seat |
+| sim_rules_*.c | the rule sites' C: core (CPU, generator, seed), mode (combat, wrecks), mines (mines, grid, gap popup, effects clear), follow, hud (HUD moves), modehud, ghost (a seat drawn as Time Attack's ghost: its task, pilot, shadow, voice), results, picture, ident (Aurora draw identities), mute, othersound, preload, rumble, seat |
 | rule-sites*.tsv | the rule rows (format of site-overrides.tsv) |
 | image-sites.tsv | inventory of the image's sites |
 | lc-tracked.tsv | units built twice, plain and with `SIM_LC_TRACKED` (per-machine rollback's record; fastbuild `lc_copies`) |

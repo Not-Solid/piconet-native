@@ -41,6 +41,10 @@ struct Row
   std::string machine;
   std::optional<std::int64_t> timeMs;
   bool ko = false;
+  bool running = false;              // still racing when the game's race ended ("Racing"; results.final false)
+  bool dnf = false;                  // not finished when the results are final (a race with laps)
+  bool followed = false;             // the racer Piconet TV followed at the end
+  std::vector<std::string> cells;    // the mode's columns (Results heads), in order
 };
 
 struct Seen
@@ -57,11 +61,16 @@ struct Seen
   {
     std::string course, mode;
     int laps = 0, racers = 0;
+    std::string badge, about;          // the mode file's (its vote card's); empty: none
+    std::string progress;              // what the race runs to: "laps" | "time_left" | "players_left" (empty: laps)
+    std::optional<std::int64_t> lengthMs;  // a clock-limited race's length
+    std::optional<int> lives;          // the lives a racer starts with (the mode's spare machines + 1)
+    std::string live;                  // the live field (tv_feed.h tv_feed_field_json): a JSON object; empty: none
   };
   std::optional<Race> race;
   struct Next
   {
-    std::string stage;                    // "vote" | "draw" | "machines" | "soon"
+    std::string stage;                    // "results" | "vote" | "draw" | "machines" | "soon"
     std::optional<std::int64_t> endsAtMs;  // Unix ms
     std::vector<Card> cards;
     std::string course, mode;              // (the drawn course: "draw", "machines")
@@ -72,9 +81,17 @@ struct Seen
   {
     std::string course, mode;
     int laps = 0;
+    std::vector<std::string> heads;    // the mode's columns (three at most)
+    std::optional<bool> final;         // false while places may still change (none: final)
     std::vector<Row> rows;
   };
   std::optional<Results> results;
+  struct Music   // the TV's own music between races (app_music.c "Piconet TV's music"): none while a race is shown
+  {
+    std::string title;   // the catalogue's name: "Mute City", "Captain Falcon", "Story Chapter 2"
+    std::string kind;    // "course" | "pilot" | "story"
+  };
+  std::optional<Music> music;
 };
 
 // The file's text: the overlay's fields, `version` 1, `writtenAt` (Unix ms). Times as ISO 8601 UTC ("...Z").

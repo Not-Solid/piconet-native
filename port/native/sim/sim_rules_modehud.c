@@ -28,7 +28,6 @@
 #define WRONG_ASKED (SIM_IMG_MODE_HUD + 0xCu)
 #define BYTE_SCALE 0x3B808081u    /* 1 / 255 as the routine loads it */
 #define CLOCK_Y 128.0f            /* the clock's digits below the rank (the owner's choice, 2026-10-30) */
-#define SIM_GHOST_TASK 0      /* 1 once sites_ghostdraw.py's ghost task is native (mode_look's ghost case) */
 
 extern int16_t camera_get_mode(void);
 
@@ -65,24 +64,19 @@ int sim_rule_look(const void *car, int32_t detail, float rgb[3])
 {
     if (block() == 0)
         return 0;
-    const uint32_t seat = (uint32_t)(int32_t)sim_img_seat_of(SIM_A(car));   /* lha 11, 4(29); cmplwi 11, 30 */
+    /* r29 is the machine (fn_1_84860 0x84890: lwz r29, 0x32C(r25)), the car object's +0x32C: its seat at +4. Until
+     * 2026-12-01 this read the car object's own +4, a pad word, so every seat took one look: no seat was ever drawn
+     * invisible, as a ghost or coloured natively */
+    const uint32_t seat = (uint32_t)(int32_t)sim_img_seat_of(sim_g32(SIM_A(car) + 0x32Cu));   /* lha 11, 4(29); cmplwi 11, 30 */
     if (seat >= 30u)
         return 0;
     switch (sim_g8(SIM_IMG_MODE_HUD_LOOKS + seat)) {
-    case 1:
-#if SIM_GHOST_TASK
-    {
+    case 1: {   /* drawn by the ghost task this frame (sim_rules_ghost.c sim_img_ghost_disp) */
         const uint32_t g = SIM_IMG_MODE_HUD_GHOSTS + seat * 8u;
         sim_s32(g, SIM_A(car));                                        /* stw 3, 0(12) */
         sim_s8(g + 4u, (uint8_t)detail);                               /* stb 4, 4(12) */
         return 1;
     }
-#else
-        /* the ghost task (sites_ghostdraw.py: ghost_make, ghost_disp's two passes) is not native yet: a ghost set
-         * aside here would never be drawn, so until it is the seat is drawn as the game draws it */
-        (void)detail;
-        return 0;
-#endif
     case 2:
         return 1;
     case 3: {

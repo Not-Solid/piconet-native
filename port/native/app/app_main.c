@@ -1795,6 +1795,8 @@ static int start(int argc, char **argv)
             emblem_show_others(st.show_other_emblems);   /* Options' "Show other players' emblems" */
             void app_sound_set_mix(int music, int effects);
             app_sound_set_mix(st.music_volume, st.effects_volume);   /* Options' Music and Sound Effects Volume */
+            void app_sound_set_music(int on);
+            app_sound_set_music(st.music_on);   /* Music On / Off (app_music.h) */
         }
         const app_core_options *o = app_core_options_get();
         app_screen_normal = !o->widescreen;

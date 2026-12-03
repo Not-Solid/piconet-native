@@ -104,6 +104,11 @@ static struct {
     double note_at, emblem_note_at;
     uint32_t added;              /* mo_log_added when last taken */
     int seen_ready;
+    int enter_asked;             /* the keyboard's Enter taken for the box's line (menu_chat_style; ms_race_update) */
+    int pinned;                  /* "still" (menu_chat_style 2): the column opened by a click, until a click away or the fold */
+    char sent[MUI_FIELD_BYTES];  /* the last line sent, until the server took it or refused it (a refusal gives it back) */
+    double sent_at;
+    int sent_refusals;           /* the view's chat_refused when it was sent */
 } S;
 static double s_now;
 static float s_a = 1;            /* this drawing's alpha */
@@ -137,7 +142,20 @@ static int in_box(const float b[4], float x, float y) { return x >= b[0] && x < 
 static void set_box(float b[4], float x0, float y0, float x1, float y1) { b[0] = x0, b[1] = y0, b[2] = x1, b[3] = y1; }
 static void no_box(float b[4]) { set_box(b, 0, 0, 0, 0); }
 
-static int is_solid(void) { return S.hover || S.focus || (S.typing && S.shown) || S.menu.open; }
+static int still(void) { return menu_chat_style == 2; }   /* menu.h: the box holds still */
+static int rl(void) { return menu_chat_style == 3; }      /* menu.h: Rocket League's keys */
+/* the key that opens the line, as the hints and the mark show it: rl's T on the keyboard, a chat style's Enter, else
+ * Social (Tab, a pad's Z) */
+static unsigned open_key(void)
+{
+    if (!menu_glyphs_keyboard() || !menu_chat_style)
+        return MENU_BTN_SOCIAL;
+    return rl() ? MENU_GLYPH_CHAT_KEY : MENU_BTN_ENTER;
+}
+static int is_solid(void)
+{
+    return (still() ? S.pinned : S.hover) || S.focus || (S.typing && S.shown) || S.menu.open;
+}
 static int is_focused(void) { return S.focus || (S.typing && S.shown); }
 int ms_typing(void) { return S.typing && S.shown; }
 /* an eased 0..1 for a state that came (on) or went at `at` */
@@ -157,6 +175,9 @@ static void init(void)
         return;
     mui_field_init(&S.field, MUI_FIELD_CHAT, MUI_CHAT_MAX, "");
     memset(&S.osk, 0, sizeof S.osk);
+    static const char *const no_quick[] = {NULL};   /* (rl: the owner, "no quick chat messages for us yet") */
+    if (rl())
+        mui_osk_set_quick(&S.osk, no_quick);
     S.ch = S.want = CH_LOBBY, S.focus_at = S.solid_at = -1, S.down = 0;
     H.first_shown = H.last_shown = -1;
     S.ready = 1;
@@ -238,6 +259,9 @@ static void focus_set(int on)
 }
 static void type_start(double now, int pad, int from_focus)
 {
+    if (menu_chat_style && !pad)
+        from_focus = 0;                                /* (a chat style, the keyboard: sent or left, the keys go back to the
+                                                        * page, as WoW's and FF14's line; a pad's goes back to the focus) */
     S.folded = 0, S.typing = 1, S.typed_from_focus = from_focus, S.back = 0, S.list = 0, S.menu.open = 0;
     mui_focus(&S.field);
     if (pad)
@@ -287,8 +311,27 @@ static void send_line(const menu_online_view *v)
     mui_field_trimmed(&S.field, t);
     mui_field_set(&S.field, "");
     S.back = 0;
-    if (t[0])
+    if (t[0]) {
         mo_act(S.ch == CH_LOBBY ? MO_ACT_CHAT_LOBBY : MO_ACT_CHAT_GLOBAL, t);
+        snprintf(S.sent, sizeof S.sent, "%s", t), S.sent_at = s_now, S.sent_refusals = v->chat_refused;
+    }
+}
+/* a line the server refused (too fast, a blocked word, a repeat, muted): its words back on the closed line, all chosen, for
+ * its next open (Enter sends them again, typing replaces them), when nothing was typed since (chat-0731: they were lost,
+ * the field emptied at the send); the box's note says why */
+static void sent_refused(const menu_online_view *v, double now)
+{
+    if (!S.sent[0])
+        return;
+    if (v->chat_refused != S.sent_refusals) {
+        if (!S.typing && !mui_field_text(&S.field)[0]) {   /* (the line closed: an open one may be a new line begun) */
+            mui_field_set(&S.field, S.sent);
+            S.field.anchor = 0;                        /* (all of it chosen: Enter sends it again, typing replaces it) */
+            fprintf(stderr, "menu chat: the line refused: its words back on the line\n");
+        }
+        S.sent[0] = 0;
+    } else if (now - S.sent_at > 5.0)
+        S.sent[0] = 0;                                 /* (taken: no answer is a line the server let through) */
 }
 
 /* ==== a name's menu: Reply, Mute, View, Hide emblems, Report ==== */
@@ -406,6 +449,8 @@ static int place_at(float x, float y)
                 return PL_LIST + k;
     if (S.folded)
         return in_box(H.mark, x, y) ? PL_MARK : PL_NONE;
+    if (still() && in_box(H.mark, x, y))                       /* (still: the mark at rest, no line showing) */
+        return PL_MARK;
     if (in_box(H.fold, x, y))
         return PL_FOLD;
     if (in_box(H.plate, x, y))
@@ -424,7 +469,7 @@ static int place_at(float x, float y)
 }
 static void fold(void)
 {
-    S.folded = 1, S.dot = 0, S.menu.open = 0, S.list = 0;
+    S.folded = 1, S.dot = 0, S.menu.open = 0, S.list = 0, S.pinned = 0;
     if (S.typing)
         S.typed_from_focus = 0, type_stop();
     focus_set(0);
@@ -434,6 +479,25 @@ static int pointer(const menu_online_view *v, int click, int release, int right,
 {
     const int at = place_at(x, y);
     S.hover = at != PL_NONE && at != PL_MARK;
+    if (still()) {   /* (still: nothing opens under the pointer; a click or the wheel on the box opens it, a click away closes
+                      * it and goes on to the page) */
+        if ((click || right) && at == PL_NONE && (S.pinned || S.typing || S.focus) && !S.osk.open) {
+            S.pinned = 0, S.list = 0, S.menu.open = 0;
+            if (S.typing)
+                S.typed_from_focus = 0, type_stop();   /* (its words kept for the next open) */
+            focus_set(0);
+            fprintf(stderr, "menu chat: closed by a click away\n");
+            return 0;
+        }
+        if ((click || wheel != 0) && at != PL_NONE && at != PL_FOLD && !S.pinned && !(click && at == PL_MARK)) {
+            S.pinned = 1, S.folded = 0;                /* (the wheel on the mark too: it opens, the older lines come) */
+            fprintf(stderr, "menu chat: opened by a %s\n", click ? "click" : "wheel");
+        }
+        if (wheel != 0 && at != PL_NONE) {
+            S.back = wheel > 0 ? S.back + 1 : S.back > 0 ? S.back - 1 : 0;
+            return 1;
+        }
+    }
     if (at >= PL_ROW && at < PL_ROW + H.nrow)                  /* (the pointer on a row of the name's menu: it) */
         S.menu.sel = at - PL_ROW;
     if (wheel != 0 && S.hover) {
@@ -446,6 +510,12 @@ static int pointer(const menu_online_view *v, int click, int release, int right,
         return 1;
     if (right && at >= PL_NAME && at < PL_NAME + H.nt) {     /* a right-click on a name: its menu at once */
         menu_open(line_of(H.seq[at - PL_NAME]), now);
+        return 1;
+    }
+    if (click && still() && at >= PL_NAME && at < PL_NAME + H.nt) {   /* (still: a name's menu at the press, before
+                                                                       * the column's opening moves the tiles) */
+        menu_open(line_of(H.seq[at - PL_NAME]), now);
+        S.down = PL_NONE;
         return 1;
     }
     if (click) {
@@ -478,6 +548,8 @@ static int pointer(const menu_online_view *v, int click, int release, int right,
                 fold();
             else if (at == PL_MARK) {
                 S.folded = 0, S.dot = 0;
+                if (still())
+                    S.pinned = 1;                      /* (still: the mark opens the column) */
                 fprintf(stderr, "menu chat: unfolded\n");
             }
         }
@@ -508,7 +580,8 @@ static int buttons(const menu_online_view *v, uint32_t pressed, uint32_t held, d
     }
     if (S.typing) {
         switch (mui_field_take(&S.field)) {            /* the window's keys while the line has them */
-        case MUI_SENT: send_line(v), type_stop(); break;   /* (sent: the line closes, as the games' chat) */
+        case MUI_SENT: send_line(v), type_stop(), rl() ? focus_set(0) : (void)0; break;   /* (sent: the line closes, as the
+                                                        * games' chat; rl: the page has the keys at once, a pad's too) */
         case MUI_CANCEL: type_stop(); break;           /* Esc: out of the line (back to the focus it came from) */
         case MUI_TAB: case MUI_TAB_BACK: next_channel(v); break;
         case MUI_PAGE_UP: S.back += 4; break;
@@ -519,8 +592,11 @@ static int buttons(const menu_online_view *v, uint32_t pressed, uint32_t held, d
             slash(v, 0);
         if (S.osk.open) {                              /* the pad's keyboard takes the pad */
             mui_osk_input(&S.osk, &S.field, held, pressed, now);
-            if (S.field.event == MUI_SENT)
+            if (S.field.event == MUI_SENT) {
                 mui_field_take(&S.field), send_line(v), type_stop();
+                if (rl())
+                    focus_set(0);
+            }
             if (!S.osk.open)
                 type_stop();
         } else if (S.typing && (pressed & MENU_BTN_BACK))
@@ -530,7 +606,7 @@ static int buttons(const menu_online_view *v, uint32_t pressed, uint32_t held, d
     if (!S.focus)
         return 0;
     if (pressed & (MENU_BTN_SOCIAL | MENU_BTN_BACK))
-        focus_set(0);
+        focus_set(0), S.pinned = 0;
     else if (pressed & MENU_BTN_ENTER)
         type_start(now, 0, 1);
     else if (pressed & MENU_BTN_OK)
@@ -582,7 +658,7 @@ int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowe
     const int was_focused = is_focused(), was_solid = is_solid();
     const float cur_focus = ms_amount(), cur_solid = solid_amount();
     if (v && v->server >= 2)
-        take_lines(now, on);
+        take_lines(now, on), sent_refused(v, now);
     int took = 0;
     S.shown = on;
     if (!on) {                                         /* (a page the box does not show on, or no link: an open line is
@@ -594,14 +670,22 @@ int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowe
                 mui_focus(0);
         }
         focus_set(0);
-        S.hover = 0, S.menu.open = 0, S.list = 0;
+        S.hover = 0, S.menu.open = 0, S.list = 0, S.pinned = 0, S.enter_asked = 0;
     } else {
         S.ch = v->in_lobby ? S.want : CH_GLOBAL;
         if (S.typing && mui_focused() != &S.field)    /* (the line open across a page, a race or a load: its keys again) */
             mui_focus(&S.field);
-        if (valid)
+        if (S.enter_asked && !S.typing) {            /* (a chat style: the keyboard's Enter, given to the box by the window;
+                                                        * rl: T the line in Lobby, Y (2) in Global) */
+            if (rl())
+                channel_set(v, S.enter_asked == 2 ? CH_GLOBAL : CH_LOBBY);
+            type_start(now, 0, S.focus);
+            took = 1;
+        }
+        S.enter_asked = 0;
+        if (valid && !took)
             took = pointer(v, click, release, right, px, py, wheel, now);
-        else
+        else if (!valid)
             S.hover = 0;
         if (S.menu.open && !line_of(S.menu.seq))
             S.menu.open = 0;
@@ -613,6 +697,10 @@ int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowe
         if (!took && (pressed & MENU_BTN_SOCIAL)) {
             S.folded = 0, S.dot = 0;
             focus_set(1);
+            if (rl() && !menu_glyphs_keyboard())     /* (rl, a pad: Z opens the line with its keyboard at once, as the
+                                                        * console's chat button; B steps back to the box's lines, B again
+                                                        * the page; a send gives the page the pad at once) */
+                type_start(now, 1, 1);
             took = 1;
         }
         if (!S.folded && is_solid())
@@ -795,6 +883,9 @@ static void name_menu(const menu_online_view *v, float xr, float y, double now)
         mui_text(x0 + 110, y + 64, MENU_UI, d, 21, K(TC(MENU_DIM)));
     }
     static const char *const word[ACTS] = {"Reply", "Mute", "View", "Hide emblems", "Report"};
+    static const char *const key[ACTS] = {"reply", "mute", "view", "hide", "report"};
+    mt_push("menu", MT_DIALOG, l->name, 0, MT_OPEN);   /* (the driver's tree: chat/menu/reply ...; chat-0731: none before) */
+    mui_tree_rect(x0, y, xr, y + hh);
     float yy = y + 92;
     for (int a = 0; a < ACTS; a++) {
         if (a == ACT_HIDE) {
@@ -811,8 +902,11 @@ static void name_menu(const menu_online_view *v, float xr, float y, double now)
             mui_rrect(x0 + 8, yy + 2, xr - 8, yy + rh - 2, 6, K(HOVER));
         mui_text(x0 + 24, yy + rh / 2, MENU_UI, t, 25, K(ok ? TC(MENU_WHITE) : TC(MENU_OFF)));
         set_box(H.row[H.nrow++], x0 + 8, yy, xr - 8, yy + rh);
+        mt_node(key[a], MT_BUTTON, t, 0, MT_IF(!ok, MT_DISABLED) | MT_IF(a == S.menu.sel, MT_FOCUSED), NULL);
+        mui_tree_rect(x0 + 8, yy, xr - 8, yy + rh);
         yy += rh;
     }
+    mt_pop();
     s_a = keep;
 }
 /* the folded mark: the box's key on it, the green dot while lines have come */
@@ -821,10 +915,11 @@ static void corner_mark(float a)
     const float W = mui_width(), x1 = W - M, y1 = FOOT, x0 = x1 - MARK, y0 = y1 - MARK;
     const float dx = 24 * (1 - a);
     mui_rrect(x0 + dx, y0, x1 + dx, y1, 14, alpha(0x000000E6u, a));
-    float cap = menu_label_cap(MENU_UI, 34), gw = menu_button_glyph_width(MENU_BTN_SOCIAL, cap);
+    const unsigned key = open_key();   /* (the key that opens it) */
+    float cap = menu_label_cap(MENU_UI, 34), gw = menu_button_glyph_width(key, cap);
     if (gw > MARK - 14)
         cap *= (MARK - 14) / gw, gw = MARK - 14;
-    menu_button_glyph(MENU_BTN_SOCIAL, (x0 + x1 - gw) / 2 + dx, (y0 + y1) / 2, cap, a);
+    menu_button_glyph(key, (x0 + x1 - gw) / 2 + dx, (y0 + y1) / 2, cap, a);
     if (S.dot) {
         dot(x1 - 6 + dx, y0 + 6, 9, alpha(0x000000FFu, a));
         dot(x1 - 6 + dx, y0 + 6, 6, alpha(TC(MENU_ACCENT), a));
@@ -913,6 +1008,10 @@ static void box_now(const menu_online_view *v, float a, double now)
         no_box(H.list[1]);
     if (S.folded) {
         corner_mark(a);
+        if (MT_ON) {
+            mt_node("mark", MT_BUTTON, NULL, 0, MT_IF(S.dot, MT_CHECKED), NULL);
+            mui_tree_rect(H.mark[0], H.mark[1], H.mark[2], H.mark[3]);
+        }
         no_box(H.menu);
         H.nrow = 0;
         return;
@@ -946,8 +1045,15 @@ static void box_now(const menu_online_view *v, float a, double now)
     const float tx1 = x1 - 10 * s, full = COL_W - 20, tiles_top = top + 56;
     mui_clip_push(x0 - 8, s > 0.002f ? tiles_top + (COL_TOP - 60 - tiles_top) * (1 - s) : 0, W, foot + 6);
     float yb = foot;
-    int skip = s > 0.5f ? S.back : 0, rest_n = 0;
     const int n = mo_log_count();
+    {   /* (back no further than the oldest line: the wheel past it left an empty column, chat-0731) */
+        int shown_n = 0;
+        for (int i = 0; i < n; i++)
+            shown_n += !muted_line(mo_log_line_at(i));
+        if (S.back > shown_n - 1)
+            S.back = shown_n > 0 ? shown_n - 1 : 0;
+    }
+    int skip = s > 0.5f ? S.back : 0, rest_n = 0;
     /* the history: a line by its own number (the log's seq), only those drawn; count all kept, first the oldest drawn
      * (said once the lines are laid: mt_list below) */
     mt_push("history", MT_LIST, NULL, 0, 0);
@@ -1002,6 +1108,14 @@ static void box_now(const menu_online_view *v, float a, double now)
     mt_list(n, oldest_drawn < 0 ? n : oldest_drawn);
     mt_pop();
     mui_clip_pop();
+    if (still() && s <= 0.002f && rest_n == 0 && !S.menu.open) {   /* (still: no line showing, the mark stays: always a place
+                                                                  * to click) */
+        corner_mark(a);
+        if (MT_ON) {
+            mt_node("mark", MT_BUTTON, NULL, 0, MT_IF(S.dot, MT_CHECKED), NULL);
+            mui_tree_rect(H.mark[0], H.mark[1], H.mark[2], H.mark[3]);
+        }
+    }
     if (s > 0.002f) {
         s_a = s * a;
         if (n == 0)
@@ -1030,8 +1144,8 @@ static void hints(const char *const *pairs, int n, float page_a, float box_a, in
             return;
         for (int i = 0; i < n && k < 7; i++)
             acts[k] = menu_button_action_of(pairs[2 * i]), words[k++] = pairs[2 * i + 1];
-        if (chat)
-            acts[k] = MENU_BTN_SOCIAL, words[k++] = "Chat";
+        if (chat)   /* (a chat style, the keyboard: Enter opens the line) */
+            acts[k] = open_key(), words[k++] = "Chat";
         mo_hint_row(acts, words, k, mui_width() - 40, 1080 - 56, page_a);
         return;
     }
@@ -1166,12 +1280,16 @@ int ms_race_update(double now, int race, uint32_t pressed)
      * at the lobby's stage change, which comes at the race's end, under the results: an open line closed there) */
     R.on = race && v && v->server >= 2 && v->in_lobby && R.setting > 0;
     if (!R.on) {                                       /* (an open line is kept: words, caret, channel) */
-        if (menu_chat_key)
-            menu_chat_key(0);
+        /* (a chat style, menu.h menu_chat_style: wherever the box shows the window gives the keyboard's Enter to its line,
+         * never to the menu: 2, Enter alone) */
+        const int ready = menu_chat_style && S.shown && !S.typing && !menu_tv ? (rl() ? 3 : 2) : 0;
+        const int asked = menu_chat_key ? menu_chat_key(ready) : 0;
+        if (asked && ready)
+            S.enter_asked = asked;                     /* (rl: 2 for Y, the line in Global) */
         return 0;
     }
     if (v)
-        take_lines(now, 0);                            /* (for the box: come while it was hidden) */
+        take_lines(now, 0), sent_refused(v, now);      /* (for the box: come while it was hidden) */
     const uint32_t added = mo_log_added();
     const int n = mo_log_count();
     if (!was) {                                        /* (the lines from before the race never show in it) */
@@ -1209,8 +1327,10 @@ int ms_race_update(double now, int race, uint32_t pressed)
             }
     R.go = go;
     S.ch = v->in_lobby ? S.want : CH_GLOBAL;           /* (as the box) */
-    const int asked = menu_chat_key ? menu_chat_key(!S.typing) : 0;
+    const int asked = menu_chat_key ? menu_chat_key(S.typing ? 0 : rl() ? 4 : 1) : 0;   /* (rl: T, Y; menu.h) */
     if (!S.typing && (asked || (ms_race_key_enter && (pressed & MENU_BTN_ENTER)))) {
+        if (rl() && asked)
+            channel_set(v, asked == 2 ? CH_GLOBAL : CH_LOBBY);
         S.typing = 1, S.typed_from_focus = 0, S.back = 0, S.list = 0, S.menu.open = 0, R.typing_at = now;
         mui_focus(&S.field);                           /* (the words kept from before: the line as it was left) */
         fprintf(stderr, "menu chat: race typing (%s)\n", CH_NAME[S.ch]);
