@@ -24,7 +24,7 @@
  *
  * Controls: Up/Down and L/R step through the hero card and the rows; A joins the focused lobby; B back to Online. The
  * pointer: hover is the focus, a click A, the wheel and the bars scroll (over RACERS its list, else the table).
- * Direction D: pure white words, true black, one green plate (JOIN). The chat's lines at rest: three at most here, under the table (menu_social.c ms_rest_most).
+ * Direction D: pure white words, true black, one green plate (JOIN).
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <math.h>
 #include <stdio.h>
@@ -285,8 +285,7 @@ void mqp_frame(double now, int shown)
     Q.now = now;
     if (!Q.ready)
         mui_scroll_init(&Q.sc, RH / 3, 0), mui_scroll_init(&Q.rsc, LINE, 0), Q.ready = 1;
-    if (shown)
-        ms_rest_most(3);   /* the chat's lines at rest: three here, under the table (README.md "The chat box") */
+ (void)shown;
 }
 void mqp_enter(double now, const char *lobby_id)
 {

@@ -13,6 +13,8 @@
  *   mode_wrong            fn_1_CD51C's wrong-way test: the sign also made once when WRONG_WAY was asked
  *   mode_beep             fn_1_3A330's end: clock_limit's countdown tick below ten seconds
  *   ax_rank, ax_faces     sites_hudmove.py's: under `hud_layout ax` the AX layout's rank (fn_1_CA690 at 24, 412) and faces rows
+ *   mode_banners          the mode point's (sim_rules_mode.c): stock_banner's banner raised, or its sound said, in the step
+ *                         (not drawing: the game's own registration, as the image's routine)
  *
  * Each test is the image's: `test` (the window's MODE word, sim_img_race_on), then the block (MODES +4) where the
  * routine reads it, then the window's word. Without them every site is the game's own call.
@@ -143,6 +145,66 @@ int sim_rule_beep(void)
     if (left < 0 || left > 9 * 60)
         return 0;
     return (uint32_t)left / 60u * 60u == (uint32_t)left;
+}
+
+/* ---- mode_banners: the banner stock_banner asked at this run for the local seat (sites_modehud.py; called by the mode
+ * point after the host's run, sim_rules_mode.c, as sites_mode.py's mode_point does), raised by the game's own
+ * registration on port 0's HUD entry (follow.py: port 0's presentation is the local racer's): FINAL_LAP fn_1_15E5E4,
+ * BOOST_POWER fn_1_15E540 (each refuses a second time in a race by the entry's bit, cleared first), TIME_BONUS
+ * fn_1_15E764, GAP the gap popup fn_1_15E330 with the seat's lap time, WRONG_WAY's voice, TICK the timed race's
+ * countdown beep. In the step, as the game raises its own: the registrations' countdowns run in every step
+ * (sim_rules_banners.c) and a step run again sends no sound (sim_rules_mute.c), so each is said once. To 0.7.33 the
+ * native program had no such routine (only the core's HUD pass's half of GAP and WRONG_WAY: the popup's part shown, the
+ * sign started): FINAL_LAP, BOOST_POWER, TIME_BONUS and the gap popup's time were never raised, WRONG_WAY's voice and
+ * TICK never said (Knockout's beep each second under DANGER, which 0.6.5 played). The record's byte is the banner + 1
+ * (mode_hud.h BANNER; 0: none asked). ---- */
+#define BANNER 10u                /* a record's stock_banner + 1 asked at this run */
+#define GAP_TIME 24u              /* a record's GAP time, packed as the game's lap words */
+#define HUD_ENTRIES 0x8FDA8u      /* main.rel .bss: port 0's HUD entry (+0 the banners raised once) */
+#define BANNER_HEAP 0x25B88u      /* main.rel .bss: the banners' heap word */
+#define VOICE_WRONG_WAY 0xA9061800u  /* fn_1_A4BC8's */
+#define VOICE_TICK 0xA9092700u       /* fn_1_3A330's (mode_beep's) */
+extern void fn_1_15E5E4(int32_t index, void *heap);
+extern void fn_1_15E540(int32_t index, void *heap);
+extern void fn_1_15E764(int32_t index, void *heap);
+extern void fn_1_15E330(int32_t index, uint32_t value, void *heap);
+extern void fn_1_A2D84(uint32_t);
+void sim_rule_mode_banners(void)
+{
+    const uint32_t blk = sim_img_modes();
+    if (blk == 0)
+        return;
+    const uint32_t seat = sim_img_slot(4u);                            /* SLOT_SEAT: the local seat */
+    if (seat >= 30u)
+        return;
+    const uint32_t rec = blk + SEATS_AT + seat * SEAT_DISPLAY;
+    const uint8_t asked = sim_g8(rec + BANNER);
+    if (asked == 0 || asked > 6u)
+        return;
+    const uint32_t entry = SIM_BSS(HUD_ENTRIES);
+    void *heap = SIM_P(void, sim_g32(SIM_BSS(BANNER_HEAP)));
+    switch (asked) {
+    case 1:                                                            /* FINAL_LAP */
+        sim_s8(entry, (uint8_t)(sim_g8(entry) & (0xFFu ^ 0x2u)));
+        fn_1_15E5E4(0, heap);
+        break;
+    case 2:                                                            /* BOOST_POWER */
+        sim_s8(entry, (uint8_t)(sim_g8(entry) & (0xFFu ^ 0x1u)));
+        fn_1_15E540(0, heap);
+        break;
+    case 3:                                                            /* TIME_BONUS */
+        fn_1_15E764(0, heap);
+        break;
+    case 4:                                                            /* GAP */
+        fn_1_15E330(0, sim_g32(rec + GAP_TIME), heap);
+        break;
+    case 5:                                                            /* WRONG_WAY: its voice */
+        fn_1_A2D84(VOICE_WRONG_WAY);
+        break;
+    default:                                                           /* TICK */
+        fn_1_A2D84(VOICE_TICK);
+        break;
+    }
 }
 
 /* ---- ax_rank, ax_faces (sites_hudmove.py): `hud_layout ax`, the window's MODE_HUD bit (tested alone, as the image) */

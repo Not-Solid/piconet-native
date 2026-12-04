@@ -54,4 +54,12 @@ u32 OtherThreadPages(u32* pages, u32 most, int id = 0);
 // workers give a job up on any fault in their arena): true, a guard caught it (the page noted and opened) and the
 // write may go on.
 bool OwnFault(const void* address);
+// Diagnosis counts since the process began (the native program's app_kdiag.cpp prints them; nothing reads them for a
+// decision): the handler's calls (every write fault the system hands it, and OwnFault's), those a guard caught, the
+// time inside it, and the system's page protection calls (the handler's and Protect / Open / End's) with their time.
+struct Counts
+{
+  u64 calls, caught, ns, protects, protect_ns;
+};
+Counts GetCounts();
 }  // namespace fzgx::net::guard

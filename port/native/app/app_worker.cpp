@@ -46,6 +46,7 @@
 #include <unistd.h>
 #endif
 
+#include "app_kdiag.h"
 #include "fzgx/guest.h"
 #include "fzgx/replay_front.h"
 #include "fzgx/rollback_worker.h"
@@ -98,6 +99,7 @@ extern __thread sim_arena* app_arena;
 extern __thread int sim_on_worker;
 extern __thread uint64_t gfx_worker_dropped;
 extern __thread uint8_t* app_aram;  // app_sound.c: the console's ARAM (the race's on the game's thread)
+app_kd_handler app_kd_worker;  // (app_kdiag.h: OnFault's counts, read by app_kdiag.cpp)
 }
 
 namespace
@@ -246,7 +248,18 @@ void RunJob(Slot& x)
 }
 
 #if defined(_WIN32)
+LONG OnFaultAsked(EXCEPTION_POINTERS* e);
+// (every exception that reaches it counted, with its time: app_kdiag.h)
 LONG CALLBACK OnFault(EXCEPTION_POINTERS* e)
+{
+  const u64 t0 = app_kd_now();
+  const LONG r = OnFaultAsked(e);
+  app_kd_add(&app_kd_worker.calls, 1);
+  app_kd_add(&app_kd_worker.handled, r == EXCEPTION_CONTINUE_EXECUTION);
+  app_kd_add(&app_kd_worker.ticks, app_kd_now() - t0);
+  return r;
+}
+LONG OnFaultAsked(EXCEPTION_POINTERS* e)
 {
   if (!sim_on_worker || t_s == nullptr || e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION)
     return EXCEPTION_CONTINUE_SEARCH;
@@ -269,8 +282,10 @@ void InstallFaults()
 struct sigaction s_before{};
 void OnFault(int sig, siginfo_t* info, void* context)
 {
+  app_kd_add(&app_kd_worker.calls, 1);  // (its time: Windows' alone, the chain here hands on)
   if (sim_on_worker && t_s != nullptr && info != nullptr && info->si_code > 0)
   {
+    app_kd_add(&app_kd_worker.handled, 1);
     // (the front edge's undo log guards its arena's pages: a first write to one is the guard's, noted and let go on)
     if (t_s->front && info->si_code == SEGV_ACCERR && rf::OwnFault(info->si_addr))
       return;
@@ -312,6 +327,7 @@ void ContextStop(const std::string& why)
 
 void ThreadMain(int slot)
 {
+  app_kdiag_name_thread("Piconet rollback worker");
   Slot& x = s_s[slot];
   rw::ThreadStarts(slot);
   std::unique_lock lock(x.m);
@@ -427,6 +443,7 @@ void RunFront(Slot& x)
 
 void FrontThread()
 {
+  app_kdiag_name_thread("Piconet replay front");
   Slot& x = s_front;
 #if defined(_WIN32)
   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);

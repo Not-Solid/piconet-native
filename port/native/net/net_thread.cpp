@@ -20,6 +20,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <pthread.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -719,6 +720,15 @@ struct Worker
 
 void NetThread::Run()
 {
+  // (its name in thread lists and the program's thread lines, app/app_kdiag.cpp; Linux's 15 bytes)
+#if defined(_WIN32)
+  using SetDesc = HRESULT(WINAPI*)(HANDLE, PCWSTR);
+  if (HMODULE k = GetModuleHandleW(L"kernel32.dll"))
+    if (auto f = reinterpret_cast<SetDesc>(reinterpret_cast<void*>(GetProcAddress(k, "SetThreadDescription"))))
+      f(GetCurrentThread(), L"Piconet network");
+#else
+  pthread_setname_np(pthread_self(), "piconet-net");
+#endif
   Worker w{*impl_, in_, out_, stop_};
   w.Run();
 }

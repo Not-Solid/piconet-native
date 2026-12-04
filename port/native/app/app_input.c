@@ -44,7 +44,6 @@
 #include <dlfcn.h>
 #endif
 
-#include "entry_cpu.h"   /* (app_start_chat_style: PICONET_CHAT_STYLE latched at the start) */
 #include "app_input_int.h"
 #include "app_core.h"
 #include "menu.h"
@@ -368,9 +367,14 @@ const app_input_device *app_input_device_find(const char *id)
 
 int app_input_device_plugged(const char *id) { return app_input_device_find(id) != NULL; }
 
+/* the menus read the keyboard port's pad without the Enter key (chatkey-1: the keyboard's Enter is the chat's, never a
+ * menu's; its default Buttons/Start is RETURN): set around that read only (app_input_menu_sources) */
+static int s_enter_hidden;
 /* the helper has no window: the keyboard in the background, as DInput's DISCL_BACKGROUND reads it */
 int app_input_key(int dik)
 {
+    if (s_enter_hidden && (dik == 0x1C || dik == 0x9C))
+        return 0;
     if (!s_helper)
         return app_window_key(dik);
 #ifdef _WIN32
@@ -1103,12 +1107,28 @@ void app_input_start(void)
         start_sdl();
 }
 
+static void poll_frame(uint64_t frame);
+/* the game thread's time in the polls (two clock reads a frame): the long frame's line names it among its parts
+ * (app_seam_part "the input's poll"), the input's end says the run's total and the longest (diag-1: the adapter's
+ * presence scan of 0.7.32 hid here, 20-50 ms a frame named nowhere) */
+static double s_poll_s, s_poll_most;
+static uint64_t s_polls, s_poll_most_field;
 void app_input_poll(void)
 {
     const uint64_t frame = frame_now();
     if (frame == s_polled)
         return;
     s_polled = frame;
+    const double t0 = app_seam_now();
+    poll_frame(frame);
+    const double s = app_seam_now() - t0;
+    app_seam_part("the input's poll", s);
+    s_poll_s += s, s_polls++;
+    if (s > s_poll_most)
+        s_poll_most = s, s_poll_most_field = frame;
+}
+static void poll_frame(uint64_t frame)
+{
     input_first();
     if (!app_input_sdl_on && (app_sound_library || s_helper) && frame % 60 == 0)
         start_sdl();
@@ -1292,6 +1312,10 @@ void app_input_end(void)
             rumble(p, 0.0);
     app_input_adapter_close();
     app_input_adapter_report();
+    if (s_polls)
+        app_say("input: the game thread's polls: %llu, %.0f ms in all (a mean of %.3f ms), the longest %.2f ms (field %llu)",
+                (unsigned long long)s_polls, s_poll_s * 1e3, s_poll_s * 1e3 / (double)s_polls, s_poll_most * 1e3,
+                (unsigned long long)s_poll_most_field);
     if (s_rumble_passed || s_rumble_held)
         app_say("input: rumble: %llu commands ran a motor, %llu were held back (held while the player does not drive or the race stands)",
                 (unsigned long long)s_rumble_passed, (unsigned long long)s_rumble_held);
@@ -1299,7 +1323,7 @@ void app_input_end(void)
 
 /* ---- the menu ---- */
 /* The keys on a window that is SDL's and not the program's (Windows, and Linux's shown window: app_window_keys), as
- * menu_sdl.c read them: arrows or WASD, Enter/Space choose, Esc/Backspace back */
+ * menu_sdl.c read them: the arrows, Space chooses, Esc back; Enter the chat's (menu.h menu_keys_off) */
 static uint32_t sdl_menu_keys(void)
 {
 #ifdef _WIN32
@@ -1313,19 +1337,19 @@ static uint32_t sdl_menu_keys(void)
     if (!k || nk <= SDL_SCANCODE_UP)
         return 0;
     uint32_t b = 0;
-    if (k[SDL_SCANCODE_UP] || k[SDL_SCANCODE_W])
+    if (k[SDL_SCANCODE_UP])
         b |= MENU_BTN_UP;
-    if (k[SDL_SCANCODE_DOWN] || k[SDL_SCANCODE_S])
+    if (k[SDL_SCANCODE_DOWN])
         b |= MENU_BTN_DOWN;
-    if (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_KP_ENTER] || k[SDL_SCANCODE_SPACE])
+    if (k[SDL_SCANCODE_SPACE])
         b |= MENU_BTN_OK;
     if (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_KP_ENTER])
-        b |= MENU_BTN_ENTER;   /* (Enter also opens the chat: menu_online.c) */
-    if (k[SDL_SCANCODE_ESCAPE] || k[SDL_SCANCODE_BACKSPACE])
+        b |= MENU_BTN_ENTER;   /* (the chat's, never a menu's confirm: menu.h menu_keys_off) */
+    if (k[SDL_SCANCODE_ESCAPE])
         b |= MENU_BTN_BACK;
-    if (k[SDL_SCANCODE_LEFT] || k[SDL_SCANCODE_A])
+    if (k[SDL_SCANCODE_LEFT])
         b |= MENU_BTN_LEFT;
-    if (k[SDL_SCANCODE_RIGHT] || k[SDL_SCANCODE_D])
+    if (k[SDL_SCANCODE_RIGHT])
         b |= MENU_BTN_RIGHT;
     if (k[SDL_SCANCODE_Q])
         b |= MENU_BTN_L;
@@ -1421,6 +1445,17 @@ static int port_menu_read(int p)
     return scripted || !d || !d->pad;
 }
 static int device_on_port(const char *id);
+int app_pad_racing(int port);   /* app_pad.c: the port's pad races now (its racing layout) */
+/* the device is a port's whose pad races now: the menus read it through that port's racing layout */
+static int device_racing(const char *id)
+{
+    for (int p = 0; p < 4; p++) {
+        const app_input_device *d = port_device(p);
+        if (d && !strcmp(d->id, id) && app_pad_racing(p))
+            return 1;
+    }
+    return 0;
+}
 /* online (its pages, the lobby, a race of the lobby raced or watched): the menus read the ports' pads only
  * (app_input_menu_ports_only) */
 static int s_menu_ports_only;
@@ -1443,20 +1478,33 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
     *sticks = 0;
     uint32_t b = 0;
     for (int p = 0; p < 4; p++) {
-        const app_gcpad *pad = &s_ports[p].std_pad;   /* (the standard buttons on any layout: layouts change racing only) */
-        if (!pad->connected || !port_menu_read(p))
+        /* (the standard buttons on any layout: layouts change racing only. A port whose pad races now (app_pad.c
+         * app_pad_racing: the drive seated, a race of the lobby) reads its racing layout here too, SDL gamepad or not:
+         * the drive's START and D-pad course, the live pause menu's START, are then the controls the race reads, and a
+         * layout's race control on the pad's Start or D-pad is the race's alone, never a menu's press as well) */
+        const int racing = app_pad_racing(p);
+        const app_gcpad *pad = racing ? &s_ports[p].pad : &s_ports[p].std_pad;
+        if (!pad->connected || !(racing || port_menu_read(p)))
             continue;
         const app_input_device *d = port_device(p);
         if (d && d->keyboard && mask != ~0u)
             continue;                                 /* (the keyboard port's letters move no menu there) */
+        app_gcpad kb;
+        if (!racing && app_input_port_keyboard(p) && s_ports[p].map) {   /* (no menu reads the keyboard's Enter) */
+            s_enter_hidden = 1;
+            app_input_map_status(s_ports[p].map, &kb);
+            s_enter_hidden = 0;
+            kb.button |= pad->button & APP_PAD_GET_ORIGIN;
+            pad = &kb;
+        }
         int dir[3] = {s_ports[p].stick_dir, s_ports[p].stick_x_dir, s_ports[p].cstick_x_dir};
         b |= menu_bits(pad, dir, app_input_port_keyboard(p), d && d->keyboard, sticks);
         s_ports[p].stick_dir = dir[0], s_ports[p].stick_x_dir = dir[1], s_ports[p].cstick_x_dir = dir[2];
     }
     for (int i = 0; i < s_dstd_n; i++) {
         struct dev_std *s = &s_dstd[i];
-        if (!s->pad.connected)
-            continue;
+        if (!s->pad.connected || device_racing(s->id))
+            continue;                                 /* (a racing port's pad: read above, by its racing layout) */
         if (s_menu_ports_only && !device_on_port(s->id)) {
             const uint16_t keys = s->pad.button & 0x1F7Fu;   /* (its buttons, as a touch reads them) */
             if (keys && !s->left_out)
@@ -1838,10 +1886,7 @@ static void keyboard_glyph(unsigned action, int port, menu_glyph_look *g)
     /* the window's own menu keys (app_window.c key_bit) */
     const char *k = NULL;
     switch (action) {
-    case MENU_BTN_OK:   /* (enter, still: Enter is the chat's, Space confirms; rl: Enter confirms: menu.h menu_chat_style) */
-        k = (app_start_chat_style() & 3) == 1 || (app_start_chat_style() & 3) == 2 ? "kenney/keyboard_space" : "kenney/keyboard_enter";
-        break;
-    case MENU_GLYPH_CHAT_KEY: k = "kenney/keyboard_t"; break;   /* (rl's chat key) */
+    case MENU_BTN_OK: k = "kenney/keyboard_space"; break;   /* (Enter is the chat's, never a confirm: menu.h menu_keys_off) */
     case MENU_BTN_ENTER: k = "kenney/keyboard_enter"; break;
     case MENU_BTN_SOCIAL: k = "kenney/keyboard_tab"; break;
     case MENU_GLYPH_CLICK: k = "kenney/mouse_left"; break;   /* (menu.h menu_hint_glyph: a click where keys no longer act) */
@@ -1874,6 +1919,15 @@ static void keyboard_glyph(unsigned action, int port, menu_glyph_look *g)
         }
         if (!k && action == MENU_BTN_START)
             k = "kenney/keyboard_enter";
+        /* (START on Enter: the menus never read it there (app_input_menu_sources): the hint's click; over a race where
+         * the chat may open Esc does Start's job (app_window.c); a racing port's (a Solo race's pause) Enter as mapped) */
+        if (action == MENU_BTN_START && k && !strcmp(k, "kenney/keyboard_enter")) {
+            extern int app_window_chat_ready;   /* app_window.c */
+            int racing = 0;
+            for (int p = 0; p < 4; p++)
+                racing |= app_input_port_keyboard(p) && app_pad_racing(p);
+            k = app_window_chat_ready == 1 ? "kenney/keyboard_escape" : racing ? k : "kenney/mouse_left";
+        }
         if (!k) {   /* (no keyboard pad maps it: its name in a key) */
             snprintf(g->text, sizeof g->text, "%s", action == MENU_GLYPH_RACE_A ? "A" : action == MENU_GLYPH_RACE_L ? "L"
                                                     : action == MENU_GLYPH_RACE_R ? "R" : "C");
@@ -1900,13 +1954,6 @@ static void app_glyph(unsigned action, menu_glyph_look *g)
     if (action == MENU_GLYPH_CLICK) {   /* (no control of a pad's: the mouse's click, menu.h menu_hint_glyph) */
         keyboard_glyph(action, p, g);
         return;
-    }
-    if (action == MENU_GLYPH_CHAT_KEY) {   /* (rl's chat key: T on the keyboard, a pad's Z: menu.h) */
-        if (set == GLYPHS_KEYBOARD) {
-            keyboard_glyph(action, p, g);
-            return;
-        }
-        action = MENU_BTN_SOCIAL;
     }
     char gc, dir;
     const char *control = control_of(action, &gc, &dir);

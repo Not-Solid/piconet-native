@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <chrono>
 #include <cstdint>
 
 #ifdef _WIN32
@@ -41,6 +42,15 @@ struct Instance
 // GUARDS guards (page_guard.h): the game's memory's, and a memory of a thread's own (the replay's front edge)
 Instance s_guards[GUARDS];
 
+// (page_guard.h Counts) diagnosis only: atomics, safe in the handler and in a signal handler (the clock is the
+// system's monotonic one, clock_gettime on Linux)
+std::atomic<u64> s_calls{0}, s_caught{0}, s_ns{0}, s_protects{0}, s_protect_ns{0};
+u64 NowNs()
+{
+  return static_cast<u64>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 Instance& G(int id)
 {
   return s_guards[id >= 0 && id < GUARDS ? id : 0];
@@ -57,14 +67,18 @@ u64 ThisThread()
 
 bool Writable(std::uintptr_t page_address, bool writable)
 {
+  const u64 t0 = NowNs();
 #ifdef _WIN32
   DWORD old = 0;
-  return VirtualProtect(reinterpret_cast<void*>(page_address), GUARD_PAGE, writable ? PAGE_READWRITE : PAGE_READONLY,
-                        &old) != 0;
+  const bool ok = VirtualProtect(reinterpret_cast<void*>(page_address), GUARD_PAGE,
+                                 writable ? PAGE_READWRITE : PAGE_READONLY, &old) != 0;
 #else
-  return mprotect(reinterpret_cast<void*>(page_address), GUARD_PAGE, writable ? PROT_READ | PROT_WRITE : PROT_READ) ==
-         0;
+  const bool ok = mprotect(reinterpret_cast<void*>(page_address), GUARD_PAGE,
+                           writable ? PROT_READ | PROT_WRITE : PROT_READ) == 0;
 #endif
+  s_protects.fetch_add(1, std::memory_order_relaxed);
+  s_protect_ns.fetch_add(NowNs() - t0, std::memory_order_relaxed);
+  return ok;
 }
 
 // The handler's question: is this a write to a page the guard protected? If so the page is noted, made writable, and
@@ -95,7 +109,7 @@ bool CaughtBy(Instance& x, std::uintptr_t address)
   return true;
 }
 
-bool Caught(std::uintptr_t address)
+bool CaughtAny(std::uintptr_t address)
 {
   for (Instance& x : s_guards)
   {
@@ -105,17 +119,29 @@ bool Caught(std::uintptr_t address)
   return false;
 }
 
+// (counted: page_guard.h Counts)
+bool Caught(std::uintptr_t address, u64 t0)
+{
+  const bool r = CaughtAny(address);
+  s_calls.fetch_add(1, std::memory_order_relaxed);
+  if (r)
+    s_caught.fetch_add(1, std::memory_order_relaxed);
+  s_ns.fetch_add(NowNs() - t0, std::memory_order_relaxed);
+  return r;
+}
+
 #ifdef _WIN32
 PVOID s_handler = nullptr;
 
 LONG NTAPI Handler(PEXCEPTION_POINTERS pointers)
 {
+  const u64 t0 = NowNs();
   const EXCEPTION_RECORD* record = pointers->ExceptionRecord;
   if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || record->NumberParameters < 2 ||
       record->ExceptionInformation[0] != 1)  // 1: a write
     return EXCEPTION_CONTINUE_SEARCH;
-  return Caught(static_cast<std::uintptr_t>(record->ExceptionInformation[1])) ? EXCEPTION_CONTINUE_EXECUTION
-                                                                                 : EXCEPTION_CONTINUE_SEARCH;
+  return Caught(static_cast<std::uintptr_t>(record->ExceptionInformation[1]), t0) ? EXCEPTION_CONTINUE_EXECUTION
+                                                                                     : EXCEPTION_CONTINUE_SEARCH;
 }
 
 // Vectored handlers are asked in turn until one handles the fault; every other handler here (the emulator's) passes
@@ -135,7 +161,7 @@ bool s_installed = false;
 
 void Handler(int sig, siginfo_t* info, void* context)
 {
-  if (info != nullptr && info->si_code == SEGV_ACCERR && Caught(reinterpret_cast<std::uintptr_t>(info->si_addr)))
+  if (info != nullptr && info->si_code == SEGV_ACCERR && Caught(reinterpret_cast<std::uintptr_t>(info->si_addr), NowNs()))
     return;
   if (info != nullptr && info->si_code <= 0)
   {
@@ -343,6 +369,13 @@ u32 OtherThreadPages(u32* pages, u32 most, int id)
 
 bool OwnFault(const void* address)
 {
-  return Caught(reinterpret_cast<std::uintptr_t>(address));
+  return Caught(reinterpret_cast<std::uintptr_t>(address), NowNs());
+}
+
+Counts GetCounts()
+{
+  return Counts{s_calls.load(std::memory_order_relaxed), s_caught.load(std::memory_order_relaxed),
+                s_ns.load(std::memory_order_relaxed), s_protects.load(std::memory_order_relaxed),
+                s_protect_ns.load(std::memory_order_relaxed)};
 }
 }  // namespace fzgx::net::guard

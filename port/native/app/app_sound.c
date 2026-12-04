@@ -618,6 +618,9 @@ static struct {
  * (AudioFillGaps), fading out */
 #include "nax/fifo.h"
 static nax_fifo s_fifo;
+/* the host's music's clock (the host's players below, "The host's players' clock") */
+static double s_hm_rate = (double)AI_RATE_DIVIDEND / (double)AI_DIVISOR_32K;   /* (app_sound_rate; NAX_RATE on the device) */
+static int s_hm_on_device;                                                     /* mixed at the device's pull */
 void *app_sound_pull_thunk(void);   /* app_core.cpp: app_sound_pull with the device thread's convention */
 const char *app_sound_library;   /* the library that carries SDL3 (aurora-present), set by the program */
 static _Bool (SIM_HOSTCALL *s_gain)(void *, float);   /* SDL_SetAudioStreamGain, once the stream is open */
@@ -929,6 +932,13 @@ static void sdl_open(void)
         gain(s_sdl.stream, (float)app_sound_volume / 100.0f);
     if (capture_wanted())
         capture_open();
+    /* the host's music on the device's clock from here (no --wav: a WAV file keeps it in the game's lists) */
+    s_hm_on_device = s_wav == NULL;
+    if (s_hm_on_device)
+        s_hm_rate = NAX_RATE;
+    app_say("sound: the host's music (decks, Feather, the lobby's tones) %s", s_hm_on_device
+            ? "plays on the device's clock, at its 32000 Hz: its speed is its own whatever the game's frame rate"
+            : "plays in the game's sound lists (a --wav file is written: it takes the mix)");
     app_at_end(app_sound_end);   /* (registered after the drawing's end: runs before it) */
     if (app_verbose)
         app_say("sound: SDL3 audio stream open (32 kHz stereo, paused until the start is over), volume %d", app_sound_volume);
@@ -943,6 +953,7 @@ void app_sound_set_volume(int volume)
 /* 1 when the sound plays (a device open): the frames then keep the clock's pace with or without a window (app_main.c) */
 int app_sound_playing(void) { return s_sdl.stream != NULL; }
 
+static void host_mix(int16_t *lr, int frames);
 /* the device's thread (SDL's stream callback, through app_core.cpp's thunk): `additional` bytes wanted now */
 void app_sound_pull(void *stream, int additional, int total)
 {
@@ -951,6 +962,8 @@ void app_sound_pull(void *stream, int additional, int total)
     for (int left = additional / 4; left > 0;) {
         const int n = left < 512 ? left : 512;
         nax_fifo_pull(&s_fifo, lr, (size_t)n);
+        if (s_hm_on_device)
+            host_mix(lr, n);   /* (the host's music on the device's clock) */
         const int end = __atomic_load_n(&s_end_state, __ATOMIC_ACQUIRE) ? end_fade(lr, n) : 0;
         capture_pull(lr, n, end);
         s_sdl.put(stream, lr, n * 4);
@@ -985,6 +998,7 @@ static void sound_log(void)
  * outside every race: the Garage's Feather and the demo's picked track ---- */
 #include "app_disc.h"
 #include "nax/adx.h"
+#include "nax/resample.h"
 #define FEATHER_PATH "/snd/adx_bgm/customize.adx"
 #define HM_FADE 0.6                    /* seconds from one end to the other */
 /* A track's level, the game's own (hm_level): sound.c's BGM start fn_1_A1588 gives a track the output volume of its
@@ -999,7 +1013,9 @@ static void sound_log(void)
 #define HM_MIX_TABLE 0x80128990u       /* main.dol: the MIX library's volume table (u16, index 904 + 0.1 dB) */
 #define HM_MIX_ZERO 904
 /* one track of the disc played by the host: read whole, decoded a block at a time, looped at its loop's blocks (a
- * track without a loop from its start again), stepped to the output's rate between two samples */
+ * track without a loop from its start again), converted to the mix's rate by a band-limited converter (nax/resample.h:
+ * until decksrc-1 a linear step between two samples, whose aliases came back as loud as -5 dB of an 18 kHz tone at
+ * 14 kHz); the converter's history runs on across the loop's jump as the decoder's does */
 typedef struct {
     const char *who;                   /* (the log's) */
     char path[64];                     /* the track open, "" none */
@@ -1009,8 +1025,8 @@ typedef struct {
     uint32_t block, first_loop_block, end_block;
     int16_t pcm[2][32];
     int at;                            /* the next sample of pcm (32: decode the next block) */
-    double step, frac;
-    int16_t last[2], next[2];
+    nax_resampler rs;                  /* the track's rate to the mix's (hm_rs_ready: nax/resample.h, band-limited) */
+    int lead;                          /* silent frames the converter is given before the track's first (hm_pull) */
     float level, target;               /* its share heard, ramped (HM_FADE, or `ramp` when set) */
     float ramp;                        /* the level's step a sample (0: HM_FADE's) */
     float gain;                        /* the game's level for the track (-6 dB, the old measure, when not found) */
@@ -1029,6 +1045,23 @@ static hmusic s_dk[DECKS] = {{.who = "music deck 0", .gain = 0.5f, .loops_left =
                              {.who = "music deck 1", .gain = 0.5f, .loops_left = -1},
                              {.who = "the preview's deck", .gain = 0.5f, .loops_left = -1}};
 extern app_disc app_the_disc;
+/* The host's players' clock (decksrc-1, the owner 12-03: "The speed itself on the playback is wrong right now. It's
+ * slower than normal"): the game makes its sound per game frame (its 5 ms lists on the AI's ticks, app_sound_tick), so
+ * a game drawing 50 frames a second makes 50/60 of a second of sound each second, and a track mixed into those lists
+ * played 50/60 as fast, its tempo down by that and the fifo's gap fill (nax/fifo.h) repeating 36 ms pieces between.
+ * With a sound device open (and no --wav file written) the host's music is mixed where the device takes its samples
+ * (app_sound_pull, host_mix), on the device's own clock at its rate (NAX_RATE): the music keeps its true speed whatever
+ * the game's frame rate, and plays on through the game's loads. Without a device (--mute) or with a --wav file it is
+ * mixed into the game's lists as before, on the game's clock (the tests' runs: their WAV and numbers as they were).
+ * s_hm_rate is the rate of the samples the host's players make; the lock keeps the device's thread and the game's
+ * thread off each other's player state (held for one pull's chunk, at most 512 samples). */
+static int s_hm_lock;
+static void hm_lock(void)
+{
+    while (__atomic_exchange_n(&s_hm_lock, 1, __ATOMIC_ACQUIRE))
+        ;
+}
+static void hm_unlock(void) { __atomic_store_n(&s_hm_lock, 0, __ATOMIC_RELEASE); }
 
 static void hm_level(hmusic *m)
 {
@@ -1055,17 +1088,43 @@ static void hm_level(hmusic *m)
 
 /* a track's file (host memory, malloc'd: the player keeps it) from its start, not heard yet (level 0); loops: 0 for
  * ever (a track without a loop from its start again), N its loop played N times and then it ends (one without, once) */
+static void hm_seek(hmusic *m, uint64_t played);
+static void hm_seek_primed(hmusic *m, uint64_t played);
+static void hm_loops(hmusic *m, int loops);
+static int hm_ready(hmusic *m, const char *path, uint32_t len, int loops);
+/* made in `n` (not heard by anyone yet), then put in place under the lock, the old file freed after it; with
+ * seek_rate, from `played` samples at that rate in (app_sound_deck_load_at) */
+static int hm_open_bytes_at(hmusic *m, const char *path, uint8_t *file, uint32_t len, int loops, int seek, uint64_t played,
+                            uint32_t seek_rate)
+{
+    static hmusic n;   /* (the game's thread's: one open at a time) */
+    memset(&n, 0, sizeof n);
+    n.who = m->who, n.gain = m->gain, n.tried = 1;
+    snprintf(n.path, sizeof n.path, "%s", path);
+    hm_level(&n);
+    n.file = file;
+    const int ok = hm_ready(&n, path, len, loops);
+    if (ok && seek) {
+        const uint64_t at = seek_rate && seek_rate != n.adx.rate ? (uint64_t)((double)played * n.adx.rate / seek_rate) : played;
+        hm_seek_primed(&n, at);
+        hm_loops(&n, loops);
+        app_say("sound: %s from %.3f s in (its loop passed %d times)", n.who, (double)at / n.adx.rate, n.jumps);
+    }
+    hm_lock();
+    uint8_t *old = m->file;
+    *m = n;
+    hm_unlock();
+    free(old);
+    return ok;
+}
 static int hm_open_bytes(hmusic *m, const char *path, uint8_t *file, uint32_t len, int loops)
 {
-    free(m->file);
+    return hm_open_bytes_at(m, path, file, len, loops, 0, 0, 0);
+}
+static int hm_ready(hmusic *m, const char *path, uint32_t len, int loops)
+{
     const char *who = m->who;
-    const float gain = m->gain;
-    memset(m, 0, sizeof *m);
-    m->who = who, m->gain = gain, m->tried = 1;
-    snprintf(m->path, sizeof m->path, "%s", path);
-    hm_level(m);
-    m->file = file;
-    if (!file || !nax_adx_open(&m->adx, m->file, len) || m->adx.channels < 1 || m->adx.channels > 2) {
+    if (!m->file || !nax_adx_open(&m->adx, m->file, len) || m->adx.channels < 1 || m->adx.channels > 2) {
         app_say("sound: %s is not an ADX the decoder knows (%s)", path, who);
         return 0;
     }
@@ -1073,7 +1132,6 @@ static int hm_open_bytes(hmusic *m, const char *path, uint8_t *file, uint32_t le
     m->first_loop_block = m->adx.loop ? m->adx.loop_start / 32u : 0;
     m->loops_left = loops <= 0 ? -1 : m->adx.loop ? loops - 1 : 0;
     m->blocks_total = m->end_block + (m->loops_left > 0 ? (uint64_t)m->loops_left * (m->end_block - m->first_loop_block) : 0);
-    m->step = (double)m->adx.rate / app_sound_rate;
     m->at = 32;
     m->ok = 1;
     app_say("sound: %s (%s) ready: %u Hz, %d channels, %.1f s%s%s", who, path, m->adx.rate, m->adx.channels,
@@ -1159,8 +1217,48 @@ static void hm_seek(hmusic *m, uint64_t played)
     int16_t o[2];
     for (uint64_t i = (k - from) * 32u + played % 32u; i > 0; i--)
         hm_sample(m, o);
-    hm_sample(m, m->next);
-    m->last[0] = m->next[0], m->last[1] = m->next[1], m->frac = 0;
+}
+/* the converter's source: `lead` frames of silence, then the track */
+static void hm_pull(void *user, int16_t lr[2])
+{
+    hmusic *m = (hmusic *)user;
+    if (m->lead > 0) {
+        m->lead--;
+        lr[0] = lr[1] = 0;
+        return;
+    }
+    hm_sample(m, lr);
+}
+/* The track from `played` samples in, its converter's history full: the track's frames before it as a play from the
+ * start would have them (half the converter's taps less one), so its first output stands at `played` (silence before
+ * the track's start) */
+static void hm_seek_primed(hmusic *m, uint64_t played)
+{
+    const int taps = nax_resample_taps(m->adx.rate, s_hm_rate), lead = taps / 2 - 1;
+    const uint64_t from = played >= (uint64_t)lead ? played - (uint64_t)lead : 0;
+    hm_seek(m, from);
+    memset(&m->rs, 0, sizeof m->rs);
+    m->rs.taps = taps;
+    m->lead = (int)((uint64_t)lead - (played - from));
+    nax_resampler_prime(&m->rs, hm_pull, m);
+}
+/* (under the lock: a table is built on its first use) the converter for the track's rate to the mix's rate now: kept
+ * while they hold; a history primed by hm_seek_primed taken as it is; else from the track's start (or where it is, at
+ * the one change of the mix's rate, the device's open) with silence before it */
+static void hm_rs_ready(hmusic *m)
+{
+    const nax_resample_table *t = m->rs.t;
+    if (t && t->in_rate == (double)m->adx.rate && t->out_rate == s_hm_rate)
+        return;
+    t = nax_resample_table_get((double)m->adx.rate, s_hm_rate);
+    if (t && !m->rs.t && m->rs.taps == t->taps) {
+        m->rs.t = t, m->rs.step = t->in_rate / t->out_rate;
+        return;
+    }
+    nax_resampler_reset(&m->rs, t);
+    m->lead = t && m->blocks_played == 0 ? t->taps / 2 - 1 : 0;
+    if (t)
+        nax_resampler_prime(&m->rs, hm_pull, m);
 }
 
 /* Music Volume on the host's players (app_sound_set_mix): ramped over 50 ms as the voices' are, a list (5 ms) at a
@@ -1168,25 +1266,21 @@ static void hm_seek(hmusic *m, uint64_t played)
 static float s_hm_vol = 1.0f;
 static void hm_volume_step(int frames, int heard)
 {
-    const float to = (float)music_mix() / 100.0f, step = (float)(frames / (0.05 * app_sound_rate));
+    const float to = (float)music_mix() / 100.0f, step = (float)(frames / (0.05 * s_hm_rate));
     s_hm_vol = !heard ? to : s_hm_vol < to ? fminf(s_hm_vol + step, to) : fmaxf(s_hm_vol - step, to);
 }
 
-/* one output sample: the level ramped a step, the track's two samples there (at its level and gain) */
+/* one output sample: the level ramped a step, the track there through the converter (at its level and gain) */
 static void hm_step(hmusic *m, float ramp, float out[2])
 {
     if (m->ramp > 0)
         ramp = m->ramp;
     m->level += m->target > m->level ? fminf(ramp, m->target - m->level) : -fminf(ramp, m->level - m->target);
-    m->frac += m->step;
-    while (m->frac >= 1.0) {
-        m->last[0] = m->next[0], m->last[1] = m->next[1];
-        hm_sample(m, m->next);
-        m->frac -= 1.0;
-    }
-    const float f = m->level * m->gain * s_hm_vol, t = (float)m->frac;
-    for (int c = 0; c < 2; c++)
-        out[c] = ((float)m->last[c] + ((float)m->next[c] - (float)m->last[c]) * t) * f;
+    hm_rs_ready(m);   /* (the rate of the clock that plays it: s_hm_rate) */
+    float y[2];
+    nax_resampler_step(&m->rs, hm_pull, m, y);
+    const float f = m->level * m->gain * s_hm_vol;
+    out[0] = y[0] * f, out[1] = y[1] * f;
 }
 static int16_t clip16(float v) { return (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v); }
 
@@ -1203,13 +1297,18 @@ void app_sound_garage_open(void)
 }
 
 /* 0 the game's sound .. 1 Feather's, from the menu each frame (its own fade again after a race's end of it) */
-void app_sound_garage(float to_garage) { s_fe.target = to_garage < 0 ? 0 : to_garage > 1 ? 1 : to_garage, s_fe.ramp = 0; }
+void app_sound_garage(float to_garage)
+{
+    hm_lock();
+    s_fe.target = to_garage < 0 ? 0 : to_garage > 1 ? 1 : to_garage, s_fe.ramp = 0;
+    hm_unlock();
+}
 float app_sound_garage_level(void) { return s_fe.ok ? s_fe.level : 0; }   /* (app_music.c's APP_MUSIC_LOG) */
 
 /* the mix, in place: the game's samples (the demo's picked track with them) down by the level, Feather's up */
 static void feather_mix(int16_t *lr, int frames)
 {
-    const float ramp = 1.0f / (float)(HM_FADE * app_sound_rate);
+    const float ramp = 1.0f / (float)(HM_FADE * s_hm_rate);
     for (int i = 0; i < frames; i++) {
         float fe[2];
         hm_step(&s_fe, ramp, fe);
@@ -1337,20 +1436,17 @@ int app_sound_deck_load(int d, uint8_t *file, uint32_t len, const char *path, in
 /* the same from `played` samples in at `rate` (another player's place: the game's, its loops counted) */
 int app_sound_deck_load_at(int d, uint8_t *file, uint32_t len, const char *path, int loops, uint64_t played, uint32_t rate)
 {
-    if (!app_sound_deck_load(d, file, len, path, loops))
-        return 0;
-    hmusic *m = &s_dk[d];
-    const uint64_t at = rate && rate != m->adx.rate ? (uint64_t)((double)played * m->adx.rate / rate) : played;
-    hm_seek(m, at);
-    hm_loops(m, loops);
-    app_say("sound: %s from %.3f s in (its loop passed %d times)", m->who, (double)at / m->adx.rate, m->jumps);
-    return 1;
+    if (d < 0 || d >= DECKS)
+        return free(file), 0;
+    return hm_open_bytes_at(&s_dk[d], path, file, len, loops, 1, played, rate);
 }
 /* how often deck d's track loops from here on (hm_loops: 0 for ever, N in all) */
 void app_sound_deck_loops(int d, int loops)
 {
+    hm_lock();
     if (d >= 0 && d < DECKS && s_dk[d].ok && !s_dk[d].ended)
         hm_loops(&s_dk[d], loops);
+    hm_unlock();
 }
 /* deck d's level to `to` over `seconds` (0: at once) */
 void app_sound_deck_fade(int d, float to, double seconds)
@@ -1358,16 +1454,21 @@ void app_sound_deck_fade(int d, float to, double seconds)
     if (d < 0 || d >= DECKS)
         return;
     hmusic *m = &s_dk[d];
+    hm_lock();
     m->target = to < 0 ? 0 : to > 1 ? 1 : to;
     if (seconds <= 0)
         m->level = m->target, m->ramp = 0;
     else
-        m->ramp = (float)(1.0 / (seconds * app_sound_rate));
+        m->ramp = (float)(1.0 / (seconds * s_hm_rate));
+    hm_unlock();
 }
 void app_sound_deck_hold(int d, int hold)
 {
-    if (d >= 0 && d < DECKS)
+    if (d >= 0 && d < DECKS) {
+        hm_lock();
         s_dk[d].hold = hold != 0;
+        hm_unlock();
+    }
 }
 /* seconds until deck d's track ends: -1 for ever, -2 nothing on it */
 double app_sound_deck_left(int d)
@@ -1375,12 +1476,11 @@ double app_sound_deck_left(int d)
     if (d < 0 || d >= DECKS || !s_dk[d].ok)
         return -2;
     const hmusic *m = &s_dk[d];
-    if (m->ended)
-        return 0;
-    if (m->loops_left < 0)
-        return -1;
-    const uint64_t left = m->blocks_total > m->blocks_played ? m->blocks_total - m->blocks_played : 0;
-    return (double)left * 32.0 / (double)m->adx.rate;
+    hm_lock();
+    const double s = m->ended ? 0 : m->loops_left < 0 ? -1
+                   : (double)(m->blocks_total > m->blocks_played ? m->blocks_total - m->blocks_played : 0) * 32.0 / (double)m->adx.rate;
+    hm_unlock();
+    return s;
 }
 float app_sound_deck_level(int d) { return d >= 0 && d < DECKS ? s_dk[d].level : 0; }
 /* deck d's place: the seconds of its track played (its loops counted), -1 nothing on it */
@@ -1389,8 +1489,11 @@ double app_sound_deck_played(int d)
     if (d < 0 || d >= DECKS || !s_dk[d].ok || !s_dk[d].adx.rate)
         return -1;
     const hmusic *m = &s_dk[d];
+    hm_lock();
     const uint64_t n = m->blocks_played * 32u - (uint64_t)(m->blocks_played ? 32 - m->at : 0);
-    return (double)n / (double)m->adx.rate;
+    const double s = (double)n / (double)m->adx.rate;
+    hm_unlock();
+    return s;
 }
 /* the game's music voices' level in the mix (app_sound_game_music's, the shown race's) */
 float app_sound_game_music_level(void) { return (float)s_gm / 32768.0f; }
@@ -1404,7 +1507,7 @@ static int decks_heard(void)
 }
 static void decks_mix(int16_t *lr, int frames)
 {
-    const float ramp = 1.0f / (float)(HM_FADE * app_sound_rate);
+    const float ramp = 1.0f / (float)(HM_FADE * s_hm_rate);
     for (int d = 0; d < DECKS; d++) {
         hmusic *m = &s_dk[d];
         if (!deck_heard(m))
@@ -1428,12 +1531,14 @@ static void decks_mix(int16_t *lr, int frames)
 #define ALONE_FADE 0.25
 void app_sound_host_music_end(void)
 {
-    const float ramp = (float)(1.0 / (ALONE_FADE * app_sound_rate));
+    const float ramp = (float)(1.0 / (ALONE_FADE * s_hm_rate));
     if (s_fe.ok && (s_fe.level > 0 || s_fe.target > 0))
         app_say("sound: a race starts: Feather ends (it stood at %.2f, wanted at %.2f)", s_fe.level, s_fe.target);
+    hm_lock();
     s_fe.target = 0, s_fe.ramp = ramp;
     for (int d = 0; d < DECKS; d++)
         s_dk[d].target = 0, s_dk[d].ramp = ramp, s_dk[d].hold = 0;
+    hm_unlock();
 }
 /* the host's players still heard, in words; the count */
 int app_sound_host_music_heard(char *out, unsigned n)
@@ -1458,13 +1563,18 @@ void app_sound_host_music_close(void)
 {
     for (int d = 0; d < DECKS; d++) {
         hmusic *m = &s_dk[d];
-        if (hm_heard(m) || !m->file)
+        hm_lock();
+        if (hm_heard(m) || !m->file) {
+            hm_unlock();
             continue;
+        }
         const char *who = m->who;
         const float gain = m->gain;
-        free(m->file);
+        uint8_t *file = m->file;
         memset(m, 0, sizeof *m);
         m->who = who, m->gain = gain, m->loops_left = -1;
+        hm_unlock();
+        free(file);
     }
 }
 
@@ -1524,8 +1634,15 @@ static double s_mb_avg[MB_BANDS] = {-30, -30, -30, -30};
 void app_sound_music_levels(float out[4])
 {
     const double k = 1.0 - exp(-1.0 / (60.0 * MB_AVERAGE_S));
+    double e[MB_BANDS];
+    hm_lock();   /* (fed on the device's thread when the host's music plays there: host_mix) */
+    const uint32_t n = s_mb.n;
+    for (int b = 0; b < MB_BANDS; b++)
+        e[b] = s_mb.e[b], s_mb.e[b] = 0;
+    s_mb.n = 0;
+    hm_unlock();
     for (int b = 0; b < MB_BANDS; b++) {
-        const double rms = s_mb.n ? sqrt(s_mb.e[b] / s_mb.n) : 0.0;
+        const double rms = n ? sqrt(e[b] / n) : 0.0;
         const double db = rms > 1e-9 ? 20.0 * log10(rms) : -120.0;
         double u = 0;
         if (db > -70.0) {
@@ -1533,15 +1650,13 @@ void app_sound_music_levels(float out[4])
             u = 0.45 + 0.55 * (db - s_mb_avg[b]) / MB_SWING_DB;
         }
         out[b] = (float)(u < 0 ? 0 : u > 1 ? 1 : u);
-        s_mb.e[b] = 0;
     }
     static int log_on = -1;   /* APP_MUSIC_LOG=1 (app_music.c): the levels read, once a second of reads */
     if (log_on < 0)
         log_on = getenv("APP_MUSIC_LOG") != NULL;
     if (log_on && s_mb.reads % 60 == 0)
         app_say("sound: the music's band levels read %u: %.2f %.2f %.2f %.2f from %u samples (their averages %.1f %.1f %.1f "
-                "%.1f dB)", s_mb.reads, out[0], out[1], out[2], out[3], s_mb.n, s_mb_avg[0], s_mb_avg[1], s_mb_avg[2], s_mb_avg[3]);
-    s_mb.n = 0;
+                "%.1f dB)", s_mb.reads, out[0], out[1], out[2], out[3], n, s_mb_avg[0], s_mb_avg[1], s_mb_avg[2], s_mb_avg[3]);
     if (++s_mb.reads % 1800 == 0) {
         app_say("sound: the music's band levels: %.4f ms a read on average over the last 1800 (the filters' time)", s_mb.ns / 1800 / 1e6);
         s_mb.ns = 0;
@@ -1551,11 +1666,47 @@ void app_sound_music_levels(float out[4])
 /* The program's output level (app_races.h: a course switch behind the menu): the old race's sound fades out over the
  * camera's orbit and the new race's in after the cut. The process's, not a race's. At 1 the game's sound is untouched */
 static float s_out = 1, s_out_to = 1, s_out_step;
-void app_sound_fade(float to, double seconds)
+/* Piconet TV's hold (app_sound_fade_hold): the game's sound out and kept out; the fades asked meanwhile only noted */
+static int s_out_held;
+static float s_out_want = 1;
+static int s_out_said = -1;   /* (the hold's level said once it reached 0: the frames out at that sample) */
+static void out_set(float to, double seconds)
 {
     s_out_to = to < 0 ? 0 : to > 1 ? 1 : to;
     s_out_step = seconds > 0 ? (float)(1.0 / (seconds * app_sound_rate)) : 1.0f;
 }
+void app_sound_fade(float to, double seconds)
+{
+    if (s_out_held) {   /* (held: what the world changes ask is what comes when the hold ends) */
+        s_out_want = to < 0 ? 0 : to > 1 ? 1 : to;
+        return;
+    }
+    out_set(to, seconds);
+}
+/* Piconet TV (the owner, 2026-12-03: "Piconet TV should mute the game audio when the results screen shows up. Crossfade
+ * works."): at a watched race's end (app_music.c, the TV's bag in over the same time) the game's whole sound, the race's
+ * engines, effects, voices and its own results music, goes out over `seconds` through this same output level, and stays
+ * out whatever the world changes after it ask (the way back's fades, the demo race's cut, a course switch of the demo):
+ * nothing of a race is heard under the TV's pages. `on` 0: the hold ends (the next race shown), the level to what was
+ * asked meanwhile (1 when nothing asked) over `seconds`. The host's decks (the bag) are mixed after this level, never
+ * held. A player's game never holds: its output is as before. */
+void app_sound_fade_hold(int on, double seconds)
+{
+    if (on == s_out_held)
+        return;
+    if (on) {
+        s_out_want = s_out_to;
+        s_out_held = 1, s_out_said = 0;
+        out_set(0, seconds);
+        app_say("sound: Piconet TV: the game's sound out over %.2f s from %.2f, held out until the next race is shown",
+                seconds, s_out);
+        return;
+    }
+    s_out_held = 0, s_out_said = -1;
+    out_set(s_out_want, seconds);
+    app_say("sound: Piconet TV: the game's sound back: %.2f -> %.2f over %.2f s", s_out, s_out_to, seconds);
+}
+int app_sound_fade_held(void) { return s_out_held; }
 static void out_level(int16_t *lr, int frames)
 {
     for (int i = 0; i < frames; i++) {
@@ -1615,6 +1766,8 @@ static void lf_mix(int16_t *lr, int frames)
 static struct {
     int music_on, voices, track, deck_heard;
     float music, host_music, effects, level, deck_s;
+    float game_level, game_out;   /* (said_game's) */
+    uint64_t frames_out;
     uint64_t played, lists;
     uint32_t stalls, jumps;
 } s_said;
@@ -1651,6 +1804,29 @@ static void said_take(const int16_t *lr, int frames)
         s_said.level = level;
     __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
 }
+/* the game's own part of what is heard (the shown race's sound after the output level, before the host's decks): its RMS
+ * over the last quarter second, and the frames heard since the start (the --wav file's frames, when one is written) */
+static uint64_t s_frames_out;
+static double s_game_sq;
+static int s_game_n;
+static void said_game(const int16_t *lr, int frames)
+{
+    for (int i = 0; i < frames; i++)
+        s_game_sq += (double)lr[2 * i] * lr[2 * i] + (double)lr[2 * i + 1] * lr[2 * i + 1];
+    s_game_n += frames;
+    s_frames_out += (uint64_t)frames;
+    const int window = (int)(app_sound_rate / 4);
+    if (s_game_n < (window > 0 ? window : 8000))
+        return;
+    const float level = (float)(sqrt(s_game_sq / (2.0 * s_game_n)) / 32768.0);
+    s_game_sq = 0, s_game_n = 0;
+    while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
+        ;
+    s_said.game_level = level, s_said.game_out = s_out;
+    s_said.frames_out = s_frames_out;
+    __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
+}
+uint64_t app_sound_frames_out(void) { return s_frames_out; }
 void app_sound_said_get(app_sound_said *o)
 {
     while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
@@ -1659,7 +1835,29 @@ void app_sound_said_get(app_sound_said *o)
     o->level = s_said.level, o->music_voices = s_said.voices, o->music_track = s_said.track;
     o->music_played = s_said.played, o->music_lists = s_said.lists, o->music_stalls = s_said.stalls;
     o->music_jumps = s_said.jumps, o->deck_heard = s_said.deck_heard, o->deck_s = s_said.deck_s;
+    o->game_level = s_said.game_level, o->game_out = s_said.game_out, o->frames_out = s_said.frames_out;
+    o->game_held = s_out_held;
     __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
+}
+
+/* The host's music over the game's sound, in place: the music engine's decks, the music's band levels' feed (before
+ * Feather and the player's volume), the Garage's Feather over both (the game's sound down by its level), the lobby's
+ * tone over all of it, and the numbers a test reads (app_sound_said). On the device's thread at its pull
+ * (s_hm_on_device), else in the game's lists (sound_out). */
+static void host_mix(int16_t *lr, int frames)
+{
+    hm_lock();
+    const int decks = decks_heard();
+    hm_volume_step(frames, decks || hm_heard(&s_fe));
+    if (decks)
+        decks_mix(lr, frames);
+    mb_feed(lr, frames);
+    if (hm_heard(&s_fe))
+        feather_mix(lr, frames);
+    hm_unlock();
+    if (tone_heard())
+        tone_mix(lr, frames);
+    said_take(lr, frames);
 }
 
 static void sound_out(const int16_t *lr_game, int frames)
@@ -1671,38 +1869,36 @@ static void sound_out(const int16_t *lr_game, int frames)
     }
     int16_t mixed[2 * 4096];
     const int16_t *lr = lr_game;
-    const int decks = decks_heard();
-    hm_volume_step(frames, decks || hm_heard(&s_fe));
+    /* the host's music here, on the game's clock, only with no device to play it (or a --wav file: s_hm_on_device) */
+    const int host = !s_hm_on_device && (decks_heard() || hm_heard(&s_fe) || tone_heard());
     const int fade = s_out != 1 || s_out_to != 1;
     const int outgoing = s_lf_r != s_lf_w;
-    if ((fade || outgoing || decks) && frames <= 4096) {
-        /* the game's sound through the switch's fade, then the music engine's decks (never faded by a switch), then
-         * Feather over both */
+    if ((fade || outgoing || host) && frames <= 4096) {
+        /* the game's sound through the switch's fade, then the host's music (host_mix: never faded by a switch) */
         memcpy(mixed, lr_game, (size_t)frames * 4);
         if (fade)
             out_level(mixed, frames);
         if (outgoing)
             lf_mix(mixed, frames);   /* (the outgoing race of a live fade, at its own falling level) */
-        if (decks)
-            decks_mix(mixed, frames);
+        said_game(mixed, frames);
         lr = mixed;
+    } else
+        said_game(lr_game, frames);
+    if (s_out_said == 0 && s_out <= 0) {   /* (Piconet TV's hold: the game's sound out, said once) */
+        s_out_said = 1;
+        app_say("sound: Piconet TV: the game's sound is out (level 0) at the mix's frame %llu", (unsigned long long)s_frames_out);
     }
-    mb_feed(lr, frames);   /* (the music's band levels: before Feather and the player's volume) */
-    if (hm_heard(&s_fe) && lr == mixed)
-        feather_mix(mixed, frames);
-    else if (hm_heard(&s_fe) && frames <= 4096) {
-        memcpy(mixed, lr_game, (size_t)frames * 4);
-        feather_mix(mixed, frames);
-        lr = mixed;
-    }
-    if (tone_heard() && frames <= 4096) {   /* the lobby's tone over all of it */
-        if (lr != mixed) {
-            memcpy(mixed, lr, (size_t)frames * 4);
-            lr = mixed;
+    if (!s_hm_on_device) {
+        if (lr == mixed)
+            host_mix(mixed, frames);
+        else {   /* (nothing of the host's heard, or a list over 4096 frames) */
+            hm_lock();
+            hm_volume_step(frames, 0);
+            mb_feed(lr, frames);
+            hm_unlock();
+            said_take(lr, frames);
         }
-        tone_mix(mixed, frames);
     }
-    said_take(lr, frames);   /* (the numbers a test reads: app_sound_said) */
     if (s_wav) {
         fwrite(lr, 4, (size_t)frames, s_wav);   /* host order: the WAV's little-endian on x86-64 */
         s_wav_frames += (uint64_t)frames;

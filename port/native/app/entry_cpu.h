@@ -28,13 +28,6 @@ int app_start_test_log(void);
  * process started (latched as above) */
 int app_start_gate_off(void);
 int app_start_veil_making_cap_ms(void);
-/* PICONET_CHAT_STYLE at the start (a try of chat-0731's alternatives; menu.h menu_chat_style, menu_chat_keys): 0 not set
- * (today's chat), 1 "enter" (the keyboard's Enter is the chat's wherever the box shows; on keyboard and mouse the menus
- * are the pointer's: no key moves or acts on the pages the pointer covers but Esc, Enter (the chat's) and Tab), 2 "still"
- * (enter, and the box holds still: no change under the pointer, a mark always there, a click away closes it); 16 added
- * for "-arrows" ("enter-arrows", "still-arrows": the arrows and Space stay, a keyboard alone can still move); 3 "rl"
- * (Rocket League's: T opens the line in Lobby, Y in Global; Enter confirms in the menus and sends on the line) */
-int app_start_chat_style(void);
 /* APP_TEST_SCREEN_HZ=N (a test's): the screen the window is on said to run at N Hz (app_window*.c app_window_screen_hz);
  * 0 none */
 int app_start_test_screen_hz(void);

@@ -84,13 +84,22 @@ VkDescriptorSetLayout set_layout(const Dev& d, const Layout& l, uint32_t s) {  /
   auto& slot = g_setLayouts[l.shape[s]];
   if (slot != VK_NULL_HANDLE)
     return slot;
+  const bool table = ((l.table >> s) & 1u) != 0;
   std::vector<VkDescriptorSetLayoutBinding> bs;
   for (uint32_t b = 0; b < kMost; ++b)
     if ((l.used[s] >> b) & 1u)
-      bs.push_back({b, l.type[s][b], ((l.table >> s) & 1u) != 0 ? l.tableCount[s] : l.count[s][b], VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+      bs.push_back({b, l.type[s][b], table ? l.tableCount[s] : l.count[s][b], VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                     nullptr});
   VkDescriptorSetLayoutCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
   ci.bindingCount = static_cast<uint32_t>(bs.size()), ci.pBindings = bs.data();
+  // (intel-1) THE TEXTURE TABLE's SET IS UPDATE-AFTER-BIND (table.hpp): its descriptors count against the device's update-after-bind
+  // limits only (requirements.hpp; Intel's plain 200 sampled images a stage cannot hold it). Its versions are still never written
+  // once bound (table.cpp: copied on a change), so the flag changes no write; its pools are update-after-bind ones (table.cpp)
+  std::vector<VkDescriptorBindingFlags> flags(bs.size(), table ? VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT : 0);
+  VkDescriptorSetLayoutBindingFlagsCreateInfo fi{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO};
+  fi.bindingCount = static_cast<uint32_t>(flags.size()), fi.pBindingFlags = flags.data();
+  if (table)
+    ci.pNext = &fi, ci.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
   if (vkCreateDescriptorSetLayout(d.dev, &ci, nullptr, &slot) != VK_SUCCESS)
     slot = VK_NULL_HANDLE;
   ++g_counts.setLayouts;

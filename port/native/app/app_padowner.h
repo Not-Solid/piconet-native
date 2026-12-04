@@ -34,6 +34,8 @@ typedef struct {
     uint8_t stick, cstick, trig;
     uint8_t rewind;     /* the C-stick is the drive's or the practice's rewind (app_pad.c keeps it from the game) */
     uint8_t owner;      /* PO_GAME or PO_SPECTATOR (the log) */
+    uint8_t paused;     /* the pad is away from the race for its pause only (the pause menu over a practice or a race of
+                         * the lobby, R_PAUSE): app_pad.c hands the race the controls still held when it comes back */
 } app_pad_route;
 void app_pad_owner_game(int port, app_pad_route *r);
 /* a press of the game's (app_pad.c, its edge): for the check */

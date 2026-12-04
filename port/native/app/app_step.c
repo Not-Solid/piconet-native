@@ -119,6 +119,17 @@ static SIM_INST uint32_t s_drove_at;   /* the last step of this demo race driven
 static SIM_INST int s_next_asked;      /* the next course was wanted from a background race (app_races.h) */
 static SIM_INST int s_switch_asked;    /* the course switch under way is one the player asked for (the picker's) */
 int app_demo_driving(void) { return s_demo && app_r32(CTL_RUNNING) != 0 && app_menu_driving() && !sim_demo_ending(); }
+/* The driver's state (app_driver.c `race.record`): seat SEAT's control record of the last step run, as the race took it
+ * from the input ring (the pad's record while it is the player's, "the AI drives" or a stood row else); 0 when the
+ * race runs no steps of the ring (before its go, a plain game's race) */
+int app_step_seat_row(int seat, uint8_t out[SIM_RECORD])
+{
+    if (seat < 0 || seat >= 30 || app_r32(CTL_RUNNING) == 0 || app_r32(CTL_STEP) == 0)
+        return 0;
+    memcpy(out, app_g(SIM_INPUTS + (((app_r32(CTL_STEP) - 1u) & 1023u) * 30u + (uint32_t)seat) * SIM_INPUT_SLOT),
+           SIM_RECORD);
+    return 1;
+}
 /* The game's own job for the D-pad's Left or Right on port 0 (menu/README.md "The D-pad's course": then the drive's
  * D-pad is the game's and changes no course). Read as the game reads its controller setup each frame (fn_1_21E4,
  * main.rel _prolog.c), from its own data: the setup's kind per port (fn_1_3BB0: .data 0x2B78, a byte), which picks the
@@ -1205,6 +1216,19 @@ static int step_site_body(void)
                 }
                 s_was = now;
             }
+            /* the player's own controller options of the game (its button settings, stick calibration and dead zones:
+             * core.h DriveControllerOptions) from X on, the save read again at each X: the game's input layer makes the
+             * pad's record by them, as in every race of the menu's, where the core writes them (boot.cpp
+             * WriteControllerOptions). The demo is no race of the core's, so before 0.7.34 the drive had the game's
+             * defaults (a player's report: "it does not use your calibrated control stick and customized button
+             * layout"). Written from X, through the flight, so the seat's first record has them. */
+            {
+                static int s_opts_was;
+                const int now = app_demo_driving() && !app_race_background;
+                if (now)
+                    app_core_drive_controls(!s_opts_was);
+                s_opts_was = now;
+            }
             /* (the CPU drives on through the flight from X: the pad's record only once it has landed, the owner 11-15) */
             /* (and not through a scene load under the drive: the AI drives from its way out to the moment after its
              * hand-back's "1", the new race's seat too: menu.c "Driving through a load") */
@@ -1655,6 +1679,8 @@ void app_gfx_end(void)
         app_sceneload_say();
         void app_flat_say(void);      /* app_flat.c: the pictures between's flat parts */
         app_flat_say();
+        void app_menu_between_say(void);   /* app_menu.c: the one between's far end, against the next true picture's field */
+        app_menu_between_say();
     }
     gfx_counts c;
     app_races_runners_idle();   /* (no view's field reads the drawing as it ends: app_races.c) */

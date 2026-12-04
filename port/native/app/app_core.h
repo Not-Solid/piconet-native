@@ -515,6 +515,10 @@ void app_core_drive_hook(int extra, const uint8_t *row, int c_stick_x, int c_sti
 int app_core_drive_give_back(void);
 void app_core_drive_stop(void);
 int app_core_drive_view(uint32_t *first, uint32_t *front, uint32_t *shown, int *mode, uint32_t *figure, uint32_t *save);
+/* The drive's controller options (fzgx/core.h DriveControllerOptions): the player's own of the game (button settings,
+ * stick calibration, dead zones, from the saved game) into the shown demo race, as a race of the core's has them;
+ * `read` 1 at the drive's start (the save read again), then every frame while it drives (app_step.c) */
+void app_core_drive_controls(int read);
 
 typedef struct app_core_practice_view {
     uint32_t first, front, shown;

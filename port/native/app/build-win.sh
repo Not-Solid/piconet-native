@@ -72,7 +72,7 @@ done
 "$L/llvm-lib" /nologo /out:"$O/mods/mods.lib" "$O"/mods/*.o
 "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -c "$here/app_core.cpp" -o "$O/obj/app_core.o"
 # the program's other C++ units over the core (fastbuild.py APP_CXX), linked with the core's objects
-for f in app_partial app_lanes app_worker app_dialog app_presets; do
+for f in app_partial app_lanes app_worker app_dialog app_presets app_kdiag; do
   "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$N/sim" -c "$here/$f.cpp" -o "$O/core/$f.o"
 done
 "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -I "$LIB/gen" -c "$here/app_modes.cpp" -o "$O/core/app_modes.o"

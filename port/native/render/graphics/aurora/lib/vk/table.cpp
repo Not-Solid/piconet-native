@@ -48,7 +48,9 @@ VkDescriptorSet allocate(const Dev& d, VkDescriptorSetLayout l, VkDescriptorPool
   }
   const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, kSlots * 4};
   VkDescriptorPoolCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-  ci.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, ci.maxSets = 4, ci.poolSizeCount = 1, ci.pPoolSizes = &size;
+  // (intel-1) an update-after-bind pool: the table's set layout is one (sets.cpp set_layout), so its sets come from such a pool only
+  ci.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT | VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
+  ci.maxSets = 4, ci.poolSizeCount = 1, ci.pPoolSizes = &size;
   VkDescriptorPool p = VK_NULL_HANDLE;
   if (vkCreateDescriptorPool(d.dev, &ci, nullptr, &p) != VK_SUCCESS)
     return VK_NULL_HANDLE;

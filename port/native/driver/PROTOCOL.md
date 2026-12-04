@@ -175,11 +175,12 @@ conditions that were false, each `{"cond":LEAF,"instead":what was there}`],"wait
 ## State
 
 `{"frame":F,"frames":{"shown":F,"steps":S},"scene":{"kind":"menu"|"race"|"replay"|"practice"|"load",
-"course":N,"loading":bool},"race":{"on":bool,"online":bool,"demo":bool,"lap":N,"laps":N,"laps_done":N,"seat":N,
-"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"paused":bool,"mines_off":N,"mines_back":N,
-"followed":N},"flow":{"where":TEXT},"game_options":{"state":TEXT,"sub":N,"game_2d":bool},"perf":{"frame_ms_mean":..,
+"course":N,"loading":bool},"race":{"on":bool,"online":bool,"demo":bool,"lap":N,"laps":N,"laps_done":N,"seat":N,"machine":N,"custom":bool,
+"pilot":N,"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"paused":bool,"mines_off":N,"mines_back":N,
+"followed":N},"flow":{"where":TEXT},"chat":{"frames":N,"drawn":N,"missed":N},"game_options":{"state":TEXT,"sub":N,"game_2d":bool},"perf":{"frame_ms_mean":..,
 "frame_ms_max":..,"long_frames":N,"since":F},"sound":{"music":bool,"music_gain":G,"host_music_gain":G,"effects_gain":G,
-"level":L,"music_voices":N,"music_track":N,"music_played":N,"music_lists":N,"music_stalls":N,"music_jumps":N,"deck_s":S,"host_track":T},
+"level":L,"music_voices":N,"music_track":N,"music_played":N,"music_lists":N,"music_stalls":N,"music_jumps":N,"deck_s":S,"game_level":L,
+"game_out":G,"game_held":bool,"frames_out":N,"host_track":T},
 "mem":{"host_mb":..,"commit_mb":..,"images":N,"images_pool":N}}`
 
 Read from the program's own state (the core's race view, the frame times `app_frame` keeps), never from the game's
@@ -193,6 +194,9 @@ memory by address. `perf` counts since the last `state` request. A member the pr
   the game's seat routines use); a replay's the racer the picture follows; the demo's the machine the menu's camera
   follows (`race.demo` true). `lap` = `laps_done` + 1, at most `laps`; `place` is the racer's rank + 1 (an online
   race's place is the core's rank too, not the lobby board's, which is 0 unless a mode places).
+- `machine`, `custom`, `pilot`: what the seat races, from the race's own block (the image's 'FZRC', which the match
+  start or the menu's set-up wrote): `machine` the seat's machine byte (a stock machine 0-40, or 50 for a custom build),
+  `custom` true when that seat's custom entry is used, then `pilot` the stock machine whose pilot drives it.
 - `mines_off`, `mines_back`: the race's mines that went off and came back (`sim_rules_mines.c sim_img_mines_counts`:
   the mine rule's countdowns' block); left out with no block (the rule off). `followed`: in a live race watched (a
   lobby's race spectated, a racer out or finished who watches) the seat the picture follows (`app_core_watch`); `seat`
@@ -204,6 +208,13 @@ memory by address. `perf` counts since the last `state` request. A member the pr
   too); the game's first music voice: `music_voices` in the last list, `music_track` the track word its player started
   last, `music_played` its advance since the start (jumps left out), `music_lists` the lists measured, `music_stalls`
   and `music_jumps` the lists it stood or jumped; `deck_s` the seconds played of a host deck that plays (only then), `host_track` its track's file name ("" none: the game's own music or nothing; app_music.h app_music_host_track).
+  `game_level` the game's own part of what is heard (the shown race's sound after the output level, before the host's
+  decks: RMS of full scale over the last quarter second), `game_out` that output level then (app_sound_fade, 0..1),
+  `game_held` Piconet TV's hold on it (app_sound_fade_hold: from a watched race's end until the next race is shown),
+  `frames_out` the sound frames heard since the start (a `--wav` file's frames).
+- `chat`: the chat box's frames since the start (menu/menu_social.c `ms_frame_said`): `frames` it belonged on the
+  screen (online, on one of its pages or over the lobby's race), `drawn` in, `missed` from (a frame it belonged on with
+  no drawing of it: a load, a hand-over). Always said.
 - `flow.where`: where the player is, as the game's own line says it at each change (`[flow] where at frame F: top ... |
   world ... | lobby ... | pad ...`, app/app_flow.c): the page or what is over the race, the world shown (the menu's race,
   driven, a lobby's race raced or spectated, a load's phase), the lobby's stage as the server tells it, the pad's owner.

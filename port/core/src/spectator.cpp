@@ -433,7 +433,9 @@ Cut Director::Step(u32 step, const Racers& racers, bool from_go)
   const Racer& now = racers[m_follow];
   const u32 age = step - m_from;
   // the racer followed is out: the game's cameras have moved already, to the next in race order. That one is held
-  // a moment (the cut is this one, not two), unless it has finished while others race
+  // a whole shot (the cut is this one, not two: another racer here would be a second cut a frame after the cameras'),
+  // unless it has finished while others race. (Before 2026-12-03 it was held only out_hold, 2 s, and the leader's or a
+  // fight's cut came at once after it: in Overdrive and Knockout, where racers go out all the time, the picture hopped)
   if (now.out)
   {
     u32 to = CamerasNext(racers, m_follow);
@@ -441,7 +443,7 @@ Cut Director::Step(u32 step, const Racers& racers, bool from_go)
       to = lead;
     if (to == NOBODY || to == m_follow)
       return {};
-    return CutTo(step, to, Why::Out, Shot::Hold, m_n.out_hold);
+    return CutTo(step, to, Why::Out, Shot::Hold, m_n.shot_least);
   }
   // it has finished, or its player has left while another player races: a moment more, then the best placed still
   // racing (with no player racing a seat the AI drives is a computer's as any other)
@@ -454,12 +456,17 @@ Cut Director::Step(u32 step, const Racers& racers, bool from_go)
     return CutTo(step, lead, now.finished ? Why::Finished : Why::Away, Shot::Lead, m_n.shot_least);
   }
   m_gone = NOBODY;
-  if (lead == NOBODY || age < m_least)
+  if (lead == NOBODY)
+    return {};
+  const u32 lead_in = ToFinish(racers, lead);
+  // a shot a racer going out forced may begin within finish_call + shot_least of the leader's finish (no other shot of
+  // another racer does): it gives way to the leader's finish call after out_hold, so the winner's line is in the picture
+  const bool finish_first = m_shot == Shot::Hold && m_follow != lead && lead_in < m_n.finish_call && age >= m_n.out_hold;
+  if (age < m_least && !finish_first)
     return {};
   // no cut away from a racer about to finish
   if (ToFinish(racers, m_follow) < m_n.finish_guard)
     return {};
-  const u32 lead_in = ToFinish(racers, lead);
   if (m_follow != lead)
   {
     if (lead_in < m_n.finish_call)

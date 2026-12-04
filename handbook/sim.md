@@ -560,6 +560,8 @@ House rules first: locks, hidden and muted runs, at most ~3 minutes, own folders
   `sim: sound ID at step N[ (run again)][, dropped]` (sim_rules_mute.c `sound_said`): N is the step running, or after
   a frame's steps the next one (the drawing's). A moment said twice, or late against its playback, shows there;
   seam-online.sh `LAG=MS JITTER=MS LAPS=N HITS=1` races one game on a local server with the game's own test lag.
+  A menu race with them: write it out with `APP_RACE_LAUNCH_OUT`, add the `debug.dump` keys, race it with `--config`
+  (driver/tests/bugs/test_mode_banner_said.py: a mode's `stock_banner`, said by sim_rules_modehud.c `mode_banners`).
 - The sim alone: tools/simrun from a recomp dump (`--body native`, `--rollback N`, `--watch`, `--break` to prove the
   tool), tools/ramdiff.py, tools/fncheck.sh. Corpus and use: port/native/tools/README.md.
 - Choosing inputs: a coverage build (sim/build.sh `SIM_COVERAGE=1`), tools/covered.py with `--base` for what a

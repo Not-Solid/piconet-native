@@ -99,23 +99,26 @@ void sim_os_pages_free(void *p, uint64_t size)
         VirtualFree(p, 0, MEM_RELEASE);
 }
 
-int sim_os_read_only(void *p, uint64_t size)
+sim_os_kd sim_os_kd_counts;
+
+/* (the call and its time counted: sim_os.h sim_os_kd) */
+static int protect_counted(void *p, uint64_t size, DWORD how)
 {
     DWORD old;
-    return VirtualProtect(p, (SIZE_T)size, PAGE_READONLY, &old) ? 0 : -1;
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    const int r = VirtualProtect(p, (SIZE_T)size, how, &old) ? 0 : -1;
+    QueryPerformanceCounter(&t1);
+    __atomic_fetch_add(&sim_os_kd_counts.protects, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&sim_os_kd_counts.protect_ticks, (uint64_t)(t1.QuadPart - t0.QuadPart), __ATOMIC_RELAXED);
+    return r;
 }
 
-int sim_os_read_write(void *p, uint64_t size)
-{
-    DWORD old;
-    return VirtualProtect(p, (SIZE_T)size, PAGE_READWRITE, &old) ? 0 : -1;
-}
+int sim_os_read_only(void *p, uint64_t size) { return protect_counted(p, size, PAGE_READONLY); }
 
-int sim_os_no_access(void *p, uint64_t size)
-{
-    DWORD old;
-    return VirtualProtect(p, (SIZE_T)size, PAGE_NOACCESS, &old) ? 0 : -1;
-}
+int sim_os_read_write(void *p, uint64_t size) { return protect_counted(p, size, PAGE_READWRITE); }
+
+int sim_os_no_access(void *p, uint64_t size) { return protect_counted(p, size, PAGE_NOACCESS); }
 
 int64_t sim_os_read_file(const char *path, void *buf, uint64_t size)
 {
@@ -270,7 +273,19 @@ static LONG watch(EXCEPTION_POINTERS *ep)
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
+static LONG on_exception_asked(EXCEPTION_POINTERS *ep);
+/* (every exception that reaches this handler counted, with its time: sim_os.h sim_os_kd) */
 static LONG CALLBACK on_exception(EXCEPTION_POINTERS *ep)
+{
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    const LONG r = on_exception_asked(ep);
+    QueryPerformanceCounter(&t1);
+    __atomic_fetch_add(&sim_os_kd_counts.calls, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&sim_os_kd_counts.ticks, (uint64_t)(t1.QuadPart - t0.QuadPart), __ATOMIC_RELAXED);
+    return r;
+}
+static LONG on_exception_asked(EXCEPTION_POINTERS *ep)
 {
     if (s_watch && (ep->ExceptionRecord->ExceptionCode == WATCH_ARM ||
                     ep->ExceptionRecord->ExceptionCode == EXCEPTION_SINGLE_STEP)) {

@@ -519,6 +519,7 @@ void app_pad_owner_game(int port, app_pad_route *r)
     r->rewind = s_game.to[PO_CSTICK] == PO_REWIND;
     r->trig = (uint8_t)po_game_side(s_game.to[PO_TRIG]);
     r->reads = r->buttons || r->stick || r->cstick || r->trig || r->rewind;
+    r->paused = s_game.row == R_PAUSE;
     r->owner = (uint8_t)(s_game.row == R_REPLAY || s_game.row == R_WATCH || s_game.row == R_WATCH_FULL ? PO_SPECTATOR : PO_GAME);
 }
 void app_pad_owner_game_pressed(int port, uint16_t buttons)

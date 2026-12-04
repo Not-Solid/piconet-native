@@ -539,6 +539,10 @@ static void sound(adp_out *o)
     ao_raw(o, ",\"music_jumps\":"), ao_int(o, (long long)d.music_jumps);
     if (d.deck_heard)
         ao_raw(o, ",\"deck_s\":"), ao_num(o, round(d.deck_s * 100.0) / 100.0);
+    ao_raw(o, ",\"game_level\":"), ao_num(o, round(d.game_level * 1e6) / 1e6);
+    ao_raw(o, ",\"game_out\":"), ao_num(o, r4(d.game_out));
+    ao_raw(o, ",\"game_held\":"), ao_bool(o, d.game_held);
+    ao_raw(o, ",\"frames_out\":"), ao_int(o, (long long)d.frames_out);
     ao_raw(o, ",\"host_track\":"), ao_str(o, app_music_host_track());   /* (the host deck's track heard, "" none) */
     ao_raw(o, "}");
 }
@@ -591,6 +595,17 @@ static void state_json(adp_out *o, int take_perf)
         if (laps > 0 && laps < 100)
             ao_raw(o, ",\"laps\":"), ao_int(o, laps);
         ao_raw(o, ",\"seat\":"), ao_int(o, rf.seat);
+        /* the machine the seat races, as the race's own block has it (the match start's or the menu's set-up wrote it:
+         * a stock machine 0-40, or SIM_IMG_CUSTOM_ID for a custom build, whose entry then says its pilot) */
+        if (sim_img_race_on() && rf.seat >= 0 && rf.seat < 30) {
+            const uint32_t id = sim_g8(SIM_IMG_RACE + SIM_IMG_RACE_MACHINES + (uint32_t)rf.seat);
+            ao_raw(o, ",\"machine\":"), ao_int(o, id);
+            const uint32_t entry = SIM_IMG_RACE + SIM_IMG_RACE_CUSTOM + (uint32_t)rf.seat * SIM_IMG_CUSTOM_ENTRY;
+            if (id == SIM_IMG_CUSTOM_ID && sim_g32(entry) != 0)
+                ao_raw(o, ",\"custom\":true,\"pilot\":"), ao_int(o, sim_g8(entry + 28u));
+            else
+                ao_raw(o, ",\"custom\":false");
+        }
         ao_raw(o, ",\"place\":"), ao_int(o, rf.place);
         ao_raw(o, ",\"racers\":"), ao_int(o, rf.racers);
         ao_raw(o, ",\"speed\":"), ao_num(o, round(rf.speed * 10) / 10);
@@ -603,6 +618,15 @@ static void state_json(adp_out *o, int take_perf)
         uint32_t off, back;
         if (sim_img_mines_counts(&off, &back))
             ao_raw(o, ",\"mines_off\":"), ao_int(o, off), ao_raw(o, ",\"mines_back\":"), ao_int(o, back);
+        /* the racer's control record of the last step run (app_step.c app_step_seat_row), six bytes in hex: what the
+         * race took of the pad (byte 4 the accelerator, 5 the brake, 1 the steering; 80 at 1 "the AI drives") */
+        uint8_t row[6];
+        int app_step_seat_row(int seat, uint8_t out[6]);
+        if (app_step_seat_row(rf.seat, row)) {
+            char hex[13];
+            snprintf(hex, sizeof hex, "%02x%02x%02x%02x%02x%02x", row[0], row[1], row[2], row[3], row[4], row[5]);
+            ao_raw(o, ",\"record\":"), ao_str(o, hex);
+        }
     }
     /* a live race watched (a lobby's race spectated; a racer out or finished who watches): the seat the picture follows
      * (the spectator's: app_core_watch), beside `seat`, which stays the player's own */
@@ -614,6 +638,16 @@ static void state_json(adp_out *o, int take_perf)
     app_frame_perf_take(take_perf, &mean, &most, &longs, &since);
     ao_raw(o, "},\"flow\":{\"where\":");   /* (where the player is: app_flow.c's line) */
     ao_str(o, app_flow_where());
+    /* the chat box (menu_social.h ms_frames_counted): the frames it belonged on the screen, was drawn in and was missing
+     * from since the start (its own clock: no page, load or race hides it) */
+    {
+        void ms_frames_counted(unsigned long long *wanted, unsigned long long *drawn, unsigned long long *missed);
+        unsigned long long cw, cd, cm;
+        ms_frames_counted(&cw, &cd, &cm);
+        ao_raw(o, "},\"chat\":{\"frames\":"), ao_int(o, (long long)cw);
+        ao_raw(o, ",\"drawn\":"), ao_int(o, (long long)cd);
+        ao_raw(o, ",\"missed\":"), ao_int(o, (long long)cm);
+    }
     /* the game's own controller options while a visit is under way (app_gameopts.c): its state, the game's sub-mode, and
      * whether the game's 2D (every item and text of its menus) is drawn this frame: the HUD's one answer (gfx_hud_hidden) */
     const char *app_gameopts_said(int *sub);
@@ -1260,6 +1294,8 @@ double app_driver_frame_on(void)
     if (!s_focus_given)   /* the keyboard's focus, as a player's window takes it when it shows: once, once the window is up */
         s_focus_given = app_window_driver_focus() == 0;
     menu_tree_frame(app_frame_number());   /* (the frame just drawn: what the requests read) */
+    void ms_frame_said(void);              /* (menu_social.h: the chat box's frames counted, the state's "chat") */
+    ms_frame_said();
     if (s_active && s_req_frame < app_frame_number())
         frame_passed();
     for (;;) {

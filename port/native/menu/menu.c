@@ -271,8 +271,6 @@ static const char *const s_page_key[PAGES] = {
     [PAGE_REPLAYS] = "replays", [PAGE_CUSTOM] = "custom", [PAGE_CREATE] = "create", [PAGE_MODS] = "mods",
     [PAGE_BALANCE] = "balance", [PAGE_TIMEATTACK] = "timeattack", [PAGE_GRANDPRIX] = "grandprix"};
 int menu_tv;
-int menu_chat_style;   /* menu.h */
-int menu_chat_keys;    /* menu.h */
 const char *menu_page_key(int pg) { return pg >= 0 && pg < PAGES ? s_page_key[pg] : "none"; }
 /* the main page's X Drive hint: its hit region is the title view's row 7 (HIT_ROW: the title takes no row hits; the
  * main page's own 0..6 are its seven rows) */
@@ -1688,6 +1686,15 @@ static void race_sounds_frame(void)
 /* app_music.c: the music engine (the demo's music, the playlists, the courses' music on the host's player; weak: a
  * menu built without the app has none) */
 __attribute__((weak)) void app_music_frame(int title);
+/* the chat box belongs on the screen now (menu_social.c ms_frame): over the menu's pages one of its pages, or a change
+ * from or to one (never faded with the change: it keeps its own clock); over a race always (the box's own rule: a
+ * lobby's race, Chat in races) */
+static int chat_placed(void)
+{
+    if (!M.on)
+        return 1;
+    return chat_page(M.page) || (M.tr_on && (chat_page(M.tr_to) || chat_page(M.tr_from)));
+}
 static double s_rs_now;   /* "A replay's start" (menu_overlay) and Now playing: a clock that runs in races too (the menu's stands there) */
 void menu_update(double seconds)
 {
@@ -1697,7 +1704,7 @@ void menu_update(double seconds)
     s_hint_press = 0;
     if (!M.on && M.arena && M.atlas_ok)
         mo_chat_frame();                                   /* (the menu's own update stands: the chat's lines go on) */
-    ms_race_update(s_rs_now, !M.on && M.arena && M.atlas_ok, M.pressed & menu_pad_takes(PO_CHAT));   /* the race's chat (menu_social.c) */
+    ms_frame(M.on, chat_placed(), M.pressed & menu_pad_takes(PO_CHAT));   /* the chat box, every frame (menu_social.c) */
     if (!M.on)   /* the lobby page C over a watched race (menu_lobby.c): the spectate column's share (app_padowner.c R_WATCH) */
         ml_watch_update(s_rs_now, (M.pressed | hint_pr) & menu_pad_takes(PO_WATCH), (M.held | mo_hint_held()) & menu_pad_takes(PO_WATCH), seconds);
     if (!M.on) {
@@ -1921,7 +1928,7 @@ void menu_update(double seconds)
             return;
         }
     }
-    if (M.page == PAGE_MAIN && (pr & MENU_BTN_Y) && !ms_typing() && !(ms_amount() > 0)) {
+    if (M.page == PAGE_MAIN && (pr & MENU_BTN_Y) && !ms_typing()) {
         if (np_click)
             mpk_open_music(M.now);
         else
@@ -1931,7 +1938,11 @@ void menu_update(double seconds)
     }
     /* Social (menu_social.c): Tab or a pad's Z opens it, Enter types in chat, on the pages over the race; open, it takes
      * the buttons */
-    if (ms_update(M.now, pr, M.held, seconds, chat_page(M.page)))
+    /* (a pad's Z is the chat's key and Z too: where the page shown uses Z itself, the lobby's MACHINE sheet's "All 41",
+     * it is the page's. pick-1: on 0.7.33 and chatkey-1 the sheet's own hint "Z All 41" opened the chat and the pad's
+     * presses went there, so the player's machine was never chosen) */
+    const uint32_t chat_pr = (pr & MENU_BTN_Z) && M.page == PAGE_LOBBY && mo_sheet_uses_z() ? pr & ~MENU_BTN_SOCIAL : pr;
+    if (ms_update(M.now, chat_pr, M.held, seconds, chat_page(M.page)))
         return;
     pr &= ~MENU_BTN_ENTER;
     if (M.page == PAGE_LOBBY && s_lobby_custom && mo_view() && !mo_view()->in_lobby && !mo_view()->awaiting) {
@@ -2095,7 +2106,8 @@ void menu_update(double seconds)
             drive_begin("X: the player drives the followed seat");
         return;
     }
-    if (M.page == PAGE_TITLE) {                            /* START (the pad's Start or A, Enter, Space, a click) */
+    if (M.page == PAGE_TITLE) {                            /* START (the pad's Start or A, Space, a click; never Enter:
+                                                            * the chat's key) */
         if (pr & (MENU_BTN_OK | MENU_BTN_START)) {
             M.press_t0 = M.now, M.press_page = PAGE_TITLE, M.press_row = 0;
             fly_plan(M.game.ok ? M.game_dist : 0);
@@ -5372,6 +5384,26 @@ int menu_step_view(float view[12], double *tanv, float *shift)
     return 0;
 }
 
+/* (hfr-flip) the field (degrees, up and down) of the camera record the game's view set-up (fn_1_5948) projects screen 0
+ * from, as it is now: the chase camera's +8, a TV camera's +0x58 (menu_step_view's record). 0: none. Read where the view is
+ * set up (app_sceneload.c's view watch), it is the field that view's projection was made from: the game's projection is not
+ * always that field (in Wide Screen without true widescreen fn_1_5948 multiplies it by 0.8660254 first: image/sites_view.py) */
+int menu_record_field(float *fovy)
+{
+    const uint32_t g = sim_g32(REC_POINTERS);
+    if (!g || (sim_g32(g) & 0x80000000u))
+        return 0;
+    const int mode = (int8_t)sim_g8(g + 0x48), tv = mode == 9 || mode == 10;
+    const uint32_t rec = sim_g32(REC_POINTERS + (tv ? 8u : 4u));
+    if (mode == 11 || rec < 0x80000000u || rec >= 0x81800000u)
+        return 0;
+    const float f = sim_gf(rec + (tv ? 0x58u : 8u));
+    if (!(f > 0.0f && f < 180.0f))
+        return 0;
+    *fovy = f;
+    return 1;
+}
+
 /* The background's draw groups (app-sites.tsv, fn_1_9CC6C after fn_1_9C724): the game draws the course's scenery and
  * the track's own pieces by groups (each placed object's +4 against the mask .data 0x2A7E0 +0x50, fn_1_9BBE4), the ones
  * of the followed machine's place, not of its camera's: its own cameras stay near that machine. fn_1_9C724 makes the
@@ -5854,32 +5886,27 @@ void menu_click(int row, uint32_t button)
 static int s_look;
 int menu_pointer_kind(void) { return s_look; }
 static int bars_take(float x, float y);
-/* ==== a chat style's keys (menu.h menu_chat_keys; chat-0731): on keyboard and mouse the pages the pointer covers are
- * the pointer's. Covered (every act there has a click: README.md "The chat box", "Styles", the audit): the main page,
- * ONLINE, QUICK PLAY, the lobby with its vote and machine choice (not the host's Edit rules), the chat; a question over
- * them (its YES and NO take clicks). Elsewhere (the Garage, Options, Practice, Replays, Create, custom lobbies, the
- * pickers, the drive, the pause menu) the keys stay as they are until each page's own audit. */
+/* ==== the keyboard and the mouse (menu.h menu_keys_off; chat-0731, chatkey-1): the pages the pointer covers are the
+ * pointer's. Covered (every act there has a click: README.md "The chat box", "Keys"): the main page, ONLINE, QUICK PLAY,
+ * the lobby with its vote and machine choice (not the host's Edit rules), the chat; a question over them (its YES and NO
+ * take clicks). Elsewhere (the Garage, Options, Practice, Replays, Create, custom lobbies, the pickers, the drive, the
+ * pause menu) the arrows and Space stay until each page's own audit; Enter is the chat's everywhere, never a confirm. */
 static int keys_page(int pg)
 {
     return pg == PAGE_MAIN || pg == PAGE_ONLINE || pg == PAGE_QUICK || pg == PAGE_LOBBY;
 }
 int menu_keys_off(void)
 {
-    if (!menu_chat_keys || !M.on || !keys_page(M.page) || (M.tr_on && !keys_page(M.tr_to)) || mpk_open_now() ||
-        (M.page == PAGE_LOBBY && mcl_edit_shown()))
-        return 0;
-    return menu_chat_keys;
+    return M.on && keys_page(M.page) && !(M.tr_on && !keys_page(M.tr_to)) && !mpk_open_now() &&
+           !(M.page == PAGE_LOBBY && mcl_edit_shown());
 }
 uint32_t menu_keys_mask(void)
 {
-    const int k = menu_keys_off();
-    if (!k)
+    if (!menu_keys_off())
         return ~0u;
-    uint32_t off = MENU_BTN_L | MENU_BTN_R | MENU_BTN_X | MENU_BTN_Y | MENU_BTN_Z | MENU_BTN_CLEFT | MENU_BTN_CRIGHT |
-                   MENU_BTN_DLEFT | MENU_BTN_DRIGHT | MENU_BTN_START;
-    if (k == 1)
-        off |= MENU_BTN_UP | MENU_BTN_DOWN | MENU_BTN_LEFT | MENU_BTN_RIGHT | MENU_BTN_OK;
-    return ~off;
+    return ~(uint32_t)(MENU_BTN_L | MENU_BTN_R | MENU_BTN_X | MENU_BTN_Y | MENU_BTN_Z | MENU_BTN_CLEFT | MENU_BTN_CRIGHT |
+                       MENU_BTN_DLEFT | MENU_BTN_DRIGHT | MENU_BTN_START | MENU_BTN_UP | MENU_BTN_DOWN | MENU_BTN_LEFT |
+                       MENU_BTN_RIGHT | MENU_BTN_OK);
 }
 unsigned menu_hint_glyph(unsigned action)
 {
@@ -6445,11 +6472,11 @@ static void draw_title(void)
     const float prompt_bottom = title_art_prompt_bottom(TI_ART);
     mt_push(s_page_key[PAGE_TITLE], MT_PAGE, NULL, 0, 0);
     mt_node("press_start", MT_TEXT, "PRESS START", 0, 0, NULL);   /* (the game's own art's words, or ours) */
-    mt_node("keys", MT_TEXT, "Enter or click", 0, 0, NULL);
+    mt_node("keys", MT_TEXT, "Space or click", 0, 0, NULL);
     mt_pop();
     if (!title_art_prompt())                               /* a disc without the game's PRESS START: the words alone */
         title_line(MENU_DISPLAY, "PRESS START", prompt_bottom - 0.025f, 26, 1.08f, LEAN, with_alpha(TC(MENU_WHITE), show), 1, 0);
-    title_line(MENU_UI, "Enter or click", prompt_bottom + TI_KEYS_GAP, TI_KEYS_CAP, 1.0f, 0,
+    title_line(MENU_UI, "Space or click", prompt_bottom + TI_KEYS_GAP, TI_KEYS_CAP, 1.0f, 0,
                with_alpha(TC(MENU_WHITE), show * TI_KEYS_A), 1, 0);
 }
 
@@ -6538,7 +6565,7 @@ static void draw_main_hints(void)
     motion(PAGE_MAIN, &mo);
     if (!mo.shown || !mo.plate_there || mcf_shown(M.now) || mpk_shown(M.now))
         return;                                            /* (a question and the picker show their own control line) */
-    const float a = (1 - mo.plate_fold) * (1 - ms_amount());   /* (Social open: its own hints there) */
+    const float a = 1 - mo.plate_fold;
     if (!(a > 0.002f))
         return;
     if (s_nq)
@@ -6778,12 +6805,8 @@ static void draw_online(void)
                          : pg == PAGE_ONLINE || solo_hints ? h_online : 0;
     const int nh = !h ? 0 : pg == PAGE_LOBBY ? n_lobby : pg == PAGE_QUICK && mqp_can_join() ? 3 : 2;
     const float ha = M.tr_on ? (online_page(M.tr_to) || solo_page(M.tr_to) ? ease_d((float)(M.now - M.tr_t0) / 0.4f) : 0) : 1;
-    /* Social's corner mark: on its pages, in with the page's own change (D's EaseOut), out at once with the change away */
-    float ta = chat_page(M.page) ? 1.0f : 0.0f;
-    if (M.tr_on)
-        ta = chat_page(M.tr_to) ? (chat_page(M.tr_from) ? 1.0f : ease_d((float)(M.now - M.tr_t0) / 0.4f)) : 0.0f;
     mt_push(s_page_key[pg], MT_PAGE, NULL, 0, 0);   /* (the hints are the page's; the chat box goes to the root itself) */
-    ms_draw(M.now, M.aspect, M.picture_width, h, nh, ha, ta);
+    ms_draw(M.now, M.aspect, M.picture_width, h, nh, ha);
     mt_pop();
     menu_gx_3d();
 }
@@ -6842,7 +6865,7 @@ static void draw_saved(float a)
 static void draw_course_picked(void)
 {
     const int here = drive_rest() || (M.page == PAGE_MAIN && !M.tr_on && M.pending_to < 0 && !mpk_shown(M.now) &&
-                                      mcf_asking() < 0 && !(ms_amount() > 0));
+                                      mcf_asking() < 0 && !ms_typing());
     const float a = here ? dc_amount() : 0;
     if (!(a > 0.002f))
         return;
@@ -7198,7 +7221,7 @@ static void overlay_frame(void)
             if (ask_resume && app_core_practice_resume)
                 app_core_practice_resume(0);
         }
-        const int chat = !M.on && M.arena && M.atlas_ok && ms_race_wanted(s_rs_now);   /* the race's chat (menu_social.c) */
+        const int chat = M.arena && M.atlas_ok && ms_box_wanted();   /* the chat box over the race (menu_social.c) */
         const int lobbycol = !M.on && M.arena && M.atlas_ok && !pause && ml_watch_shown();   /* the lobby page C's column */
         int32_t res_left = 0, res_total = 0;               /* a results page's clock (menu_lobby.c ml_results_clock; never on
                                                             * Piconet TV: nobody presses A there) */
@@ -7353,9 +7376,7 @@ static void overlay_frame(void)
                     flush();
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
-                RACE_IN();
-                ms_race_draw(s_rs_now, M.aspect, M.picture_width);
-                RACE_OUT();
+                ms_box_draw(M.aspect, M.picture_width);   /* (one drawing for the pages and the race) */
             }
             menu_gx_end();
         }
@@ -7425,7 +7446,7 @@ static void overlay_frame(void)
      * too (the owner, 2026-11-19: "on all screens constantly showing"); under Course & Music a chip at rest beside its
      * strip, never opened by its previews; on the main page at rest a click on it opens Course & Music's MUSIC tab */
     mnp_draw(s_rs_now, M.aspect, M.picture_width, mpk_music_open() ? 2 : 1, room_amount(),
-             M.page == PAGE_MAIN && !M.tr_on && M.pending_to < 0 && !mpk_open_now() && mcf_asking() < 0 && !(ms_amount() > 0),
+             M.page == PAGE_MAIN && !M.tr_on && M.pending_to < 0 && !mpk_open_now() && mcf_asking() < 0 && !ms_typing(),
              s_np_over);
     mtd_draw(M.now, M.aspect, M.picture_width, mnp_bottom(), (M.tr_on ? M.tr_to : M.page) == PAGE_ONLINE ? MTD_ONLINE : online_page(M.tr_on ? M.tr_to : M.page) || (M.tr_on ? M.tr_to : M.page) == PAGE_CUSTOM ? MTD_PAGE : MTD_NONE, !title_shown() && !drive_side());   /* what the player is told (menu_told.c) */
     if (mctl_note_wanted())                                /* a controller's note: port 1 taken (menu_ctl.c) */
@@ -7442,7 +7463,7 @@ static void overlay_frame(void)
     }
     if (s_nq)
         flush();
-    ms_draw_top(M.now, M.aspect, M.picture_width);         /* the chat box: last of the interface, over everything */
+    ms_box_draw(M.aspect, M.picture_width);                /* the chat box: last of the interface, over everything */
     menu_gx_3d();
     menu_gx_test_draw();                                  /* the draw layer's test page (MENU_GX_TEST=1) */
     mui_test_draw(M.aspect, M.picture_width);              /* the online pieces' test page (MENU_TEXT_TEST=1) */

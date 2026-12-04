@@ -3463,6 +3463,10 @@ No "+ 1 more" anywhere: a list with more than fits scrolls, with a bar that can 
 
 ## The chat box (native/chatbox, 2026-11-19)
 
+(The box below, its column, focus, fold and mark, was replaced on 2026-12-03 by the race's box everywhere: "One box,
+Enter for the chat" below. "In races" and "A feed in a slot" still hold, but for the countdown's hold and the race's own
+times, now the box's own clock.)
+
 The owner: "I think at this moment, the "Social" menu is overengineered. I'm thinking it should be like how WOW or FF14
 have a single chat box that you can change channels. The global shout channel and then the local channel, which would
 in this case be the lobby." Of three looks (stills: scratchpad chatbox/out/chatbox-look-{A,B,C}.png) the owner took C,
@@ -3517,49 +3521,55 @@ line marked with its channel.
   status privacy. To show what lobby members are doing the protocol needs, per member (PlayerInfo): an activity the
   client reports (menus, Garage, Solo, replays) and the player's own lap.
 
-### Styles: a try of what would make it easy (chat-0731, 2026-12-02)
+### Styles (chat-0731, 2026-12-02): removed by chatkey-1
 
-The owner: "I still feel the chat window is just hard to interact with"; "Enter is used for other things than chat.
-Which probably shouldn't be by default on KB"; "if someone is on KBM, lots of actions can be done just by clicking on
-the UI. You should require that instead of keys for moving around cause it's getting in the way". Today's chat stays
-the default; a try copy starts with `PICONET_CHAT_STYLE` (latched at the start, entry_cpu.c; menu.h `menu_chat_style`,
-`menu_chat_keys`):
+chat-0731 built `PICONET_CHAT_STYLE` tries (`enter`, `still`, `-arrows`, `rl`) beside 0.7.33's two-step chat (Tab focused
+the box, Enter typed; on a page Enter was the page's A). chatkey-1 made `enter`'s keys the one way and removed the start
+word, `still`, `-arrows`, `rl` (T / Y), `PICONET_CHAT_KEY` and the old box's states; the last tree with them is
+native/rel-073 at 15591224.
 
-- `enter`: wherever the box shows the keyboard's Enter opens its line (the window gives Enter to the chat as in a race:
-  `menu_chat_key(2)`, Enter alone, Esc stays Back) and confirms nothing; after a send or Esc the page has the keys
-  (a pad's line goes back to the box's focus as today). On keyboard and mouse the covered pages (menu.c
-  `menu_keys_off`: main, ONLINE, QUICK PLAY, the lobby with its vote and machine choice, not the host's Edit rules nor
-  a picker) are the pointer's: no key moves or acts there but Esc (Back, Leave held), Enter (the chat) and Tab (the
-  chat's focus) (`menu_keys_mask` on the window's keys; the keyboard port's mapped letters read by no menu there:
-  app_input.c `app_input_menu_sources`). W A S D and Backspace (the arrows' and Esc's twins) act nowhere. A hint whose
-  key no longer acts shows the mouse's click (`menu_hint_glyph`, `MENU_GLYPH_CLICK`, kenney/mouse_left); a hint no click
-  takes (L R Racer, L R Lobbies, Choose) is not drawn there. Elsewhere the keyboard's confirm glyph is Space. A pad is
-  unchanged.
-- `still`: enter, and the box holds still: the pointer over it opens nothing; a click (or the wheel) on it opens the
-  column, a click away closes it (an open line closes with its words kept) and the click goes on to the page; a name's
-  menu opens at the press; at rest with no line showing the corner mark stays (`chat/mark`), Enter's key on it.
-- `-arrows` (`enter-arrows`, `still-arrows`): the arrows and Space stay on the covered pages (a keyboard alone can still
-  move there); the letters do not.
-- `rl` (the owner: "Rocket League's example is probably best since their game is controller based. Just no quick chat
-  messages for us yet"): on the keyboard T opens the line in Lobby (Global outside a lobby) and Y in Global wherever
-  the box shows (the window's chat key, `menu_chat_key(3)`: T and Y only); Enter stays the menus' confirm (its glyph
-  Enter) and sends on the line; Esc cancels; after either the page has the keys at once; Tab changes the channel while
-  typing, focuses the box otherwise (the read back and the names' menu). In a lobby's race T and Y open the race's
-  line (`menu_chat_key(4)`): Enter does nothing there and Esc is the pause (the keyboard port's T, its D-pad up, is the
-  chat's there). The covered pages keep the arrows, Space and Enter; the letters act nowhere there (`menu_chat_keys`
-  2). A pad's Z opens the line with the on-screen keyboard at once; its keyboard has no quick lines
-  (`mui_osk_set_quick`, an empty list); Start sends and the page has the pad at once; B steps back to the box's lines
-  (Up and Down choose, X the name's menu: Reply, Mute, Report), B again the page. The hints and the corner mark show T
-  on the keyboard (`MENU_GLYPH_CHAT_KEY`, kenney/keyboard_t), Z on a pad. The box's place, look and fade stay ours.
-  Tests: driver/tests/bugs/test_chat_rl.py.
-- Not covered yet (their keys stay): the Garage and its rooms, Options, Practice and its pickers, Replays, Create,
-  custom lobbies and the host's rules, the pause menu, the drive. Shortcuts kept everywhere: Ctrl+Z/Y, Delete and the
-  arrows' nudge in the emblem editor (menu_keys()), the replay viewer's keys (app_replays_key), M (music), F12, Alt+Enter,
-  text fields (every key while edited).
-- Today's chat also changed: a line the server refuses (more than 5 in 5 s, a blocked word, a repeat) comes back on
-  the closed line, all chosen (`sent_refused`: Enter sends it again, typing replaces it); a name's menu says its rows
-  in the driver's tree (`chat/menu/reply` ...); a hint's node says the key drawn (menu_glyph.h `menu_glyph_said`).
-- Tests: driver/tests/bugs/test_chat_keys.py, test_chat_rl.py; the walk that measured today's chat: test_chat_walk.py (chat_walk_lib.py).
+### One box, Enter for the chat (chatkey-1, 2026-12-03)
+
+The owner: "The chat box in the lobby feels 'slow' for some reason. The one that's used during the race feels nice and
+snappy. It uses enter to open it. Can we just not use enter for anything other than chat?"; then "WoW/Counter Strike is
+what most players will be familiar with on PC. ... It's simple, it's a text box with chat. That's all. The one used in
+races looks good. Additionally, the chat box should never disappear/fade away even during transitions. It operates 'on
+its own clock'".
+
+- **Why the lobby's felt slow** (measured on 0.7.33 with the driver, scratch test_chat_before.py): the lobby took two
+  keys (Tab focused the box, Enter typed), the race one; from the last key the line took typing as fast in both (2-6
+  frames, the driver's own latency); the box's column then eased in over 0.2 s, the race's line over 0.12 s; and
+  between the lobby and the race the box was missing from 35 of 53 samples (the vote, the machine choice, the load: its
+  share faded with the page and the race's chat started over at the race, its lines from before dropped, the
+  countdown's held to GO).
+- **One box** (`ms_frame`, `ms_box_draw`): the race's zone, tiles, typed line and timing everywhere; the menu's column,
+  its focus step, the fold and its corner mark, the solid-under-the-pointer state, the channel list, the pad's read-back
+  and the box's own hint row are gone. Kept, in the simplest form: the channel (Tab, /g /l /s, a click on the plate),
+  reading back (Page Up / Down, the wheel, while typing: the newest stay shown and the zone holds more), a name's menu
+  by a click (Reply, Mute, View, Hide emblems, Report; the pages only), a pad's typing (Z, the on-screen keyboard over
+  the line; the pages only), the refusal's note over the lines.
+- **Its own clock**: a line's time is when it came (`box_clock`, real seconds), taken every frame wherever the player is;
+  nothing resets it (the race no longer starts its lines over, the countdown no longer holds them). The lines still
+  fade (6 s, then 1 s) on that clock; the owner may mean "never fade at all": open question.
+- **Where**: `chat_placed` (menu.c): a chat page, or a change from or to one, or a race (the box adds: in a lobby,
+  Chat in races not Off). Not on the Garage, Options, Practice, Replays, Create, the custom browser, the title, the
+  drive: unchanged rule.
+- **Keys**: handbook/menu.md "The chat box" and "The keyboard's Enter". Enter opens (the window's chat key,
+  ready 2 over the pages, 1 over a race), Enter sends, Esc closes. The keyboard's Enter is never a menu's confirm; the
+  pages the pointer covers take only Esc, Enter and Tab; Space confirms elsewhere.
+- **Never the menu's** (pick-1, 2026-12-03; players: "they select a machine and then it doesn't pick the right
+  machine"; the owner: "It prevents players from interacting with the menu", "It should just work like any other chat
+  window like WoW"). Measured with the driver on 0.7.33 and on chatkey-1's first stage: the pad's Z on the MACHINE
+  sheet (its own hint "Z All 41") gave the pad to the chat (0.7.33: focused, A typed; chatkey-1: the line and the
+  pad's keyboard, A sent a quick line); a click on a machine while a line was open moved the sheet's focus mark and
+  chose nothing, the line keeping every key and the pad; a line at rest took the click and the hover of what was
+  under it. Each time the choice's buzzer sent the machine the choice started on. Now: Z is the sheet's there
+  (`mo_sheet_uses_z`), a resting line's tile is the page's (only its name is the box's), a click off the open line
+  closes it and goes on, the pad's B closes a line the keyboard opened. Proof: tests/bugs/test_chat_never_holds_menu.py.
+- **Proof**: driver tests/bugs/test_chat_keys.py (Enter on each kind of page, frames lobby = race, a field ends with
+  Enter, a name's menu, a refused line), test_chat_handover.py (the walk: the line across vote, machines, load, race,
+  results; the box's missing frames 0 on both games; B's line's time across the load), tests/bugs/test_lobby_hint_click.py,
+  tests/tree/test_lobby.py.
 
 ### In races
 
@@ -3574,8 +3584,8 @@ restricted to keyboard only. So that way your inputs can flow through."
   (until chat-072 it ended at the lobby's stage change, which the server makes at the race's end, under the results).
 - **What**: over an online race the player sees (racing or watching), the newest lines as compact one-line tiles
   (`MS_TILES_COMPACT`, 470 wide), three at most, each 6 s then fading over 1 s. Everyone in the race sees them; never
-  a muted player's or the player's own. None during the countdown: lines that came then show at GO (the game's phase,
-  `menu_race_go`), or are dropped if older than 4 s.
+  a muted player's or the player's own. (chatkey-1: the box keeps its own clock, so the count-down holds nothing back
+  and a line's 6 s run on from when it came, across the load; the race's start resets nothing.)
 - **Options > Online > Chat in races**: Off, Lobby (the default: the lobby's lines only), All. Off also turns race
   typing off. settings.json `raceChat` ("off", "lobby", "all").
 - **Typing, keyboard only**: Enter opens the line in the zone (a plate with the channel and the field on a black
@@ -3585,9 +3595,8 @@ restricted to keyboard only. So that way your inputs can flow through."
 - **Enter and Start**: the keyboard's Start is RETURN by default. While the race's chat may open, the window gives
   Enter's press to the chat (`app_window_chat_ready`, `app_window_chat_asked`, Windows and SDL alike) and Esc does
   Enter's job on the keyboard's pad instead (Start: the race's menu). Releases always reach the pad, so a key held
-  from before is never left down. The key is one name: app_menu.c `CHAT_KEY` ("RETURN"), a name of the keyboard's
-  bindings ("T", "SLASH" ...); `PICONET_CHAT_KEY=NAME` sets another one for a try, and then Enter stays Start and Esc
-  its own. (Open owner question: Enter for chat or Start; the default kept is Enter for chat.)
+  from before is never left down. (chatkey-1: Enter is the chat's key, with no other one to choose;
+  `PICONET_CHAT_KEY` is gone. In Solo, Practice and the drive, where no box shows, Enter stays the keyboard's Start.)
 - Log lines: `menu chat: over the race (the lobby's|all)`, `race typing (Lobby|Global)`, `race typing closed`,
   `channel Global`.
 
@@ -3609,7 +3618,7 @@ later feed elsewhere finds its own free slot, as Now playing does.
   glyph set; the menu script's `t` is MENU_BTN_SOCIAL, `k` Enter.
 - With the made-up lobby a Solo race counts as an online race, so the race's chat shows over it.
 - Hidden test runs have no window, so their `wkey` lines never reach the window's Enter and Esc handling; the menu's
-  Enter (`k`) opens the race's line while the chat key is Enter (`ms_race_key_enter`).
+  Enter (`k`) opens the line as the window's does.
 - Scratchpad chatbox/: looks.py and out/ (the looks, out/chatbox-built-menu.png, out/chatbox-built-race.png), runs/
   (kb1, m1, m2, p1, n2, r1, r2, r6). Log lines: `menu chat: ...` (focus, typing, sent, muted, view, channel).
 

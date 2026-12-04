@@ -51,6 +51,9 @@ void ScreenWords(Guest& g);
 // main.rel's header as the game holds it now: the head of the system's module list when that is main.rel (by its
 // module number) with its data in main memory after it; 0 while none is linked, or another module is at the head.
 u32 MainRel(const Guest& g);
+// core.h DriveControllerOptions: the player's saved controller options into the menu's race driven (`read`: from the
+// folder of saves again, at the drive's start), as WriteControllerOptions puts them into a race of the core's.
+void DriveControllerOptions(Guest& g, bool read);
 std::optional<bool> Widescreen(const Guest& g);
 // The word of true widescreen (layout::TRUE_ASPECT) for these options: 0, or the aspect's float bits.
 u32 TrueAspectWord(const Options& o);

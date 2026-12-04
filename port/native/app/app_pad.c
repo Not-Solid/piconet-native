@@ -53,6 +53,8 @@ static struct {
     uint16_t mine;             /* buttons whose press is the game's: made while the game had them (app_padowner.c) */
     uint16_t down;             /* the buttons down at the last read */
     int layout;                /* the last read was the port's layout's (racing), not the standard buttons' */
+    int racing;                /* the last read raced (its layout's), 0 after a read that was not the game's: app_pad_racing */
+    int stood;                 /* the race stands for its pause, the pad away from it (ours) or the game's own pause */
 } s_pad[4];
 #define PAD_BUTTONS 0x1F7Fu          /* the buttons alone (no PAD_USE_ORIGIN, PAD_GET_ORIGIN) */
 #include "app_padowner.h"   /* ONE OWNER OF THE PAD: what the game takes of each port */
@@ -150,24 +152,44 @@ int app_pad_throttle(int port) { return port >= 0 && port < 4 && s_throttle[port
  * 0x960 2), the phase the countdown (0x28) or the race (0x29) (.bss 0x3C2A, fn_1_3F0C8), and not paused (fn_1_3EFA8).
  * The game's state alone decides it, at the read (fn_1_3308's pad read, the frame's first step), so the record each
  * read makes is what the race, its replays and online carry, as before. A port on its Default reads the same either
- * way: nothing changes for it.
+ * way: nothing changes for it. The menu's race driven (X on the main page, the lobby's waiting race) is the game's race
+ * phase too: it reads the layout (checked: tests/bugs/test_drive_game_controls.py, A and B swapped).
  * A replay that plays is watched, not driven: its controls (the core's spectator controls read this pad: A pauses, the
  * stick scrubs, the D-pad picks the racer and the camera) are on the standard buttons like any screen of ours, whatever
  * the port's racing layout (before 2026-11-17 an Alternative layout's throttle trigger was the viewer's A). And the
  * window's keyboard is the viewer's own keys there (app_replays.c app_replays_key: Space, the arrows, Home, End ...), so
- * a port whose device is that keyboard reads at rest: an arrow is five seconds, not the stick's scrub as well. */
+ * a port whose device is that keyboard reads at rest: an arrow is five seconds, not the stick's scrub as well.
+ * RACE_DRIVEN 1: driven; RACE_STOOD 2: the race in the game's own pause (Time Attack's, Grand Prix's), which comes back
+ * to the race (app_pad_status's resume); 0 neither. */
+enum { RACE_NONE, RACE_DRIVEN, RACE_STOOD };
 int app_core_playback(void);   /* app_core.cpp: the core plays a replay */
-static int layout_read(void)
+static int race_state(void)
 {
     if (app_core_playback())
-        return 0;
+        return RACE_NONE;
     if ((int16_t)app_r16(SIM_BSS(0x960)) != 2)
-        return 0;
+        return RACE_NONE;
     const int16_t phase = (int16_t)app_r16(SIM_PHASE);
     if (phase != 0x28 && phase != 0x29)
-        return 0;
-    return ((int32_t(*)(void))sim_fn_host(SIM_TEXT(0x3EFA8)))() == 0;
+        return RACE_NONE;
+    return ((int32_t(*)(void))sim_fn_host(SIM_TEXT(0x3EFA8)))() == 0 ? RACE_DRIVEN : RACE_STOOD;
 }
+
+/* The one answer to "is port PORT's pad racing now" (its last read was the race's, through the port's racing layout):
+ * app_input.c reads the drive's and the pause menu's own controls of a racing port (START, the D-pad's course) through
+ * the same layout as the race, so one press is one control for the race and for them (a layout's control on the pad's
+ * Start or D-pad is the race's alone) */
+int app_pad_racing(int port) { return port >= 0 && port < 4 && s_pad[port].racing; }
+
+/* A pause never changes the race (owner rule): the controls held as the race comes back from its pause are the race's
+ * from its first step, as a console's level read of a held button gives them (the game reads its pad every frame
+ * through its own pause). Without this a button pressed in the pause menu and held on (A on CONTINUE, then held to
+ * accelerate) was a press "made under another owner": unread until let go (a player's report on 0.7.33, "if you hold
+ * the A button before the pause countdown is finished, it will not buffer the A press input"); and in the game's own
+ * pause the layout's switch back dropped a held button only the racing layout reads. The pause's own controls keep the
+ * rule (a new press only): START (the core pauses again on its edge) and the D-pad (the pause menu's rows and timeline;
+ * a practice's save and load, the race's view keys, by their edges). */
+#define RESUME_HELD 0x0F70u   /* A B X Y, Z, R, L (not START, not the D-pad) */
 
 void app_pad_status(int port, uint8_t out[12])
 {
@@ -176,7 +198,13 @@ void app_pad_status(int port, uint8_t out[12])
     app_gcpad g, other;   /* the read's mapping, and the other one (layout or standard buttons) */
     app_pad_route route;   /* ONE OWNER OF THE PAD: what the game (or the spectator) takes of this port now */
     app_pad_owner_game(port, &route);
-    const int layout = route.reads && route.owner == PO_GAME && layout_read();
+    const int race = route.reads && route.owner == PO_GAME ? race_state() : RACE_NONE;
+    const int layout = race == RACE_DRIVEN;
+    if (route.paused || race == RACE_STOOD)
+        s_pad[port].stood = 1;   /* (the race stands for its pause: the controls still held come back with it) */
+    else if (!layout)
+        s_pad[port].stood = 0;   /* (no race to come back to: a QUIT's way back, the menus) */
+    s_pad[port].racing = layout;
     if (layout)
         app_input_pad(port, &g), app_input_pad_standard(port, &other);
     else
@@ -277,9 +305,18 @@ void app_pad_status(int port, uint8_t out[12])
     }
     const uint16_t newly = pressed & (uint16_t)~s_pad[port].down;
     s_pad[port].mine = (uint16_t)(((s_pad[port].mine & pressed) | newly) & route.buttons);
+    const int resume = layout && s_pad[port].stood;   /* (the race back from its pause: above, RESUME_HELD) */
     if (layout != s_pad[port].layout) {   /* the switch: a button that only the new mapping reads held stays unread until let go */
-        s_pad[port].mine &= (uint16_t)~(pressed & (uint16_t)~(other.button & PAD_BUTTONS));
+        s_pad[port].mine &= (uint16_t)~(pressed & (uint16_t)~(other.button & PAD_BUTTONS) & (resume ? ~RESUME_HELD : 0xFFFFu));
         s_pad[port].layout = layout;
+    }
+    if (resume) {
+        const uint16_t held = (uint16_t)(pressed & route.buttons & RESUME_HELD);
+        if (held & (uint16_t)~s_pad[port].mine)
+            app_say("input: port %d: the race comes back from its pause with buttons %04X held: the race's from its first "
+                    "step (a pause never changes the race)", port + 1, held);
+        s_pad[port].mine |= held;
+        s_pad[port].stood = 0;
     }
     s_pad[port].down = pressed;
     if (newly & s_pad[port].mine)

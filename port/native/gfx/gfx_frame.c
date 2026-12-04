@@ -387,8 +387,11 @@ void gfx_post_point(void)
 /* (the joined program's: app-sites.tsv calls it after _prolog's fn_1_545B8, as draw_body does) the world is drawn (the
  * ordered draws: burners, effects, the translucent): the motion blur here, before the 2D layers and the HUD, unless the
  * overlay draws a world of its own this frame (gfx_set_post_owner) */
+int gfx_frame_blank;   /* (app_core.cpp: Piconet TV between races, the shown race's frame draws nothing: no post) */
 void gfx_run_post_point(void)
 {
+    if (gfx_frame_blank && !gfx_background)
+        return;
     if (gfx_split_on && !gfx_background)   /* (render1-vk41: the game split's world / 2D seam, after DrawOrdSys) */
         gfx_split_at[4] = sim_split_tsc(), gfx_split_ours[3] = gfx_split_ours_now();
     if (!gfx_background && !(s_post_owner && s_overlay_hook && s_post_owner()))

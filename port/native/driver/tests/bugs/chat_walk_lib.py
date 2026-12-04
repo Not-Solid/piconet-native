@@ -186,21 +186,14 @@ def to_lobby(g):
 
 
 def talk(b, words):
-    """the talker sends a line the way that works today (Tab, Enter, the words, Enter, Esc out of the box)"""
-    c = chat_now(b)
-    if not editing(c):
-        if c['page'] and not c['focused']:
-            b.key('Tab')
-            b.advance(3)
+    """the talker sends a line as a player does: Enter (when the line is not open), the words, Enter"""
+    if not editing(chat_now(b)):
         b.key('Enter')
         b.advance(3)
     b.text(words)
     b.advance(3)
     b.key('Enter')
     b.advance(3)
-    if chat_now(b)['focused']:
-        b.key('Escape')
-        b.advance(3)
 
 
 class Jobs:

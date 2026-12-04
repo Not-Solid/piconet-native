@@ -9,6 +9,11 @@ game started here as Piconet TV (the test server's test broadcaster key):
   in their rates, the standings in the mode's order, out racers marked, `follow` said at every change, `status` "over";
 - the race's end: the state file written at once with `intermission`, next.stage "results" and the results; no
   result screen (pictures across the end, the log's hand-back); the next race taken;
+- the race's sound at its end (the owner, 12-03: "Piconet TV should mute the game audio when the results screen shows
+  up. Crossfade works."): from the end's frame the game's whole sound (the race's voices and its results music) out
+  within TV_END_S, held out, the bag's track in and heard, from the game's own sound numbers (the driver state's
+  `sound`, read every 6 frames across the end) and, in the lap race, its mix written to a WAV (the level over time);
+  nothing of the race back until the next race is shown, then its sound back;
 - a TV joining a race that runs already (Knockout);
 - a player's game: no feed socket, its HUD as before.
 Recordings (the feed's text, every state file seen) go to TV_RACE_RECORD when set, for the overlay's own pages.
@@ -36,6 +41,9 @@ RECORD = os.environ.get('TV_RACE_RECORD', '')
 CURL = '/mnt/c/Windows/System32/curl.exe'
 QUICKPLAY = os.path.join(SERVICE, 'external/protocol/protocol/quickplay')
 RACERS = 6
+TV_END_S = 1.5      # app_music.c TV_END_S: the race's sound out and the bag in over this at a watched race's end
+TV_RACE_IN_S = 0.5  # app_music.c TV_RACE_IN_S: the next race's sound in over this
+MIX_RATE = 32028    # the game's sound frames a second (the --wav file's)
 # the run's own game (test_player_game's): a player's start on the test server, as test_tv_notice.py's (an invented name)
 START = {'args': ['--lobby', ADDRESS, '--lobby-name', 'PLAYER-ONE']}
 
@@ -50,6 +58,10 @@ MODES = {
     'death_race': ('death_race.fzmode', [(r'delay 3min\.\.10min step 30s default 6min', 'delay 1min..10min step 30s default 1min'),
                                          (r'(param cpu_racers .*?) default "Vote"', r'\1 default "Always"')]),
     'crown': ('crown.fzmode', [(r'delay 2min\.\.8min step 30s default 4min', 'delay 1min..8min step 30s default 1min')]),
+    # (Overdrive: racers out all the time, the director's forced cuts: the speed rising at its fastest, the CPUs Novice)
+    'overdrive': ('overdrive.fzmode', [(r'(param rise .*?) default 120', r'\1 default 150'),
+                                       (r'(param cpu_racers .*?) default "Vote"', r'\1 default "Always"'),
+                                       (r'(param cpu_skill .*?) default "Master"', r'\1 default "Novice"')]),
 }
 
 
@@ -290,8 +302,91 @@ def no_chip(g, when):
     assert n == 0, f'the Now Playing chip on the TV ({when}): {n} nodes'
 
 
-def race_through(kind, g, feed, states, laps, shots):
-    """the race shown (pictures), its end (pictures across it), the next race taken; the checks"""
+class SoundLog:
+    """the driver state's `sound` (the game's own numbers) with the frame and the TV's phase, each time it is read"""
+
+    def __init__(self, g, states):
+        self.g, self.states, self.seen = g, states, []
+
+    def take(self):
+        st = self.g.state()
+        self.seen.append((st['frame'], self.states.last().get('phase'), dict(st['sound'])))
+
+    def advance(self, frames, every=6):
+        for _ in range(max(1, frames // every)):
+            self.g.advance(every)
+            self.take()
+
+
+def end_frames(text, after=0):
+    """the TV's race's end in its log (app_music.c tv_race_end; app_sound.c the hold): the frame, the mix's frame, the mix's
+    frame the game's sound was out at; None when not there"""
+    m = re.search(r'music: Piconet TV: the watched race (ended by its mode\'s rule|left or lost) \(frame (\d+), the mix\'s '
+                  r'frame (\d+)\)', text[after:])
+    if not m:
+        return None
+    out = re.search(r'sound: Piconet TV: the game\'s sound is out \(level 0\) at the mix\'s frame (\d+)', text[after + m.end():])
+    return {'why': m[1], 'frame': int(m[2]), 'mix': int(m[3]), 'out_mix': int(out[1]) if out else None,
+            'at': after + m.start()}
+
+
+def check_sound_end(kind, text, sounds, until_frame=None):
+    """the race's end heard: the race's sound out within TV_END_S and held out, the bag in and heard; a line for the log"""
+    e = end_frames(text, text.find('is over in the game by its mode\'s rule'))
+    assert e and e['why'] == 'ended by its mode\'s rule', f'{kind}: no TV race end line in the log'
+    assert e['out_mix'] is not None, f'{kind}: the game\'s sound never reached 0 after the end'
+    out_s = (e['out_mix'] - e['mix']) / MIX_RATE
+    # (the level falls a step a sample over TV_END_S: 0 at TV_END_S, a 5 ms list at most later)
+    assert out_s <= TV_END_S + 0.02, f'{kind}: the game\'s sound out after {out_s:.3f} s'
+    before = [s for f, _, s in sounds if f < e['frame'] - 6]
+    # (the reads after the fade: the game's level is a quarter second's RMS, published each quarter: a read 0.5 s past the
+    # fade's end has one wholly after it)
+    held = [(f, p, s) for f, p, s in sounds
+            if f >= e['frame'] + int((TV_END_S + 0.5) * 60) + 6 and (until_frame is None or f < until_frame)]
+    assert held, f'{kind}: no sound read after the fade ({len(sounds)} reads)'
+    loud = [s['game_level'] for s in before]
+    assert loud and max(loud) > 0.0005, f'{kind}: the race not heard before its end: {loud[-8:]}'
+    bad = [(f, p, s['game_level'], s['game_out'], s['game_held']) for f, p, s in held
+           if s['game_level'] != 0 or s['game_out'] != 0 or not s['game_held']]
+    assert not bad, f'{kind}: the race\'s sound heard after its end: {bad[:5]}'
+    bad = [(f, p, s['music_gain']) for f, p, s in held if s['music_gain'] != 0]
+    assert not bad, f'{kind}: the game\'s music voices (its results music) not at 0 after the end: {bad[:5]}'
+    bag = [(f, s['host_track'], s['level']) for f, _, s in held]
+    bad = [b for b in bag if not b[1] or b[2] <= 0.001]
+    assert not bad, f'{kind}: the bag not heard after the end: {bad[:5]}'
+    # the crossfade's reads: the frames from the end, the game's level and output level, the mix's level, the deck's track
+    across = [(f - e['frame'], round(s['game_out'], 3), round(s['game_level'], 4), round(s['level'], 4), s['host_track'])
+              for f, _, s in sounds if e['frame'] - 12 <= f <= e['frame'] + 120]
+    return e, (f'{kind}: the end at frame {e["frame"]}; the race heard before it (game level {min(loud, default=0):.4f}..'
+               f'{max(loud, default=0):.4f} over {len(loud)} reads); its sound out after {out_s:.3f} s; {len(held)} reads after '
+               f'the fade: game level 0, output 0, music voices 0, the bag {sorted({b[1] for b in bag})} heard (mix level '
+               f'{min(b[2] for b in bag):.4f}..{max(b[2] for b in bag):.4f}); across the end (frames from it, game out, game '
+               f'level, mix level, deck track): {across}')
+
+
+def wav_levels(path, start, end, window=0.25):
+    """the --wav file's RMS of full scale in windows of `window` s from mix frame `start` to `end` (its samples read after
+    its 44-byte head: the head's sizes are written only at the program's end)"""
+    import array
+    out = []
+    n = int(window * MIX_RATE)
+    with open(path, 'rb') as f:
+        at = max(0, start)
+        f.seek(44 + 4 * at)
+        while at + n <= end:
+            v = array.array('h')
+            v.frombytes(f.read(4 * n))
+            if len(v) < 2 * n:
+                break
+            out.append((at, (sum(x * x for x in v) / len(v)) ** 0.5 / 32768.0))
+            at += n
+    return out
+
+
+def race_through(kind, g, feed, states, laps, shots, sounds=None):
+    """the race shown (pictures), its end (pictures across it, the sound read every 6 frames), the next race taken; the
+    checks"""
+    sounds = sounds or SoundLog(g, states)
     until(g, f'{kind}: a race shown', lambda: (states.last().get('phase') == 'race'), 100)
     until(g, f'{kind}: racing in the feed', lambda: any(m.get('status') == 'racing' for _, m in feed.of('field')), 30)
     if shots:
@@ -300,12 +395,16 @@ def race_through(kind, g, feed, states, laps, shots):
         g.shot(f'{kind}-race-clean-1')
         g.advance(300)
         g.shot(f'{kind}-race-clean-2')
-    until(g, f'{kind}: the race over in the feed', lambda: feed.over() is not None, 120, step=6)
+    def over_read():
+        sounds.take()
+        return feed.over() is not None
+    until(g, f'{kind}: the race over in the feed', over_read, 120, step=6)
     at = g.state().get('flow', {}).get('where')
     shots_end = [g.shot(f'{kind}-end-0')]
     for k in range(3):
-        g.advance(60)
+        sounds.advance(60)
         shots_end.append(g.shot(f'{kind}-end-{k + 1}'))
+    sounds.advance(60)
     where = g.state().get('flow', {}).get('where')
     no_chip(g, f'{kind}: after the race')
     text = log(g)
@@ -314,16 +413,26 @@ def race_through(kind, g, feed, states, laps, shots):
     assert re.search(r'app: the way back \(|the race from the menu hands back|hands back', text[text.find('is over in the game'):]), \
         'no hand-back after the end'
     print(f'tv race: {line}; the flow at the over: {at}; 3 s later: {where}', flush=True)
+    _, said = check_sound_end(kind, text, sounds.seen)
+    print(f'tv race: sound: {said}', flush=True)
     return text
 
 
 def test_lap_race():
-    """a lap race (Quick Play's rules, one lap), watched from its start; the race's end music carried, then the bag; the
-    next race taken (a second bot comes in as the first one's run ends: the server's race ends with its last player)"""
+    """a lap race (Quick Play's rules, one lap), watched from its start; at its end the race's sound out and the bag in (a
+    crossfade), held out until the next race, which is taken (a second bot comes in as the first one's run ends: the
+    server's race ends with its last player) and heard; the mix as a WAV (the level over time across the end)"""
     folder = modes_folder('lap')
     rec = record_dir('lap')
+    wav = os.path.join(RUN_DIR, 'tv-race.wav')
+    try:
+        os.unlink(wav)
+    except OSError:
+        pass
     with server('lap', folder) as srv:
-        with tv_game() as g, Feed(FEED_PORT, 165, rec and os.path.join(rec, 'feed.txt')) as feed, StateWatch(rec) as states:
+        with tv_game(['--wav', RUN_AS_GAME + '/tv-race.wav']) as g, \
+                Feed(FEED_PORT, 165, rec and os.path.join(rec, 'feed.txt')) as feed, StateWatch(rec) as states:
+            sounds = SoundLog(g, states)
             until(g, 'the TV waiting or between races', lambda: states.last().get('phase') in ('waiting', 'intermission'), 60)
             g.advance(300)   # (the bag's first track has begun: the chip would show now)
             no_chip(g, 'waiting')
@@ -336,11 +445,21 @@ def test_lap_race():
                 # a second racer waits in the lobby for the next race; the first one's run ends at the race's end (the
                 # server's race ends with its last player: a test bot never leaves its results by itself)
                 with Bots(PORT, build_of(exe), seconds=140) as bots2:
-                    race_through('lap', g, feed, states, 1, True)
+                    race_through('lap', g, feed, states, 1, True, sounds)
                     bots.__exit__(None, None, None)
                     bots = None
-                    until(g, 'the next race taken', lambda: log(g).count('tv: phase race') >= 2, 60,
+
+                    # (the hold also stands from the bag's first start, decksrc-1: the first race's own "sound back"
+                    # came before this end; the next race's is the next one)
+                    backs = log(g).count('sound: Piconet TV: the game\'s sound back')
+
+                    def next_race():
+                        sounds.take()
+                        return log(g).count('sound: Piconet TV: the game\'s sound back') > backs
+                    until(g, 'the next race taken', next_race, 60, step=12,
                           more=f'\nthe server:\n{srv.tail()}\nthe bots:\n{bots2.tail()}')
+                    back_at = sounds.seen[-1][0]
+                    sounds.advance(240, every=12)   # (the next race heard: its sound back over TV_RACE_IN_S)
                     text = log(g)
             finally:
                 if bots:
@@ -348,16 +467,32 @@ def test_lap_race():
     assert 'hud: the game\'s HUD off, our course map off (Piconet TV\'s clean picture)' in text, 'no clean HUD line'
     assert 'fzgx: spectator: Piconet TV: the clean picture' in text, 'no clean observer line'
     assert 'tv feed: serving http://127.0.0.1:' in text
-    # the race's end music: the game's own, carried on a host deck where its player was, no bag track before it ends
-    end = text.find('is over in the game by its mode\'s rule')
-    carry = re.search(r"music: Piconet TV: the race's end music (\S+) on deck \d from ([\d.]+) s .*?, ([\d.]+) s left", text[end:])
-    assert carry, 'the race\'s end music was not carried on'
-    out = re.search(r"the race's end music \S+ has played out \(([\d.]+) s heard", text[end:])
-    nxt = re.search(r'music: Piconet TV: \S+ \(.*?\) is track \d+', text[end:])
-    second = text.find('tv: phase race', text.find('tv: phase race') + 1) - end
-    assert not nxt or (out and nxt.start() > out.start()) or nxt.start() > second, 'a bag track before the end music ended'
-    print(f'tv race: the end music {carry[1]} from {carry[2]} s with {carry[3]} s left; '
-          f'{"played out after " + out[1] + " s" if out else "cut by the next race"}', flush=True)
+    # the race's end: its sound out and held until the next race (every read from the fade's end to the hold's end),
+    # the bag in at once (its track started after the end line, no race end music carried any more)
+    e, said = check_sound_end('lap (to the next race)', text, sounds.seen, until_frame=back_at - 12)
+    after = text[e['at']:]
+    assert 'the race\'s end music' not in after, 'the race\'s end music was carried on (the 12-02 way)'
+    bag = re.search(r'music: (\S+) on deck \d \(read in [\d.]+ ms on the reader\'s thread\), the TV\'s bag\'s track', after)
+    assert bag and bag.start() < after.find('alone: '), 'the bag\'s track did not start between the end and the next race'
+    back = re.search(r'sound: Piconet TV: the game\'s sound back: [\d.]+ -> 1\.00 over ([\d.]+) s', after)
+    assert back and abs(float(back[1]) - TV_RACE_IN_S) < 0.01, 'the next race\'s sound not back over TV_RACE_IN_S'
+    # (the hold ends in the next race's first frame as the shown one: app_alone_begin, its music's turn just before its line)
+    shown = after.find('alone: ', back.start())
+    assert after.find('alone: ') == shown and shown - back.end() < 200, 'the hold did not end as the next race was shown'
+    heard = [(f, s['game_level'], s['game_out'], s['game_held']) for f, _, s in sounds.seen if f >= back_at + 60]
+    assert heard and all(s_out == 1 and not h for _, _, s_out, h in heard), f'the next race\'s sound not back: {heard[:5]}'
+    assert max(lv for _, lv, _, _ in heard) > 0.001, f'the next race silent: {heard[:8]}'
+    print(f'tv race: sound to the next race: {said}', flush=True)
+    print(f'tv race: the bag\'s {bag[1]} in after the end; the next race\'s sound back over {back[1]} s; game level after '
+          f'it {[round(lv, 4) for _, lv, _, _ in heard[:12]]}', flush=True)
+    # the mix (--wav): the level over time across the end, the game's whole sound and the bag together: no gap (each
+    # quarter second from the end to 10 s after it heard), the race's sound before
+    lv = wav_levels(wav, e['mix'] - 2 * MIX_RATE, e['mix'] + 10 * MIX_RATE)
+    assert len(lv) >= 40, f'the wav holds {len(lv)} quarter seconds across the end'
+    gap = [(round((at - e['mix']) / MIX_RATE, 2), round(r, 5)) for at, r in lv if at >= e['mix'] and r < 0.002]
+    assert not gap, f'the mix silent across the end: {gap[:6]}'
+    print(f'tv race: the mix across the end (s from it, RMS): {[(round((at - e["mix"]) / MIX_RATE, 2), round(r, 4)) for at, r in lv]}',
+          flush=True)
     shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -411,6 +546,23 @@ def run_clock_mode(kind, words, env_more=None, settings=None):
                 # view of the race comes within 5 s of its start: the race's last state file has it)
     shutil.rmtree(folder, ignore_errors=True)
     return text, race
+
+
+def test_overdrive():
+    """Overdrive (no laps, no clock until one racer is left: racers out all the time, the director's forced cuts), to
+    its end by the mode's rule and its sound's end"""
+    folder = modes_folder('overdrive')
+    rec = record_dir('overdrive')
+    with server('overdrive', folder) as srv:
+        with tv_game() as g, Feed(FEED_PORT, 165, rec and os.path.join(rec, 'feed.txt')) as feed, StateWatch(rec) as states:
+            until(g, 'the TV waiting or between races', lambda: states.last().get('phase') in ('waiting', 'intermission'), 60)
+            exe = os.path.join(g.program.dir, 'piconet-native.exe')
+            with Bots(PORT, build_of(exe), seconds=160) as bots:
+                try:
+                    race_through('overdrive', g, feed, states, 0, False)
+                except AssertionError as e:
+                    raise AssertionError(f'{e}\nthe server said:\n{srv.tail()}\nthe bots said:\n{bots.tail()}')
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 def test_death_race_words():

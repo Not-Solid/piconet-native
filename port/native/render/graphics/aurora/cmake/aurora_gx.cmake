@@ -106,7 +106,7 @@ if (NOT TARGET glslang)
   )
   FetchContent_MakeAvailable(glslang)
 endif ()
-target_sources(aurora_gx PRIVATE lib/vk/device.cpp lib/vk/whole.cpp lib/vk/vk.cpp lib/vk/pipelines.cpp lib/vk/sets.cpp lib/vk/table.cpp lib/vk/gx_buffers.cpp lib/vk/upload.cpp lib/vk/gpu_passes.cpp lib/vk/hidden.cpp)
+target_sources(aurora_gx PRIVATE lib/vk/device.cpp lib/vk/whole.cpp lib/vk/vk.cpp lib/vk/pipelines.cpp lib/vk/sets.cpp lib/vk/table.cpp lib/vk/layout_limits.cpp lib/vk/gx_buffers.cpp lib/vk/upload.cpp lib/vk/gpu_passes.cpp lib/vk/hidden.cpp)
 # (render1-vk3) the window and its present: the surface, the swap chain, HDR10, the output pass (lib/vk/present.hpp, output.hpp);
 # (render1-vk8) the present's pace (lib/vk/pace.hpp). (render1-vk94: the HDR HUD limit, gx/hdr_hud_vk, deleted)
 target_sources(aurora_gx PRIVATE lib/vk/present.cpp lib/vk/output.cpp lib/vk/frame_tail.cpp lib/vk/pace.cpp)

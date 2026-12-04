@@ -130,6 +130,11 @@ typedef struct app_sound_said {
     uint32_t music_stalls, music_jumps;   /* lists where it stood, where it jumped elsewhere */
     int deck_heard;        /* a host deck plays */
     float deck_s;          /* ... the seconds of its track played */
+    float game_level;      /* the game's own part heard (the shown race's sound after the output level, before the host's
+                            * decks): RMS of full scale over the last quarter second */
+    float game_out;        /* the output level the game's sound is heard at (app_sound_fade), 0..1, at that quarter */
+    uint64_t frames_out;   /* the frames heard since the start (the --wav file's), at that quarter */
+    int game_held;         /* Piconet TV's hold on the game's sound (app_sound_fade_hold) */
 } app_sound_said;
 void app_sound_said_get(app_sound_said *out);
 #endif

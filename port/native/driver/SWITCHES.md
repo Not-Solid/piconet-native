@@ -403,8 +403,6 @@ script or page uses).
 | `PATH` | app/app_dialog.cpp OnPath; app/app_install.c on_path; app/entry_cpu.c helper | the program search path (helpers, dialogs) | app/tools/land-lib.sh:63, app/tools/testgame-lib.sh:145, driver/PROTOCOL.md:72 | platform | - |
 | `PICONET_AURORA_HIDDEN_OWN` | app/entry_cpu.c latch | Aurora's hidden window does not make the start hidden | handbook/app.md:45 | redirect | never |
 | `PICONET_CA_BUNDLE` | net/net_lobby.cpp app_lobby_start_with | the lobby link's CA bundle | net/tests/ws_edges.py:13 | redirect | a local HTTPS server (after) |
-| `PICONET_CHAT_KEY` | app/app_menu.c chat_key | the chat's key name | - | redirect | never (unverified) |
-| `PICONET_CHAT_STYLE` | app/entry_cpu.c latch | a try of the chat's alternatives (chat-0731): enter, still, enter-arrows, still-arrows, rl (menu.h menu_chat_style, menu_chat_keys) | driver/tests/bugs/test_chat_keys.py, test_chat_rl.py | decide | never; the start word of a try copy until the owner chooses |
 | `PICONET_DISCORD_GAP_MS` | app/app_presence.c decide | the Discord status' gap | app/tools/presence-test.sh:137, handbook/app.md:556 | tune | never |
 | `PICONET_DISCORD_PIPE` | app/app_presence.c decide | Discord's pipe at a sandbox endpoint | app/tools/presence-test.sh:110, driver/README.md:64, driver/piconet_driver/start.py:635 | redirect | never (how a test stays in its sandbox); README "Test-only decisions" (Linux) |
 | `PICONET_DOCUMENTS` | app/app_install.c app_classes_xdg; app/app_install.c app_install_start; app/app_paths.c app_paths_init | the player's files' root (the sandbox) | app/tools/appimage-run.sh:5, app/tools/film.sh:9, app/tools/hold-gate.sh:16 | redirect | never (house rule) |

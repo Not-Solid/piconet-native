@@ -91,8 +91,10 @@ static struct {
     uint64_t frame;
     float view[12], proj[7];
     int kind;   /* (render1-vk164) whose camera it was (menu_view_kind) */
+    float field;   /* (hfr-flip) the camera record's field the projection was made from (menu_record_field), 0 not known */
 } s_vw;
 __attribute__((weak)) int menu_view_kind(void);
+__attribute__((weak)) int menu_record_field(float *fovy);
 static void view_watch(void *user, uint32_t viewport, int when)
 {
     (void)user;
@@ -104,13 +106,15 @@ static void view_watch(void *user, uint32_t viewport, int when)
         for (uint32_t i = 0; i < 7; i++)
             s_vw.proj[i] = sim_gf(GAME_PROJ + 4u * i);
         s_vw.kind = menu_view_kind ? menu_view_kind() : 0;
+        if (!menu_record_field || !menu_record_field(&s_vw.field))
+            s_vw.field = 0;
     }
 }
-int app_view_drawn(uint64_t *frame, float view[12], float proj[7], int *kind)
+int app_view_drawn(uint64_t *frame, float view[12], float proj[7], int *kind, float *field)
 {
     if (!s_vw.frame)
         return 0;
-    *frame = s_vw.frame, *kind = s_vw.kind;
+    *frame = s_vw.frame, *kind = s_vw.kind, *field = s_vw.field;
     memcpy(view, s_vw.view, sizeof s_vw.view), memcpy(proj, s_vw.proj, sizeof s_vw.proj);
     return 1;
 }

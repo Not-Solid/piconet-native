@@ -3058,6 +3058,12 @@ extern "C" void app_core_drive_stop(void)
   APP_CORE_ENTRY;
   DriveRewindStop();
 }
+// The drive's own controller options (fzgx/core.h DriveControllerOptions): the player's saved ones into the shown race
+extern "C" void app_core_drive_controls(int read)
+{
+  APP_CORE_ENTRY;
+  InShownWindow([&](u8* window) { DriveControllerOptions(window, read != 0); });
+}
 extern "C" int app_core_drive_view(uint32_t* first, uint32_t* front, uint32_t* shown, int* mode, uint32_t* figure,
                                    uint32_t* save)
 {
@@ -3222,6 +3228,19 @@ extern "C" APP_PROGRAM_ABI int app_replays_start_unseen(void);   // app_replays.
 extern "C" APP_PROGRAM_ABI int app_races_bg_unseen(void);        // app_races.c: a race of the menu's on its way to its GO behind the demo
 extern "C" APP_PROGRAM_ABI void app_races_view_draw(int begin);  // app_races.c: a view's drawing timed
 extern "C" APP_PROGRAM_ABI void app_frame_times_draw_begin(void), app_frame_times_draw_end(void);   // app_main.c (APP_FRAME_TIMES)
+// Piconet TV between races (decksrc-1, the owner 12-03: "If you restart the stream, don't start a demo race in the
+// background"): while no race of the lobby is shown (app_core_online_shown's rule: the TV's phases Starting, Waiting,
+// Intermission, Offline, where the stream shows the overlay's full-screen pages over the window), the menu's race runs on
+// as ever (its sound lists, its course switches, the world changes and the handovers are its frames' as before) but
+// nothing of it is drawn: the draw half is left as a DRAW_SKIP frame leaves it (fn_1_727C, the machines' sounds, and
+// out), and the frame's later draws (present_ord, the screen effects, the sprites, the depth read-back) with it, but the
+// frame's copy to the display is made (present_copy: the copy with clear of an empty picture, black), so every frame is
+// shown, paced and heard and the window presents at the usual pace for OBS's capture. The motion blur's post is left
+// out with them (gfx_frame_blank); the first frame of a watched race draws whole, its post a cut. s_tv_blank: this frame
+// draws nothing (set at its draw half's start, cleared at its end, present_depth: the next frame's copy is made).
+extern "C" int gfx_frame_blank;   // gfx_frame.c
+static int s_tv_blank, s_tv_blank_said = -1;
+namespace { bool TvBetweenRaces(); }   // (below, after s_beside)
 extern "C" int app_present_draw(void)
 {
   APP_CORE_ENTRY;
@@ -3235,6 +3254,22 @@ extern "C" int app_present_draw(void)
     if (!unseen)
       app_races_view_draw(1);   // (a view's drawing timed: app_races.h app_view_stats)
     return unseen;
+  }
+  if (app_tv_on())
+  {
+    s_tv_blank = TvBetweenRaces() ? 1 : 0;
+    gfx_frame_blank = s_tv_blank;
+    if (s_tv_blank != s_tv_blank_said)
+    {
+      s_tv_blank_said = s_tv_blank;
+      if (!s_tv_blank)
+        gfx_motion_cut();   // (the watched race's first post: no motion from before it)
+      std::fprintf(stderr, "piconet-native: Piconet TV: %s\n", s_tv_blank
+                   ? "no race watched: the menu's race runs undrawn (each frame a black picture, presented at the usual pace)"
+                   : "a race watched: drawn");
+    }
+    if (s_tv_blank)
+      return 1;
   }
   app_frame_times_draw_begin();
   // A replay's start under the menu's cover (menu.c "A replay's start"): from the frame after the cover was first laid
@@ -3261,6 +3296,8 @@ extern "C" int app_present_skip(void)
   APP_CORE_ENTRY;
   if (app_race_background)
     return s_started && app_races_bg_unseen();
+  if (s_tv_blank)
+    return 1;   // (Piconet TV between races: its draws after the draw half; never its copy, s_tv_blank is 0 there)
   if (s_started && app_replays_start_unseen())
     return 1;
   return !app_race_background && s_started && Word(layout::MODE) != 0 && Word(layout::DRAW_SKIP) != 0;
@@ -3280,6 +3317,11 @@ extern "C" void app_present_depth(void)
   APP_CORE_ENTRY;
   if (app_race_background)
     app_races_view_draw(0);
+  if (s_tv_blank && !app_race_background)
+  {
+    s_tv_blank = 0, gfx_frame_blank = 0;   // (the next frame's copy made: Piconet TV between races, app_present_draw)
+    return;
+  }
   if (app_replays_start_unseen() || app_race_background)
     return;   // (an unseen frame of a replay's start: no drawing began, none to time; a background race's: no ask)
   app_frame_times_draw_end();
@@ -3404,6 +3446,11 @@ bool NoRecordAsked() { return std::getenv("APP_ONLINE_NO_RECORD") != nullptr; }
 // core as before, by app_race_background.
 uint16_t s_owner = 0;    // the instance the core's race is prepared in, until it is shown (0: no race beside the shown game)
 bool s_beside = false;   // the running instance is not that one: its calls are a plain game's
+// Piconet TV between races (app_present_draw): no race of the lobby shown, app_core_online_shown's rule but its catch-up
+bool TvBetweenRaces()
+{
+  return app_tv_on() && !(s_started && Active() && app_kind_lobby(s_kind) && !s_watch_view && MenuRace() && !s_beside);
+}
 void Side(uint16_t running)
 {
   s_beside = MenuRace() && s_owner != 0 && running != s_owner;

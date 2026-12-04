@@ -33,6 +33,8 @@
 #include <atomic>
 #include <cstdio>
 #include "gpu_choice.hpp"  // (hotfix-071c: make_device's choice of GPU)
+#include "layout_limits.hpp"  // (intel-1: every layout against the device's limits)
+#include "requirements.hpp"   // (intel-1: the requirements' one list)
 #include "table.hpp"
 
 #include <cstdlib>
@@ -48,6 +50,8 @@ bool vk_try(const char* word) noexcept;  // (vk.hpp; amd-0731: the device's "asa
 #define VK_DEF(...)
 #define VK_AS_AMD() vk_try("asamd")
 #define VK_LEVEL_FOR(p, why) safe_level((p).p2.properties, (p).drv.driverID, (p).hasGpl && (p).gplF.graphicsPipelineLibrary != VK_FALSE, why)
+#define VK_LIMITS_AS(p) limits::simulate((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
+#define VK_DEVICE_MADE(d, p) limits::watch((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
 #include "vk_core.inl"
 
 namespace {

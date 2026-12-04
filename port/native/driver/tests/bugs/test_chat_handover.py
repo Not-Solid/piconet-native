@@ -1,9 +1,13 @@
 """The chat over every moment of a lobby session (chat-072; the owner, 2026-11-30: "It should just stay above everything
-all the time"). Two games on this PC's own lobby server (tests/flow/flow_lobby.py: never play.piconet.live or a Fly
+all the time"; chatkey-1, 2026-12-03: "the chat box should never disappear/fade away even during transitions. It operates
+'on its own clock'"). Two games on this PC's own lobby server (tests/flow/flow_lobby.py: never play.piconet.live or a Fly
 stack): A types, B reads. The moments: the lobby forming, the course vote, the vote's end (the machine choice opens),
 the choice closing, the race's load, the count-down, the race, the race's end (the operator's end-race), the results,
 the way back to the lobby and the next vote. At each: a line sent arrives on the other game; a half-typed line and its
-editing survive the hand-over; the keys stay the line's while it is open and the menu's when it is not.
+editing survive the hand-over; the keys stay the line's while it is open and the menu's when it is not; the box is drawn
+on every frame it belongs on the screen (the state's "chat": its frames missing, 0); a line's time runs on its own clock
+across the hand-over (B's own line seen once, without a gap, for its 6 s and its fade); Enter opens the line on the vote
+and never votes.
 
 Every moment is a row of the table printed at the end (moment | the rule | what was seen | fine or FAULT); the test fails
 when any row is a FAULT, after the whole walk (the table is the finding).
@@ -117,9 +121,14 @@ def brief(c):
             f"{'+'.join(c['sheets']) or ''}{' LOADING' if c['loading'] else ''} {c['kind']}; pad {c['pad']}")
 
 
+WATCH = []   # (called at each step of a wait: a second game's watch beside the walk's)
+
+
 def until(g, pred, frames, step=8):
     k = 0
     while True:
+        for f in list(WATCH):
+            f()
         c = chat_now(g)
         if pred(c):
             return c, True
@@ -140,16 +149,9 @@ def sees(g, words, frames):
 
 
 def open_line(g):
-    """the line opened as a player opens it: in a race Enter; in the menus Tab (then Enter when Tab only focused the box,
-    as in 0.7.0)"""
-    c = chat_now(g)
-    if editing(c):
+    """the line opened as a player opens it: Enter, everywhere"""
+    if editing(chat_now(g)):
         return
-    if (c['kind'] == 'menu' and not c['loading'] or c['page']) and not c['focused']:
-        g.key('Tab')
-        g.advance(4)
-        if editing(chat_now(g)):
-            return
     g.key('Enter')
     g.advance(4)
 
@@ -228,7 +230,49 @@ def table():
         print(f'CHAT TABLE | {m} | {rule} | {seen} | {"fine" if ok else "FAULT"}', flush=True)
 
 
+def box_frames(g):
+    """the box's frames since the start (the state's "chat"): belonged on the screen, drawn, missing"""
+    try:
+        c = g.state().get('chat') or {}
+    except Exception:  # noqa: BLE001
+        c = {}
+    return c.get('frames', 0), c.get('drawn', 0), c.get('missed', -1)
+
+
+class AgeWatch:
+    """a line's presence on a game over real time: seen once, without a gap, for its time and fade"""
+
+    def __init__(self, g, words):
+        self.g, self.words, self.seen, self.t0 = g, words, [], time.monotonic()
+
+    def __call__(self):
+        try:
+            ns = self.g.tree().nodes
+        except Exception:  # noqa: BLE001
+            return
+        here = any(self.words in str(n.get('value')) for n in ns if '/chat/history/' in '/' + str(n.get('id')))
+        self.seen.append((time.monotonic() - self.t0, here))
+        if self.seen and not here and any(h for _, h in self.seen) and self.seen[-1][0] - self.last() > 2.0:
+            WATCH.remove(self)
+
+    def last(self):
+        on = [t for t, h in self.seen if h]
+        return on[-1] if on else 0
+
+    def verdict(self):
+        on = [t for t, h in self.seen if h]
+        if not on:
+            return 'never seen', False
+        first, last = on[0], on[-1]
+        gap = any(not h for t, h in self.seen if first < t < last)
+        back = any(h for t, h in self.seen if t > last)
+        span = last - first
+        return (f'seen from {first:.1f} s to {last:.1f} s ({span:.1f} s), {len(self.seen)} looks, '
+                f'{"a gap" if gap else "no gap"}'), not gap and not back and 4.5 <= span <= 8.5
+
+
 def walk(a, b):
+    fa0, fb0 = box_frames(a), box_frames(b)
     to_lobby(a)
     to_lobby(b)
     say('both in the lobby: A ' + brief(chat_now(a)) + ' / B ' + brief(chat_now(b)))
@@ -243,17 +287,18 @@ def walk(a, b):
     a.advance(10)
     c = chat_now(a)
     row('after a send', 'the line closes after Enter, the page has the keys', brief(c), not editing(c) and 'text field' not in c['pad'])
-    # 2. the vote: the keyboard's Enter is the hints' "Enter Vote"
+    # 2. the vote: the keyboard's Enter is the chat's, never the vote's (chatkey-1); a click on a card votes
     _, ok = until(a, lambda c: 'vote' in c['sheets'], 60 * 20)
+    a.wait(still=10)
     a.key('Enter')
     a.advance(20)
     c = chat_now(a)
     voted = log_has(a, 'course vote: option')
-    row('the vote, the keyboard\'s Enter (its hint: Enter Vote)', 'Enter votes; the chat does not open',
-        f"voted {voted}; {brief(c)}", voted and not editing(c))
-    if editing(c):
-        a.key('Escape')
-        a.advance(6)
+    a.shot('a-vote-enter')
+    row('the vote, the keyboard\'s Enter', 'Enter opens the line; it never votes',
+        f"voted {voted}; {brief(c)}", not voted and editing(c))
+    a.key('Escape')
+    a.advance(6)
     # 3. a half-typed line across the vote's end, the machine choice, the load, into the race
     open_and_type(a, 'three')
     a.key('Tab')                                     # (the channel: one way and back, the words kept)
@@ -266,18 +311,28 @@ def walk(a, b):
     a.advance(4)
     held_line('typing over the machine choice', a, 'three four')
     b.pad().press('a')                               # (B chooses; A's choice closes at its time)
+    b.advance(10)
+    talk_b = 'age line from b'                      # B's own line: its time on B's box across the load and the race
+    b.key('Enter')
+    b.text(talk_b)
+    b.key('Enter')
+    age = AgeWatch(b, talk_b)
+    WATCH.append(age)
     _, ok = until(a, lambda c: c['loading'] or c['kind'] != 'menu', 60 * 25, step=4)
     held_line('the race\'s load starts', a, 'three four', shot='a-load-half')
     c, _ = until(a, lambda c: c['kind'] != 'menu' and not c['loading'], 60 * 20, step=4)
     a.advance(10)
     held_line('the race shown (the count-down), the line from the lobby', a, 'three four', shot='a-countdown-half')
     b.shot('b-countdown')
+    c, _ = until(a, lambda c: age not in WATCH, 60 * 12, step=8)   # (B's line: its time and fade on its own clock)
+    seen, ok = age.verdict()
+    row('B\'s line across the load into the race', 'its 6 s and fade run on, never reset or hidden by a load', seen, ok)
     # the line carried in: its words and Enter
     a.text(' five')
     a.advance(4)
     a.key('Enter')
     ok, c = sees(b, 'three four five', 60 * 10)
-    row('the count-down, the carried line sent', 'it shows on the other game, whole',
+    row('the race, the carried line sent', 'it shows on the other game, whole',
         f'B: {"seen" if ok else "NOT seen"}; {brief(c)}', ok)
     # the race: a line, the pad driving while the keyboard types
     open_and_type(a, 'six')
@@ -315,3 +370,8 @@ def walk(a, b):
     c = chat_now(a)
     row('back in the lobby, line sent', 'the page has the keys again (no text field owns the pad)', brief(c),
         not editing(c) and 'text field' not in c['pad'])
+    for name, g, f0 in (('A', a, fa0), ('B', b, fb0)):
+        f1 = box_frames(g)
+        row(f'the box on {name} over the whole walk', 'drawn on every frame it belongs on the screen (missing 0)',
+            f'{f1[0] - f0[0]} frames it belonged, {f1[1] - f0[1]} drawn, {f1[2] - f0[2]} missing',
+            f1[0] - f0[0] > 0 and f1[2] - f0[2] == 0)

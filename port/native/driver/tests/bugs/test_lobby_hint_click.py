@@ -1,7 +1,7 @@
 """The hint row's one-button hints take a click as the other pages' do: a click is the hint's button pressed (before:
 menu_online.c mo_hint_row drew the lobby's, the chat box's and the watch column's hints with no hit region; a click did
-nothing). On the lobby page: Chat unfolds chat as Tab does, A is A on the focused row (READY), Y the Garage. In the
-chat box: Channel steps the channel, Back leaves the box, Type types. A two-button hint (L R Racer) takes no click.
+nothing). On the lobby page: Chat opens the chat's line as Enter does, A is A on the focused row (READY), Y the Garage. The
+chat box's line: Chat opens it, a click on its plate steps the channel. A two-button hint (L R Racer) takes no click.
 Leave (B held) takes a press held as long as the pad's hold: test_lobby_leave_hold.py. On this PC's own test server
 (piconet_driver/lobby.py), never a Fly stack.
   port/native/driver/drive run port/native/driver/tests/bugs/test_lobby_hint_click.py [--size 2560x1440] [--owner-data]"""
@@ -35,16 +35,25 @@ def hints(game):
     return {n['id'].rsplit('/', 1)[1]: n for n in game.all(role='button', under='lobby/hints').nodes()}
 
 
+def pointer_first(game):
+    """the mouse moved first, as a player's hand reaches it: the row is laid out for keyboard and mouse (the clicks'
+    glyphs, no two-button hint) before a hint's place is read, so a click lands where the row now is"""
+    game.key('Down')                       # (a key the page does not take on keyboard and mouse: the glyphs the keyboard's)
+    game.mouse.move(0.45, 0.3)
+    game.wait(still=10)
+
+
 def test_lobby_chat_hint_clicked(game):
     linux = game.hello.get('platform') == 'linux'
     with LocalServer(PORT, name='driver-bugs', bridge=not linux) as server:
         lobby(game, server)
-        hint = game.find(id='lobby/hints/social')
-        assert hint.node().get('label') == 'Chat', hint.node()
+        pointer_first(game)
+        chat = [n for n in hints(game).values() if n.get('label') == 'Chat']
+        assert len(chat) == 1, hints(game)
+        hint = game.find(id=chat[0]['id'])
         assert hint.node().get('hit'), f'the hint "Chat" has no hit region: {hint.node()}'
         hint.click()
-        expect(game.find(id='chat/field')).visible(frames=120)
-        expect(game.find(id='chat')).state('focused', frames=120)
+        expect(game.find(id='chat/field')).state('editing', frames=120)
 
 
 def test_lobby_page_hints_clicked(game):
@@ -56,6 +65,13 @@ def test_lobby_page_hints_clicked(game):
         print('the lobby page\'s hints:', {k: (n.get('label'), bool(n.get('hit'))) for k, n in h.items()})
         assert 'lr' in h and not h['lr'].get('hit'), h.get('lr')   # (two buttons: no click)
         for k in ('a', 'y', 'b', 'social'):
+            assert k in h and h[k].get('hit'), f'the hint {k} has no hit region: {h.get(k)}'
+        # keyboard and mouse (the row laid out again: clicks' glyphs, Enter's Chat, no L R)
+        pointer_first(game)
+        h = hints(game)
+        print('the lobby page\'s hints, keyboard and mouse:', {k: (n.get('label'), n.get('value'), bool(n.get('hit'))) for k, n in h.items()})
+        assert 'lr' not in h, h.get('lr')
+        for k in ('a', 'y', 'b', 'enter'):
             assert k in h and h[k].get('hit'), f'the hint {k} has no hit region: {h.get(k)}'
         # A: A on the focused row, READY at the page's start (menu_lobby.c ml_update: READY when no racer is followed)
         expect(game.find(id='lobby/ready')).focused()
@@ -72,28 +88,18 @@ def test_lobby_page_hints_clicked(game):
 
 
 def test_chat_box_hints_clicked(game):
-    """the chat box's hints while it has the focus: Channel steps the channel, Back lets the focus go (the box folds
-    away), Type types"""
+    """the one box's line by the pointer: the hint "Chat" opens it, a click on its plate steps the channel, Esc closes it"""
     linux = game.hello.get('platform') == 'linux'
     with LocalServer(PORT, name='driver-bugs', bridge=not linux) as server:
         lobby(game, server)
-        game.key('Tab')                                            # (the box focused, as the pad's Z)
-        expect(game.find(id='chat')).state('focused', frames=120)
-        game.wait(still=10)
-        h = hints(game)
-        print('the chat box\'s hints:', {k: (n.get('label'), bool(n.get('hit'))) for k, n in h.items()})
-        for k, n in h.items():
-            assert n.get('hit'), f'the chat box\'s hint {k} has no hit region: {n}'
-        channel = game.find(id='chat/channel').node().get('value')
-        assert h['y'].get('label') == 'Channel', h['y']
-        game.find(id='lobby/hints/y').click()                      # Channel: the other one
-        expect(game.find(id='chat/channel')).value('GLOBAL' if channel == 'LOBBY' else 'LOBBY', frames=120)
-        game.find(id='lobby/hints/b').click()                      # Back: the box lets the focus go
-        game.wait(until={'any': [{'gone': {'id': 'chat'}}, {'node': {'id': 'chat'}, 'not': ['focused']}]}, frames=120)
-        game.key('Tab')
-        expect(game.find(id='chat')).state('focused', frames=120)
-        game.wait(still=10)
-        typ = [n for n in hints(game).values() if n.get('label') == 'Type']
-        assert len(typ) == 1, hints(game)
-        game.find(id=typ[0]['id']).click()                         # Type: the line takes the keys
+        pointer_first(game)                                        # (keyboard and mouse: the hint is Enter's)
+        chat =[n for n in hints(game).values() if n.get('label') == 'Chat']
+        assert len(chat) == 1 and chat[0].get('hit'), hints(game)
+        assert chat[0].get('value') == 'keyboard_enter', chat[0]
+        game.find(id=chat[0]['id']).click()                       # Chat: the line takes the keys
         expect(game.find(id='chat/field')).state('editing', frames=120)
+        channel = game.find(id='chat/channel').node().get('value')
+        game.find(id='chat/channel').click()                       # the plate: the other channel
+        expect(game.find(id='chat/channel')).value('GLOBAL' if channel == 'LOBBY' else 'LOBBY', frames=120)
+        game.key('Escape')                                         # Esc: closed
+        game.wait(gone={'id': 'chat/field'}, frames=120)

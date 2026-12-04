@@ -68,7 +68,7 @@ done
 "$L/llvm-ar" rcs "$O/mods/libmods.a" "$O"/mods/*.o
 "$L/clang++" $T $CORE_CXX -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -c "$here/app_core.cpp" -o "$O/obj/app_core.o"
 # the program's other C++ units over the core (fastbuild.py APP_CXX), linked with the core's objects
-for f in app_partial app_lanes app_worker app_dialog app_presets; do
+for f in app_partial app_lanes app_worker app_dialog app_presets app_kdiag; do
   "$L/clang++" $T $CORE_CXX -Wall -Wextra $CORE_INC -I "$here" -I "$N/sim" -c "$here/$f.cpp" -o "$O/core/$f.o"
 done
 "$L/clang++" $T $CORE_CXX -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -I "$LIB/gen" -c "$here/app_modes.cpp" -o "$O/core/app_modes.o"
@@ -98,7 +98,7 @@ for f in $GFX_SRC; do
   "$L/clang" $T $COMMON -Wall -Wextra $INC -I "$N/gfx" -I "$RC/include" -c "$N/gfx/$f" -o "$O/obj/gfx_${f%.c}.o"
 done
 # the native AX mixer (port/native/audio): the DSP's half of the sound (app_sound.c)
-for f in ax.c adx.c polyphase.c fx.c fifo.c; do
+for f in ax.c adx.c polyphase.c fx.c fifo.c resample.c; do
   "$L/clang" $T $COMMON -Wall -Wextra -I "$N/audio/include" -c "$N/audio/src/$f" -o "$O/obj/nax_${f%.c}.o"
 done
 # the lobby link (port/native/net: curl, mbedTLS, the lobby's C++): OUT/net, linked as the core is

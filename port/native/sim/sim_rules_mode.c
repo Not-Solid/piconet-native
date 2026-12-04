@@ -5,7 +5,8 @@
  * back the stock value or does nothing, so the game's own path runs unchanged. The race block's RACE_WRECK_SLIDE gates
  * the wreck's two sites the same way.
  *
- * The display sites (sites_modehud.py) are presentation: sim_rules_modehud.c (mode_banners not yet; mode_story is sim_rules_preload.c).
+ * The display sites (sites_modehud.py) are presentation: sim_rules_modehud.c (mode_banners, called by the mode point
+ * here; mode_story is sim_rules_preload.c).
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sim_image.h"
 #include "sim_arena.h"
@@ -93,13 +94,14 @@ static void explode(uint32_t m)
 
 /* ---- mode_point: fn_1_850C4 0x8548C, after the race pass's callbacks ---- */
 typedef int32_t (*sim_fn_hurt)(void *, float);
+void sim_rule_mode_banners(void);   /* sim_rules_modehud.c: stock_banner's banner for the local seat */
 
 void sim_rule_mode_point(void)
 {
     if (!mode_block())
         return;
     host_mode("mode_point: the host's mode engine (memmap.HOST_MODE)");
-    /* mode_banners (sites_modehud.py) runs here in the image: presentation */
+    sim_rule_mode_banners();                                           /* bl mode_banners (sim_rules_modehud.c) */
     uint32_t blk = sim_img_modes();                                    /* lwz 28, 4(28): read again after the host */
     uint32_t rec = blk + SIM_IMG_MODE_SEATS;
     uint32_t m = sim_g32(SIM_CM + 0x18u);                              /* lwz 27, 0x18(31), r31 the car manager */

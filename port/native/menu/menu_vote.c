@@ -38,7 +38,7 @@
 #define HIT_CARD 0x9A80          /* + an option */
 /* the places, 1080ths */
 #define PER_ROW 6                /* a card is always a sixth of the grid, whatever the hand */
-#define REST_LINE 560.0f         /* the highest the chat's tiles reach at rest (ms_rest_most 3): the line's foot is above */
+#define REST_LINE 560.0f         /* the line's foot: above the chat box's zone (menu_social.h MS_RACE_TOP 455 .. 627) */
 #define GRID_Y0 (ML_NP_Y1 + 28.0f)   /* the first row's tiles: under Now playing, room for a top row's mode flag */
 #define COL_GAP 16.0f
 #define TILE_H 108.0f            /* the course pick's card: 106 */
@@ -95,7 +95,6 @@ uint32_t mv_update(uint32_t pressed)
     const menu_online_view *v = mo_view();
     if (!v || mo_panel_now() != 1)
         return 0;
-    ms_rest_most(3);                                   /* (the chat's tiles at rest stay under the line's foot) */
     const uint32_t mine = MENU_BTN_OK | MENU_BTN_LEFT | MENU_BTN_RIGHT;
     if (!voting(v) || v->nopt <= 0)
         return pressed & mine;                         /* (the vote is over: the draw shows; A, left, right do nothing) */

@@ -201,6 +201,7 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
 | Discord status | `app_presence.c` `link_start` (below normal priority on Windows) | the local IPC to Discord; the game thread hands it a card under a lock it tries and wakes it (`link_wake`); it sleeps until a card, Discord's bytes (Windows: an overlapped read of the pipe; Linux: poll), the stop or its next try |
 | the session's end aside | `app_core.cpp` `ArenaHost::Aside` (core host.h `Host::Aside`; one at a time, joined at the next `EnterCore` and in `app_core_shutdown`) | the replay made compact (core replay.cpp `CompactReplay`, an xz of the recording: ~0.2 s for 30 seats), off the hand-back |
 | small detached jobs | `app_core.cpp` (swatches), `app_minimap.inc`, `app_replays_list.inc` (`Work`), `app_modes.cpp` (`s_worker`), `app_paths_move.c`, `app_input_helper.c`, `app_pipebuild.c`, `menu_trackmap.c`, `menu_emblem_import.c` | file reads, compiles, pictures; results handed back by atomics |
+| the time lines (`Piconet kdiag`) | `app_kdiag.cpp` `app_kdiag_start` (detached; the lowest priority: Windows LOWEST, Linux nice 19) | sleeps 10 s on a condition variable, then the threads' times and the faults' lines ("Where kernel time goes") |
 | Aurora's own | aurora-present | the GPU stream and present (`gfx.md`) |
 | SDL's video thread (Linux, shown) | Aurora's present thread | SDL's event pump at each present; `app_window_sdl.c`'s calls through `SDL_RunOnMainThread` and its event watch, which queues the window's events for the game thread |
 
@@ -225,6 +226,35 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   (`app_watch.c`, its period is its job); the race threads' 0.5 ms spin before a blocking wait and run_sync's spin to
   25 ms (measured in `app_races.c`); the updates thread's 200 ms look for an ask (`app_update.c` `run`: a player's
   installed copy only, not testable hidden; Known open).
+
+### Where kernel time goes (`kdiag:` lines, app_kdiag.cpp/.h)
+
+Every start's log answers "which thread spends the time, and is it in the kernel" (diag-1, 2026-12-02: a player's menu
+at 20 fps with a core of kernel time and nothing named). At the start: the processor (CPUID brand), the hypervisor
+(CPUID 1 ECX 31, leaf 0x40000000's vendor; Hyper-V's root or a guest), Windows' build (RtlGetVersion, UBR,
+DisplayVersion), memory, a debugger, the performance counter's rate and a read's cost, the timer's resolution, and a
+protection fault's round trip (1,000 writes to a read-only scratch page, our vectored handler first: mean, median,
+p99, worst in us; the owner's PC, 2026-12-02, 5800X3D, Windows 25H2, Hyper-V root: mean 3.7-4.3, median 3.4-3.5 us; the
+re-protect call median ~1 us). The modules that are not ours, not Windows' own (in the Windows
+folder and Microsoft's) and not the driver's (DriverStore), with folder (user name masked) and company: at the start
+and at 30 s (with the round trip again, on the time thread). Every 10 s and at the end: each named thread's user+kernel
+ms, read from the threads it HOLDS (GetThreadTimes on their own handles; Linux /proc/self/task/TID): ours register
+themselves when they name themselves (`app_kdiag_name_thread`, the game's thread at `app_kdiag_start`), Aurora's and the
+window's and the network's are held from a walk; all others (the process less the named ones), the process (and its
+kernel share of one core, page faults) and kdiag's own cost (this line by the clock, its thread's ticks over the period,
+its cycles on Windows, its exact CPU on Linux). The walk of this process's threads (NtGetNextThread: no system-wide
+snapshot; Linux /proc/self/task) runs at 10 s (Aurora's threads held), at 30 s, and when all others spent over 20% of
+one core in the kernel in a period (at most once a minute); only then the 5 busiest others are named (by description,
+else the module of the start address) over the time since the walk before. Then the faults our handlers heard
+(the undo log's guard, the rollback worker's, the lanes', the sim's reporter: calls, handled, time) and the page
+protection calls with their time. The long frame line carries the game thread's own CPU (cycles, exact) and
+kernel/user (the system's counts, in 15.6 ms steps even with the timer at 0.5 ms). Its parts always name `the input's poll` (the game
+thread's time in `app_input_poll`, two clock reads a frame), and the input's end says the run's polls: `input: the game
+thread's polls: N, ... ms in all (a mean of ...), the longest ... (field ...)`. Unnamed std::thread threads show
+as "a thread of ucrtbase.dll" (their start address is the C runtime's). The time thread's own cost is in its line (kdiag's own; not in the end's, which the ending thread says): on the
+owner's PC (2026-12-02, the menu) 0.10-0.14 ms of work a 10 s period (0.35-0.54 M cycles), 0.5 ms with a walk of the
+78 threads; the period after 30 s carries the modules' list and the fault round trip (112 M cycles). Names: `Piconet main`, `window`, `rollback worker`, `replay front`, `network`, `kdiag`. Linux: no modules
+line; the round trip at the start only (the signal action is the process's).
 
 ## Races and instances
 
@@ -473,6 +503,20 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   port whose named device is not plugged in, even when its mapping says Always Connected; never under `FZGX_PAD`): in Solo and Practice the first pad's press, or
   the keyboard's Enter or Space, takes port 1 (`app_input_take_port1`), with the same drawn chip
   ("input: port 1 had no controller: ... it takes port 1").
+- Racing reads the layout, everything else the standard buttons (`app_pad.c` `race_state`: MD_GAME, the countdown or
+  race phase, not paused, not a playback; the menu's race driven counts). The one answer "is this port racing now" is
+  `app_pad_racing(port)` (its last game read was the race's): the race's PADRead, and the menu side's controls of a
+  racing port (the drive's START and D-pad course, the live pause menu's START: `app_input_menu_sources`) read the same
+  layout, so a layout's race control on the pad's Start or D-pad is never a menu press too.
+- A pause never changes the race (padfix-1): the controls held as the race comes back from its pause (our pause menu,
+  `app_pad_route.paused` = R_PAUSE; or the game's own pause, `RACE_STOOD`) are the race's from its first step
+  (`RESUME_HELD`: A B X Y Z L R; START and the D-pad keep "a new press only"); before 0.7.34 A pressed on CONTINUE and held
+  was unread until let go. Log: `input: port N: the race comes back from its pause with buttons ... held`. Test:
+  `driver/tests/bugs/test_pause_resume_held.py`.
+- The game's own controller options (button settings, stick calibration, dead zones, saved in the game's record) reach
+  a race of the core's by `boot.cpp WriteControllerOptions` and the menu's race driven by `DriveControllerOptions`
+  (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
+  Test: `driver/tests/bugs/test_drive_game_controls.py` (and Piconet's own layout in the drive).
 
 ## Paths
 
@@ -645,10 +689,14 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   the moment the game would show its result screens) the feed says `status` "over", the state file is written at once
   with `intermission`, `next.stage` "results" and the results (`intermission` for 20 s even when the lobby went
   with the race), and the game hands back that frame (`watchOver`, `app_lobby_race_stop` 2): the demo race behind
-  the overlay's results page, no result screen of the game's ever drawn. The sound (the owner's 12-02 correction:
-  "the music can play"): the race's end music the game's player starts at that frame (the results' `goal`, 52.7 s)
-  goes on, carried onto a host deck from the sample the game's player is at, once to its file's end, then the bag's
-  next track over `TV_IN_S` (`app_music.c` "Piconet TV's race-end music"); a race taken first stops it. A race whose end the game never sees
+  the overlay's results page, no result screen of the game's ever drawn. The sound (the owner, 12-03: "Piconet TV
+  should mute the game audio when the results screen shows up. Crossfade works."): from that frame (and from the frame
+  a watched race is left or lost) the race's whole sound, engines, effects, voices and the results music its player
+  starts there, goes out over `TV_END_S` (1.5 s) through the program's output level and is held out under every page
+  (`app_sound.c app_sound_fade_hold`: the way back's and the demo's fades asked meanwhile only noted), while the bag's
+  next track comes in on a host deck over the same 1.5 s (`app_music.c` "Piconet TV's race's end"). The next race
+  shown ends the hold: its sound in over `TV_RACE_IN_S` (0.5 s) as the bag falls (0.25 s, a race alone). The driver's
+  state shows it (`sound.game_out`, `game_level`, `game_held`). A race whose end the game never sees
   (joined too late) still goes back when its relay says over, 8 s later at most. A race the game left while the lobby
   still races it is started again 2, 4, 8 s later (three times a race); one that ended in the game never is.
 - The state file (`net/tv_state.h`): the overlay's `state.json` version 1, `writtenAt` Unix ms, phases `starting`
@@ -696,7 +744,8 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   Shuffle's); the next pass's first is never the last played. A track counts as played when it starts on a deck (one
   a race cuts short is not heard again that pass). Each plays its loop `TV_LOOPS` (2) times, then crossfades over
   `CROSS_S` (4 s); the bag fades in over `TV_IN_S` (2 s) at the start and after a race. The demo races leave their
-  music out (`sim_demo_music_pick`) and the game's music voices are out of the mix under the bag; `menu.c` runs the
+  music out (`sim_demo_music_pick`) and the game's music voices are out of the mix under the bag, the menu's race's whole
+  sound out from the bag's first start (`app_sound_fade_hold`, as after a watched race; decksrc-1); `menu.c` runs the
   demo's hand-over (`sim_demo_music_switch`) for the TV, which has no page. A race shown plays its own music (the
   game's: the intro's course_view, the course's theme, its final lap, the results' goal): at its first frame
   (`app_music_race_alone`) the decks fall over 0.25 s. The pass and its place are written at each track's start to
@@ -705,6 +754,14 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   line), `... NAME (TITLE, GROUP) is track K of N of pass P`; state file `music` {title, kind}; driver state
   `sound.host_track`. `--tv-music-test-seconds S` (a test's) cuts each track to S seconds. Test:
   `driver/tests/tree/test_tv_music.py` (a whole pass in the waiting phase; a bot's race and the bag after it).
+- Between races nothing is drawn (the owner's 12-03 words, "don't start a demo race in the background": decksrc-1): while
+  no race of the lobby is shown (`app_core.cpp` TvBetweenRaces, app_core_online_shown's rule) the menu's race runs on as
+  ever (its sound lists, course switches, world changes and hand-overs) but each frame is a DRAW_SKIP frame's
+  (`app_present_draw` / `app_present_skip`: the draw half, DrawOrdSys, the screen effects, sprites and depth read-back
+  left out) with its copy to the display kept (an empty picture: black), so every frame is shown, paced and heard and
+  the window presents at 60 for OBS; no motion blur post (`gfx_frame_blank`). A watched race draws from its first
+  shown frame (its first post a cut). Log: `Piconet TV: no race watched: the menu's race runs undrawn ...` / `... a
+  race watched: drawn`.
 - Nothing waits on a person: no title, no pages, no update (`app_update.c`), no Discord status (`app_presence.c`); a
   focus loss only drops held keys. The link reconnects by itself (`lobby_session.cpp`'s backoff).
 - What the stream never shows (`menu_tv`, `app_tv_on`): no told line or notice banner (`menu_told.c`: "Lost the
@@ -932,7 +989,7 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 | `app_os.c`, `app_rt.h` | the OS (virtual clock, arena words, threads recorded, the one-shot worker, interrupts, the machine table's mapping, `app_fail`); what the SDK layer shares (guest address arguments, `app_g`) |
 | `app_dvd.c`, `app_disc.c/.h` | DVD over the disc, model re-reads; the disc (reads `_here`/`_aside`, `app_disc_work`, a mod's overlay `app_disc_overlay`, `app_disc_read_stock`) |
 | `app_hw.c`, `app_pad.c`, `app_card.c/.h` | VI (the frame hook), devices; SI and PAD; the memory card (slot A the player's save; replays, the garage data and emblems as .gci beside it in the Saves folder) and the ghost store over it |
-| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads; Music On / Off's gain (`app_sound_set_music`) and the sound path's numbers for the driver's state (`app_sound_said`) |
+| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads; Music On / Off's gain (`app_sound_set_music`) and the sound path's numbers for the driver's state (`app_sound_said`). The host's music (decks, Feather, the lobby's tones: `host_mix`) is mixed at the device's pull on its own clock (32000 Hz) whenever a device is open and no `--wav` file is written, so it keeps its speed whatever the game's frame rate (decksrc-1); muted and `--wav` runs mix it into the game's lists. A deck's track (44,100 Hz) goes to the mix's rate through a band-limited converter (`audio/src/resample.c`, nax/resample.h: 160-tap Kaiser sinc, flat to 14.5 kHz, aliases 80 dB down; test `audio/tests/test_resample.c`, `nax_test_resample`), not the game's AX linear step, which the game's own voices keep. The game's own sound is made per game frame: under 60 frames a second the fifo runs dry and its gap fill (nax/fifo.h) replays ~36 ms pieces |
 | `app_module.c`, `app_libc.c`, `app_sha1.c` | the SDK's `.rel` linker; the wrapped sprintf (a `%s` copied by its own `put_text`, never the host's snprintf: the game formats every machine's file names onto themselves, `sprintf(buf, "%s_0%d.gma", buf, i)`, and glibc's snprintf empties the destination first; test `tools/libc-test.sh`, run on Linux); SHA-1 |
 | `app_step.c` | `app_step_site`, extra steps, `app_step_worker`, `--rows`, `--trace`, step timing |
 | `app_direct.c`, `app_fresh.c` | the race block's race instead of the menus (direct.py in C), menu races and replays; a fresh boot's state |

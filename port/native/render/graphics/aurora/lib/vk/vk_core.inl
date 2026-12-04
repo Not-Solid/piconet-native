@@ -18,6 +18,14 @@
 #ifndef VK_LEVEL_FOR
 #define VK_LEVEL_FOR(p, why) 0
 #endif
+// (intel-1) a test's limits in place of probed device `p`'s (lib/vk/device.cpp: layout_limits.cpp's AURORA_TEST_LIMITS; the bench:
+// none), and the device made (`d`, of probe `p`: the layouts' check is installed before any layout is made)
+#ifndef VK_LIMITS_AS
+#define VK_LIMITS_AS(p)
+#endif
+#ifndef VK_DEVICE_MADE
+#define VK_DEVICE_MADE(d, p)
+#endif
 #define VKB_DECL(n) PFN_##n n = nullptr;
 VKB_FNS(VKB_DECL)
 VKB_IFNS(VKB_DECL)
@@ -118,6 +126,10 @@ struct Probe {
   VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
   VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT gplP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
   VkPhysicalDeviceSubgroupProperties sgP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+  // (intel-1) the update-after-bind limits the texture table's set counts against (not Vulkan12Properties: it may not be chained
+  // with the driver properties above)
+  VkPhysicalDeviceDescriptorIndexingProperties diP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};
+  VkPhysicalDevicePushDescriptorPropertiesKHR pushP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR};
   VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
   std::vector<VkExtensionProperties> exts;
   bool hasGpl = false, hasEds3 = false, hasEds2 = false, hasVi = false;
@@ -148,9 +160,14 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
   // (a struct of an extension the device lacks is left out of the query)
   p.p2.pNext = &p.drv;
   p.drv.pNext = &p.sgP;
+  p.sgP.pNext = &p.diP;
+  void** ptail = &p.diP.pNext;
+  if (has_ext(p.exts, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME))
+    *ptail = &p.pushP, ptail = &p.pushP.pNext;
   if (p.hasGpl)
-    p.sgP.pNext = &p.gplP;
+    *ptail = &p.gplP;
   vkGetPhysicalDeviceProperties2(phys, &p.p2);
+  VK_LIMITS_AS(p);
   void** tail = &p.f2.pNext;
   const auto chain = [&](auto& s) {
     *tail = &s;
@@ -182,51 +199,33 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
   }
 }
 
-// (render1-vk96) WHAT THE RENDERER REQUIRES OF THE GPU AND ITS DRIVER: THE ONE LIST. A device without one of them is not made:
-// the first missing one is named (unmet_requirement(): the start's message to the player) and an empty Dev is returned, so the
-// start fails cleanly (core.cpp start, the host's message) instead of a broken picture or a crash. What is used only where the
-// device has it (non-uniform indexing, the dynamic states 2/3, vertex input, BC, anisotropy, the present extensions) is not here.
+// (render1-vk96) WHAT THE RENDERER REQUIRES OF THE GPU AND ITS DRIVER: THE ONE LIST (requirements.hpp, since intel-1 a function of
+// plain facts, tested with made-up devices). A device without one of them is not made: the first missing one is named
+// (unmet_requirement(): the start's message to the player) and an empty Dev is returned, so the start fails cleanly (core.cpp
+// start, the host's message) instead of a broken picture or a crash.
 // (hotfix-071c) A function of the device: the first requirement it lacks, nullptr when it meets them all (`count`: the list's
 // length). make_device's choice (gpu < 0) checks every device with it.
-constexpr uint32_t kStageResourcesNeeded = table::kSlots + 4 * 16;  // (amd-072: maxPerStageResources, below)
 const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count = nullptr) {
-  const VkPhysicalDeviceLimits& lim = p.p2.properties.limits;
   // AURORA_TEST_UNMET=1 (a test of the start's message): multi-draw indirect counted as missing
   const bool testUnmet = std::getenv("AURORA_TEST_UNMET") != nullptr && std::getenv("AURORA_TEST_UNMET")[0] == '1';
-  const struct {
-    const char* what;
-    bool met;
-  } needs[] = {
-      {"Vulkan 1.3", p.p2.properties.apiVersion >= VK_API_VERSION_1_3},
-      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", (p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE) || VK_LEVEL_FOR(p, nullptr) >= 1},
-      {"dynamic rendering (Vulkan 1.3 dynamicRendering)", p.v13.dynamicRendering != VK_FALSE},
-      {"synchronization2 (Vulkan 1.3)", p.v13.synchronization2 != VK_FALSE},
-      {"shaderDemoteToHelperInvocation (Vulkan 1.3)", p.v13.shaderDemoteToHelperInvocation != VK_FALSE},
-      {"presenting to a window (VK_KHR_swapchain)", surface == VK_NULL_HANDLE || has_ext(p.exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME)},
-      // the texture table (table.hpp): one array of kSlots sampled images, indexed in the shaders
-      {"indexing arrays of textures in shaders (shaderSampledImageArrayDynamicIndexing)",
-       p.f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE},
-      {"8,208 textures a shader stage (maxPerStageDescriptorSampledImages)", lim.maxPerStageDescriptorSampledImages >= table::kSampledImagesNeeded},
-      {"8,208 textures a descriptor set (maxDescriptorSetSampledImages)", lim.maxDescriptorSetSampledImages >= table::kSampledImagesNeeded},
-      // (amd-072) and every resource a stage of a table's layout takes, all kinds together (the spec's limit on a pipeline layout):
-      // the table and at most 16 other descriptors in each of the 4 sets (sets.cpp read_binding: b + count <= kMost)
-      {"8,256 resources a shader stage (maxPerStageResources)", lim.maxPerStageResources >= kStageResourcesNeeded},
-      // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
-      {"multi-draw indirect (multiDrawIndirect)", p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet},
-      {"indirect draws with a first instance (drawIndirectFirstInstance)", p.f2.features.drawIndirectFirstInstance != VK_FALSE},
-      // (amd-0731) the states every draw sets as data, called with no fallback (vk.cpp emit / draw_clear, pipelines.cpp
-      // set_draw_state / set_vertex_input): without them those calls were null calls, a crash at the first draw
-      {"the blend set per draw (VK_EXT_extended_dynamic_state3 colorBlendEnable, colorBlendEquation, colorWriteMask)",
-       p.hasEds3 && p.eds3.extendedDynamicState3ColorBlendEnable != VK_FALSE && p.eds3.extendedDynamicState3ColorBlendEquation != VK_FALSE &&
-           p.eds3.extendedDynamicState3ColorWriteMask != VK_FALSE},
-      {"the vertex input set per draw (VK_EXT_vertex_input_dynamic_state)", p.hasVi && p.viF.vertexInputDynamicState != VK_FALSE},
-  };
-  if (count != nullptr)
-    *count = sizeof needs / sizeof needs[0];
-  for (const auto& need : needs)
-    if (!need.met)
-      return need.what;
-  return nullptr;
+  ::aurora::vk::req::DeviceFacts f;
+  f.api13 = p.p2.properties.apiVersion >= VK_API_VERSION_1_3;
+  f.libraries = (p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE) || VK_LEVEL_FOR(p, nullptr) >= 1;
+  f.dynamicRendering = p.v13.dynamicRendering != VK_FALSE;
+  f.synchronization2 = p.v13.synchronization2 != VK_FALSE;
+  f.demote = p.v13.shaderDemoteToHelperInvocation != VK_FALSE;
+  f.presents = surface == VK_NULL_HANDLE || has_ext(p.exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+  f.arrayDynamicIndexing = p.f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE;
+  f.sampledImageUpdateAfterBind = p.v12.descriptorBindingSampledImageUpdateAfterBind != VK_FALSE;
+  f.uabStageSampledImages = p.diP.maxPerStageDescriptorUpdateAfterBindSampledImages;
+  f.uabSetSampledImages = p.diP.maxDescriptorSetUpdateAfterBindSampledImages;
+  f.uabStageResources = p.diP.maxPerStageUpdateAfterBindResources;
+  f.multiDrawIndirect = p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet;
+  f.drawIndirectFirstInstance = p.f2.features.drawIndirectFirstInstance != VK_FALSE;
+  f.blendPerDraw = p.hasEds3 && p.eds3.extendedDynamicState3ColorBlendEnable != VK_FALSE &&
+                   p.eds3.extendedDynamicState3ColorBlendEquation != VK_FALSE && p.eds3.extendedDynamicState3ColorWriteMask != VK_FALSE;
+  f.vertexInputPerDraw = p.hasVi && p.viF.vertexInputDynamicState != VK_FALSE;
+  return ::aurora::vk::req::first_unmet(f, count);
 }
 
 const char* kind_name(VkPhysicalDeviceType t) {
@@ -398,9 +397,13 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   const VkPhysicalDeviceLimits& lim = pr.p2.properties.limits;
   std::size_t needed = 0;
   first_unmet(pr, surface, &needed);
-  std::fprintf(VK_OUT, VK_TAG ": REQUIRED: all %zu met (texture table %u a stage / %u a set / %u resources a stage needed: the device "
-               "%u / %u / %u)\n", needed, table::kSampledImagesNeeded, table::kSampledImagesNeeded, kStageResourcesNeeded,
-               lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages, lim.maxPerStageResources);
+  std::fprintf(VK_OUT, VK_TAG ": REQUIRED: all %zu met (texture table, update-after-bind: %u a stage / %u a set / %u resources a stage "
+               "needed: the device %u / %u / %u; the plain limits, for the sets without it: %u / %u / %u, samplers %u a stage, storage "
+               "buffers %u a stage)\n", needed, ::aurora::vk::req::kSampledImagesNeeded, ::aurora::vk::req::kSampledImagesNeeded,
+               ::aurora::vk::req::kStageResourcesNeeded, pr.diP.maxPerStageDescriptorUpdateAfterBindSampledImages,
+               pr.diP.maxDescriptorSetUpdateAfterBindSampledImages, pr.diP.maxPerStageUpdateAfterBindResources,
+               lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages, lim.maxPerStageResources,
+               lim.maxPerStageDescriptorSamplers, lim.maxPerStageDescriptorStorageBuffers);
   // the device: what the bench uses, of what is there
   VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
   gplE.graphicsPipelineLibrary = VK_TRUE;
@@ -428,6 +431,7 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   v13E.shaderDemoteToHelperInvocation = v13.shaderDemoteToHelperInvocation;
   VkPhysicalDeviceVulkan12Features v12E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
   v12E.shaderSampledImageArrayNonUniformIndexing = v12.shaderSampledImageArrayNonUniformIndexing;
+  v12E.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;  // (intel-1: required above; the texture table's set, sets.cpp)
   VkPhysicalDeviceFeatures2 f2E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
   f2E.features.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
   f2E.features.multiDrawIndirect = VK_TRUE, f2E.features.drawIndirectFirstInstance = VK_TRUE;  // (render1-vk96: required above)
@@ -507,6 +511,7 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
 #define VKB_D(n) n = reinterpret_cast<PFN_##n>(vkGetDeviceProcAddr(d.dev, #n));
   VKB_DFNS(VKB_D)
   VKB_XFNS(VKB_D)
+  VK_DEVICE_MADE(d, pr);
   vkGetDeviceQueue(d.dev, d.qfam, 0, &d.queue);
   d.vertexInputDyn = hasVi && viE.vertexInputDynamicState;
   d.eds3 = eds3E;

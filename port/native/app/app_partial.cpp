@@ -67,6 +67,7 @@
 #include "internal.h"  // (TheOptions)
 
 #include "app_core.h"
+#include "app_kdiag.h"
 #include "app_lanes.h"
 #include "sim_lanes.h"  // (SIM_LANE_*: the serial points)
 #include "sim_lc.h"  // (sim_lc_rec_t: the record the tracked units' inline path reads, sim_mem.h)
@@ -78,6 +79,7 @@
 #endif
 
 extern "C" {
+app_kd_handler app_kd_lanes;  // (app_kdiag.h: FaultHandler's counts and Protect's, read by app_kdiag.cpp)
 APP_PROGRAM_ABI uint32_t sim_inst_size(void);
 APP_PROGRAM_ABI void sim_inst_save(uint8_t* to);
 APP_PROGRAM_ABI void sim_inst_load(const uint8_t* from);
@@ -401,12 +403,16 @@ void Close(Record* r)
 
 bool Protect(bool none)
 {
+  const u64 t0 = app_kd_now();
 #if defined(_WIN32)
   DWORD old = 0;
-  return VirtualProtect(Cache(), CACHE_PART, none ? PAGE_NOACCESS : PAGE_READWRITE, &old) != 0;
+  const bool ok = VirtualProtect(Cache(), CACHE_PART, none ? PAGE_NOACCESS : PAGE_READWRITE, &old) != 0;
 #else
-  return mprotect(Cache(), CACHE_PART, none ? PROT_NONE : PROT_READ | PROT_WRITE) == 0;
+  const bool ok = mprotect(Cache(), CACHE_PART, none ? PROT_NONE : PROT_READ | PROT_WRITE) == 0;
 #endif
+  app_kd_add(&app_kd_lanes.protects, 1);
+  app_kd_add(&app_kd_lanes.protect_ticks, app_kd_now() - t0);
+  return ok;
 }
 
 // The faults' handler: an access of the arena's cache in a batch that the record did not see. The arena takes the
@@ -438,7 +444,18 @@ bool Caught(std::uintptr_t address, std::uintptr_t pc)
 }
 
 #if defined(_WIN32)
+LONG FaultHandlerAsked(PEXCEPTION_POINTERS pointers);
+// (every exception that reaches it counted, with its time: app_kdiag.h)
 LONG NTAPI FaultHandler(PEXCEPTION_POINTERS pointers)
+{
+  const u64 t0 = app_kd_now();
+  const LONG r = FaultHandlerAsked(pointers);
+  app_kd_add(&app_kd_lanes.calls, 1);
+  app_kd_add(&app_kd_lanes.handled, r == EXCEPTION_CONTINUE_EXECUTION);
+  app_kd_add(&app_kd_lanes.ticks, app_kd_now() - t0);
+  return r;
+}
+LONG FaultHandlerAsked(PEXCEPTION_POINTERS pointers)
 {
   const EXCEPTION_RECORD* record = pointers->ExceptionRecord;
   if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || record->NumberParameters < 2)
@@ -464,6 +481,7 @@ bool InstallFaults()
 struct sigaction s_fault_before{};
 void FaultHandler(int sig, siginfo_t* info, void* context)
 {
+  app_kd_add(&app_kd_lanes.calls, 1);  // (its time: Windows' alone, the chain here hands on)
   std::uintptr_t pc = 0;
 #if defined(__x86_64__)
   pc = static_cast<std::uintptr_t>(static_cast<ucontext_t*>(context)->uc_mcontext.gregs[REG_RIP]);
@@ -481,10 +499,14 @@ void FaultHandler(int sig, siginfo_t* info, void* context)
     auto* uc = static_cast<ucontext_t*>(context);
     uc->uc_mcontext.gregs[REG_RSP] = ((uc->uc_mcontext.gregs[REG_RSP] - 512) & ~static_cast<greg_t>(15)) - 8;
     uc->uc_mcontext.gregs[REG_RIP] = reinterpret_cast<greg_t>(&LaneFaulted);
+    app_kd_add(&app_kd_lanes.handled, 1);
     return;
   }
   if (info != nullptr && info->si_code == SEGV_ACCERR && Caught(reinterpret_cast<std::uintptr_t>(info->si_addr), pc))
+  {
+    app_kd_add(&app_kd_lanes.handled, 1);
     return;
+  }
   if (info != nullptr && info->si_code <= 0)
     return;  // (sent, not a fault: see port/core page_guard.cpp)
   if ((s_fault_before.sa_flags & SA_SIGINFO) != 0 && s_fault_before.sa_sigaction != nullptr)

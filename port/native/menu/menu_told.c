@@ -199,7 +199,7 @@ void mtd_draw(double now, float aspect, uint32_t picture_width, float top, int w
     want w[PIECES];
     wanted(v, where, banner_on, w);
     /* the banner closed: Social opened over a page (the bell's place) */
-    if (w[P_BANNER].text[0] && where != MTD_RACE && ms_amount() > 0.5f && s_closed_id != w[P_BANNER].id) {
+    if (w[P_BANNER].text[0] && where != MTD_RACE && ms_typing() && s_closed_id != w[P_BANNER].id) {
         s_closed_id = w[P_BANNER].id;
         fprintf(stderr, "menu: the banner closed (Social opened)\n");
         mo_act(MO_ACT_NOTICE_DISMISS, "");

@@ -512,6 +512,12 @@ void DriveRewindHook(bool extra, const u8* row, int c_stick_x, int c_stick_y, u8
 bool DriveRewindGiveBack();
 void DriveRewindStop();
 bool DriveRewindView(u32* first, u32* front, u32* shown, int* mode, u32* figure, u32* save);
+// The menu's demo race driven (port/native/menu/README.md "Driving the demo"): the player's own controller options of
+// the game (its button settings, stick calibration and dead zones, from the saved game in the host's folder of saves)
+// written into the shown race as a race of the core's has them every frame (boot.cpp WriteControllerOptions): the
+// game's input layer makes port 0's record by them, the record the drive's seat races on. `read`: the save read again
+// (each drive's start). Every frame from X on, only the blocks that differ. `window`: the shown race's own data window.
+void DriveControllerOptions(u8* window, bool read);
 // The race's game mode, once a step (the image's mode point, HOST_MODE: port/image/sites_mode.py): its rules run
 // (port/core/src/mode.h). Nothing to do without one.
 void ModeCall();

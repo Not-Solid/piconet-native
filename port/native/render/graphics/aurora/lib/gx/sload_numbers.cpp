@@ -79,6 +79,11 @@ sload_vk::Params params_of(const Frame& f, const redraw::Picture* pic, u32 betwe
   static const float grain = env_float("AURORA_SLOAD_GRAIN", 0.07f);  // (a test's own over the look's: seconds)
   const float share = pic != nullptr ? pic->fraction : 0.f;
   q.time[0] = h.clock + share * f.rate, q.time[1] = h.sweep, q.time[2] = h.power > 0 ? h.power : 1.f, q.time[3] = grain;
+  // (flick-1) a change's picture is never more built than the change allows: the void held (the clock standing at its last value
+  // while the race behind is not ready) kept the frame before's step and went past it in the pictures between (the owner's logs:
+  // THE LOAD's COVER CHECK FAILURE, past the allowed, clock -0.995 for -1.000)
+  if (h.change != 0)
+    q.time[0] = std::min(q.time[0], h.allow);
   q.steps[0] = h.violet, q.steps[1] = h.blue, q.steps[2] = h.colour, q.steps[3] = std::clamp(h.dim, 0.f, 1.f);
   q.misc[0] = h.voidLevel, q.misc[1] = std::clamp(h.motion, 0.f, 1.f), q.misc[2] = 0, q.misc[3] = static_cast<float>(seed & 63u);
   // the tones (the void black; the movie's violet as it arrives and its blue's floor), the host's own when it gives any

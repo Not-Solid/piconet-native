@@ -55,7 +55,11 @@
 #define TV_SRC "@tv"         /* Piconet TV's music between races (below, "Piconet TV's music"): the engine's source word */
 #define TV_LOOPS 2           /* ... a track's loop played twice, then the next (a playlist's rule: ADX loop points, so a
                               * track ends where its music ends, never cut mid-phrase) */
-#define TV_IN_S 2.0          /* ... the bag's track in after a race (and at the TV's start) */
+#define TV_IN_S 2.0          /* ... the bag's track in at the TV's start */
+#define TV_END_S 1.5         /* ... a watched race's end: the race's whole sound out (app_sound_fade_hold) and the bag's
+                              * track in over this (the owner, 2026-12-03: "Piconet TV should mute the game audio when the
+                              * results screen shows up. Crossfade works.") */
+#define TV_RACE_IN_S 0.5     /* ... the next race shown: its sound in over this (the hold's end) as the bag falls */
 #define TV_BAG_FILE "tv-music-bag.txt"   /* ... the bag kept in the TV's folder (APP_PATH_PROGRAM) for its restart */
 #define BGM_PATHS 0x2D7B8u   /* main.rel .data: the BGM table's paths (97) */
 #define BGM_TRACK SIM_BSS(0x6EAC4)       /* sound.c's S_TRACK: the track the game's player started last (255 none) */
@@ -436,8 +440,6 @@ static struct {
     int crossed;                 /* a keep ended in a crossfade: the deck's fade is under way already */
     char hkey[96];               /* what the host plays, as a word that changes only when it starts anew (app_music_stream) */
     int picked;                  /* sim_demo_music_pick's track given (-1 none) */
-    int tv_res;                  /* Piconet TV's race-end music (tv_results_*): 1 its read asked, 2 on its deck, 3 it
-                                  * could not be played (the bag next) */
     uint32_t rng;
     /* the preview */
     char pv[APP_MUSIC_ID];
@@ -623,8 +625,7 @@ static void tv_started(void)
 }
 const char *app_music_tv_track(const char **kind)
 {
-    /* (the race's own end music carried on is the race's: no title of the bag's, tv_results_*) */
-    const menu_music_track *t = tv_src() && E.heard && E.deck >= 0 && !E.pv_on && !E.tv_res ? menu_music_find(E.now) : NULL;
+    const menu_music_track *t = tv_src() && E.heard && E.deck >= 0 && !E.pv_on ? menu_music_find(E.now) : NULL;
     if (kind)
         *kind = !t ? "" : t->group == MM_COURSES ? "course" : t->group == MM_PILOTS ? "pilot" : "story";
     return t ? t->name : "";
@@ -666,7 +667,7 @@ static void stop_source(double fade)
 {
     for (int d = 0; d < 2; d++)
         app_sound_deck_fade(d, 0, fade);
-    E.deck = -1, E.now[0] = 0, E.crossing = 0, E.take = 0, E.carry = 0, E.hkey[0] = 0, E.tv_res = 0;
+    E.deck = -1, E.now[0] = 0, E.crossing = 0, E.take = 0, E.carry = 0, E.hkey[0] = 0;
     job_free(E.start_job), E.start_job = -1;
     job_free(E.next_job), E.next_job = -1;
 }
@@ -839,54 +840,25 @@ static void keep_end(const char *why, double cross)
         app_say("music: %s is the course's own music's no more (%s): the game's own music", E.now, why);
 }
 
-/* ---- Piconet TV's race-end music (the owner's 12-02 words: at a race's end the picture is the stream's results page at
- * once, "the music can play"): a watched race hands back the frame its race ends by its mode's rule (net_lobby.cpp
- * TvEnd: no result screen is drawn; only such an end: a race left or lost hands the bag back at once,
- * app_lobby_tv_ended), and the game's player has just started the race's end music there (the
- * results' "goal", which the game starts at that frame). The bag does not cut it: the host reads that track and plays
- * it on a deck from the sample the game's player is at (sim_demo_music_time, as any take-over: the game's music voices
- * out over TAKE_S as the deck comes in, no gap), once to its file's end (deck loops 1: its loop body once, never
- * again), whatever the game's picture shows (the demo race loads behind the way back: the deck needs no frame of the
- * race). At its end the bag's next track comes in over TV_IN_S, read ahead; a race taken meanwhile stops it as it
- * stops the bag. Its title is the race's, not the bag's: the state file's `music` names none while it plays. ---- */
-static int tv_results_ask(const char *name)
+/* ---- Piconet TV's race's end (the owner, 2026-12-03, over the private test stream: "Piconet TV should mute the game
+ * audio when the results screen shows up. Crossfade works."): a watched race hands back the frame its race ends by its
+ * mode's rule (net_lobby.cpp TvEnd: the state file says intermission, results, in that frame; no result screen is
+ * drawn), or the frame it is left or lost. From that frame the race's whole sound, its engines, effects, voices and the
+ * results music its player starts there, goes out over TV_END_S through the program's output level
+ * (app_sound_fade_hold) and stays out under the TV's pages, whatever the race behind the page or the way back's world
+ * change does; the bag's next track comes in over the same TV_END_S on the host's deck (mixed after that level). The
+ * next race shown ends the hold (app_music_race_alone). Before (12-02) the race's results music was carried on a deck
+ * to its end (about 52 s) and the bag came after it. ---- */
+static void tv_race_end(void)
 {
-    const int k = job_ask(name);
-    if (k < 0)
-        return 0;
-    E.start_job = k, E.start_fade = TAKE_S, E.tv_res = 1;
-    app_say("music: Piconet TV: the race's end music, %s, goes on where the game's player is (once to its end), then the "
-            "bag's next track", name);
-    return 1;
-}
-static void tv_results_start(int k)
-{
-    job *j = &s_jobs[k];
-    uint32_t rate = 0;
-    const int64_t n = !strcmp(game_now(), j->name) && game_player_state() >= 1 && game_player_state() <= 4
-                          ? sim_demo_music_time(&rate) : -1;
-    const int d = E.deck == 0 ? 1 : 0;
-    if (!(n >= 0 ? app_sound_deck_load_at(d, j->bytes, j->len, j->path, 1, (uint64_t)n, rate)
-                 : app_sound_deck_load(d, j->bytes, j->len, j->path, 1))) {
-        app_say("music: %s could not be played: the bag at once", j->path);
-        free(j->bytes);
-        j->bytes = NULL;
-        job_free(k);
-        E.tv_res = 3;   /* (the bag at once: app_music_frame, after this read's turn) */
-        return;
-    }
-    j->bytes = NULL;
-    app_sound_deck_fade(d, E.pv_on ? 0.0f : 1.0f, TAKE_S);
-    app_sound_game_music(0.0f, TAKE_S);
-    took_set(j->name);
-    E.deck = d, E.crossing = 0, E.tv_res = 2;
-    memcpy(E.now, j->name, APP_MUSIC_ID);
-    snprintf(E.hkey, sizeof E.hkey, "end:%s", j->name);
-    app_say("music: Piconet TV: the race's end music %s on deck %d from %.2f s (the game's player's place), %.1f s left "
-            "of it", j->name, d, n >= 0 && rate ? (double)n / rate : 0.0, app_sound_deck_left(d));
-    job_free(k);
-    job_free(E.next_job);   /* (the bag's next read ahead: it comes in at the end) */
-    E.next_pos = E.pos, E.next_job = job_ask(E.order[E.pos]);
+    void app_sound_fade_hold(int on, double seconds);   /* app_sound.c */
+    int app_lobby_tv_ended(void);   /* (net_lobby.h: a race ended in the game, not one left or lost) */
+    app_sound_fade_hold(1, TV_END_S);
+    extern uint64_t app_sound_frames_out(void);
+    app_say("music: Piconet TV: the watched race %s (frame %llu, the mix's frame %llu): its sound out and the bag's next "
+            "track, %s, in over %.1f s (a crossfade)", app_lobby_tv_ended() ? "ended by its mode's rule" : "left or lost",
+            (unsigned long long)app_frame_number(), (unsigned long long)app_sound_frames_out(), E.n ? E.order[E.pos] : "none",
+            TV_END_S);
 }
 
 /* The source the engine plays: a change stops what played and starts the new one's first track, but for the track
@@ -933,22 +905,25 @@ static void source_set(const char *src, int menu)
         }
         return;
     }
-    /* (Piconet TV: a watched race handed back at its end: the music the game's player started for the race's end goes
-     * on first, tv_results_*) */
-    int app_lobby_tv_ended(void);   /* (net_lobby.h: a race ended in the game, not one left or lost) */
-    const int tv_end = tv_src() && app_tv_on() && app_alone() == 3 && !had && !E.heard && app_lobby_tv_ended() &&
-                       game_player_state() >= 1 && game_player_state() <= 4 && game_now()[0];
-    char end_track[APP_MUSIC_ID];
-    snprintf(end_track, sizeof end_track, "%s", tv_end ? game_now() : "");
+    /* (Piconet TV: a watched race handed back: its sound out and the bag in over TV_END_S, tv_race_end) */
+    const int tv_end = tv_src() && app_tv_on() && app_alone() == 3;
     stop_source(CHANGE_S);
-    if (tv_end && tv_results_ask(end_track))
-        return;
     if (E.n && S.shuffle && is_list() && !tv_src())
         E.pos = 0;
     if (E.n && game && g[0] && queue_starts_with(g))
         E.take = 1;
+    if (tv_end)
+        tv_race_end();
+    else if (tv_src() && app_tv_on()) {
+        /* (Piconet TV's bag at the start, before any race was watched: the menu's race behind the stream's pages is
+         * neither drawn nor heard (decksrc-1, the owner 12-03: no demo race in the background): its engines and effects
+         * were heard under the bag until the first watched race's end. Its sound out over TV_IN_S as the bag comes in,
+         * held out as after a watched race; the next race shown ends the hold, app_music_race_alone) */
+        void app_sound_fade_hold(int on, double seconds);
+        app_sound_fade_hold(1, TV_IN_S);
+    }
     if (E.n)
-        ask_start(E.pos, tv_src() ? TV_IN_S : had ? CHANGE_S : PREVIEW_S);
+        ask_start(E.pos, tv_end ? TV_END_S : tv_src() ? TV_IN_S : had ? CHANGE_S : PREVIEW_S);
     app_say("music: the source is now %s (%d tracks)%s%s%s", E.src[0] ? E.src : "the game's own", E.n,
             E.take ? ": the game's player plays its first track, " : "", E.take ? g : "", E.take ? ", taken over where it is" : "");
 }
@@ -966,6 +941,10 @@ void app_music_race_alone(void)
     source_set("", 0);
     E.took = 0;
     app_sound_game_music(1.0f, PREVIEW_S);
+    /* (Piconet TV: the hold on the game's sound since the last watched race's end ends: this race's sound in over
+     * TV_RACE_IN_S as the bag falls, app_sound_host_music_end; tv_race_end) */
+    void app_sound_fade_hold(int on, double seconds);
+    app_sound_fade_hold(0, TV_RACE_IN_S);
 }
 /* the engine's reads still out (a real race has none) */
 int app_music_reads_out(void)
@@ -1165,7 +1144,7 @@ void app_music_frame(int title)
     /* (a keep: the race's own music, when it runs under the kept track, out of the mix; Piconet TV's bag: the demo's
      * own music never under it, whatever its set-up started (the way back from a race sets the next demo race up
      * before the bag is its source again)) */
-    app_sound_game_music(E.pv_on || E.took || E.keep || (tv_src() && E.heard && E.tv_res != 1) ? 0.0f : 1.0f, PREVIEW_S);
+    app_sound_game_music(E.pv_on || E.took || E.keep || (tv_src() && E.heard) ? 0.0f : 1.0f, PREVIEW_S);
     /* the demo's races: their music left out while the host plays (the picker's way); the title's view keeps its own.
      * But for each course's own: a kept track over the race's own music leaves it in (it runs under it), and so does a
      * course switch's race set up behind (app_music_demo_setup), so its own music can be carried on or crossed into */
@@ -1176,35 +1155,18 @@ void app_music_frame(int title)
     sim_demo_music_pick(pick);
     /* a read come in: start it (a stream taken over: on the shown race's frame, where its player is) */
     if (E.start_job >= 0 && job_state(E.start_job) != JOB_READING && !(E.take && app_race_background)) {
-        if (job_state(E.start_job) == JOB_READY && E.tv_res == 1)
-            tv_results_start(E.start_job);
-        else if (E.tv_res == 1)
-            app_say("music: %s could not be read: the bag at once", s_jobs[E.start_job].path), job_free(E.start_job),
-                E.tv_res = 3;
-        else if (job_state(E.start_job) == JOB_READY && E.take)
+        if (job_state(E.start_job) == JOB_READY && E.take)
             take_over(E.start_job);
         else if (job_state(E.start_job) == JOB_READY)
             start_on_deck(E.start_job, E.start_fade, -1, 0);
         else
             app_say("music: %s could not be read", s_jobs[E.start_job].path), job_free(E.start_job);
         E.start_job = -1, E.take = 0, E.carry = 0;
-        if (E.tv_res == 3)   /* (the race-end music could not be played: the bag at once) */
-            E.tv_res = 0, ask_start(E.pos, TV_IN_S);
         if (!E.heard && E.deck >= 0)
             app_sound_deck_fade(E.deck, 0, 0);
     }
-    /* Piconet TV's race-end music played out: the bag's next track in (read ahead) */
-    if (E.tv_res == 2 && E.deck >= 0 && E.start_job < 0) {
-        const double left = app_sound_deck_left(E.deck);
-        if (left >= 0 && left <= 0.02) {
-            app_say("music: Piconet TV: the race's end music %s has played out (%.1f s heard on the host's deck): the bag's "
-                    "next track in over %.0f s", E.now, app_sound_deck_played(E.deck), TV_IN_S);
-            E.tv_res = 0;
-            ask_start(E.pos, TV_IN_S);
-        }
-    }
     /* a playlist's track near its end: the next crossfades in (read ahead when this one started) */
-    else if (is_list() && E.deck >= 0 && E.start_job < 0 && !E.crossing && !E.tv_res) {
+    if (is_list() && E.deck >= 0 && E.start_job < 0 && !E.crossing) {
         double left = app_sound_deck_left(E.deck), cross = CROSS_S;
         const double cut = tv_src() ? app_tv_music_test_seconds() : 0;
         if (cut > 0) {   /* (a test's TV: each track cut to that many seconds, its crossfade a quarter of them) */

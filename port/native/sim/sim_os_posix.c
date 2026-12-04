@@ -11,6 +11,7 @@
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #if defined(__x86_64__)
 #include <ucontext.h>
@@ -134,9 +135,26 @@ void sim_os_release_shared(void *p, uint64_t size, uint64_t at, uint64_t len)
     munmap(p, (size_t)size);
 }
 
-int sim_os_read_only(void *p, uint64_t size) { return mprotect(p, (size_t)size, PROT_READ); }
-int sim_os_read_write(void *p, uint64_t size) { return mprotect(p, (size_t)size, PROT_READ | PROT_WRITE); }
-int sim_os_no_access(void *p, uint64_t size) { return mprotect(p, (size_t)size, PROT_NONE); }
+sim_os_kd sim_os_kd_counts;
+/* (the call and its time counted: sim_os.h sim_os_kd; with no C library headers, the count alone) */
+static int protect_counted(void *p, uint64_t size, int how)
+{
+#if SIM_OS_HEADERS
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    const int r = mprotect(p, (size_t)size, how);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    __atomic_fetch_add(&sim_os_kd_counts.protect_ticks,
+                       (uint64_t)((t1.tv_sec - t0.tv_sec) * 1000000000LL + (t1.tv_nsec - t0.tv_nsec)), __ATOMIC_RELAXED);
+#else
+    const int r = mprotect(p, (size_t)size, how);
+#endif
+    __atomic_fetch_add(&sim_os_kd_counts.protects, 1, __ATOMIC_RELAXED);
+    return r;
+}
+int sim_os_read_only(void *p, uint64_t size) { return protect_counted(p, size, PROT_READ); }
+int sim_os_read_write(void *p, uint64_t size) { return protect_counted(p, size, PROT_READ | PROT_WRITE); }
+int sim_os_no_access(void *p, uint64_t size) { return protect_counted(p, size, PROT_NONE); }
 
 int64_t sim_os_read_file(const char *path, void *buf, uint64_t size)
 {

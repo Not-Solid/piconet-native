@@ -284,7 +284,7 @@ def common_head(nj: Ninja, out: Path, L: str):
              + sorted(qp.glob("*.fzmode")) + sorted((proto / "protocol/packs").glob("*.fzstats")))
 
 
-APP_CXX = ("app_partial", "app_lanes", "app_worker", "app_dialog", "app_presets")   # app/build.sh's APP_CXX
+APP_CXX = ("app_partial", "app_lanes", "app_worker", "app_dialog", "app_presets", "app_kdiag")   # app/build.sh's APP_CXX
 
 
 def core_units(nj: Ninja, out: Path, c: dict, T: str, implicit, facts, extra: str = "", fz: str = ""):

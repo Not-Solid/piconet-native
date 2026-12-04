@@ -107,7 +107,6 @@ static int s_latched, s_hidden, s_no_show, s_as_player, s_aurora_at_start, s_tes
 static int s_test_screen_hz;   /* APP_TEST_SCREEN_HZ (app_start_test_screen_hz: app_window*.c app_window_screen_hz) */
 static int s_start_gate_off, s_veil_making_cap_ms;    /* APP_START_GATE=0 (app_main.c start_gate) / APP_VEIL_MAKING_CAP (app_menu.c veil_frame) */
 static unsigned s_test_scan_vid, s_test_scan_pid;   /* APP_TEST_ADAPTER_SCAN (app_start_test_adapter_scan: app_input_adapter.c) */
-static int s_chat_style;   /* PICONET_CHAT_STYLE (chat-0731's alternatives, menu.h menu_chat_style): 0 today's, 1 enter, 2 still, 3 rl */
 /* The driver's one-time key (PICONET_DRIVER_KEY: app_driver.c, PROTOCOL.md "Connection"), latched here with the hidden
  * switches and then taken out of the process's environment, so no program this one starts (the crash's dump writer,
  * Update.exe, Classic's start) inherits it and nothing of ours reads it again: Windows before the C library has made its
@@ -216,14 +215,6 @@ static void latch(void)
         char v[16];
         s_start_gate_off = env_text("APP_START_GATE", v, sizeof v) && v[0] == '0';
         s_veil_making_cap_ms = env_text("APP_VEIL_MAKING_CAP", v, sizeof v) ? seconds_ms(v) : 0;
-        if (env_text("PICONET_CHAT_STYLE", v, sizeof v)) {   /* enter, still, rl; -arrows: the arrows and Space kept */
-            const int arrows = strlen(v) > 7 && !strcmp(v + strlen(v) - 7, "-arrows");
-            if (arrows)
-                v[strlen(v) - 7] = 0;
-            s_chat_style = !strcmp(v, "enter") ? 1 : !strcmp(v, "still") ? 2 : !strcmp(v, "rl") ? 3 : 0;
-            if ((s_chat_style == 1 || s_chat_style == 2) && arrows)   /* (rl keeps the arrows anyway) */
-                s_chat_style |= 16;
-        }
         s_test_screen_hz = 0;   /* (a test's screen rate: whole Hz) */
         if (env_text("APP_TEST_SCREEN_HZ", v, sizeof v))
             for (const char *c = v; *c >= '0' && *c <= '9' && s_test_screen_hz < 1000; c++)
@@ -255,7 +246,6 @@ int app_start_aurora_hidden_at_start(void) { return latch(), s_aurora_at_start; 
 int app_start_test_log(void) { return latch(), s_test_log; }
 int app_start_gate_off(void) { return latch(), s_start_gate_off; }
 int app_start_veil_making_cap_ms(void) { return latch(), s_veil_making_cap_ms; }
-int app_start_chat_style(void) { return latch(), s_chat_style; }
 int app_start_test_screen_hz(void) { return latch(), s_test_screen_hz > 0 && s_test_screen_hz < 1000 ? s_test_screen_hz : 0; }
 int app_start_test_adapter_scan(unsigned *vid, unsigned *pid)
 {

@@ -741,11 +741,13 @@ static const char *const s_states[] = {"focused", "selected", "checked", "disabl
  * a wait, with the reason) */
 static const char *const s_state_paths[] = {
     "frame", "frames.shown", "frames.steps", "scene.kind", "scene.course", "scene.loading", "race.on", "race.online",
-    "race.demo", "race.lap", "race.laps", "race.laps_done", "race.seat", "race.place", "race.racers", "race.speed",
+    "race.demo", "race.lap", "race.laps", "race.laps_done", "race.seat", "race.machine", "race.custom", "race.pilot",
+    "race.place", "race.racers", "race.speed",
     "race.finished", "race.out", "race.paused", "race.mines_off", "race.mines_back", "race.followed", "perf.frame_ms_mean",
     "perf.frame_ms_max", "perf.long_frames", "perf.since",
     "sound.music", "sound.music_gain", "sound.host_music_gain", "sound.effects_gain", "sound.level", "sound.music_voices",
     "sound.music_track", "sound.music_played", "sound.music_lists", "sound.music_stalls", "sound.music_jumps", "sound.deck_s", "sound.host_track",
+    "sound.game_level", "sound.game_out", "sound.game_held", "sound.frames_out",
     "mem.host_mb", "mem.commit_mb", "mem.images", "mem.images_pool", "game_options.state", "game_options.sub",
     "game_options.game_2d", 0};
 static int in_list(const char *s, const char *const *l)

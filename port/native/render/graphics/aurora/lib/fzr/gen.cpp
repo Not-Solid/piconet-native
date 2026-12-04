@@ -161,6 +161,13 @@ TextForms text_forms() noexcept { return g_forms0; }
 static std::string nu(std::string_view index) {
   return g_forms0.nonUniform ? fmt::format("nonuniformEXT({})", index) : fmt::format("({})", index);
 }
+// (intel-1) THE SAMPLED IMAGE ITSELF NON-UNIFORM: the specification wants NonUniform on the resource operand of the image
+// instruction (the sampler2D the texture() call samples), and glslang does not carry the index's qualifier through the
+// sampler2D(...) constructor (its OpSampledImage came out undecorated: only the access chains and the loads were). Wrapped, the
+// constructor's result is decorated too (an OpCopyObject with NonUniform). NVIDIA drew right without it; Intel's driver may not.
+static std::string nus(std::string_view sampled) {
+  return g_forms0.nonUniform ? fmt::format("nonuniformEXT({})", sampled) : std::string(sampled);
+}
 // THE TEXTURE ARRAYS (render1-vk38): a head's maps are ONE array binding indexed by the map number (by its rank in the table's
 // form), its samplers one array indexed by the sampler's place: one texture read a sample, no chain of cases. The index is the
 // record's (data): wave-uniform under the wave's record (gen_source.cpp), else per pixel (nonuniformEXT where the device has it)
@@ -169,14 +176,14 @@ static std::string nu(std::string_view index) {
 std::string head_maps_own(uint32_t texGroup) {
   return fmt::format("layout(set = {}, binding = 0) uniform texture2D gtab[{}];\n"
                      "vec4 gen_tex(uint map, uint word, uint place, vec2 uv, float bias) {{\n"
-                     "  return texture(sampler2D(gtab[{}], fsamp[{}]), uv, bias);\n}}\n",
-                     texGroup, vk::table::kSlots, nu("word"), nu("place"));
+                     "  return texture({}, uv, bias);\n}}\n",
+                     texGroup, vk::table::kSlots, nus(fmt::format("sampler2D(gtab[{}], fsamp[{}])", nu("word"), nu("place"))));
 }
 std::string head_maps_pairs(uint32_t group) {
   return fmt::format("layout(set = {0}, binding = 0) uniform texture2D gtex[8];\nlayout(set = {0}, binding = 1) uniform sampler gsamp[8];\n"
                      "vec4 gen_tex(uint map, uint word, uint place, vec2 uv, float bias) {{\n"
-                     "  return texture(sampler2D(gtex[{1}], gsamp[{1}]), uv, bias);\n}}\n",
-                     group, nu("map"));
+                     "  return texture({1}, uv, bias);\n}}\n",
+                     group, nus(fmt::format("sampler2D(gtex[{0}], gsamp[{0}])", nu("map"))));
 }
 gpu::BindGroup own_group(const gpu::TextureView* viewsByMap) noexcept {
   // (an identity of the eight views: the Vulkan backend binds the run's own maps; the group keeps them alive)
@@ -223,8 +230,8 @@ std::string head_of(uint32_t maps, Head kind = Head::Table) {
                      rank[5], rank[6], rank[7]);
     // (the map's class array by its rank, the word's layer in it, the sampler by its place)
     s += fmt::format("vec4 gen_tex(uint map, uint word, uint place, vec2 uv, float bias) {{\n  uint r = GEN_RANK[map];\n"
-                     "  return texture(sampler2DArray(fzr_t[{}], fsamp[{}]), vec3(uv, float(int(word & 0xFFFu))), bias);\n}}\n",
-                     nu("r"), nu("place"));
+                     "  return texture({}, vec3(uv, float(int(word & 0xFFFu))), bias);\n}}\n",
+                     nus(fmt::format("sampler2DArray(fzr_t[{}], fsamp[{}])", nu("r"), nu("place"))));
   }
   // (render1-vk69: gen_cbase, the way's constant block: the same vec4 of the engine's record, its .z; models.cpp's flush writes both;
   // render1-vk73: gen_sbase, the scene block (gen.hpp kSceneVec4), its .y)

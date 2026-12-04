@@ -609,7 +609,7 @@ def stage_windows(sandbox, exe=None, aurora=None, owner_data=False, cold=False, 
 
 
 def windows_start(sandbox, words, exe=None, size=None, owner_data=False, cold=False, env=None, args=None,
-                  secret=(), settings=None, user_files=None):
+                  secret=(), settings=None, user_files=None, doc_files=None, local_files=None):
     """the Windows start (the run's staged program, the sandbox, then testgame.sh run): (argv, out folder here, out
     folder as the game names it, what was started, the Program). WORDS: the driver's (--driver PORT), or a test's own
     (--frames N) for a start without it. The start is a player's start otherwise: every word and variable it adds is
@@ -625,6 +625,26 @@ def windows_start(sandbox, words, exe=None, size=None, owner_data=False, cold=Fa
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             f.write(text)
+    for rel, data in (doc_files or {}).items():   # (the documents root: the Saves folder's record, a player's files)
+        parts = rel.replace('\\', '/').split('/')
+        if not parts or any(x in ('', '.', '..') for x in parts):
+            raise StartError(f'doc_files: {rel!r} is not a plain path under the documents root')
+        if owner_data:
+            raise StartError('doc_files: not with owner_data (its documents are the copy\'s own)')
+        path = os.path.join(sandbox.path, 'docs', *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(bytes(data))
+    for rel, data in (local_files or {}).items():   # (the local data root: a player's caches, the lobby's emblem pictures)
+        parts = rel.replace('\\', '/').split('/')
+        if not parts or any(x in ('', '.', '..') for x in parts):
+            raise StartError(f'local_files: {rel!r} is not a plain path under the local data root')
+        if owner_data:
+            raise StartError('local_files: not with owner_data')
+        path = os.path.join(sandbox.path, 'local', *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(bytes(data))
     w = winpath(sandbox.path)
     vars_ = [f'PICONET_DOCUMENTS={w}\\docs', f'PICONET_LOCALAPPDATA={w}\\local', f'PICONET_DRIVER_OUT={w}\\out']
     if size:

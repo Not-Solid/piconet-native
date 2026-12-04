@@ -6,16 +6,20 @@
 // a hook's) and given back when it goes; its view is put when it is ready or moves. THE SET IS COPIED ON A CHANGE: what the frames
 // in flight and a true frame's recorded pieces bind is never written; a frame whose slots changed binds a NEW version (the last
 // one copied, the changed slots written over it) and the last goes to the retire list. Empty slots hold the stand-in.
+// (intel-1) THE SET IS UPDATE-AFTER-BIND (its layout, sets.cpp set_layout; its pools, here): its 8,192 sampled images count only
+// against the device's update-after-bind limits (requirements.hpp), which Intel's Windows driver gives (1,048,576 a stage) where
+// its plain limit is 200. Nothing else changes: a version is still never written once a frame may bind it (copied on a change).
 // Threads: the render worker takes, puts, gives and asks for the set; forget() (a view let go) any thread.
 #include "device.hpp"
+#include "requirements.hpp"
 
 #include <cstdint>
 
 namespace aurora::vk::table {
-constexpr uint32_t kSlots = 8192;
+constexpr uint32_t kSlots = req::kTableSlots;
 // (render1-vk96) the sampled images a stage and a set must take: the table and the head's other maps (a REQUIREMENT of the
-// device, vk_core.inl's one list; the table no longer checks it itself)
-constexpr uint32_t kSampledImagesNeeded = kSlots + 16;
+// device, requirements.hpp's one list, against the update-after-bind limits since intel-1; the table no longer checks it itself)
+constexpr uint32_t kSampledImagesNeeded = req::kSampledImagesNeeded;
 // a free slot (UINT32_MAX: none left: counted)
 uint32_t take() noexcept;
 // the view slot `s` holds from the next version (0: the stand-in)

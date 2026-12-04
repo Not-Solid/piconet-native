@@ -1,13 +1,8 @@
-/* menu_social.h: the chat box (menu_social.c; README.md "The chat box"), the one flat piece over the menu's pages for
- * the chat (the owner, 2026-11-19: "like how WOW or FF14 have a single chat box that you can change channels. The
- * global shout channel and then the local channel, which would in this case be the lobby"; the look picked of three:
- * C, the tower). One log of both channels in the order the lines came, each line its own black tile with its
- * channel's colour as a bar down its left edge and on the name (Lobby green, Global blue). At rest in the bottom right
- * corner the newest tiles show and fade; under the pointer or focused (Tab, a pad's Z) a solid column, older lines by
- * the wheel; typing (Enter) a leaning plate names the channel before the line (Tab, a click on the plate, /g /l /s).
- * A click or right-click on a name: Reply, Mute, View, Hide emblems, Report. Folded: a small mark with a dot for new
- * lines. The tiles are drawn by one function in two sizes (the box's, and a compact one-line size for a feed in a
- * slot: the race's feed later).
+/* menu_social.h: the chat box (menu_social.c; README.md "The chat box"): ONE box, the race's, everywhere it shows (the
+ * owner, 2026-12-03: "It's simple, it's a text box with chat. That's all. The one used in races looks good ... the chat
+ * box should never disappear/fade away even during transitions. It operates 'on its own clock'"). A fixed zone above
+ * the course map's place; the newest lines as one-line tiles, each fading on the box's own clock; Enter opens the line,
+ * Enter sends, Esc closes (WoW's, Counter-Strike's); a click on a name: Reply, Mute, View, Hide emblems, Report.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef MENU_SOCIAL_H
 #define MENU_SOCIAL_H
@@ -17,38 +12,32 @@
 #include "menu_ui.h"
 
 /* ---- the chat box (menu_social.c) ---- */
-int ms_typing(void);             /* the chat line has the keys */
-void ms_rest_most(int most);     /* each update before ms_update: the page lets at most `most` lines show at rest until the
-                                    next update (the Quick Play page: 3); a lower cap holds at once (a page change runs
-                                    no ms_update), the lines past it gone at once */
-int ms_covers(float x, float y);  /* the box over an EFB point (the page under it takes no pointer there) */
-float ms_amount(void);           /* the box focused now, 0..1 (eased): the page's hints step back */
-/* each update on the pages the box shows on (`allowed`): 1 when it took this frame's buttons */
-int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowed);
-/* the pointer (EFB pixels) on something of the box's that a click takes (a name, the plate, the fold, the mark) */
-int ms_pointer_over(float x, float y);
-/* flat, after the pages: the hints (the page's own pairs, NULL none, with the box's added while it is not focused), and
- * the box's share this frame (`mark_a`: 0 where it does not show) */
-void ms_draw(double now, float aspect, uint32_t picture_width, const char *const *page_hints, int nhints, float hints_a,
-             float mark_a);
-/* the box itself, at the very end of the menu's frame, over everything drawn before it (chat-072) */
-void ms_draw_top(double now, float aspect, uint32_t picture_width);
-
-/* ---- the race's chat (README.md "The chat box", "In races"): the newest lines over an online race, above the course
- * map, one line each and fading; the keyboard's Enter types there (the keyboard's pad held released meanwhile; every
- * other controller drives on) ---- */
-#define MS_RACE_W 470.0f         /* the race's chat zone (1080ths): right edge 81 in from the picture's, over the map */
+#define MS_RACE_W 470.0f         /* the box's zone (1080ths): right edge 81 in from the picture's, over the course map */
 #define MS_RACE_RIGHT 81.0f
 #define MS_RACE_TOP 455.0f
 #define MS_RACE_FOOT 627.0f
 void ms_race_zone(float W, float out[4]);   /* the zone for a picture W 1080ths wide (x0 y0 x1 y1) */
-/* each update while the menu is off: `race` 1 over a race the player sees; 1 while it takes the keys (typing) */
-int ms_race_update(double now, int race, uint32_t pressed);
-int ms_race_wanted(double now);             /* something to draw over the race now */
-void ms_race_draw(double now, float aspect, uint32_t picture_width);
-int ms_race_typing(void);                   /* the race's typing line has the keyboard */
-extern int ms_race_key_enter;               /* the chat's key is Enter (app_menu.c's CHAT_KEY): the menu's Enter opens
-                                               the line too (a script's; the window holds a player's back for the chat) */
+/* each frame at the menu's update's start (menu.c menu_update): `menu_on` over the menu's pages (else over a race),
+ * `placed` the box belongs there (menu.c chat_page, or a race); `race_pressed` the menu side's buttons over a race. The
+ * box's lines, the window's Enter (menu.h menu_chat_key), over a race its line's keys; 1 while it takes the keys */
+int ms_frame(int menu_on, int placed, uint32_t race_pressed);
+int ms_typing(void);             /* the chat line has the keys */
+int ms_race_typing(void);        /* ... over a race (the keyboard's pad reads released; every other controller drives on) */
+int ms_covers(float x, float y); /* the box over an EFB point (the page under it takes no pointer there) */
+/* each menu update on the box's pages: 1 when it took this frame's buttons (Enter, a pad's Z, the line's keys, a name's
+ * menu, the pointer on the box) */
+int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowed);
+/* the pointer (EFB pixels) on something of the box's that a click takes (a name, a row of a name's menu) */
+int ms_pointer_over(float x, float y);
+/* flat, after the pages: the page's hints (its own pairs, NULL none), the box's key added ("Chat") */
+void ms_draw(double now, float aspect, uint32_t picture_width, const char *const *page_hints, int nhints, float hints_a);
+/* the box itself, last of the frame over the pages and over a race (one drawing for both) */
+int ms_box_wanted(void);
+void ms_box_draw(float aspect, uint32_t picture_width);
+/* each frame (app_driver.c, the frame just drawn): the frames the box belonged on the screen, was drawn in and was
+ * missing from (the driver's state "chat") */
+void ms_frame_said(void);
+void ms_frames_counted(unsigned long long *wanted, unsigned long long *drawn, unsigned long long *missed);
 
 /* ---- the tiles, for a feed in a slot (the race's feed later: README.md "The chat box", "A feed in a slot") ---- */
 enum { MS_TILES_BOX, MS_TILES_COMPACT };   /* the box's tiles (the name over the words); one line each, shorter */

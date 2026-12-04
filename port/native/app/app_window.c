@@ -67,7 +67,6 @@ int app_window_chat_ready, app_window_chat_asked;
 /* The M key (app_menu.c music_key_frame): Music On / Off anywhere; never while a field or the chat takes the keys (typing),
  * the tuning panel is open, or with Ctrl or Alt; a press, not its repeat. Set by the window's keys (here, app_window_sdl.c) */
 int app_window_music_asked;
-unsigned app_window_chat_dik = 0x1C;   /* the race chat's key (DIK_*; app_menu.c sets it): RETURN unless changed */
 void (*app_window_drop_to)(const char *utf8);
 
 /* ---- the screenshot key (F12): the picture as shown, into the player's Screenshots folder ----
@@ -185,6 +184,7 @@ void app_window_linux_screenshot_frame(void) { screenshot_frame(); }
 #include <shellapi.h>
 #include <shlobj.h>
 
+void app_races_thread_name(const wchar_t *name);   /* app_races.h: this thread's name for thread lists */
 static HWND s_hwnd;
 static uint32_t s_keys;   /* MENU_BTN_* held */
 static uint8_t s_dik[256];   /* every key held, by its DirectInput code (the scan code, 0x80 for an extended key) */
@@ -224,14 +224,10 @@ void app_replays_key(unsigned vk, int repeat);   /* app_replays.c: a replay that
 static uint32_t key_bit(WPARAM vk)
 {
     switch (vk) {
-    case 'W': case 'S': case 'A': case 'D': case VK_BACK:   /* (the arrows' and Esc's twins: none with a chat style) */
-        if (menu_chat_keys)
-            return 0;
-        return vk == 'W' ? MENU_BTN_UP : vk == 'S' ? MENU_BTN_DOWN : vk == 'A' ? MENU_BTN_LEFT : vk == 'D' ? MENU_BTN_RIGHT
-                                                                                                  : MENU_BTN_BACK;
+    /* (W A S D and Backspace, the arrows' and Esc's twins, act on no menu: menu.h menu_keys_off) */
     case VK_UP: return MENU_BTN_UP;
     case VK_DOWN: return MENU_BTN_DOWN;
-    case VK_RETURN: return MENU_BTN_OK | MENU_BTN_ENTER;   /* (Enter also opens the chat: menu_online.c) */
+    case VK_RETURN: return MENU_BTN_ENTER;   /* (the chat's, never a menu's confirm: menu.h menu_keys_off) */
     case VK_SPACE: return MENU_BTN_OK;
     case VK_ESCAPE: return MENU_BTN_BACK;
     case VK_LEFT: return MENU_BTN_LEFT;
@@ -1041,16 +1037,10 @@ static void handle_msg(const qmsg *q)
      * (a key pressed before the chat could open is never left held). */
     static int esc_start;   /* Esc holds the pad's Enter now */
     const unsigned key_dik = ((unsigned)(lp >> 16) & 0x7Fu) | ((lp >> 24) & 1 ? 0x80u : 0u);
-    /* (ready 2: the box's line (menu.h menu_chat_style): the Enter key alone, Esc stays the menu's Back; 3, 4: "rl", T
-     * the line in Lobby, Y in Global; 4 the race's: Esc does Start, Enter nothing) */
-    const int rl = app_window_chat_ready >= 3;
-    const unsigned chat_dik = app_window_chat_ready == 2 ? 0x1Cu : app_window_chat_dik;
-    const int rl_key = rl && (key_dik == 0x14 || key_dik == 0x15) ? (key_dik == 0x15 ? 2 : 1) : 0;   /* (T, Y) */
-    const int rl_enter_off = app_window_chat_ready == 4 && (key_dik == 0x1C || key_dik == 0x9C);
-    const int chat_enter = !typing && app_window_chat_ready && m == WM_KEYDOWN &&
-                           !alt_enter && (rl ? rl_key || rl_enter_off : key_dik == chat_dik || (chat_dik == 0x1C && key_dik == 0x9C));
-    const int chat_esc = !typing && m == WM_KEYDOWN && wp == VK_ESCAPE &&
-                         ((app_window_chat_ready == 1 && app_window_chat_dik == 0x1C) || app_window_chat_ready == 4);
+    /* (ready 2: the box's line (menu.h menu_chat_key): the Enter key alone, Esc stays the menu's Back) */
+    const int chat_enter = !typing && app_window_chat_ready && m == WM_KEYDOWN && !alt_enter &&
+                           (key_dik == 0x1C || key_dik == 0x9C);   /* (Enter, the keypad's too) */
+    const int chat_esc = !typing && m == WM_KEYDOWN && wp == VK_ESCAPE && app_window_chat_ready == 1;
     if (chat_esc)
         esc_start = 1, s_dik[0x1C] = 1;
     else if (esc_start && m == WM_KEYUP && wp == VK_ESCAPE)
@@ -1075,8 +1065,8 @@ static void handle_msg(const qmsg *q)
             return;
         }
         if (chat_enter) {   /* the race's chat: its typing line opens (app_menu.c takes it) */
-            if (!(lp & (1 << 30)) && !rl_enter_off)
-                app_window_chat_asked = rl ? rl_key : 1;
+            if (!(lp & (1 << 30)))
+                app_window_chat_asked = 1;
             return;
         }
         if (typing) {
@@ -1453,6 +1443,7 @@ static void window_make_here(struct window_make *mk)
 static DWORD WINAPI window_thread(LPVOID arg)
 {
     struct window_make *mk = (struct window_make *)arg;
+    app_races_thread_name(L"Piconet window");   /* (thread lists, app_kdiag.cpp's thread lines) */
     window_make_here(mk);
     const int made = s_hwnd != NULL;
     SetEvent(mk->ready);   /* (mk is the maker's: not read after this) */

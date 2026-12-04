@@ -110,6 +110,8 @@ The start is a player's start (`entry_cpu.c` `app_start_is_player` stays 1) with
 | `settings.json` `{"discPath": ...}` in the sandbox | a player who chose the disc |
 | the warm Aurora cache copied into the sandbox (Linux: `drive warm-linux`'s, once whole) | no cold compile per test |
 | `settings=` / `START = {'settings': {...}}`: merged into that settings.json (never `playerKey`, `discPath`) | a player's own choices |
+| `user_files=` (text under recomp-user: Config/GCPadNew.ini ...), `doc_files=` (bytes under the documents root: a saved record a game before wrote) | a player's own controllers and saves |
+| `local_files=` (bytes under the local data root: Piconet/Cache/emblems/emblems.slots ...; not with `--owner-data`) | a player's own caches (read at the start, before a test's first line) |
 | `--size`: testsize-rt-1's DLLs and `AURORA_TEST_SIZE=2560x1440` | CHECK RULES; its cache is cold |
 | `--owner-data`: `--data` = a copy of `r070-owner-data` | CHECK RULES |
 
@@ -205,9 +207,12 @@ hidden Solo pages (`MAIN_SOLO` 0), the old Garage rows (`PAGE_PARTS`); not cover
 ## State and the start report
 
 `game.state()`: frames, the scene (menu, race, replay, practice; the course; loading), `race` (on, online, demo,
-lap, laps, laps_done, seat, place, racers, speed, pos, finished, out, paused; mines_off, mines_back with the mine rule's
-block; followed in a live race watched) in a race, a practice, a replay, an online race and the menu's demo,
-`game_options` (state, sub, game_2d: only during a visit to the game's own controller options), `perf` (frame times since the last read), `sound` (the sound path's own numbers,
+lap, laps, laps_done, seat, machine, custom, pilot (the race block's: what the seat races), place, racers, speed, pos,
+finished, out, paused; mines_off, mines_back with the mine rule's
+block; record: the racer's control record of the last step run, 12 hex digits, byte 4 the accelerator, 5 the brake,
+`app_step_seat_row`; followed in a live race watched) in a race, a practice, a replay, an online race and the menu's demo,
+`game_options` (state, sub, game_2d: only during a visit to the game's own controller options), `chat` (the chat box's
+frames: belonged on the screen, drawn, missing; menu_social.c `ms_frame_said`), `perf` (frame times since the last read), `sound` (the sound path's own numbers,
 app_sound.c `app_sound_said`: Music On / Off, the music's gains and the effects', the level handed to the device, the
 game's music voice's advance, stalls, jumps and track word; `host_track` the host deck's track heard), `mem` (host_mb, commit_mb, images of
 images_pool). Read from the program's own state (`app_core_race_facts_of`, one read-only accessor), never by address;

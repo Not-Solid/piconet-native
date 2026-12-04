@@ -231,6 +231,7 @@ int mo_rejoin_offered(void);                           /* a race of the player's
 /* the lobby's machine sheet and the pointer (menu_online.c): shown now, an id of its own, hover, click */
 int mo_sheet_now(void);
 int mo_sheet_item(int id);
+int mo_sheet_uses_z(void);   /* the MACHINE sheet shown takes Z itself (All 41): a pad's Z is not the chat's there */
 int mo_sheet_hover(int id, int apply);
 void mo_sheet_click(int id, uint32_t button);
 void mo_lobby_enter(double now);

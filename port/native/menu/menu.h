@@ -123,6 +123,9 @@ int menu_game_camera_restore(void);   /* (1: a camera of ours was in the record 
 /* (render1-vk164) THE ONE BETWEEN's far end (app_menu.c app_menu_view_between): this step's camera as the next true view will
  * draw it (world to camera, the field's half tangent, the lens shift): 2 a camera of ours, 0 the game's own, -1 none */
 int menu_step_view(float view[12], double *tanv, float *shift);
+/* (hfr-flip) the field (degrees) of the camera record the game projects screen 0 from, as it is now (menu_step_view's
+ * record: the chase's +8, a TV camera's +0x58); 0 none */
+int menu_record_field(float *fovy);
 int menu_game_camera_held(void);
 void menu_game_camera_own(int on);   /* the core's tick: the game's own camera in its record (1), the shown back (0) */
 void menu_game_camera_apply(void);
@@ -369,30 +372,18 @@ void menu_hide(void);
 /* Piconet TV (app/app_tv.h; set before menu_init): 1 for the stream's unattended watcher. Over a watched race the
  * observer's parts only: the lobby's column never (its Full view from the start), no control line, no pad's act */
 extern int menu_tv;
-/* The chat's style (a try of chat-0731's alternatives; app_menu.c from PICONET_CHAT_STYLE, entry_cpu.h
- * app_start_chat_style; set before menu_init): 0 today's; 1 "enter": the keyboard's Enter is the chat's wherever the box
- * shows (it opens the typing line there and confirms nothing; Space confirms, and the keyboard's hints show Space);
- * 2 "still": enter, and the box holds still (nothing changes under the pointer: a click opens it, a click away closes
- * it; at rest with no line showing its mark stays in the corner); 3 "rl" (Rocket League's: on the keyboard T opens the
- * line in Lobby and Y in Global wherever the box shows, Enter stays the menus' confirm and sends on the line, Esc
- * cancels, a send or Esc gives the keys back at once; a pad's Z opens the line with its keyboard at once, no quick
- * lines on it; the menus' letters act nowhere the pointer covers: menu_chat_keys 2). README.md "The chat box", "Styles". */
-extern int menu_chat_style;
-/* With a chat style, the keyboard on the pages the pointer covers (menu.c menu_keys_off: main, ONLINE, QUICK PLAY, the
- * lobby with its vote and machine choice, the chat; every other page keeps its keys until its own audit): 0 today's keys;
- * 1 the pointer's: no key moves or acts but Esc (back), Enter (the chat's line) and Tab (the chat), the keyboard port's
- * keys read by no menu there; 2 "-arrows": the arrows and Space stay too. W A S D and Backspace (the arrows' and Esc's
- * twins) act nowhere then. README.md "The chat box", "Styles". */
-extern int menu_chat_keys;
-/* the keys' rule now (menu_chat_keys on a covered page, 0 elsewhere), the window's menu keys it lets through, and whether
- * the keyboard port's pad is read by the menus now (app_input.c app_input_menu_sources) */
+/* The keyboard and the mouse on the pages the pointer covers (menu.c menu_keys_off: main, ONLINE, QUICK PLAY, the lobby
+ * with its vote and machine choice, the chat, a question over them; every other page keeps its keys until its own audit):
+ * the pointer's. No key moves or acts there but Esc (back), Enter (the chat's line) and Tab (the chat); the keyboard
+ * port's keys are read by no menu there. The keyboard's Enter is the chat's wherever the box shows and never a menu's
+ * confirm anywhere (Space is the keyboard's confirm on the pages the pointer does not cover); W A S D and Backspace (the
+ * arrows' and Esc's twins) act nowhere. A pad is unchanged. README.md "The chat box", "Keys".
+ * menu_keys_off: 1 on a covered page now, 0 elsewhere; menu_keys_mask: the window's menu keys it lets through */
 int menu_keys_off(void);
 uint32_t menu_keys_mask(void);
 /* a hint's glyph: on keyboard and mouse where menu_keys_off, a key that no longer acts shows the mouse's click instead
  * (MENU_GLYPH_CLICK); every other action its own */
 #define MENU_GLYPH_CLICK 0x2000000u
-/* the chat's own key under "rl" (menu_chat_style 3): the keyboard's T; a pad's Z (Social) */
-#define MENU_GLYPH_CHAT_KEY 0x4000000u
 unsigned menu_hint_glyph(unsigned action);
 /* The demo's race sounds: 1 while the player drives the menu's demo race (they fade in), 0 when the drive ends (they
  * fade out). Under the menu the demo race plays its music alone; a race the menu hides for has all its sounds. */
@@ -545,12 +536,10 @@ extern double (*menu_music_told)(int *on);
  * (it may load another); 1 when it draws. Drawn under the pause menu and the frame rate, in the view mark 0 (fixed to
  * the view: every picture between at high refresh shows it as the true one). NULL: none. */
 extern int (*menu_race_overlay)(int draw);
-/* The race's chat (menu_social.h ms_race_*): the keyboard's Enter taken for it. `ready` 1 while the race's typing line
+/* The chat's key (menu_social.h): the keyboard's Enter taken for the chat's line. `ready` 1 while the race's typing line
  * may open (the window then gives the Enter key to the chat, never to the keyboard's pad; Esc does Enter's job on the
- * pad); 2 while the box's line may open (menu_chat_style: Enter only, never the menu's A; Esc stays the menu's Back);
- * 3 while the box's line may open under "rl" (T and Y only: Enter stays the menu's A); 4 while the race's line may open
- * under "rl" (T and Y; Esc does Start on the keyboard's pad, Enter does nothing). Returns 1 when the key was pressed for it
- * since the last call (rl's Y: 2, the line in Global) (app_menu.c, app_window.c). NULL: never. */
+ * pad: Start, the race's menu); 2 while the box's line may open (Enter alone, never a menu's; Esc stays the menu's Back).
+ * Returns 1 when the key was pressed for it since the last call (app_menu.c, app_window.c). NULL: never. */
 extern int (*menu_chat_key)(int ready);
 /* the race shown: 0 none or before the go (the intro, the countdown), 1 the race clock runs (after GO) (app_menu.c:
  * the game's phase, read only). NULL: always 1. */

@@ -104,14 +104,19 @@ class Game:
     @classmethod
     def start(cls, exe=None, linux=False, size=None, owner_data=False, fake=None, pictures='step', trace=None,
               name='game', env=None, args=None, frames=600, cap_s=170.0, watchdog_s=None, cold=False,
-              sandbox_root=None, start_bound_s=None, settings=None, user_files=None):
+              sandbox_root=None, start_bound_s=None, settings=None, user_files=None, doc_files=None,
+              local_files=None):
         """a new game, connected and ready. exe: a build folder or program (default: menu-dev's newest landed build,
         read only); linux: the Linux build (exe needed) in the Xvfb wrapper; size "2560x1440": the owner's size
         (CHECK RULES runtime); owner_data: a throwaway copy of the owner's data; fake: options of the fake game (a dict)
         instead of the program; trace: the trace's folder; frames: the default frames a find or wait waits;
         cap_s: the wall-clock cap of the whole game (the house's 3 minutes); settings: settings.json members merged in
         before the start, as a player who had set them (never playerKey or discPath); user_files (Windows): {path under
-        the user folder recomp-user, e.g. "Config/GCPadNew.ini": its text}, as a player who had set controllers up."""
+        the user folder recomp-user, e.g. "Config/GCPadNew.ini": its text}, as a player who had set controllers up;
+        doc_files (Windows): {path under the documents root, e.g. "Piconet/Saves/8P-GFZE-f_zero.dat.gci": its bytes},
+        as a player whose files a game before this one wrote (a test makes them in a game of its own first);
+        local_files (Windows): {path under the local data root, e.g. "Piconet/Cache/emblems/emblems.slots": its bytes}, as
+        a player whose program kept them there (the lobby's emblem cache: a replay's seats' pictures)."""
         g = cls()
         # (Linux draws on lavapipe, on the CPU: a picture while pipelines compile took over 20 s on a busy PC; a real
         # hang is cut sooner by the game's own hang event either way)
@@ -160,7 +165,7 @@ class Game:
                 argv, g.out_dir, g.out_game, g.start_info, g.program = st.windows_start(
                     sb, ['--driver', str(listener.port)], exe=exe, size=size, owner_data=owner_data, cold=cold,
                     env=env, args=args, secret=['PICONET_DRIVER_KEY'], settings=settings,
-                    user_files=user_files)
+                    user_files=user_files, doc_files=doc_files, local_files=local_files)
             else:
                 argv, g.out_dir, g.start_info = st.linux_start(sb, ['--driver', str(listener.port)], exe, size=size,
                                                               env=env, args=args, owner_data=owner_data,

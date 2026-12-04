@@ -206,21 +206,30 @@ const char* DirectionName(Direction direction);
 // engineering sketch, not the owner's decision yet: what the stream shows is theirs to judge.
 struct DirectorNumbers
 {
-  u32 shot_least = 360;      // a shot lasts at least this long (6 s), but for a racer who is out or has finished
+  // (the owner, 2026-12-03, over an Overdrive race on the test stream: "Make the time between switching to another
+  // player longer": 6 s -> 12 s, and every shot is held to it, the one a racer going out forced too)
+  u32 shot_least = 720;      // a shot lasts at least this long (12 s), whatever began it; only the racer followed
+                             // going out, finishing or left by its player ends one sooner (and a shot a racer going
+                             // out forced gives way to the leader's finish call: `finish_call`)
   u32 shot_most = 1500;      // ... and at most this long (25 s) while another racer is worth showing
   float battle_gap = 24.0f;  // two racers next to each other in race order fight for a place when the one behind is
                              // within this many steps of the one ahead at its own pace (0.4 s)
   u32 battle_steps = 180;    // ... once they have stayed within it this long (3 s)
   float battle_release = 2.0f;  // a fight shown is over when the gap is this many times `battle_gap`
   u32 battle_places = 6;     // only fights for one of the first places: the place fought for is this one or better
-  u32 roam_steps = 480;      // a look at another racer when the leader's shot ran its most with no fight on (8 s)
+  u32 roam_steps = 720;      // a look at another racer when the leader's shot ran its most with no fight on (12 s;
+                             // no longer than `shot_least`, so a look begun finish_call + shot_least out ends
+                             // before the leader's finish call)
   u32 finish_guard = 300;    // no cut away from a racer this near its finish (5 s, at the pace of its last
                              // `pace_steps`)
   u32 finish_call = 720;     // the next finisher is cut to when it is this near the line (12 s), and no shot of
-                             // another racer begins within this and `shot_least` of it
+                             // another racer begins within this and `shot_least` of it. A racer going out may force
+                             // a shot of another racer inside that time (the game's cameras' next): that shot gives
+                             // way to the leader's finish call after `out_hold`
   u32 pace_steps = 30;       // a racer's pace: its distance over this many steps
   u32 skip_most = 60;        // steps the picture may skip and the shot goes on (more, or back: Why::Moved)
-  u32 out_hold = 120;        // after the racer followed went out or was left by its player: 2 s, then the cut
+  u32 out_hold = 120;        // after the racer followed was left by its player: 2 s, then the cut (one that went out
+                             // is cut from at once, to the game's cameras' next, held `shot_least`)
   u32 finish_hold = 120;     // a finisher stays in the picture this long after the line (2 s)
   bool humans_first = true;  // while a player still races, no computer's machine is chosen
 };

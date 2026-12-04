@@ -35,6 +35,13 @@ int sim_os_read_write(void *p, uint64_t size);
 /* [p, p + size) made inaccessible (any access faults; the rollback worker's arena: its presentation part and hardware
  * page, app/app_worker.cpp). 0 on success. */
 int sim_os_no_access(void *p, uint64_t size);
+/* Diagnosis counts (app/app_kdiag.cpp prints them; nothing of the race reads them): the fault reporter's vectored
+ * handler's calls and its time (Windows; it is asked about every exception that reaches it), and the three calls above
+ * with their time. Times in the system's clock ticks: Windows' performance counter, Linux's ns. */
+typedef struct sim_os_kd {
+    uint64_t calls, ticks, protects, protect_ticks;
+} sim_os_kd;
+extern sim_os_kd sim_os_kd_counts;
 /* The whole file into buf when its size is exactly size; returns the file's size, or -1 when it cannot be read. */
 int64_t sim_os_read_file(const char *path, void *buf, uint64_t size);
 /* One line to the error stream. */

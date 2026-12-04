@@ -155,6 +155,9 @@ With `--menu`, `--lobby URL` starts the menus' link (`app_lobby_start_with(url, 
   checks, 13 sessions, 7668 masks, 831 rules cases, 0 differences; with a host's own mode (2026-11-20): 927 rules cases.
 - `app_lobby_set_racer` (the machine kept in settings.json "racer"): the hello's racer at the start, and a Garage
   visit from the lobby to LobbySession::SetRacer, told at the next machine choice (MachineChoice), as the launcher.
+  A custom's machine on the link is its pilot's (`PutMachine`), not the stock machine settings.json keeps beside the
+  custom: the lobby's sheet sends the pilot's machine for a custom, and MO_ACT_MACHINE keeps the custom only when the
+  machine sent is the racer's (0.7.33's "a custom chosen races the pilot's machine", custom-1).
 - **The lobby's votes** (lobbyvote, 2026-11-15): the Host fills the view's course vote from the session's
   CourseVote (the options, their VoteCards: laps, a spicy card's badge and line), CourseVotes (the counts and who has
   voted; Hello.voteCounts was already asked) and CourseChosen (the option drawn; "Random course" turns into the course

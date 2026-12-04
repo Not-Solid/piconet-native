@@ -4491,9 +4491,15 @@ namespace
 {
 std::optional<app_lobby_machine> g_machine;   // app_lobby_set_racer's, for the next start's racer
 
+// The racer's machine for the link. A custom's is its pilot's (net_lobby.h; the lobby's machine choice stands on the
+// pilot's machine for a custom, menu_online.c), whatever stock machine the settings' racer kept beside it
+// (app_settings_racer_get: the profile's "machine" stays the last stock one, as the launcher's RacerProfile). Taken
+// from m.machine, a custom picked on the lobby's sheet was sent as {that old machine, custom} and then its own pick
+// (the pilot) differed from it, which MO_ACT_MACHINE reads as a stock machine chosen: the custom was dropped and the
+// pilot's stock machine raced (0.7.33, custom-1).
 void PutMachine(fzgx::net::Racer& r, const app_lobby_machine& m)
 {
-  r.machine = std::clamp(m.machine, 0, 40);
+  r.machine = std::clamp(m.custom ? m.pilot : m.machine, 0, 40);
   r.setting = std::clamp(m.setting, 0, 100);
   r.looks.clear();   // (the machine's look is the profile's own: LookOf)
   if (m.stock_colour >= 0 && m.stock_colour <= 3)

@@ -159,6 +159,7 @@ void TestTheDirectorStartsAtTheFront();
 void TestTheDirectorFollowsTheLeader();
 void TestTheDirectorShowsAFightForAPlace();
 void TestTheDirectorLeavesARacerWhoIsOut();
+void TestTheDirectorHoldsAShotAfterAForcedCut();
 void TestTheDirectorCoversTheFinish();
 void TestTheDirectorCutsAlikeEverywhere();
 void TestTheControlsUnderTheDirector();
@@ -469,6 +470,7 @@ void TestTheSpectatorControls()
   TestTheDirectorFollowsTheLeader();
   TestTheDirectorShowsAFightForAPlace();
   TestTheDirectorLeavesARacerWhoIsOut();
+  TestTheDirectorHoldsAShotAfterAForcedCut();
   TestTheDirectorCoversTheFinish();
   TestTheDirectorCutsAlikeEverywhere();
   TestTheControlsUnderTheDirector();

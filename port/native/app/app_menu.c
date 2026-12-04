@@ -2129,35 +2129,15 @@ static uint32_t picture_across(void)
 /* our course map over a race (menu.h menu_race_overlay): the core's host draws it (app_core.h app_core_minimap; a C
  * function of the program, so the menu's pointer keeps the program's convention) */
 static int race_overlay(int draw) { return app_core_minimap(draw); }
-/* the race's chat (menu.h menu_chat_key): the window gives the chat's key to it while it may open; while that key is
- * Enter, Esc does Enter's job on the keyboard's pad instead (Start: the race's menu). The key: CHAT_KEY, a name of the
- * keyboard's bindings (app_input_map.c: "RETURN", "T", "SLASH" ...); PICONET_CHAT_KEY=NAME another one in a try */
-#define CHAT_KEY "RETURN"
+/* the chat's key (menu.h menu_chat_key): the keyboard's Enter, given by the window to the chat while its line may open
+ * (in a race Esc then does Enter's job on the keyboard's pad: Start, the race's menu; app_window.c) */
 extern int app_window_chat_ready, app_window_chat_asked;   /* app_window.c */
-extern unsigned app_window_chat_dik;
-extern int ms_race_key_enter;                              /* menu_social.h */
 static int chat_key(int ready)
 {
-    static int named;
-    if (!named) {
-        named = 1;
-        const char *name = getenv("PICONET_CHAT_KEY");
-        if (!name || !name[0])
-            name = CHAT_KEY;
-        int dik = app_input_key_code(name);
-        if (!dik) {
-            fprintf(stderr, "menu chat: PICONET_CHAT_KEY=%s is no key of the keyboard's bindings: %s kept\n", name, CHAT_KEY);
-            name = CHAT_KEY, dik = app_input_key_code(name);
-        }
-        app_window_chat_dik = (unsigned)dik;
-        ms_race_key_enter = dik == 0x1C && menu_chat_style != 3;   /* (rl: T and Y, never Enter: menu.h menu_chat_key) */
-        if (dik != 0x1C)
-            fprintf(stderr, "menu chat: the race's chat key is %s (Enter stays the keyboard's Start)\n", name);
-    }
     app_window_chat_ready = ready;
     const int asked = app_window_chat_asked;
     app_window_chat_asked = 0;
-    return asked && ready ? asked : 0;   /* (1; rl's Y: 2) */
+    return asked && ready;
 }
 /* the race shown is after its go (menu.h menu_race_go): the game's phase, read only (sim_image.h: 0x28 the countdown,
  * 0x29 the race) */
@@ -2711,18 +2691,8 @@ void app_menu_start(void)
         menu_race_overlay = race_overlay;       /* our course map over a race (menu.h; app_minimap.inc) */
     menu_hud_clear = hud_clear;             /* the told line's place over a race (menu.h) */
     menu_tv = app_tv_on();                  /* Piconet TV: the observer's parts only (menu.h) */
-    menu_chat_style = app_start_chat_style() & 3;   /* PICONET_CHAT_STYLE: a try of the chat's alternatives (menu.h) */
-    menu_chat_keys = !menu_chat_style ? 0 : (app_start_chat_style() & 16) || menu_chat_style == 3 ? 2 : 1;
-    if (menu_chat_style)
-        fprintf(stderr, "menu chat: keys on keyboard and mouse: %s on the pages the pointer covers\n",
-                menu_chat_style == 3 ? "the arrows, Enter, Space, Esc, Tab and the chat's T and Y"
-                : menu_chat_keys == 2 ? "the arrows, Space, Esc, Enter (the chat's) and Tab" : "Esc, Enter (the chat's) and Tab only");
-    if (menu_chat_style == 3)
-        fprintf(stderr, "menu chat: style rl (PICONET_CHAT_STYLE): T opens the line in Lobby, Y in Global; Enter confirms "
-                        "in the menus and sends on the line; no quick lines on the pad's keyboard\n");
-    else if (menu_chat_style)
-        fprintf(stderr, "menu chat: style %s (PICONET_CHAT_STYLE): the keyboard's Enter is the chat's where the box shows, Space confirms%s\n",
-                menu_chat_style == 2 ? "still" : "enter", menu_chat_style == 2 ? "; the box holds still" : "");
+    fprintf(stderr, "menu chat: the keyboard's Enter opens the chat's line wherever the box shows and confirms nothing; "
+                    "on keyboard and mouse the main page, ONLINE, QUICK PLAY and the lobby are the pointer's (Esc, Enter, Tab)\n");
     if (menu_init(app_arena, &c) != 0)
         app_fail("the menu does not start (menu_init, fonts in %s)", app_menu_fonts);
     extern int app_start_hold;   /* app_main.c: the program's first race picture waits for Aurora once */
@@ -3216,19 +3186,55 @@ static struct {
 static const float BTW_WORLD[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 const char *app_menu_between_who(void) { return s_btw.on ? s_btw.who : "the core's blend of the game's camera"; }
 int app_menu_between_held(void) { return s_btw.on && s_btw.held; }
+/* (hfr-flip) THE FAR END's FIELD, checked: each new request's drawn field (the near end, from the projection drawn) against
+ * the far end the request before carried its pictures between to (the next true view's, as projected). Off by more than
+ * FAR_FIELD_OFF of the tangent is a FAILURE: the pictures between went to another field than the next true picture's, and
+ * the picture jumps back at each true one (High refresh's sawtooth: 2026-12-02, every picture between of the menu's pages
+ * in the game's own Wide Screen, the near end cut by 0.8660254 and the far end not, a 14% zoom at 60 Hz) */
+#define FAR_FIELD_OFF 0.002
+#define FAR_DEGREES 57.29577951308232   /* (degrees a radian) */
+static struct {
+    int have;            /* the request before's far end is kept */
+    uint64_t frame;      /* the frame drawn at that request */
+    double tan;          /* its far end's field (the half tangent, as projected) */
+    unsigned judged, failures;
+    double worst;
+    uint64_t worst_f;
+} s_far;
 /* the request's two ends: 1 the host answers */
 static int between_ends(void)
 {
     uint64_t f;
-    float v0[12], p0[7], v1[12], sh1;
+    float v0[12], p0[7], v1[12], sh1, field0;
     double tan1;
     int kind0;
     s_btw.on = 0;
-    if (!s_on || gfx_background || !app_view_drawn(&f, v0, p0, &kind0) || !(p0[3] > 0) || !(p0[1] > 0))
+    if (!s_on || gfx_background || !app_view_drawn(&f, v0, p0, &kind0, &field0) || !(p0[3] > 0) || !(p0[1] > 0)) {
+        s_far.have = 0;
         return 0;
+    }
+    /* the far end's check: this frame's drawn field is the next true view the last request's pictures went to */
+    if (s_far.have && f == s_far.frame + 1) {
+        const double off = fabs(s_far.tan * p0[3] - 1.0);
+        s_far.judged++;
+        if (off > s_far.worst)
+            s_far.worst = off, s_far.worst_f = f;
+        if (off > FAR_FIELD_OFF && s_far.failures++ < 8)
+            fprintf(stderr, "[camera] FAILURE: the one between's far end: frame %llu drew a field of %.3f deg, its pictures between "
+                    "went to %.3f deg (%.2f%% off: they jump back at each true picture)\n", (unsigned long long)f,
+                    2.0 * atan(1.0 / p0[3]) * FAR_DEGREES, 2.0 * atan(s_far.tan) * FAR_DEGREES, 100.0 * off);
+    }
+    s_far.have = 0;
     const int kind1 = menu_step_view(v1, &tan1, &sh1);
     if (kind1 < 0 || (kind0 == 0 && kind1 == 0))
         return 0;   /* (the game's own camera both ways: the core's blend and its own cuts) */
+    /* the near end is the projection drawn, the far end a camera record's field (menu_step_view: ours, or the game's): the far
+     * end goes through the game's own rule from a record's field to its projection, as measured at the near end (the field
+     * drawn over the record's it was made from: 0.8660254 in the game's Wide Screen, 1 in true widescreen or Normal). Without
+     * it every picture between went toward the uncut field and the true picture came back to the cut one */
+    const double drawn = 2.0 * atan(1.0 / p0[3]) * FAR_DEGREES, cut = field0 > 0 ? drawn / field0 : 1.0;
+    if (cut > 0.5 && cut < 1.5 && tan1 > 0)
+        tan1 = tan(cut * atan(tan1));
     if (!cp_local_of(BTW_WORLD, v0, 1.0 / p0[3], &s_btw.c0) || !cp_local_of(BTW_WORLD, v1, tan1, &s_btw.c1))
         return 0;
     s_btw.shift0 = p0[2], s_btw.shift1 = 2.0f * sh1, s_btw.aspect = p0[3] / p0[1];
@@ -3237,7 +3243,17 @@ static int between_ends(void)
     snprintf(s_btw.who, sizeof s_btw.who, "the one between (%s to %s%s)", kind0 == 2 ? "ours in the record" : kind0 == 1 ? "the menu's" : "the game's",
              kind1 == 2 ? "ours" : "the game's", s_btw.held ? "; held: a cut or the veil" : "");
     s_btw.on = 1;
+    if (!s_btw.held)   /* (held: the pictures stay at the true view, no far end to judge) */
+        s_far.have = 1, s_far.frame = f, s_far.tan = s_btw.c1.tan;
     return 1;
+}
+/* the run's end (app_step.c): the far end's check */
+void app_menu_between_say(void)
+{
+    if (s_far.judged)
+        fprintf(stderr, "[camera] the one between's far end: %u requests judged against the next true picture's field, %u FAILURES "
+                "(over %.1f%% of the field's tangent), the largest off %.3f%% (frame %llu)\n", s_far.judged, s_far.failures,
+                100.0 * FAR_FIELD_OFF, 100.0 * s_far.worst, (unsigned long long)s_far.worst_f);
 }
 int app_menu_view_between(double t, const float poses[30][12], float view[12])
 {

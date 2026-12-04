@@ -146,6 +146,7 @@
 #include "app_start.h"
 #include "app_version.h"
 #include "app_report.h"
+#include "app_kdiag.h"
 #include "../net/net_lobby.h"
 #include "menu_progress.h"
 #include "menu_emblem.h"
@@ -462,15 +463,18 @@ void app_frame_for_lanes(double *out)
  * frames between counted in the next line):
  *   app: a long frame: N ms since the frame before (frame F at T ms of the process[, it showed nothing]): the game's
  *   frame W ms (its steps S ms, its draw D ms, our overlay O ms), the host's turn H ms (a background race's slice B ms),
- *   the pace P ms; in it: PARTS; the disc: R reads, M MiB, X ms (every thread's); the course switch: PHASE; the scene
- *   load: PHASE; Aurora: K frames waiting (handed over, not yet decoded)
+ *   the pace P ms; the game's thread over it: its CPU C ms, the system's ticks: kernel K ms, user U ms; in it: PARTS; the
+ *   disc: R reads, M MiB, X ms (every thread's); the course switch: PHASE; the scene load: PHASE; Aurora: K frames waiting
+ *   (handed over, not yet decoded)
+ * (diag-1) The game's thread's CPU is its cycles over the gap (exact: busy or waiting); kernel and user are the system's
+ * own counts, taken at its clock's ticks (15.6 ms steps: measured so on the owner's PC with the timer at 0.5 ms).
  * PARTS are the host's named parts of that frame (app_seam.h app_seam_part: the cut, the new race's first words, the old
  * race's fading field, the old race freed, the Garage's job, the next race's textures, our locks' waits). The parts'
  * times are the frame_times measures (APP_FRAME_TIMES's, taken always: a few clock reads a frame). The game's thread only; nothing of
  * the game reads it. Aurora's own threads (its compiles, its presents) are not in it: they say their own lines. */
 #define LONG_FRAME_S 0.050
 #define LONG_LINE_GAP_S 0.25
-static void long_frame(double now, const double split[3])
+static void long_frame(double now, const double split[3], const double own[3])
 {
     static double said_t = -1;
     static unsigned more;
@@ -511,11 +515,11 @@ static void long_frame(double now, const double split[3])
     const uint64_t a_behind = gfx_aurora_behind();
     app_say("a long frame: %.0f ms since the frame before (frame %llu at %.0f ms of the process%s): the game's frame %.1f ms "
             "(its steps %.1f ms, its draw %.1f ms, our overlay %.1f ms), the host's turn %.1f ms (a background race's slice %.1f "
-            "ms), the pace %.1f ms; in it: %s; the disc: %llu reads, %.1f MiB, %.1f ms (every thread's)%s%s; Aurora: %llu frames "
-            "waiting%s",
+            "ms), the pace %.1f ms; the game's thread over it: its CPU %.1f ms, the system's ticks: kernel %.1f ms, user %.1f ms; "
+            "in it: %s; the disc: %llu reads, %.1f MiB, %.1f ms (every thread's)%s%s; Aurora: %llu frames waiting%s",
             gap * 1e3, (unsigned long long)s_frames, app_disc_process_ms(), shown ? "" : ", it showed nothing",
             work * 1e3, (split[0] + split[1] + split[2]) / 1e6, s_draw_s * 1e3, gfx_overlay_s * 1e3, s_tail_s * 1e3,
-            app_races_slice_s * 1e3, s_pace_s * 1e3, parts[0] ? parts : "no part of ours named",
+            app_races_slice_s * 1e3, s_pace_s * 1e3, own[0] * 1e3, own[1] * 1e3, own[2] * 1e3, parts[0] ? parts : "no part of ours named",
             (unsigned long long)(d.reads - was.reads), (double)(d.bytes - was.bytes) / 1048576.0, d.read_ms - was.read_ms, sw, sl,
             (unsigned long long)a_behind, more_s);
     said_t = now, more = 0;
@@ -661,7 +665,17 @@ static void frame_times_end(void)
     extern double gfx_overlay_s, gfx_overlay_cycles;   /* (gfx_frame.c: the overlay's time and cycles, summed while on) */
     extern double (*gfx_frame_times_cycles)(void);
     gfx_frame_times_cycles = app_thread_cycles;
-    long_frame(now, split);
+    /* the game's thread's own time since the frame before's end (the long frame line: busy or waiting, and in the kernel
+     * or not): its cycles (exact) and the system's user and kernel times (counted at the clock's ticks). Two system
+     * calls a frame (app_kdiag.h) */
+    static double own_cyc, own_user, own_kernel;
+    double own[3], user, kernel;
+    const double cyc = app_thread_cycles();
+    app_kdiag_thread_times(&user, &kernel);
+    own[0] = own_cyc != 0 ? (cyc - own_cyc) / thread_cycle_rate() : 0;
+    own[1] = kernel - own_kernel, own[2] = user - own_user;
+    own_cyc = cyc, own_user = user, own_kernel = kernel;
+    long_frame(now, split, own);
     s_frame_work_s = s_frame_paced_at != 0 ? now - s_frame_paced_at : 0;
     if (s_frame_ended_at != 0) {   /* (the driver's `state`: app_frame_perf_take) */
         const double gap = now - s_frame_ended_at;
@@ -1660,6 +1674,8 @@ static int start(int argc, char **argv)
         if (app_paths_layout() != APP_LAYOUT_NONE)
             fprintf(stderr, "paths: %s: your files %s, settings %s\n", app_paths_layout_name(), app_path(APP_PATH_USER),
                     app_path(APP_PATH_PROGRAM));
+        app_kdiag_start();   /* where the process's time goes: the start's lines, then every 10 s (app_kdiag.h) */
+        app_at_end(app_kdiag_end);
         app_crash_begin();   /* a crash from here on: its lines, a dump beside the log, the last resort (app_crash.h) */
 #if !defined(_WIN32)
         void app_window_signals(void);

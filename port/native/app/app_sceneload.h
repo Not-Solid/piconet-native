@@ -77,8 +77,9 @@ APP_SCENELOAD_ABI void app_camcheck_between(uint32_t k, uint32_t n, float fracti
  * camera: runahead.cpp Judge; the host's: a world change's cut): not judged against the way between its true views */
 APP_SCENELOAD_ABI void app_camcheck_between_held(int held);
 /* (render1-vk164, THE ONE BETWEEN: app_menu.c app_menu_view_between) the view and projection last drawn (the shown race's
- * first viewport: GXSetProjectionv's form) and whose camera it was (menu.h menu_view_kind); 0 none drawn yet */
-APP_SCENELOAD_ABI int app_view_drawn(uint64_t *frame, float view[12], float proj[7], int *kind);
+ * first viewport: GXSetProjectionv's form) and whose camera it was (menu.h menu_view_kind); 0 none drawn yet. `field`: (hfr-flip)
+ * the camera record's field (degrees) that projection was made from (menu.h menu_record_field), 0 not known */
+APP_SCENELOAD_ABI int app_view_drawn(uint64_t *frame, float view[12], float proj[7], int *kind, float *field);
 /* a world change's cut has come and its first frame is not drawn yet (the next true view is the new world's) */
 APP_SCENELOAD_ABI int app_sceneload_cut_pending(void);
 

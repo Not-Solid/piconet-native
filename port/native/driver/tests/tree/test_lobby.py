@@ -55,7 +55,7 @@ def test_lobby_tree(game):
         expect(game.find(id='lobby/ready')).visible()
         expect(game.find(id='lobby/hints/b')).visible()   # LEAVE (B)
         no_unnamed(game)
-        game.key('Tab')                                   # chat unfolds (folded at the lobby's start; a pad's RB)
+        game.key('Enter')                                 # the chat's line (a pad's RB)
         expect(game.find(id='chat/field')).visible()
         expect(game.find(id='chat/history')).visible()
         game.wait(still=20)
@@ -74,14 +74,13 @@ def test_long_chat_history(game):
         expect(game.find(id='quick/hero/join')).visible(frames=1200)
         game.find(id='quick/hero/join').press()
         game.wait(page='lobby', frames=1200)
-        game.key('Tab')
-        field = game.find(id='chat/field')
-        expect(field).visible()
         lines = 24
         for i in range(lines):
+            game.key('Enter')                             # (the line: Enter opens it, Enter sends and closes it)
+            field = game.find(id='chat/field')
             field.type(f'line {i + 1}')
             game.key('Enter')
-            expect(game.find(id='chat/field')).value('')
+            game.wait(gone={'id': 'chat/field'}, frames=60)
             # (the server takes 5 lines in 5 s from a player, ServerOptions ChatBurst/ChatWindowMs: a faster test had
             # the rest refused, "history 15 of 24" (chat-0731); a line a second stays under it)
             game.advance(66)

@@ -1440,7 +1440,14 @@ Flow:
    (`gfx_redraw_layer_send`, via `runahead::LayerFor`). Then `gfx_redraw_send`.
 3. The host camera (menu over the demo race) is asked per picture through `runahead::SetHostCamera` ->
    `app_menu_view_between`. `SetHostHeld` keeps the menu moving in frames with no race pictures (a cut). One camera
-   rule: the rendered view is always the game's camera; corrections only move it between real frames.
+   rule: the rendered view is always the game's camera; corrections only move it between real frames. The one between's
+   two ends are in the same terms (hfr-flip, 2026-12-02): the near end's field is the projection drawn, the far end's a
+   camera record's, so the far end goes through the game's own rule from record to projection as measured at the near end
+   (`app_view_drawn`'s `field`, `menu_record_field`: in the game's Wide Screen fn_1_5948 multiplies the field by 0.8660254).
+   Before, every picture between of the menu's pages went toward the uncut field (zoomed out up to 11% at the third, about
+   the race's centre) and the true picture came back: a 60 Hz sawtooth of everything the menu draws except what has no
+   correction (a dialog), the owner's "the menu pulses, EXIT THE GAME? does not". The end line `[camera] the one between's
+   far end: N requests judged ..., M FAILURES` checks each request's far end against the next true picture's field.
 4. Pairing: a request carries `position` = `gfx_written_position()` (bytes written by the tick). Aurora matches it to
    the true frame whose display copy sits at that stream place (`gfx_copy_position`). See `gfx_aurora.c` above
    `bursts_read` for the slack.
@@ -1872,15 +1879,38 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
 - House run rules apply (handbook/README.md): hidden, muted, no adapter, bounded `--frames`, under the locks, throwaway user
   folders, shots only by the renderer's capture, few of them.
 - **Which GPU drew** (lib/vk/vk_core.inl `make_device`, the choice lib/vk/gpu_choice.hpp `choose_gpu`, hotfix-071c): every
-  device is checked against the requirements' one list (`first_unmet`; 14: amd-072 added maxPerStageResources >= 8,256,
-  the table's layout's stage total; amd-0731 the EDS3 blend states and the vertex input state every draw sets with no fallback,
-  a null call on a device without them before), one line each:
+  device is checked against the requirements' one list (lib/vk/requirements.hpp `req::first_unmet` over plain facts, filled
+  by vk_core.inl `first_unmet`; 15: amd-072 added the resources a stage >= 8,256, the table's layout's stage total; amd-0731
+  the EDS3 blend states and the vertex input state every draw sets with no fallback, a null call on a device without them
+  before; intel-1 moved the three texture rows to the UPDATE-AFTER-BIND limits and added descriptorBindingSampledImage-
+  UpdateAfterBind: "The texture table and the device's limits" below), one line each:
   `[vk]: GPU N: NAME (KIND, api, driver): can present to the window; meets the requirements` (or `lacks WHAT`), then
   `[vk]: using GPU N (NAME): WHY`. The game takes a discrete GPU that presents and meets the list, else an integrated one,
   else (only when no discrete or integrated GPU presents: lavapipe on Linux by `VK_DRIVER_FILES=.../lvp_icd.json`, a
   virtual GPU) any other; none: the start fails naming the first discrete GPU's lack (else the first integrated one's).
   Test: tests/vk_gpu_choice (no device, `-DAURORA_VK_BENCH=ON` or by hand as its CMakeLists says: `vk_gpu_choice: PASS`);
   `AURORA_TEST_UNMET=1` counts multi-draw indirect as missing on every device (the start's message).
+- **The texture table and the device's limits** (intel-1; Intel UHD on Windows refused 0.7.33: its plain limit is 200 sampled
+  images a stage). The table's set (lib/vk/table.hpp, 8,192 views) is UPDATE-AFTER-BIND: its set layout (sets.cpp
+  `set_layout`, the table's set only: UPDATE_AFTER_BIND_POOL + the binding's UPDATE_AFTER_BIND) and its pools (table.cpp,
+  UPDATE_AFTER_BIND_BIT); the device enables descriptorBindingSampledImageUpdateAfterBind (required). Such a set counts only
+  against the update-after-bind limits (Intel: 1,048,576 a stage); every set without the flag counts against the plain limits
+  and the update-after-bind ones. The table's rule is unchanged: a version is never written once a frame may bind it (copied on
+  a change). THE CHECK OF EVERY LAYOUT (lib/vk/layout_limits.cpp, installed by make_device before any layout): every set
+  layout, pipeline layout and update-after-bind pool the renderer makes is judged as the specification does (per stage and per
+  layout, plain for the sets without the flag, update-after-bind for all; push sets, bound sets, push constants); over a limit:
+  `[vk-limits] OVER THE LIMIT: pipeline layout N, STAGE stage: HAVE WHAT (LIMIT NAME) > LIMIT` once (the layout is made; ask a
+  player's log for this line). `AURORA_TEST_LIMITS=intel` replaces every device's descriptor limits by the Intel report's
+  (vulkan.gpuinfo.org 30486 / 38533) before the list and the check read them, and says each pipeline layout's counts
+  (`[vk-limits] pipeline layout N: ...`). NON-UNIFORM SAMPLING (gen.cpp `nus`): glslang leaves the OpSampledImage of
+  `sampler2D(gtab[nonuniformEXT(i)], s[nonuniformEXT(j)])` undecorated; the constructor is wrapped in `nonuniformEXT(...)` so
+  the image instruction's operand carries NonUniform (the texts change: one cold preparation after the update; the seed holds
+  configs, not texts, and is unchanged). THE WALK (intel-1, `AURORA_TEST_LIMITS=intel`, the menu over the demo race with
+  motion blur: 20 pipeline layouts, 0 over a limit): the table's layouts (3-4 sets, the table's one update-after-bind) take a
+  stage 8,192 sampled images + 6 other resources against the update-after-bind limits, and in the sets without the flag 16
+  samplers, 5 storage buffers, 1 dynamic uniform buffer (Intel plain: 64 / 200 / 16); Dev::layout 8 sampled images + 8
+  samplers + 3 storage buffers; the passes (copies, scene load, motion blur, filter, present, ring) at most 3 samplers, 2
+  storage images, 2 storage buffers a stage; push sets at most 5 descriptors (32). Not made in that run: RT's layouts.
 - **A pipeline the driver refused** (amd-072; an AMD RX 6650 XT's Windows driver at the first start): a library or link of the
   game's that `vkCreateGraphicsPipelines` refuses no longer ends the process from the maker thread (VKCHECK's exit 3): the entry
   fails, `[vk] pipelines: REFUSED BY THE DRIVER (N): WHAT of text H: vkCreateGraphicsPipelines returned R (NAME)` once a refusal,

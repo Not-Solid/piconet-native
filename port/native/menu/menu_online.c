@@ -1030,6 +1030,7 @@ static int votes_update(uint32_t pressed)
  * RACE's sheets): shown now; the item under the pointer has a focus (apply: takes it); a click, taken by the sheet's
  * next update as the pad's press */
 int mo_sheet_now(void) { return vote_panel() == PANEL_CHOICE && !s_v.mode_sets && sheet_shown(); }
+int mo_sheet_uses_z(void) { return mo_sheet_now() && s_sheet.all; }
 int mo_sheet_item(int id) { return mo_sheet_now() && id >= 0x5000 && id < 0x5000 + MPICK_SHEET_HITS; }
 int mo_sheet_hover(int id, int apply) { return mo_sheet_now() && mpick_sheet_hover(&s_sheet, id, apply, s_now); }
 void mo_sheet_click(int id, uint32_t button)

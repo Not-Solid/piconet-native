@@ -160,10 +160,10 @@ void TestTheDirectorShowsAFightForAPlace()
     Race race(6);
     race.Move(2, 80);  // racer 2 (fifth... fourth) 20 behind racer 3 from the start
     Director d(Direction::Auto);
-    race.Run(d, 500);
+    race.Run(d, N.shot_least + 140);
     // at the leader's shot's least length (the pair has been close longer than battle_steps): the one behind
     CHECK(race.cuts.size() == 2 && race.Was(1, N.shot_least, 5, 2, Why::Battle));
-    race.Move(2, -500);  // the fight is over at step 500
+    race.Move(2, -500);  // the fight is over 140 steps into its shot
     race.Run(d, 2 * N.shot_least + N.shot_most);
     // back to the leader, not before the fight's shot lasted its least
     CHECK(race.cuts.size() == 3 && race.Was(2, 2 * N.shot_least, 2, 5, Why::Leader));
@@ -184,13 +184,14 @@ void TestTheDirectorShowsAFightForAPlace()
     CHECK(race.Was(3, 2 * N.shot_least + N.shot_most, 5, 2, Why::Battle));
   }
   {
-    // two racers must have stayed close battle_steps: a pair that closes up at step 400 is cut to at 400 + that
+    // two racers must have stayed close battle_steps: a pair that closes up at step 700 is cut to at 700 + that
     Race race(6);
     Director d(Direction::Auto);
-    race.Run(d, 400);
+    race.Run(d, 700);
     race.Move(2, 80);
-    race.Run(d, 1000);
-    CHECK(race.cuts.size() == 2 && race.Was(1, 400 + N.battle_steps, 5, 2, Why::Battle));
+    race.Run(d, 1200);
+    CHECK(700 + N.battle_steps > N.shot_least);
+    CHECK(race.cuts.size() == 2 && race.Was(1, 700 + N.battle_steps, 5, 2, Why::Battle));
   }
   {
     // only the first places: a fight for place battle_places + 1 is not one
@@ -223,7 +224,7 @@ void TestTheDirectorLeavesARacerWhoIsOut()
 {
   BEGIN_TEST();
   {
-    // the cameras' own next racer (the next in race order), at once; held a moment, then the players' leader
+    // the cameras' own next racer (the next in race order), at once; held a whole shot, then the players' leader
     Race race(5);
     race.Humans({4, 2});
     Director d(Direction::Leader);
@@ -233,7 +234,7 @@ void TestTheDirectorLeavesARacerWhoIsOut()
     race.Run(d, 1000);
     CHECK(race.cuts.size() == 3);
     CHECK(race.Was(1, 10, 4, 3, Why::Out));
-    CHECK(race.Was(2, 10 + N.out_hold, 3, 2, Why::Leader));
+    CHECK(race.Was(2, 10 + N.shot_least, 3, 2, Why::Leader));
   }
   {
     // the cameras' next has finished and another still races: that one
@@ -277,6 +278,46 @@ void TestTheDirectorLeavesARacerWhoIsOut()
     Director d(Direction::Leader);
     race.Run(d, 1000);
     CHECK(race.cuts.size() == 1);
+  }
+}
+
+void TestTheDirectorHoldsAShotAfterAForcedCut()
+{
+  BEGIN_TEST();
+  {
+    // a fight shown, its racer goes out: the cut to the cameras' next is at once, and the next cut of the director's
+    // own (back to the leader) not before that shot's least length (the owner, 2026-12-03: "Make the time between
+    // switching to another player longer"; before, it came out_hold after the forced cut)
+    Race race(6);
+    race.Move(2, 80);  // racer 2 20 behind racer 3: a fight
+    Director d(Direction::Auto);
+    race.Run(d, N.shot_least + 100);
+    CHECK(race.cuts.size() == 2 && race.Was(1, N.shot_least, 5, 2, Why::Battle));
+    race.r[2].out = true;  // (its place stays until the game moves it down)
+    CHECK(CamerasNext(race.r, 2) == 1);
+    const u32 out_at = race.step;
+    race.Run(d, out_at + 3 * N.shot_least);
+    CHECK(race.cuts.size() >= 4 && race.Was(2, out_at, 2, 1, Why::Out));
+    CHECK(race.Was(3, out_at + N.shot_least, 1, 5, Why::Leader));
+    // every cut of the director's own comes a shot's least length after the one before it
+    for (std::size_t k = 1; k < race.cuts.size(); ++k)
+      CHECK(race.cuts[k].step - race.cuts[k - 1].step >= N.shot_least || race.cuts[k].why == Why::Out);
+  }
+  {
+    // a racer followed goes out near the leader's finish: the forced shot gives way to the leader's finish call
+    // after out_hold, not a whole shot later (the winner's line is in the picture)
+    Race race(5, 3000);  // racer 4 leads and finishes at step 3000
+    race.Move(1, 80);    // racer 1 20 behind racer 2: a fight
+    Director d(Direction::Auto);
+    race.Run(d, 2100);
+    CHECK(race.cuts.size() == 2 && race.Was(1, N.shot_least, 4, 1, Why::Battle));
+    race.r[1].out = true;
+    CHECK(CamerasNext(race.r, 1) == 0);
+    race.Run(d, 3000);
+    CHECK(race.cuts.size() == 4 && race.Was(2, 2100, 1, 0, Why::Out));
+    CHECK(race.cuts[3].why == Why::Finish && race.cuts[3].to == 4);
+    CHECK(race.cuts[3].step >= 2100 + N.out_hold && race.cuts[3].step > 3000 - N.finish_call - 2 &&
+          race.cuts[3].step <= 3000 - N.finish_call + 1);
   }
 }
 

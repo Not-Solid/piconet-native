@@ -83,41 +83,41 @@ u32 s_controls_written = 0;
 // a race a standard controller in port 1 (port/moderngekko/src/pins.cpp), where these three have no reader.
 // Not in a replay's playback: every seat's records are the recording's.
 static_assert(game::OPTION_WHEEL_RANGE + 8 == game::OPTION_WHEEL_PLAY && game::OPTION_WHEEL_PLAY + 8 == game::OPTION_SCHEME);
-void WriteControllerOptions(Guest& g)
+// The player's saved options from the host's folder of saves, said in the log (`whose`: the race's, the drive's); none:
+// the save was refused and the game's defaults stay.
+std::optional<ControllerOptions> ReadTheOptions(const char* whose)
 {
-  if (!TheOptions().play_file.empty())
-    return;
-  if (!s_controls_read)
+  SavedOptions saved = ReadSavedOptions(TheHost().CardFolder());
+  if (saved.options)
   {
-    s_controls_read = true;
-    SavedOptions saved = ReadSavedOptions(TheHost().CardFolder());
-    s_controls = saved.options;
-    if (s_controls)
-    {
-      std::string others;
-      for (const std::string& name : saved.left_out)
-        others += (others.empty() ? "" : ", ") + name;
-      // (the file's name alone: the folder's path holds the name of the player's account)
-      Notice("fzgx: controller options: the player's own, from {}{}", FileNameAlone(saved.path),
-             others.empty() ? "" : " (the folder holds more files of the game's save, which the emulator leaves off the card: " + others + ")");
-    }
-    else
-    {
-      // (the refusal names files by their whole paths; in the log the folder goes, as above)
-      std::string why = saved.refused;
-      const std::string folder = TheHost().CardFolder();
-      for (const std::string& part : {folder + "/", folder})
-        for (std::size_t at; !folder.empty() && (at = why.find(part)) != std::string::npos;)
-          why.replace(at, part.size(), part.size() == folder.size() ? "the card's folder" : "");
-      Notice("fzgx: controller options: the game's defaults, the player's are not loaded: {}", why);
-    }
+    std::string others;
+    for (const std::string& name : saved.left_out)
+      others += (others.empty() ? "" : ", ") + name;
+    // (the file's name alone: the folder's path holds the name of the player's account)
+    Notice("fzgx: controller options{}: the player's own, from {}{}", whose, FileNameAlone(saved.path),
+           others.empty() ? "" : " (the folder holds more files of the game's save, which the emulator leaves off the card: " + others + ")");
   }
-  if (!s_controls)
-    return;
+  else
+  {
+    // (the refusal names files by their whole paths; in the log the folder goes, as above)
+    std::string why = saved.refused;
+    const std::string folder = TheHost().CardFolder();
+    for (const std::string& part : {folder + "/", folder})
+      for (std::size_t at; !folder.empty() && (at = why.find(part)) != std::string::npos;)
+        why.replace(at, part.size(), part.size() == folder.size() ? "the card's folder" : "");
+    Notice("fzgx: controller options{}: the game's defaults, the player's are not loaded: {}", whose, why);
+  }
+  return saved.options;
+}
+
+// The three blocks into main.rel where the game holds them, only those that differ; a line for the first writes only
+// (the first, and the one after the title's exit; a game that kept putting its own back would otherwise write a line a
+// frame), `*lines` counting them.
+void WriteTheOptions(Guest& g, const ControllerOptions& o, const char* whose, u32* lines)
+{
   const u32 module = MainRel(g);
   if (module == 0)
     return;
-  const ControllerOptions& o = *s_controls;
   const struct
   {
     u32 at;
@@ -138,13 +138,30 @@ void WriteControllerOptions(Guest& g)
     g.CopyTo(module + block.at, block.bytes, block.size);
     written += std::string(written.empty() ? "" : ", ") + block.name;
   }
-  // a line for the first writes only: the first, and the one after the title's exit; a game that kept putting its
-  // own back would otherwise write a line a frame
   constexpr u32 LINES = 4;
-  if (!written.empty() && ++s_controls_written <= LINES)
-    Notice("fzgx: controller options written where the game held others: {}{}", written,
-           s_controls_written == LINES ? " (no further lines)" : "");
+  if (!written.empty() && ++*lines <= LINES)
+    Notice("fzgx: controller options{} written where the game held others: {}{}", whose, written,
+           *lines == LINES ? " (no further lines)" : "");
 }
+
+void WriteControllerOptions(Guest& g)
+{
+  if (!TheOptions().play_file.empty())
+    return;
+  if (!s_controls_read)
+  {
+    s_controls_read = true;
+    s_controls = ReadTheOptions("");
+  }
+  if (s_controls)
+    WriteTheOptions(g, *s_controls, "", &s_controls_written);
+}
+
+// The menu's demo race driven (core.h DriveControllerOptions): the same three blocks, read from the folder of saves at
+// each drive's start (a setting saved since, in the game's own controller options, is taken), the drive's own copy (the
+// race beside it keeps its own).
+std::optional<ControllerOptions> s_drive_controls;
+u32 s_drive_controls_written = 0;
 
 u32 CourseOf(const Match& m)
 {
@@ -220,6 +237,17 @@ u32 MainRel(const Guest& g)
   if (!g.Ram(module, FARTHEST) || g.Read32(module) != game::MAIN_REL_ID)
     return 0;
   return module;
+}
+
+void DriveControllerOptions(Guest& g, bool read)
+{
+  if (read)
+  {
+    s_drive_controls = ReadTheOptions(" for the menu's race driven");
+    s_drive_controls_written = 0;
+  }
+  if (s_drive_controls)
+    WriteTheOptions(g, *s_drive_controls, " for the menu's race driven", &s_drive_controls_written);
 }
 
 const Match* Get()

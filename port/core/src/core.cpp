@@ -479,6 +479,14 @@ void DriveRewindHook(bool extra, const u8* row, int c_stick_x, int c_stick_y, u8
   Guest g(*s_host, shown);
   net::DriveHook(g, extra, row, c_stick_x, c_stick_y);
 }
+void DriveControllerOptions(u8* window, bool read)
+{
+  if (!s_host)
+    return;
+  ModData shown(window);
+  Guest g(*s_host, shown);
+  boot::DriveControllerOptions(g, read);
+}
 bool DriveRewindGiveBack()
 {
   return net::DriveGiveBack();

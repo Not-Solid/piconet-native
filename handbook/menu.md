@@ -110,6 +110,10 @@ README "High refresh: every picture on its path"; the graphics side is [gfx.md](
   at its start (read from the race behind), there by the build's start, then eases into the game's own by the whole. Keys: none. In the drive only, when the
   game's own controller setup gives the D-pad's Left/Right a job (app_step.c `app_drive_dpad_game`, read from the
   game's setup data and tables), the D-pad stays the game's: no course, and no "Course" in the drive's hint.
+- The drive's controls are a race's: the port's racing layout (app_pad.c) and the game's own controller options of the
+  saved game (button settings, stick calibration, dead zones: core.h `DriveControllerOptions`, written from X on); the
+  drive's START and D-pad course read the racing layout too (`app_pad_racing`). Before 0.7.34 the drive had the game's
+  default options (the demo is no race of the core's). Test: `driver/tests/bugs/test_drive_game_controls.py`.
 - The drive's rewind, save and load (menu/README.md "Rewinding the drive", "Rewinding with the C-stick", "Save states in
   the drive"): a practice of the core's own over the demo (practice_session.cpp Drive*, hooked in app_step.c
   `drive_rewind`), its reach 2 minutes (`practice::DRIVE_REACH`, 7200 steps; Practice and Solo keep 5,
@@ -502,27 +506,40 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   "Custom lobbies"); after an act the page takes the view again (`mo_refresh`). README "Custom lobbies".
 - LAN play (Online > LAN) was removed on 2026-11-17 by the owner's decision; a separate LAN server program is the
   later way. The last tree with it is native/dev at 4ab59999 (menu/README.md "LAN").
-- The chat box: [menu_social.c](../port/native/menu/menu_social.c) (`ms_*`; menu/README.md "The chat box"): one log
-  of Lobby (green) and Global (blue) lines as tiles in the bottom right corner; a name's menu: Reply, Mute, View, Hide
-  emblems, Report (the link's hide list and report: net/README.md "Emblems: hide, report, the disk cache"). Over an
-  online race the newest lines above the course map (`ms_race_*`, Options "Chat in races"), typing keyboard only;
-  the chat's key is app_menu.c `CHAT_KEY`. The log is menu_online.c's (`mo_log_*`). One line for the box and the
-  race (`S.typing`): only the player's Enter, Esc or B close it; no page, stage, load, race start or end does; it has
-  the keys only where it shows. The box is drawn last of the menu's frame (`ms_draw_top`). On a page the keyboard's
-  Enter is the page's A (Tab or Z focuses the box, Enter types there). menu/README.md "The chat box" (chat-072).
-  A line the server refuses comes back on the closed line, all chosen (`sent_refused`). A try of the alternatives:
-  `PICONET_CHAT_STYLE` (entry_cpu.c latch; menu.h `menu_chat_style`, `menu_chat_keys`): `enter` (the keyboard's Enter is
-  the chat's wherever the box shows, through the window's chat key, `menu_chat_key(2)`; on keyboard and mouse the main
-  page, ONLINE, QUICK PLAY and the lobby are the pointer's: no key acts there but Esc, Enter and Tab, `menu_keys_off`,
-  `menu_keys_mask`, hints show the click, `menu_hint_glyph`; W A S D and Backspace act nowhere), `still` (enter, and the
-  box holds still: a click opens it, a click away closes it, its mark stays at rest), `-arrows` (the arrows and Space
-  stay), `rl` (Rocket League's: T opens the line in Lobby, Y in Global, through the window's chat key,
-  `menu_chat_key(3)`, in a race `(4)`: Enter does nothing there, Esc the pause; Enter stays the menus' confirm and
-  sends on the line; a send or Esc gives the keys back at once; a pad's Z opens the line with its keyboard at once, no
-  quick lines; the menus' letters act nowhere the box shows, as `-arrows`). menu/README.md "The chat box", "Styles"
-  (chat-0731).
+- The chat box: [menu_social.c](../port/native/menu/menu_social.c) (`ms_*`; menu/README.md "The chat box"): ONE box,
+  the race's, everywhere it shows (chatkey-1; the owner, 2026-12-03: "It's simple, it's a text box with chat. That's
+  all. The one used in races looks good ... It operates 'on its own clock'"). A fixed zone (`ms_race_zone`: right edge
+  81 in, 455..627 1080ths, above the course map's place) on every page it shows on and over the lobby's race; the
+  newest three lines as one-line tiles (Lobby green, Global blue, the player's own name gold), each in over 0.25 s,
+  shown 6 s, faded over 1 s on the box's own clock (`box_clock`: real time; no page, sheet, load, race start or end
+  stops, restarts or hides it). Where: online, on the menu's pages over the race (menu.c `chat_page`, `chat_placed`: a
+  change from or to one included, never faded with it) and over the lobby's race (Options > Online > Chat in races:
+  Off none, Lobby its lines only, All). One frame entry `ms_frame` (menu_update's start), one drawing `ms_box_draw`
+  (last of the pages' frame and of the race's overlay). WoW's and Counter-Strike's keys: the keyboard's Enter opens
+  the line at once wherever the box shows (the window gives it to the chat: menu.h `menu_chat_key`, 2 over the pages,
+  1 over a race where Esc then does Start), Enter sends (an empty line closes), Esc closes (the words kept), Tab or
+  /g /l /s change the channel, Page Up / Down and the wheel read back while typing; a pad's Z opens it with the
+  on-screen keyboard (the pages only), except on the lobby's MACHINE sheet, where Z is the sheet's "All 41" (menu.c
+  `mo_sheet_uses_z`; no "Chat" hint for a pad there). A click or right-click on a name: Reply, Mute, View, Hide
+  emblems, Report. The box never holds the menu from a player who is not typing (pick-1; the owner: "like any other
+  chat window like WoW"): a line at rest takes no hover and no click but on its name (`place_at`: the tile is the
+  page's), and an open line closes at Esc, the pad's B (a keyboard's line too) or a click anywhere off it, that click
+  going on to the page. One line (`S.typing`): it has the keys only where the box shows. The log is
+  menu_online.c's (`mo_log_*`). A line the server refuses comes back on the closed line, all chosen
+  (`sent_refused`). The driver's state `chat` counts the frames the box belonged on the screen, was drawn in and was
+  missing from (`ms_frame_said`, `ms_frames_counted`).
+- The keyboard's Enter is the chat's and never a menu's confirm (chatkey-1): the window's Enter is `MENU_BTN_ENTER`
+  alone (app_window.c, app_window_sdl.c `key_bit`), and no menu reads the keyboard port's pad with Enter held
+  (app_input.c `app_input_menu_sources`, `s_enter_hidden`; its default Buttons/Start is RETURN). Space is the
+  keyboard's confirm where the pointer does not cover a page; a text field being typed still ends with Enter (its own
+  key). In a race without the chat (Solo, Practice, the drive) Enter stays the keyboard controller's Start as mapped.
+  On keyboard and mouse the main page, ONLINE, QUICK PLAY and the lobby (with its vote and machine choice) are the
+  pointer's: no key moves or acts there but Esc, Enter and Tab (menu.c `menu_keys_off`, `menu_keys_mask`; a hint whose
+  key no longer acts shows the click, `menu_hint_glyph`); W A S D and Backspace act nowhere. The keyboard's glyphs:
+  OK is Space; START on Enter shows the click in the menus, Esc over a race with the chat (app_input.c
+  `keyboard_glyph`). The title says "Space or click". A pad is unchanged.
 - Told: [menu_told.c](../port/native/menu/menu_told.c) (`mtd_*`): the server's notice banner (tiers; every page
-  but the title view and the drive; closed by focusing the chat box), the message of the day (the Online page), and the
+  but the title view and the drive; closed by opening the chat's line), the message of the day (the Online page), and the
   link's reason line (menu_online.h `told`: a
   desync, a requeue and its cause, sent home, the link lost), flat at the top's middle under Now playing
   (`mnp_bottom`), on the online pages and the custom browser, and over the online race it came in (menu.c
