@@ -367,7 +367,6 @@ script or page uses).
 | `GFX_TEX_WRITES` | gfx/gfx_dev.c gpu_read_body | 0/2: the texture-writes path | handbook/gfx.md:197 | decide | never |
 | `GFX_WT_LOG` | gfx/gfx_dev.c wt_log | the texture writes in the log | handbook/gfx.md:766 | observe | never |
 | `HOME` | app/app_install.c app_classes_xdg; app/app_paths.c app_paths_init; app/app_setup.c dolphin_ini; app/app_setup.c dolphin_users | the user's home (Linux folders; Dolphin's ini) | app/tools/appimage-run.sh:5, app/tools/build-aurora-linux.sh:22, app/tools/film.sh:19 | platform | - |
-| `MENU_CHAT_POINTER_LOG` | menu/menu_social.c ms_update | chat's pointer in the log | - | observe | tree (chat/...) |
 | `MENU_COPY_LOG` | menu/menu_gx.c copy_log_on | the menu's picture copies (sizes, who drew them) and the backing's masks in the log, every 60 pictures | - | observe | never |
 | `MENU_CREATE_TEST` | menu/menu_create.c test_hooks | CREATE's MODS and BALANCE with a made-up list (eight named mods, packs) | handbook/menu.md:333 | route | a sandbox with real mods and packs, walked by find().press() (tests/tree: Mods, Balance) |
 | `MENU_DEBUG` | menu/menu.c menu_debug_env; menu/menu_gx.c menu_gx_fade_keep | the menu's debug drawing and lines | - | observe | tree |
