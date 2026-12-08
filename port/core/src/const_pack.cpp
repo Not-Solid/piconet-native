@@ -13,7 +13,9 @@
 // laid over it in the same frame (stat_pack.cpp), so a row starts from the disc's own block; then each row is written
 // and its byte turned on. The block is the data window's: no rollback puts it back, and no step writes it. The go
 // refuses a race whose rows are not on, or whose block is not the one the match makes.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

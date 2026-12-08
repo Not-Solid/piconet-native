@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Starting and ending a game: the owner check and the live cap check before every game, the free space, the throwaway sandbox and its guarded deletion,
 the staging (tools/testgame.sh, shared with wincheck.sh), the process by its exact PID, and the check that the
 Windows process is gone. Nothing here kills by name or pattern: every end is by a PID this client started or read
@@ -788,7 +791,8 @@ def check_settings(settings):
 
 LINUX_WARM_ROOT = os.path.expanduser('~/projects/mode-notes/driver-linux-warm')   # whole Linux caches, one a runtime
 LINUX_RT_FILES = ('libaurora-present.so',)
-LINUX_RT_LISTS = ('fzr_imm_seed.bin',)   # (render1-vk25: the renderer's seed, read beside the program; not in the cache's key)
+# (render1-vk25: the renderer's seed, read beside the program; gpu-1 piece 5: its shipped SPIR-V beside it; not in the cache's key)
+LINUX_RT_LISTS = ('fzr_imm_seed.bin', 'fzr_imm_told.bin', 'fzr_spirv.bin')
 warming = [False]     # (drive warm-linux sets it: a partial cache is given to its own runs only)
 
 

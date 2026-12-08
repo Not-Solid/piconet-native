@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # hotbench (README.md here): a measuring tool, never part of the game. OFF by default; with -DPICONET_HOTBENCH=ON the
 # target `hotbench` runs build.sh (Linux x86-64 only) over HOTBENCH_TREE into HOTBENCH_OUT.
 cmake_minimum_required(VERSION 3.16)

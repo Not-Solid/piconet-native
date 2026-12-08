@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh REAL_DLL OUT_DIR: aurora-trace.dll (the recorder, a proxy of REAL_DLL: its jump stubs are made from REAL_DLL's own
 # export table) and tracereplay.exe, for Windows x86-64 from this Linux shell with clang-cl and lld-link (the toolchain of
 # ~/projects/aurora-dlcache/win/clang-cl-windows.cmake, read in place). OUT_DIR is made new. Two small files: no build lock.

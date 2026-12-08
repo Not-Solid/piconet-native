@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeParser.cs: a mode file's tokens read into its tree (the language's grammar, section 13). It knows the syntax only;
 // names and types are the compiler's. A use of a standard library macro (every(10s) { }, lives 3;) is expanded here
 // into the items it stands for, its arguments' tokens put in for its parameters' names (the language's section 9).

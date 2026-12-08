@@ -4,7 +4,9 @@
  * like how the base game does it" (DESIGN.md "SHOP", out/shop-list.png): MACHINES, PARTS and ITEMS as customize.rel's
  * three shops (SMD_CUST_CAR_SHOP_MENU, SMD_CUST_SHOP_MENU, SMD_CUST_ITEM_SHOP), one row an entry, the price in tickets or
  * Owned; A buys as the game's shops buy (menu_progress.c progress_buy_*), L and R change the page.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 enum { SP_MACHINES, SP_PARTS, SP_ITEMS, SHOP_PAGES };
 #define SHOP_ROWS 8

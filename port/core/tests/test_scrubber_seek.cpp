@@ -1,7 +1,9 @@
 // Tests of the replay scrubber's harder moves: steps to run again queued when the front edge finds the race's end,
 // keys dropped over the memory budget, the racer watched in the race view through pauses and seeks, and the finish
 // banner's words at the play position.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "recorded_race.h"

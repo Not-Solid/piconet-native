@@ -1,33 +1,63 @@
 # The renderer's seed
 
-The one file of this folder the renderer reads: `fzr_imm_seed.bin`, beside the program. (render1-vk25, 2026-11-26: Dawn's pipeline
-seed `initial_pipeline_cache.tar.xz` and its README sections are deleted: Dawn is gone and the last reader of its database, the
-generator's unit pass tests/fzr_gen_unit, reads this seed now; fzr's stock list `fzr_stock.tar.xz` (fzr_forms_seed.txt) had no
-reader left and is deleted too. Their history: git log of this folder.)
+The one file of this folder: `fzr_imm_seed.bin`, THE RECORDS of the immediate forms' seed (lib/fzr/imm_seed.hpp). (render1-vk25,
+2026-11-26: Dawn's pipeline seed `initial_pipeline_cache.tar.xz` and fzr's stock list `fzr_stock.tar.xz` are deleted; their
+history: git log of this folder.)
 
-## fzr_imm_seed.bin (render1 step 5, decision 19)
-The immediate forms' seed: the packet route's form keys (whole gx::PipelineConfig records, lib/fzr/imm_seed.hpp) met over the
-screens a player reaches. Shipped beside the program (the renderer's build copies it beside the library, port/native/render/CMakeLists.txt; land.sh,
-package.sh, package-linux.sh and release.sh ship it: land-lib.sh FZR_LISTS); the start's walk reads it by
-imm_seed::configs and tells the keys ahead. Made by runs with AURORA_FZR_IMM_SEED_OUT=<file>, joined by
-app/tools/imm-seed-merge.py. A change of gx::PipelineConfig (its size or GXPipelineConfigVersion) makes the file unread: make it again.
+## What the seed is (gpu-2, 2026-12-06: its two halves)
+The immediate route's form keys (whole gx::PipelineConfig records) told ahead, so nothing of the route is made after the cover
+lifts. Two halves, both by THE RULE (lib/fzr/imm_seed_expand.hpp per_caller: a family is told only the states its own drawers
+can set; gpu-seed-1):
 
-Since render1 step 10 (3b) the file is FORMAT 3: each record carries its key's CALLER (the handlers' table name of the code that
-drew it, lib/fzr/handlers.hpp; 0 for the rule's keys) and route. The program reads a key with a caller EXPANDED across that
-caller's per-path state combos (lib/fzr/imm_seed_expand.hpp; the combos are app/tools/handlers-census.py's handlers_combos.inc,
-from the generated tree), so a state the caller's code sets on another call path is prepared with the key. The callers come from
-a re-collect: the sweep's games (app/tools/imm-seed-sweep/test_imm_seed_sweep.py) on a program that writes format 3, merged over
-the rule's file: `imm-seed-merge.py fzr_imm_seed.bin <the rule's file> sweep-*.bin` (a key's caller-0 record is dropped where it
-has a caller).
+- THE BUILD's HALF. The renderer's build copies this file beside the library (port/native/render/CMakeLists.txt), then
+  render/tools/fzr_spirv_pack runs the rule over its records and writes the told keys beside it, `fzr_imm_told.bin` (the same
+  format, every record caller 0), and compiles their stages into `fzr_spirv.bin`. The start reads the told keys as they are: no
+  expansion in the start. All three files ship (land-lib.sh FZR_LISTS, release-stage.sh, package-linux.sh).
+- THE WALK's HALF. Every model mesh's record comes from THE DISC WALK (lib/fzr/disc_walk.cpp imm_record): the disc's model files
+  with the mods' files laid over them, each mesh list's key as the game's GX state holds it (its structure and its own material
+  state; the engine's neutral K2 / K3 post stages cut, gma.cpp's neutralTail; its Per-pixel lighting form, look_keys.hpp
+  per_pixel_applies), caller 0. The walk's thread runs the rule over this file's records plus the walk's and keeps the keys it
+  adds with its result (`fzr_walk.bin`, keyed on the files, the build and both seed files). The seed is complete when that part
+  is told; the cover waits for it.
 
-Since render1-a3r14 (decision 37 + decision 32) the file is THE RULE's output, 21,050 keys (format 2, 9.5 MB, md5 02d387d6), made
-with no game and no GPU by the census (backends/aurora/tools/list_rule.hpp: the callers' table k_callers, the placed objects of
-init/race.gma, the swap axis, the code-set forms, the line drawers' rule, the Per-pixel lighting look crossed):
+A change of gx::PipelineConfig (its size or GXPipelineConfigVersion) makes the file unread: re-key it.
 
-    pipeline_census --disc EXTRACTED/files --list-rule callers --list-base <the 394-key base, git show 91239f0:<this file>>
-      --list-check met-seed2.bin,run1-keys.txt,seed-walk-not-in-394.bin,sweep-a3r13-d3.bin --list-patch patch.txt
-      --list-look ppl --list-out fzr_imm_seed.bin
+## The file, format 3 (lib/fzr/imm_seed_file.hpp)
+Each distinct ShaderConfig once; each record its shader's index, its CALLER (the handlers' table name of the code that drew it,
+lib/fzr/handlers.hpp; 0: no drawer named) and route, and the config's other bytes.
 
-(the --list-check files are runs' AURORA_FZR_IMM_SEED_OUT keys: the met forms no mesh makes join whole as code-set forms; kept in
-render1's out folders, named in agent_docs/render1/step3.md "CHECKPOINT render1-a3r14"). A run with AURORA_FZR_IMM_SEED_OUT=<file>
-also writes every key it met outside the seed to <file>.unmet.txt (the log prints the first 16).
+## What remains in it and where each part comes from (gpu-2 cut-over)
+348 records (md5 f35b539b). Before the cut 38,531 records (md5 b51cf5a0), told 7,346 keys; 472 route pipelines (one colour
+layout, SDR). Dropped:
+
+- 37,497 caller-0 records whose canonical key (lib/fzr/form_key.hpp) the walk makes from the unmodded disc;
+- 686 caller-0 records of an older key form (a bump texgen keyed from TEXCOORDn: neither route keys one so today; program.cpp
+  SetTexCoordGen2 and shadow.cpp state_of key it as TEX0 with the emboss source n). Re-keyed so, every one of them (28 canonical
+  pairs) is a form the walk makes. Their 238 old-form pipelines were made for a key no route asks.
+
+What is left:
+
+- 149 records with a drawer named (the handlers' table): the code-set immediate draws (the HUD, the effects, the host's menu).
+  Their CALLER TAGS COME FROM RECORDED RUNS (render1 step 10 (3b): the sweep's games on a program that wrote each key's drawer).
+  The rule tells each named caller's families with that caller's states (its records and its code's combos,
+  app/tools/handlers-census.py's handlers_combos.inc, from the generated tree).
+- 199 caller-0 records in 79 canonical pairs that no model file gives: no normal with a vertex colour (21 pairs: GXBegin's
+  code-set forms), no normal and no vertex colour (28), a line mode (3: the line drawers), a normal (27: lit 20, unlit 7; among
+  them the model forms with a post stage ON, which the walk never turns on: the K2 / K3 post stages are the code's,
+  models_entry.cpp's words 17 and 18). These records come from recorded runs too (the met forms the deleted rule joined whole,
+  render1-a3r14).
+
+Said plainly: run-derived records and caller tags remain, for the code-set half only. What would replace them is a census of each
+drawer's GX set-up from the generated code (the handlers' table already names the drawers and handlers-census.py already reads
+their state combos from the generated tree; it would need each drawer's vertex format, TEV and texgen set-up the same way), and,
+for the post stages, the walk crossing K2 / K3 on where the code can turn them on.
+
+The cut was made offline with no game and no GPU from the walk's kept result of an unmodded start: gpu-2's tool
+(`cutover SEED.bin fzr_walk.bin OUT.bin`, kept in the worker's out folder, not in the repo). Its counts: the cut file alone (the
+build's half): 1,460 told keys, 124 route pipelines, 14 ms of the rule; the cut file plus the walk's records (the walk's half
+joined): 10,550 told keys, 578 route pipelines, ~210 ms on the walk's thread (kept with its result). No key of the build's half is
+missing from the joined seed (the rule is monotone). The start's log says the walk's check: `[fzr-walk] (gpu-2) THE SEED's WALK
+PART: ... the records file's caller-0 keys the walk also makes N` (0 with this file).
+
+The file is never extended from runs. A run that meets a form outside the complete seed says so: the lift line's
+`the immediate forms NOT IN THE SEED (made in play) N` (land-lib.sh's seed check: 0, or the landing fails).

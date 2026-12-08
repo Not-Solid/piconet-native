@@ -13,6 +13,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <type_traits>
 #include <map>
 #include <mutex>
 #include <string>
@@ -20,7 +22,9 @@
 #include <unordered_set>
 #include <vector>
 
+#include "../core.hpp"
 #include "../gfx/hash.hpp"
+#include "../io.hpp"
 #include "../gfx/pipeline_cache.hpp"
 #include "../gx/pipeline.hpp"
 #include "batch.hpp"
@@ -30,20 +34,17 @@
 #include "handlers.hpp"  // (render1-vk155: the list call's write states)
 #include "material.hpp"
 #include "imm_forms.hpp"  // (render1-a3s3, S1: told_ahead / told_take_now)
-#include "imm_seed.hpp"   // (render1-a3s3, S1: the seed told with the walk)
+#include "imm_seed.hpp"   // (render1-a3s3, S1: the seed told with the walk; gpu-2: the walk's records and part)
+#include "../gx/look_keys.hpp"  // (gpu-2: per_pixel_applies)
 
 namespace aurora::fzr::disc_walk {
 namespace {
 uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 uint16_t be16(const uint8_t* p) { return static_cast<uint16_t>(p[0] << 8 | p[1]); }
 
-const char* disc() noexcept {
-  static const char* d = [] {
-    const char* v = std::getenv("AURORA_FZR_DISC");
-    return v != nullptr && v[0] != '\0' ? v : nullptr;
-  }();
-  return d;
-}
+// (gpu-1 piece 6) the host's disc layer (set_reader, once before the start; read only after it)
+Reader g_reader;
+std::atomic<bool> g_readerTold{false};
 
 // the game's LZ (the fzr_sweep walk's reader: the archives' and files' .lz)
 std::vector<uint8_t> av_lz(const std::vector<uint8_t>& d) {
@@ -84,6 +85,14 @@ std::vector<uint8_t> av_lz(const std::vector<uint8_t>& d) {
 
 struct Walk {
   std::vector<gx::PipelineConfig> keys;  // the distinct keys (by their form id), in the order met
+  // (gpu-2) THE SEED's RECORDS BY RULE: each list's key as the GAME's GX state holds it at the list's draw (the engine's neutral post
+  // stages out: imm_record), not canon'd (the rule expands it as the file's records: imm_seed_expand), one a canonical key; and the
+  // seed's part the walk adds (imm_seed::walk_part: the rule over the records file's and these, less the build's told keys), kept
+  std::vector<gx::PipelineConfig> imm;
+  std::unordered_set<uint64_t> immForms;
+  std::vector<gx::PipelineConfig> seedPart;
+  uint64_t seedFileMade = 0;
+  double seedMs = 0;
   std::unordered_set<uint64_t> forms;    // their form ids
   std::map<std::string, std::unordered_set<uint64_t>> byClass;  // form ids by the file's top folder
   std::vector<std::string> fileOf;  // (render1-vk50) keys[i]'s first file (with its variant's tag): the after-lift line names it
@@ -121,7 +130,7 @@ uint64_t g_rmScWalked = 0, g_rmSame = 0, g_rmFlags = 0, g_rmNone = 0;
 std::map<uint32_t, uint64_t> g_rmFlagXor;      // (class C) route flags ^ the disc's nearest (fewest bits) -> meshes
 std::map<uint64_t, uint64_t> g_rmValSig;       // (class B) the values' signature -> meshes
 std::vector<std::string> g_rmTold;
-bool g_folder = false;        // (render1-a3r7) the disc named is a game folder (sys/fst.bin + files/)
+std::string g_from;           // (gpu-1 piece 6) where the keys came from: "walked" (and what was read) or "kept"
 std::atomic<int> g_state{0};  // 0 not started, 1 reading, 2 read (keys ready), 3 fed
 std::thread g_thread;
 uint64_t g_learnt = 0;
@@ -214,6 +223,38 @@ uint64_t collapse(const gx::PipelineConfig& key, bool walk) {
 // fn_1_DC204 set around model draws; and both off, the hidden HUD's span over the HUD's layers, whose face board and viewport
 // banners draw baked models at a race's results); a pair with the alpha write off has no destination alpha (form_key dst_class)
 uint32_t g_writes = 0;  // (render1-vk155) handlers::list_writes(), read once a walk
+// (gpu-2) A LIST's KEY AS THE GAME's GX STATE HOLDS IT: the engine's program (gma.cpp) always ends with the K2 and K3 post stages, a
+// NEUTRAL one where the game's is off (its K colour white / black: the same picture, one program whether or not); the game's own
+// set-up (fn_80075908 and fn_80077654 / fn_80077714) leaves a post stage out while it is off, so the immediate route (which keys the
+// GX state: rec::state_of) meets the program without them. A K3 that is on moves down to the K2's place when the K2 is off
+void game_stages(gx::ShaderConfig& c, const gma::Out& out) noexcept {
+  const uint32_t n = c.tevStageCount;
+  if (out.neutralTail == 0 || n < 2)
+    return;
+  if ((out.neutralTail & 2u) != 0)
+    c.tevStages[n - 1] = gx::TevStage{};
+  if ((out.neutralTail & 1u) != 0) {
+    c.tevStages[n - 2] = (out.neutralTail & 2u) != 0 ? gx::TevStage{} : c.tevStages[n - 1];
+    if ((out.neutralTail & 2u) == 0)
+      c.tevStages[n - 1] = gx::TevStage{};
+  }
+  c.tevStageCount = n - static_cast<uint32_t>(std::popcount(static_cast<uint32_t>(out.neutralTail & 3u)));
+}
+// (gpu-2) the seed's record of a list's key (raw: depth and cull neutral, the rest the game's), and its Per-pixel lighting form (a host
+// setting the draw's key carries while on: shadow.cpp state_of, look_keys.hpp per_pixel_applies), one a canonical key
+void imm_record(const gx::PipelineConfig& raw, const gma::Out& out, Walk& w) {
+  gx::PipelineConfig r = raw;
+  game_stages(r.shaderConfig, out);
+  for (int p = 0; p < 2; ++p) {
+    if (p == 1) {
+      if (!gx::look::per_pixel_applies(r.shaderConfig))
+        break;
+      r.shaderConfig.perPixelLight = 1;
+    }
+    if (w.immForms.insert(xxh3_hash(form_key::canonical(r))).second)
+      w.imm.push_back(r);
+  }
+}
 void keys_of(const gx::ShaderConfig& sc, const gma::Out& out, Walk& w, const std::string& cls, const std::string& file) {
   const prog::Fixed& fx = out.fixed;
   const auto mode = static_cast<GXBlendMode>(fx.blendMode);
@@ -236,6 +277,7 @@ void keys_of(const gx::ShaderConfig& sc, const gma::Out& out, Walk& w, const std
     key.alphaUpdate = (wr & 1u) != 0, key.colorUpdate = (wr & 2u) != 0;
     form_key::neutral_z(key);
     collapse(key, true);
+    imm_record(key, out, w);
     form_key::canon(key);
     const uint64_t id = gen::form_id(key);
     w.byClass[cls].insert(id);
@@ -469,82 +511,229 @@ double now_ms() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// the ISO's file table (the disc header's FST at +0x424 / +0x428), every .gma / .arc file in disc order
+// (gpu-1 piece 6) THE TABLE's MODEL FILES through the host's disc layer (aurora_present.h AuroraDiscReader: the mods' files laid over
+// the disc's, the same reads the game's own get), in table order: entry, lower-case path (the walk's names: folders, classes),
+// length and what its bytes are read from
+struct Listed {
+  uint32_t n = 0, length = 0;
+  std::string path, source;
+  bool gma = false, lz = false;
+};
+bool listed_files(std::vector<Listed>& out) {
+  char p[1024];
+  bool sourced = g_reader.source != nullptr;
+  for (uint32_t n = 1; n < g_reader.count; ++n) {
+    uint32_t len = 0;
+    int dir = 0;
+    if (g_reader.entry(g_reader.user, n, p, sizeof p, &len, &dir) != 0 || dir != 0)
+      continue;
+    Listed l;
+    l.n = n, l.length = len;
+    for (const char* c = p; *c != 0; ++c)
+      l.path.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(*c))));
+    const auto ends = [&l](const char* s) { const size_t k = std::strlen(s); return l.path.size() >= k && l.path.compare(l.path.size() - k, k, s) == 0; };
+    l.lz = ends(".lz");
+    l.gma = ends(".gma") || ends(".gma.lz");
+    if (!l.gma && !ends(".arc") && !ends(".arc.lz"))
+      continue;
+    char id[1600];
+    if (sourced && g_reader.source(g_reader.user, n, id, sizeof id) == 0)
+      l.source = id;
+    else
+      sourced = false;
+    out.push_back(std::move(l));
+  }
+  return sourced;
+}
+std::vector<uint8_t> read_whole(const Listed& l) {
+  std::vector<uint8_t> d(l.length);
+  const int64_t got = l.length != 0 ? g_reader.read(g_reader.user, l.n, 0, d.data(), l.length) : 0;
+  d.resize(got > 0 ? static_cast<size_t>(got) : 0u);
+  return d;
+}
+
+// (gpu-1 C) THE WALK's KEPT RESULT (<the caches' folder>/fzr_walk.bin, beside vk_spirv.bin): the walk's keys and counts, kept between
+// starts so a start whose disc reads exactly as the last walk's does not walk again. ITS KEY is everything the keys follow from, held
+// WHOLE in the file and compared byte for byte (no hash stands for it): the file's format, gx::PipelineConfig's size and version, the
+// list call's write states (handlers), the host's build and this library's own file (path, size, time written: aurora_present.cpp),
+// the table's entry count, and for every model file the walk reads: its entry, path, length, what its bytes come from (the host's
+// line: a mod's file, a game folder's file or the disc image, each with its size and time written) and, for a mod's file, its bytes'
+// own hash (read: a mod's file may be rewritten within its time's resolution). Any difference: the kept result is thrown away whole
+// and the disc walked again (a mod switched on or off, changed, moved in the list; another disc; another build). A kept file that
+// does not read whole (short, another format) is a difference too. Written after a walk (a temporary file renamed over the old).
+// (gpu-2) FORMAT 2: the key holds the seed files' identities too (the build's told keys and the records: imm_seed told_identity,
+// records_identity), the result the seed's part the walk adds (Walk::seedPart, its count of the file's records the walk makes)
+constexpr char kKeptMagic[8] = {'F', 'Z', 'W', 'A', 'L', 'K', '0', '2'};
+constexpr uint32_t kKeptFormat = 2;
+void put32(std::vector<uint8_t>& b, uint32_t v) { b.insert(b.end(), reinterpret_cast<const uint8_t*>(&v), reinterpret_cast<const uint8_t*>(&v) + 4); }
+void put64(std::vector<uint8_t>& b, uint64_t v) { b.insert(b.end(), reinterpret_cast<const uint8_t*>(&v), reinterpret_cast<const uint8_t*>(&v) + 8); }
+void put_text(std::vector<uint8_t>& b, const std::string& s) { put32(b, static_cast<uint32_t>(s.size())), b.insert(b.end(), s.begin(), s.end()); }
+std::vector<uint8_t> kept_key(const std::vector<Listed>& files) {
+  static_assert(std::is_trivially_copyable_v<gx::PipelineConfig>);
+  std::vector<uint8_t> k;
+  put32(k, kKeptFormat), put32(k, sizeof(gx::PipelineConfig)), put32(k, gx::GXPipelineConfigVersion), put32(k, g_writes);
+  put_text(k, g_reader.build), put32(k, g_reader.count), put32(k, static_cast<uint32_t>(files.size()));
+  put64(k, imm_seed::told_identity()), put64(k, imm_seed::records_identity());
+  for (const Listed& l : files) {
+    put32(k, l.n), put32(k, l.length), put_text(k, l.path), put_text(k, l.source);
+    if (l.source.compare(0, 4, "mod ") == 0) {
+      const auto d = read_whole(l);
+      put64(k, d.size()), put64(k, xxh3_hash_s(d.data(), d.size()));
+    }
+  }
+  return k;
+}
+std::filesystem::path kept_path() {
+  const char* dir = core::config().dataDir;
+  return dir != nullptr && *dir != 0 ? io::fs_path_from_string(dir) / "fzr_walk.bin" : std::filesystem::path{};
+}
+// the kept result for `key` into w: true when the file is there, whole, and its key is `key` byte for byte
+bool read_kept(const std::vector<uint8_t>& key, Walk& w) {
+  const auto path = kept_path();
+  if (path.empty())
+    return false;
+  std::vector<uint8_t> b;
+  if (FILE* f = std::fopen(path.string().c_str(), "rb")) {
+    uint8_t chunk[1 << 16];
+    for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) != 0;)
+      b.insert(b.end(), chunk, chunk + n);
+    std::fclose(f);
+  }
+  size_t at = 0;
+  bool ok = true;
+  const auto take = [&](void* out, size_t n) {
+    if (!ok || at + n > b.size())
+      return ok = false;
+    std::memcpy(out, b.data() + at, n), at += n;
+    return true;
+  };
+  const auto u32 = [&] { uint32_t v = 0; take(&v, 4); return v; };
+  const auto u64 = [&] { uint64_t v = 0; take(&v, 8); return v; };
+  const auto text = [&] {
+    const uint32_t n = u32();
+    std::string s;
+    if (ok && at + n <= b.size())
+      s.assign(reinterpret_cast<const char*>(b.data() + at), n), at += n;
+    else
+      ok = false;
+    return s;
+  };
+  char magic[8];
+  if (!take(magic, 8) || std::memcmp(magic, kKeptMagic, 8) != 0)
+    return false;
+  const uint32_t keyBytes = u32();
+  if (!ok || keyBytes != key.size() || at + keyBytes > b.size() || std::memcmp(b.data() + at, key.data(), keyBytes) != 0)
+    return false;  // (another disc, another mod set, another build: walked again)
+  at += keyBytes;
+  Walk k;
+  k.files = u64(), k.archives = u64(), k.models = u64(), k.meshes = u64(), k.lists = u64(), k.refused = u64(), k.hooked = u64();
+  k.bytes = u64();
+  const uint32_t nKeys = u32();
+  if (!ok || nKeys > (1u << 20) || at + size_t(nKeys) * sizeof(gx::PipelineConfig) > b.size())
+    return false;
+  k.keys.resize(nKeys);
+  take(k.keys.data(), size_t(nKeys) * sizeof(gx::PipelineConfig));
+  k.fileOf.resize(nKeys);
+  for (auto& f : k.fileOf)
+    f = text();
+  const uint32_t nClasses = u32();
+  for (uint32_t c = 0; ok && c < nClasses; ++c) {
+    auto& ids = k.byClass[text()];
+    const uint32_t n = u32();
+    for (uint32_t i = 0; ok && i < n; ++i)
+      ids.insert(u64());
+  }
+  k.seedFileMade = u64();
+  const uint32_t nSeed = u32();
+  if (!ok || nSeed > (1u << 20) || at + size_t(nSeed) * sizeof(gx::PipelineConfig) > b.size())
+    return false;
+  k.seedPart.resize(nSeed);
+  take(k.seedPart.data(), size_t(nSeed) * sizeof(gx::PipelineConfig));
+  if (!ok || at != b.size())
+    return false;
+  for (const auto& key2 : k.keys)
+    k.forms.insert(gen::form_id(key2));
+  w = std::move(k);
+  return true;
+}
+void write_kept(const std::vector<uint8_t>& key, const Walk& w) {
+  const auto path = kept_path();
+  if (path.empty())
+    return;
+  std::vector<uint8_t> b(kKeptMagic, kKeptMagic + 8);
+  put32(b, static_cast<uint32_t>(key.size()));
+  b.insert(b.end(), key.begin(), key.end());
+  for (const uint64_t v : {w.files, w.archives, w.models, w.meshes, w.lists, w.refused, w.hooked, w.bytes})
+    put64(b, v);
+  put32(b, static_cast<uint32_t>(w.keys.size()));
+  const auto* kp = reinterpret_cast<const uint8_t*>(w.keys.data());
+  b.insert(b.end(), kp, kp + w.keys.size() * sizeof(gx::PipelineConfig));
+  for (size_t i = 0; i < w.keys.size(); ++i)
+    put_text(b, i < w.fileOf.size() ? w.fileOf[i] : std::string{});
+  put32(b, static_cast<uint32_t>(w.byClass.size()));
+  for (const auto& [c, ids] : w.byClass) {
+    put_text(b, c), put32(b, static_cast<uint32_t>(ids.size()));
+    for (const uint64_t id : ids)
+      put64(b, id);
+  }
+  put64(b, w.seedFileMade), put32(b, static_cast<uint32_t>(w.seedPart.size()));
+  const auto* sp = reinterpret_cast<const uint8_t*>(w.seedPart.data());
+  b.insert(b.end(), sp, sp + w.seedPart.size() * sizeof(gx::PipelineConfig));
+  const auto tmp = std::filesystem::path(path.string() + ".tmp");
+  bool ok = false;
+  if (FILE* f = std::fopen(tmp.string().c_str(), "wb")) {
+    ok = std::fwrite(b.data(), 1, b.size(), f) == b.size();
+    ok = std::fclose(f) == 0 && ok;
+  }
+  std::error_code ec;
+  if (ok)
+    std::filesystem::rename(tmp, path, ec);
+  if (!ok || ec)
+    std::fprintf(stderr, "[fzr-walk] (gpu-1 C) the kept result could not be written to %s\n", path.string().c_str());
+}
+
+// the table's model files, every .gma / .arc in table order, through the host's disc layer; or the kept result of the last walk of
+// exactly these files
 void run() {
   Walk w;
   const double t0 = now_ms();
   g_writes = handlers::list_writes();
-  double reading = 0;
-  // the file table's entries in disc order: a file's lower-case path (the walk's names: folders, classes) and its own spelling (a
-  // folder disc's file name), its data by `data(spelt, offset, size)`
-  const auto walk_fst = [&w](const std::vector<uint8_t>& fst, const auto& data) {
-    const uint32_t count = fst.size() >= 12 ? be32(fst.data() + 8) : 0;
-    const size_t names = size_t(count) * 12;
-    std::vector<std::pair<std::string, uint32_t>> stack{{"", count}};
-    std::vector<std::string> spelt{""};
-    for (uint32_t i = 1; i < count && names <= fst.size(); ++i) {
-      while (stack.size() > 1 && i >= stack.back().second)
-        stack.pop_back(), spelt.pop_back();
-      const uint8_t* e = fst.data() + i * 12;
-      const uint32_t no = be32(e) & 0xFFFFFFu, a = be32(e + 4), b = be32(e + 8);
-      std::string nm, sp;
-      for (size_t k = names + no; k < fst.size() && fst[k] != 0; ++k)
-        sp.push_back(static_cast<char>(fst[k])), nm.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(fst[k]))));
-      const std::string path = stack.back().first + nm;
-      if (e[0] != 0) {
-        stack.emplace_back(path + "/", b);
-        spelt.push_back(spelt.back() + sp + "/");
-        continue;
-      }
-      const auto ends = [&](const char* s) { const size_t n = std::strlen(s); return path.size() >= n && path.compare(path.size() - n, n, s) == 0; };
-      if (ends(".gma") || ends(".gma.lz")) {
-        auto d = data(spelt.back() + sp, a, b);
-        walk_gma(ends(".lz") ? av_lz(d) : d, path, w);
-      } else if (ends(".arc") || ends(".arc.lz")) {
-        auto d = data(spelt.back() + sp, a, b);
-        walk_arc(ends(".lz") ? av_lz(d) : d, path, w);
-      }
-    }
-  };
-  // (render1-a3r7, main's (a)) A FOLDER DISC: a game folder as the host opens one (app_disc.c: sys/fst.bin, the image's own table, and
-  // files/<the table's path>): the same table walked, each file read whole from files/; the same forms as the image's walk
-  const std::string root = disc();
-  const auto whole = [&w, &reading](const std::string& path) {
-    const double r0 = now_ms();
-    std::vector<uint8_t> b;
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {
-      std::fseek(f, 0, SEEK_END);
-      const long n = std::ftell(f);
-      std::fseek(f, 0, SEEK_SET);
-      b.resize(n > 0 ? static_cast<size_t>(n) : 0u);
-      b.resize(std::fread(b.data(), 1, b.size(), f));
-      std::fclose(f);
-    }
-    w.bytes += b.size(), reading += now_ms() - r0;
-    return b;
-  };
-  if (auto fst = whole(root + "/sys/fst.bin"); !fst.empty()) {
-    g_folder = true;
-    walk_fst(fst, [&](const std::string& spelt, uint32_t, uint32_t) { return whole(root + "/files/" + spelt); });
-  } else if (FILE* f = std::fopen(disc(), "rb")) {
-    const auto read = [f, &w, &reading](uint64_t at, size_t n) {
+  double reading = 0, keying = 0;
+  std::vector<Listed> files;
+  const bool sourced = listed_files(files);
+  uint32_t mods = 0;
+  for (const Listed& l : files)
+    mods += l.source.compare(0, 4, "mod ") == 0 ? 1u : 0u;
+  std::vector<uint8_t> key;
+  if (sourced) {
+    const double k0 = now_ms();
+    key = kept_key(files);
+    keying = now_ms() - k0;
+  }
+  if (sourced && read_kept(key, w)) {
+    g_from = fmt::format("KEPT (fzr_walk.bin: the last walk's result for exactly these {} model files, {} of them a mod's; key {} bytes "
+                         "made in {:.0f} ms)", files.size(), mods, key.size(), keying);
+  } else {
+    for (const Listed& l : files) {
       const double r0 = now_ms();
-      std::vector<uint8_t> b(n);
-#ifdef _WIN32
-      _fseeki64(f, static_cast<long long>(at), SEEK_SET);
-#else
-      fseeko(f, static_cast<off_t>(at), SEEK_SET);
-#endif
-      b.resize(std::fread(b.data(), 1, n, f));
-      w.bytes += b.size(), reading += now_ms() - r0;
-      return b;
-    };
-    const auto h = read(0, 0x440);
-    if (h.size() == 0x440)
-      walk_fst(read(be32(h.data() + 0x424), be32(h.data() + 0x428)), [&](const std::string&, uint32_t a, uint32_t b) { return read(a, b); });
-    std::fclose(f);
-  } else
-    std::fprintf(stderr, "[fzr-walk] !!! the disc %s could not be opened: the walk makes nothing !!!\n", disc());
+      const auto d = read_whole(l);
+      w.bytes += d.size(), reading += now_ms() - r0;
+      if (l.gma)
+        walk_gma(l.lz ? av_lz(d) : d, l.path, w);
+      else
+        walk_arc(l.lz ? av_lz(d) : d, l.path, w);
+    }
+    {  // (gpu-2) THE SEED's PART: the rule over the records file's and the walk's records, here on the walk's thread, kept with it
+      const double s0 = now_ms();
+      size_t fileMade = 0;
+      imm_seed::walk_part(w.imm, w.seedPart, &fileMade);
+      w.seedFileMade = fileMade, w.seedMs = now_ms() - s0;
+    }
+    if (sourced)
+      write_kept(key, w);
+    g_from = fmt::format("WALKED ({} model files through the host's disc layer, {} of them a mod's; {})", files.size(), mods,
+                         sourced ? "kept for the next start" : "NOT KEPT: the host said no source for a file");
+  }
   w.readMs = reading, w.walkMs = now_ms() - t0;
   // (render1-a3s12, step 2 (a)) THE WALK's FORMS SHAPED HERE, on the walk's own thread below normal (never on the stream thread):
   // feed() then only takes them in
@@ -557,9 +746,9 @@ void run() {
   {  // (render1-a3r7) THE KEY SET's SIGNATURE (the image's walk and a folder's of the same disc give the same: main's (a) check)
     std::vector<uint64_t> ids(w.forms.begin(), w.forms.end());
     std::sort(ids.begin(), ids.end());
-    std::fprintf(stderr, "[fzr-walk] (render1-a3r7) the walk read a disc %s: %llu files, %zu keys (forms), the key set's signature %016llx; "
+    std::fprintf(stderr, "[fzr-walk] (render1-a3r7) the walk's keys %s: %llu files, %zu keys (forms), the key set's signature %016llx; "
                  "(render1-vk155) told under the list call's write states (colour / alpha):%s%s%s%s\n",
-                 g_folder ? "FOLDER (sys/fst.bin + files/)" : "IMAGE", (unsigned long long)w.files, w.keys.size(),
+                 g_from.c_str(), (unsigned long long)w.files, w.keys.size(),
                  (unsigned long long)xxh3_hash_s(ids.data(), ids.size() * sizeof(uint64_t)), (g_writes & 8u) != 0 ? " on/on" : "",
                  (g_writes & 4u) != 0 ? " on/off" : "", (g_writes & 2u) != 0 ? " off/on" : "", (g_writes & 1u) != 0 ? " off/off" : "");
   }
@@ -581,10 +770,18 @@ void seed_tell(const char* how, bool now = true) noexcept {
       imm_forms::told_take_now();
   }
   std::fprintf(stderr, "[fzr-walk] (render1-a3s3) the immediate seed told ahead %s: %zu keys\n", how, seed.size());
+  if (!on())
+    imm_seed::add(nullptr);  // (gpu-2: no walk, no walk part: the seed is complete as it is)
 }
 }  // namespace
 
-bool on() noexcept { return disc() != nullptr; }
+void set_reader(const Reader& reader) noexcept {
+  if (g_readerTold.load(std::memory_order_acquire) || reader.entry == nullptr || reader.read == nullptr)
+    return;  // (once, before the start: the walk's thread reads it unlocked after)
+  g_reader = reader;
+  g_readerTold.store(true, std::memory_order_release);
+}
+bool on() noexcept { return g_readerTold.load(std::memory_order_acquire); }
 
 void feed() noexcept {
   const int s = g_state.load(std::memory_order_acquire);
@@ -610,6 +807,16 @@ void feed() noexcept {
   }
   if (s != 2)
     return;
+  static bool s_part = false;
+  if (!s_part) {  // (gpu-2) THE SEED's PART the walk adds, told once the walk is ready (kept with its result, or made by its thread)
+    s_part = true;
+    imm_seed::add(&g_w.seedPart);
+    std::fprintf(stderr, "[fzr-walk] (gpu-2) THE SEED's WALK PART: %zu keys the walk's records add to the build's %zu (the rule over the "
+                 "records file and the walk's %zu records, one a list's key as the game's GX state holds it); the records file's caller-0 keys "
+                 "the walk also makes %llu; %s; told at %.0f ms\n", g_w.seedPart.size(), imm_seed::all().size(), g_w.imm.size(),
+                 (unsigned long long)g_w.seedFileMade, g_w.imm.empty() ? "kept with the walk's result" :
+                 fmt::format("made on the walk's thread in {:.0f} ms", g_w.seedMs).c_str(), gfx::ms_since_process_start());
+  }
   const double t0 = now_ms();
   const uint8_t was = pipeline_source(1);  // (render1-a3l probe)
   // (render1-a3s12, step 2 (a)) THE FORMS TAKEN IN BY A BUDGET A FRAME (kFeedBudgetMs of the stream thread's frame; the forms
@@ -625,6 +832,8 @@ void feed() noexcept {
   g_feedMs += now_ms() - t0, ++g_feedFrames;
   if (g_fedKeys < g_w.keys.size())
     return;
+  if (imm_forms::told_waiting())
+    return;  // (gpu-2: the seed's walk part not all queued to the makers yet: the walk's hand-over waits for it)
   // (render1-vk105: the immediate seed was told here, with the walk's forms; it is told at the first frame now, above: the cover still
   // holds for both, prepare_told(2) the seed's and prepare_told(4) the walk's below)
   g_fedAt = gfx::ms_since_process_start();

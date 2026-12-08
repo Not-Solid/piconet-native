@@ -4,7 +4,9 @@
 // stb_image's raw-deflate decoder (port/native/menu/third_party/stb_image.h, the one the menu already carries), compiled
 // in here as a private copy. CRC-32 from liblzma (lzma_crc32, the library the program links for its replays).
 // The archive is somebody else's file: every size, offset and count is checked against the file before it is used.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "archive_raw.h"
 
 #include <climits>

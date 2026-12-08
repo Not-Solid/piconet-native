@@ -4,7 +4,9 @@
 // message is made whole where that loses nothing (a player with no colour is grey, a name with no text is empty) and
 // dropped where it cannot be (a race with no set-up). The messages are protocol/messages.toml's
 // (lobby_messages.g.h); a member C# holds null is one with its bit in wire_absent, as C# reads it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <optional>

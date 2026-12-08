@@ -136,6 +136,11 @@ struct Entry {
   };
   mutable std::unique_ptr<LiveRec> live;
   const char* why = nullptr;  // (not drawn: why)
+  // (shopfix-1) what of the records the program does not draw: no texture stage and why (0 textured; 1 the mesh's flag 0x80; 2 the game's
+  // simple switch lbl_801A6D58; 3 layers in the records and none set up: every layer's texture object 0 in the kit's records), and the
+  // material hook the STATE names that is not ported (its stages left out; 0 none)
+  uint8_t plainWhy = 0;
+  uint32_t hookNotPorted = 0;
 };
 // (render1-vk93, 10.K: once a STATE / VIEW record, never a row) the number of what a STATE's words decide of an entry's form (its
 // shape: the set-up's choices, the GX words of the pipeline, the scene alpha's side of 1, the fog unit, the hooks' shape), and a

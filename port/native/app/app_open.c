@@ -5,7 +5,9 @@
  * window class; a lookup by class could hand a test's file to the owner's game. The window a path is sent to is only
  * ever the one the folder's first program wrote under the folder's own name, checked again before the send (its PID
  * and its class).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

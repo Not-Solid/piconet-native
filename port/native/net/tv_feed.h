@@ -16,7 +16,9 @@
  * The race's numbers come from the core (fzgx/host.h TvShow, port/core/src/tv_show.cpp) through app_core.cpp, which
  * copies them into tv_feed_show below; the racers' names and machines from the race's start (net_lobby.cpp, at the
  * race's take: tv_feed_name). The state file's race.live is the same "field" (tv_feed_field_json).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #pragma once
 #include <stdint.h>
 

@@ -1,2 +1,3 @@
+# Build folders made inside this folder (cmake -B build..., build-win...). The build scripts build beside the worktree;
+# macOS's .DS_Store files are ignored at every depth by the repository's root .gitignore.
 /build*/
-/.DS_Store

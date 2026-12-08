@@ -22,7 +22,9 @@
  * the modes Up/Down choose the mode, A or Right its settings; Y the PRESETS sheet; on a row its own (Left/Right change it, A the next value,
  * a range's other end; A on a text row types: the pads' keyboard), L/R the panel before or after, START creates (saves);
  * B back to the modes, B again Back (Edit rules: Cancel). The course cards: A picks, B Done.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

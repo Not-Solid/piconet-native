@@ -5,7 +5,9 @@
  * sound, the rumble, a mine's hit, the hand-over to a computer driver: rule-sites-lanes.tsv and the rule C that calls
  * sim_rule_lane_serial), the job stops there, before its write, and runs again on the game's thread in its turn, with
  * every job after it (a serial point). Off a lane every call here is nothing.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_LANES_H
 #define SIM_LANES_H
 #include <stdint.h>

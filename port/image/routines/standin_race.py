@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seat routines' third part (standin.py assembles the three in order; its docstring says what they do): `refs`,
 the rubber-band references among the player seats (read by nothing in the native form, where the band is off:
 sites_cpu.py); `over`, the race-over test; and from `after_data` the

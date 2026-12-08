@@ -48,7 +48,9 @@
  * game's own, in the one instance.
  * The visit's state is each instance's own (SIM_INST): the shown race and the one behind it are each at their own
  * step. What is asked, and the visit as a whole, is the process's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 

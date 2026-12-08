@@ -1,7 +1,9 @@
 // The guesses forward from a step (fzgx/hfr.h): each machine's pose and the chase camera's view a fraction of a
 // field after the step, from the step and the one before, and how far such a guess missed the step that came.
 // Not simulation state: nothing here needs to be the same on two hosts.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

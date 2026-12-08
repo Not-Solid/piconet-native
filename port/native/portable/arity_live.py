@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """arity_live.py (TREE=generated tree src, SPLIT=dtk split): the proof behind arity-known.tsv's "harmless" rows.
 For each listed call, for each flagged short call, whether retail's callee reads each missing argument register before
 writing it on some path from its entry (asm liveness, calls followed). 'dead' = the value passed cannot matter."""

@@ -5,7 +5,9 @@
  * then the roster NEXT RACE and RACING on a scrolling list. The race stays clear on the right; the course vote's strip
  * (menu_vote.c) and the lobby's rules (RULES) are drawn there, clear of Now playing and the chat box's corner.
  * Only the server's data is shown: where it sends nothing the place stays blank.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

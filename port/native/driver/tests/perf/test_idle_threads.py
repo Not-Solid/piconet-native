@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Each thread's CPU and how it waits, state by state (handbook/app.md "How a thread waits"): the game is put in a state
 as a player puts it there, then app/tools/threadcpu.exe reads every thread of the program for IDLE_SECS (12) seconds:
 its CPU (cycles), its wakes (context switches) and its state and wait reason every 25 ms. A measurement, not a gate:

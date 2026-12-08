@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Is a register dead after a patched site? A routine put at a site in the middle of a function uses registers the
 replaced instruction did not (r12 and a CR field for the mode test, LR when the site becomes a `bl`). That is only
 right when the game's code after the site writes each of them before reading it, on every path. `dead()` proves it

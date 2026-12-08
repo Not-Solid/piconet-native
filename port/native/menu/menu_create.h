@@ -8,7 +8,9 @@
  * A mod's card is its name and its picture, on or off, its place in the order and remove; never what it changes. The
  * other things shown are the launcher's: the tags "Single player" (files a race does not use) and "Code not used",
  * their reasons on hover; "Stat pack" where its car data changes the race (then "Show pack"); its parts' tree.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CREATE_H
 #define MENU_CREATE_H
 #include <stdint.h>

@@ -1,6 +1,8 @@
 /* sim_os.h: what the sim library needs of the operating system, and nothing more (sim_os_posix.c: Linux on
  * x86-64 and AArch64; sim_os_win.c: the same functions on Windows over VirtualAlloc and CreateFile).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_OS_H
 #define SIM_OS_H
 #include <stdint.h>

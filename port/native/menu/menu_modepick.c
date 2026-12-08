@@ -3,7 +3,9 @@
  * of Practice's page (menu_practice.c) as it was, the look unchanged: the cursor a Raised slab with a green tick
  * (quieter while the focus is on the mode's rows), the rows fading at the list's ends, a scroll bar only when the list
  * is longer than its box; motion 120 ms EaseOut, none with reduced motion.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

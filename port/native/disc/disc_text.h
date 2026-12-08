@@ -1,5 +1,7 @@
 /* disc_text.h: the small text helpers the disc checks' sentences need, in the C# launcher's forms.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef DISC_TEXT_H
 #define DISC_TEXT_H
 #include <stddef.h>

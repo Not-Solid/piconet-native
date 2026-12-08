@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Classic (--original-game): the original game's own mode, read from the lines the program logs in every run.
 
 WHY (render1-b7r, 2026-11-24): the game's `state` reply says the race of OUR menu (app_driver.c state_json:

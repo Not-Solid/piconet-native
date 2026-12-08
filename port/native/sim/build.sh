@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh TREE PPC OUT: the native sim library for x86-64-v3 and AArch64.
 #   TREE  stage 0's generated tree (port/native/portable: portable.py generate --out TREE)
 #   PPC   stage 1's folder (port/native/ppc at the commit to link)

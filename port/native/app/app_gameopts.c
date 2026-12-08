@@ -23,7 +23,9 @@
  *      (fze.option.rel unlinked);
  *   7. at that request the demo comes back: the title asked for in its place, which app_direct.c answers with the next
  *      demo race; our menu opens on Options' CONTROLLER page at the demo's gate.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdlib.h>
 #include <string.h>
 

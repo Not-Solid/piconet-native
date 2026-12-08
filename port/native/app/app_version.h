@@ -6,12 +6,14 @@
  *                gen/app_build.g.h (tools/fastbuild.py build_stamp: `git rev-parse HEAD`, "+changes" when the tree had
  *                edits); the same commit gives the same text, so a clean tree's build is reproducible
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_VERSION_H
 #define APP_VERSION_H
 
 #define APP_NAME "Piconet"
-#define APP_VERSION "0.7.34"
+#define APP_VERSION "0.7.50"
 #define APP_LINE "0.7"
 /* what a recording says ran the game (fzgx::Host::Recorder's engine): "native" and "jit" are the recomp's (its module,
  * the emulator's JIT); this program is the game's code compiled from the decomp */

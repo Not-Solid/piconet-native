@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A wreck slides before its restore (sites_wreck.py), run here as the bytes the image holds against made-up
 machines: the site at the game's question "is this machine's restore due?" (fn_1_24A4C 0x24CB8) and the one round
 the machine's part of the step (fn_1_850C4 0x85260), with the game's routines as stand-ins. No game data."""

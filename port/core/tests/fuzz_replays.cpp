@@ -21,7 +21,9 @@
 //       machines (fuzz_packs.cpp says what it makes and the rules it holds the readers to).
 // This file: the replay fuzzer and the program's main. fuzz_relay.cpp: the relay fuzzer. fuzz_launch.cpp: the
 // launch file. fuzz.h: what they use.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fuzz.h"
 

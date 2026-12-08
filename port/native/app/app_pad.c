@@ -2,9 +2,8 @@
  *
  * The game's PAD reads (_prolog's PADRead into its pads, fn_8000691C's reset check) get what the console's SDK would
  * make of what the recomp's serial device sends, so a pad reads alike in both:
- *   the device     SI_DeviceGCController.cpp GetData/MapPadStatus: the status word (buttons | PAD_USE_ORIGIN, the
- *                  stick) and the analog word packed by the analog mode; an origin of the sticks centred and the
- *                  triggers 0, taken again from a status with PAD_GET_ORIGIN (a pad newly on the adapter, X+Y+Start)
+ *   the device     the controller's two status words on the serial bus in the SDK's analog mode, and its origin
+ *                  (app_pad_words.c, with the SDK's unpacking of them: SPEC-input.md "The serial words", "The origin")
  *   the SDK        the decomp's PADRead (src/dol/PADRead.c), SPEC2_MakeStatus (the analog mode's unpacking, minus 128,
  *                  the origin taken off with ClampS8/ClampU8), UpdateOrigin, PADClamp and ClampStick (the clamp
  *                  region lbl_8008FF40, main.dol's own data), PADControlMotor (CMD_WRITE: 0x40, the analog mode, the
@@ -17,7 +16,9 @@
  * PADStatus, 12 bytes (the SDK's, decomp main_rel/_prolog.c Sig_fn_8001CF80_PADStatus): buttons u16 (bytes 0-1), stick
  * x, y (2, 3), c-stick x, y (4, 5) s8, L, R analog (6, 7), A, B analog (8, 9) u8, err s8 (10: PAD_ERR_*, the game's
  * own test of a port), padding (11: written 0, read by nobody).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,7 @@
 #include "app_rt.h"
 #include "app_races.h"
 #include "app_input.h"
+#include "app_pad_words.h"
 #include "sim_image.h"
 #include "sim_arena.h"   /* sim_on_worker */
 
@@ -43,13 +45,9 @@ static void pad_error(uint8_t *out, int err)
 #define SI_ERROR_NO_RESPONSE 0x08u
 #define ANALOG_MODE 0x801A64BCu      /* the SDK's AnalogMode (PADSetAnalogMode: mode << 8) */
 #define CLAMP_REGION 0x8008FF40u     /* PADClamp's ClampRegion */
-#define PAD_BUTTON_MASK 0x3FFFu      /* SPEC2_MakeStatus: the buttons, PAD_USE_ORIGIN and PAD_GET_ORIGIN */
 
 static struct {
-    app_gcpad si_origin;       /* the device's origin (SetOrigin) */
-    int8_t stick[4];           /* the SDK's origin (lbl_8015D0C0, as UpdateOrigin leaves it) */
-    uint8_t trig[2];
-    int was_connected, origin_set;
+    app_pad_sdk sdk;           /* the device's origin and the SDK's (lbl_8015D0C0, as UpdateOrigin leaves it) */
     uint16_t mine;             /* buttons whose press is the game's: made while the game had them (app_padowner.c) */
     uint16_t down;             /* the buttons down at the last read */
     int layout;                /* the last read was the port's layout's (racing), not the standard buttons' */
@@ -59,36 +57,10 @@ static struct {
 #define PAD_BUTTONS 0x1F7Fu          /* the buttons alone (no PAD_USE_ORIGIN, PAD_GET_ORIGIN) */
 #include "app_padowner.h"   /* ONE OWNER OF THE PAD: what the game takes of each port */
 
-static uint32_t analog_mode(void)
-{
-    const uint32_t m = app_r32(ANALOG_MODE);
-    return (m & ~0x700u) ? 0x300u : m & 0x700u;
-}
+static uint32_t analog_mode(void) { return app_pad_analog_mode(app_r32(ANALOG_MODE)); }
 
-/* UpdateOrigin: the device's origin as the SDK keeps it */
-static void update_origin(int chan)
-{
-    const app_gcpad o = s_pad[chan].si_origin;
-    uint8_t sx = o.substick_x, sy = o.substick_y, tl = o.trigger_l, tr = o.trigger_r;
-    switch (analog_mode()) {
-    case 0x000: case 0x500: case 0x600: case 0x700: tl &= ~15, tr &= ~15; break;
-    case 0x100: sx &= ~15, sy &= ~15; break;
-    case 0x200: sx &= ~15, sy &= ~15, tl &= ~15, tr &= ~15; break;
-    default: break;
-    }
-    s_pad[chan].stick[0] = (int8_t)(o.stick_x - 128), s_pad[chan].stick[1] = (int8_t)(o.stick_y - 128);
-    s_pad[chan].stick[2] = (int8_t)(sx - 128), s_pad[chan].stick[3] = (int8_t)(sy - 128);
-    s_pad[chan].trig[0] = tl, s_pad[chan].trig[1] = tr;
-}
-
-/* CSIDevice_GCController's constructor: "perfectly centered values" */
-static void default_origin(int chan)
-{
-    memset(&s_pad[chan].si_origin, 0, sizeof s_pad[chan].si_origin);
-    s_pad[chan].si_origin.stick_x = s_pad[chan].si_origin.stick_y = 0x80;
-    s_pad[chan].si_origin.substick_x = s_pad[chan].si_origin.substick_y = 0x80;
-    s_pad[chan].origin_set = 1;
-}
+/* UpdateOrigin: the device's origin as the SDK keeps it (app_pad_words.c) */
+static void update_origin(int chan) { app_pad_update_origin(&s_pad[chan].sdk, analog_mode()); }
 
 int app_pad_connected(int port)
 {
@@ -100,22 +72,6 @@ int app_pad_connected(int port)
     app_input_pad(port, &g);
     return g.connected;
 }
-
-static int8_t clamp_s8(int8_t var, int8_t org)
-{
-    if (0 < org) {
-        const int8_t min = (int8_t)(-128 + org);
-        if (var < min)
-            var = min;
-    } else if (org < 0) {
-        const int8_t max = (int8_t)(127 + org);
-        if (max < var)
-            var = max;
-    }
-    return (int8_t)(var - org);
-}
-
-static uint8_t clamp_u8(uint8_t var, uint8_t org) { return (uint8_t)((var < org ? org : var) - org); }
 
 static void clamp_stick(int8_t *px, int8_t *py, int max, int xy, int min);   /* ClampStick (below) */
 
@@ -209,85 +165,26 @@ void app_pad_status(int port, uint8_t out[12])
         app_input_pad(port, &g), app_input_pad_standard(port, &other);
     else
         app_input_pad_standard(port, &g), app_input_pad(port, &other);
-    if (!s_pad[port].origin_set)
-        default_origin(port);
-    if (!g.connected) {
+    /* the controller's words and the SDK's read of them (app_pad_words.c) */
+    app_pad_read rd;
+    const int err = app_pad_sdk_read(&s_pad[port].sdk, &g, analog_mode(), &rd);
+    if (err == APP_PAD_ERR_NO_CONTROLLER) {
         if (port == 0 && s_press) {   /* the pause menu's one press reaches the game with its pad gone (a pad that
                                        * dropped mid-race pauses it: app_pause.c), the read at rest */
             memset(out, 0, 12);
             out[0] = (uint8_t)(s_press >> 8), out[1] = (uint8_t)s_press, s_press = 0;
-            s_pad[port].was_connected = 0;
             return;
         }
         pad_error(out, PAD_ERR_NO_CONTROLLER);
-        s_pad[port].was_connected = 0;
         return;
     }
-    if (!s_pad[port].was_connected) {   /* PADReset on a new controller: its origin read */
-        s_pad[port].was_connected = 1;
-        update_origin(port);
-    }
-    if (g.button & APP_PAD_GET_ORIGIN)   /* CSIDevice_GCController::GetPadStatus: SetOrigin */
-        s_pad[port].si_origin = g;
-    /* GetData */
-    const uint32_t hi = (uint32_t)g.stick_y | (uint32_t)g.stick_x << 8 | (uint32_t)(g.button | APP_PAD_USE_ORIGIN) << 16;
-    const uint32_t mode = analog_mode();
-    uint32_t low;
-    switch (mode) {
-    case 0x100:
-        low = (uint32_t)(g.analog_b >> 4) | (uint32_t)(g.analog_a >> 4) << 4 | (uint32_t)g.trigger_r << 8 |
-              (uint32_t)g.trigger_l << 16 | (uint32_t)(g.substick_y >> 4) << 24 | (uint32_t)(g.substick_x >> 4) << 28;
-        break;
-    case 0x200:
-        low = (uint32_t)g.analog_b | (uint32_t)g.analog_a << 8 | (uint32_t)(g.trigger_r >> 4) << 16 |
-              (uint32_t)(g.trigger_l >> 4) << 20 | (uint32_t)(g.substick_y >> 4) << 24 | (uint32_t)(g.substick_x >> 4) << 28;
-        break;
-    case 0x300:
-        low = (uint32_t)g.trigger_r | (uint32_t)g.trigger_l << 8 | (uint32_t)g.substick_y << 16 | (uint32_t)g.substick_x << 24;
-        break;
-    case 0x400:
-        low = (uint32_t)g.analog_b | (uint32_t)g.analog_a << 8 | (uint32_t)g.substick_y << 16 | (uint32_t)g.substick_x << 24;
-        break;
-    default:
-        low = (uint32_t)(g.analog_b >> 4) | (uint32_t)(g.analog_a >> 4) << 4 | (uint32_t)(g.trigger_r >> 4) << 8 |
-              (uint32_t)(g.trigger_l >> 4) << 12 | (uint32_t)g.substick_y << 16 | (uint32_t)g.substick_x << 24;
-        break;
-    }
-    if (hi & 0x80000000u) {              /* PAD_ERR_STATUS: no controller in that adapter channel */
+    if (err == APP_PAD_ERR_TRANSFER) {   /* PAD_ERR_STATUS: no controller in that adapter channel */
         pad_error(out, PAD_ERR_TRANSFER);
         return;
     }
-    /* SPEC2_MakeStatus */
-    uint16_t button = (uint16_t)((hi >> 16) & PAD_BUTTON_MASK);
-    int8_t sx = (int8_t)(hi >> 8), sy = (int8_t)hi, cx, cy;
-    uint8_t tl, tr, aa, ab;
-    switch (mode) {
-    case 0x100:
-        cx = (int8_t)(((low >> 28) & 15) << 4), cy = (int8_t)(((low >> 24) & 15) << 4);
-        tl = (uint8_t)(low >> 16), tr = (uint8_t)(low >> 8);
-        aa = (uint8_t)(((low >> 4) & 15) << 4), ab = (uint8_t)((low & 15) << 4);
-        break;
-    case 0x200:
-        cx = (int8_t)(((low >> 28) & 15) << 4), cy = (int8_t)(((low >> 24) & 15) << 4);
-        tl = (uint8_t)(((low >> 20) & 15) << 4), tr = (uint8_t)(((low >> 16) & 15) << 4);
-        aa = (uint8_t)(low >> 8), ab = (uint8_t)low;
-        break;
-    case 0x300:
-        cx = (int8_t)(low >> 24), cy = (int8_t)(low >> 16), tl = (uint8_t)(low >> 8), tr = (uint8_t)low, aa = ab = 0;
-        break;
-    case 0x400:
-        cx = (int8_t)(low >> 24), cy = (int8_t)(low >> 16), tl = tr = 0, aa = (uint8_t)(low >> 8), ab = (uint8_t)low;
-        break;
-    default:
-        cx = (int8_t)(low >> 24), cy = (int8_t)(low >> 16);
-        tl = (uint8_t)(((low >> 12) & 15) << 4), tr = (uint8_t)(((low >> 8) & 15) << 4);
-        aa = (uint8_t)(((low >> 4) & 15) << 4), ab = (uint8_t)((low & 15) << 4);
-        break;
-    }
-    sx = (int8_t)(sx - 128), sy = (int8_t)(sy - 128), cx = (int8_t)(cx - 128), cy = (int8_t)(cy - 128);
-    sx = clamp_s8(sx, s_pad[port].stick[0]), sy = clamp_s8(sy, s_pad[port].stick[1]);
-    cx = clamp_s8(cx, s_pad[port].stick[2]), cy = clamp_s8(cy, s_pad[port].stick[3]);
-    tl = clamp_u8(tl, s_pad[port].trig[0]), tr = clamp_u8(tr, s_pad[port].trig[1]);
+    uint16_t button = rd.button;
+    int8_t sx = rd.sx, sy = rd.sy, cx = rd.cx, cy = rd.cy;
+    uint8_t tl = rd.tl, tr = rd.tr, aa = rd.aa, ab = rd.ab;
     /* The game's share of the pad (app_padowner.c): what no game side owner has is read at rest, connected (an origin
      * asked for is taken without the read's transfer error). A press is the game's only when it was made while the game
      * had its button: one held when the button comes to the game (the press that started a race, the A that picked a
@@ -350,7 +247,7 @@ void app_pad_status(int port, uint8_t out[12])
         static SIM_INST int s_took;
         if (takes && !s_took)   /* a drive's or a practice's start: where this pad's C-stick rests */
             app_say("input: the C-stick for the rewind: raw %d %d (the origin %d %d), %d %d off it, clamped %d %d",
-                    g.substick_x, g.substick_y, s_pad[port].stick[2] + 128, s_pad[port].stick[3] + 128, cx, cy, kx, ky);
+                    g.substick_x, g.substick_y, s_pad[port].sdk.stick[2] + 128, s_pad[port].sdk.stick[3] + 128, cx, cy, kx, ky);
         s_took = takes;
         s_drive_c_stick = takes ? kx : 0, s_drive_c_stick_y = takes ? ky : 0;
         s_rewind_buttons = takes ? button : 0;
@@ -419,6 +316,15 @@ uint32_t PADRead(uintptr_t status)
             memset(s, 0, 12), s[PAD_ERR] = p == 0 ? 0 : (uint8_t)PAD_ERR_NO_CONTROLLER, s_throttle[p] = 0xFF;
         else
             app_pad_status(p, s);
+        if (p == 0 && !app_race_background) {   /* --sound-click-test: a D-pad press on port 1 (app_sound.c) */
+            extern int app_sound_click_test;
+            void app_sound_click_press(void);
+            static uint16_t dpad;
+            const uint16_t now = (uint16_t)(s[0] << 8 | s[1]) & 0x000Fu;
+            if (app_sound_click_test && (now & ~dpad))
+                app_sound_click_press();
+            dpad = now;
+        }
         if ((int8_t)s[PAD_ERR] != PAD_ERR_NO_CONTROLLER)
             motor |= 0x80000000u >> p;   /* a standard controller: it has a motor (SIGetType without 0x20000000) */
     }

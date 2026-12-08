@@ -13,7 +13,9 @@
  * test of a pointer): the measure counts them by the draw mark (which draws go through the queue and which draw directly);
  * the part marks the queue's draw in the stream (its packets QUEUE_BEGIN, QUEUE_END).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 
 /* what: 1 flush begins, 2 flush ends, 3 a packet drawer's GXBegin is next, 4 a GXBegin (a prim, b vertices, at caller), 5 a

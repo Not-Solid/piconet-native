@@ -1,7 +1,9 @@
 // The rollback worker's pace (S4 (b), research/study-rollback-second-core.md sections 14, 15 and 19): the slow
 // worker's switch and the trial of W's step estimate, for rollback_worker.cpp. Plain state and a clock passed in, so
 // the tests drive it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

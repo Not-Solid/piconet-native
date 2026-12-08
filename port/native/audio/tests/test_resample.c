@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* nax_test_resample: the host's music players' converter (resample.c, nax/resample.h), 44,100 Hz to the device's
  * 32,000 Hz and to the game's lists' 32,028.47 Hz, as app_sound.c's decks use it (a pull per input frame, stereo):
  *   - the passband: tones from 100 Hz to 14 kHz come out at their level, within 0.05 dB, and a sweep over it too;

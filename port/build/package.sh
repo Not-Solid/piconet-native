@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # package.sh: one command makes a player copy: the folder a tester is handed, and its zip, from named parts.
 #   <work>/dist/<Name>-<version>-<build>/  and  <Name>-<version>-<build>.zip   (the launcher's version and commit)
 # A copy's top level is one program (the application's name, with its icon), the read-me and folders: no batch file.

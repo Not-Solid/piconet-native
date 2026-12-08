@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A rival's effects follow its drawn body (sites_effects.py) and the drawn transform's readers (sites_drawn.py),
 run here as the bytes the image holds against a made-up effect record, machine and view at the four calls of a draw
 in fn_1_58994. No game data."""

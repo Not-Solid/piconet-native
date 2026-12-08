@@ -51,7 +51,9 @@
  * Paths are the system's narrow encoding (Windows: the code page, as the rest of the program opens files; a dialog's or a
  * typed UTF-8 path is turned into it: app_path_from_utf8), with the system's separator, never ending in one.
  * Not thread-safe while changing: app_paths_init and app_paths_choose run on the start's thread or the menu's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_PATHS_H
 #define APP_PATHS_H
 #include <stddef.h>

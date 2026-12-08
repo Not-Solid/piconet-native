@@ -13,7 +13,7 @@ One program, `piconet-native` (`piconet-native.exe` on Windows), holds the game,
 - Around the game: boot, frame loop, window, input, sound, paths and disc (`port/native/app`), the race step with
   rollback and replays (`port/native/sim`, `port/core`), the menu (`port/native/menu`) and the lobby client
   (`port/native/net`).
-- The renderer, `aurora-present`, is a library beside the program, built from `port/native/render` on Vulkan.
+- The renderer, `aurora-present`, is a library beside the program, built from `port/native/render` on WebGPU (Dawn).
 
 No game data is stored here: no generated code, dumps, saved states, profiles or replays of real races. A build reads
 your own disc image.
@@ -30,7 +30,7 @@ your own disc image.
 - WSL (Ubuntu) with Python 3, CMake, Ninja and LLVM 20.1.8 for Linux (`LLVM_BIN`).
 - For the Windows program: Visual Studio 2022 Build Tools (MSVC 14.44.35207) and Windows SDK 10.0.26100.0, read in
   place from WSL (`WIN_VC`, `WIN_SDK`, `WIN_SDK_VER`: `port/native/tools/win-toolchain.sh`).
-- A checkout of the decompilation at commit `d81aab3f063650739782177d2049c3b64185da5a` (`DECOMP`), and
+- A checkout of the decompilation at commit `15729eaa6070e12291941704a8b7e51fb2495012` (`DECOMP`), and
   decomp-toolkit (`dtk`) at the version the decompilation's `configure.py` pins.
 - Your own disc image of F-Zero GX (USA), as an ISO, and its `sys/main.dol` and `files/` as the decompilation's
   `tools/prepare_orig.py` leaves them.
@@ -39,10 +39,8 @@ your own disc image.
   Mbed TLS (`NET_MBEDTLS`, Linux), Velopack's C library (`VELOPACK_LIBC`, Windows). Their versions are in
   [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - The renderer's dependency sources in one folder (`AURORA_DEPS_WIN`) and a clang-cl CMake toolchain file
-  (`AURORA_TOOLCHAIN_WIN`); for Linux, the same sources (`DEPS`) and SDL's source (`SDL_SRC`); for both, glslang,
-  Vulkan-Headers and Vulkan Memory Allocator in one folder (`AURORA_VK_SRC`). The pinned versions are in
-  `port/native/render/graphics/aurora/`: `cmake/AuroraDependencyVersions.cmake` (SDL3), `cmake/aurora_gx.cmake`
-  (glslang, Vulkan-Headers, Vulkan Memory Allocator) and `extern/CMakeLists.txt` (the others).
+  (`AURORA_TOOLCHAIN_WIN`); for Linux, the same sources (`DEPS`) and SDL's source (`SDL_SRC`). The pinned versions are in
+  `port/native/render/graphics/aurora/cmake/AuroraDependencyVersions.cmake`.
 - The interface's fonts, Saira Condensed and Saira Semi Condensed (SIL Open Font License 1.1), in `fonts/` beside the
   program.
 
@@ -99,7 +97,7 @@ Two of them need no game: `python3 -I port/native/sim/check_race_sites.py` and
 | Path | What it is |
 |---|---|
 | `port/native/` | the native program: [port/README.md](port/README.md) lists its folders |
-| `port/native/render/` | the renderer, a CMake project. `graphics/aurora/` is carried over from Aurora: `lib/fzr/` is the renderer's own draw path (fzr), `lib/gx/` Aurora's translation of the game's GX commands, `lib/gfx/` frames, pipelines and their cache, `lib/vk/` the Vulkan device. `include/gxruntime/aurora_present.h` is the interface the program loads |
+| `port/native/render/` | the renderer, a CMake project. `graphics/aurora/` is carried over from Aurora: `lib/fzr/` is the renderer's own draw path (fzr), `lib/gx/` Aurora's translation of the game's GX commands, `lib/gfx/` frames, pipelines and their cache, `lib/webgpu/` the WebGPU device. `include/gxruntime/aurora_present.h` is the interface the program loads |
 | `port/core/` | the shared race core in C++20: a race from a launch file or a replay, the relay link, rollback, replays |
 | `port/facts/` | the table of the game's addresses, offsets and limits, and the headers generated from it |
 | `port/image/` | the patch image's routines and memory map, read by the build |
@@ -117,9 +115,8 @@ Most of the code in this repository was written with an AI coding agent. Every c
 
 Copyright (C) 2026 the Piconet authors.
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); most source files of `port/core` and `port/native/menu`, and many
-others, carry SPDX headers. Files derived from Dolphin name its GPL-2.0-or-later licence at their top
-(`port/core/src/util.h`, `port/native/audio/src/ax.c`, `fifo.c` and `polyphase.c`). The renderer (`port/native/render`) is GPL-3.0-or-later
+GPL-3.0-or-later ([LICENSE](LICENSE)); source files carry SPDX headers. Files derived from Dolphin keep their
+GPL-2.0-or-later headers (`port/core/src/util.h`). The renderer (`port/native/render`) is GPL-3.0-or-later
 (`port/native/render/LICENSE`, `THIRD_PARTY.md`); its code carried over from Aurora is MIT, under Aurora's notice in
-`port/native/render/graphics/aurora/LICENSE`; where the renderer's code came from and what is still Aurora's:
-`port/native/render/THIRD_PARTY.md`. Third-party code in the tree and the libraries shipped with the program: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+`port/native/render/graphics/aurora/LICENSE`, with the upstream pin and our changes in `UPSTREAM.md` and `PATCHES.md`
+there. Third-party code in the tree and the libraries shipped with the program: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

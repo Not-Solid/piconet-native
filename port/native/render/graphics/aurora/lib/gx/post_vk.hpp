@@ -4,10 +4,10 @@
 // an image, recorded into a command buffer it is given; it owns only its own images (its in-between pictures), its numbers'
 // buffers and its pipelines. Nothing here reads Dawn.
 //
-//  - fullscreen(): a full-screen triangle's pipeline as the renderer makes every pipeline: four graphics pipeline libraries (the
-//    device's, every state dynamic) with RETAIN_LINK_TIME_OPTIMIZATION_INFO, linked with LINK_TIME_OPTIMIZATION, on the pass's
-//    own pipeline layout. Its state is data at the draw: begin_draw sets it (no depth, the target's samples, no blend; a pass
-//    that blends sets its blend after).
+//  - fullscreen(): a full-screen triangle's pipeline as the renderer makes every pipeline: whole (gpu-1 piece 3: no libraries),
+//    on the pass's own pipeline layout. Its blend, write mask and sample count are its own, static (gpu-1 piece 1); the core states
+//    are data at the draw: begin_draw sets them (no depth); a pass that blends by a constant sets the constant after
+//    (set_blend_constant).
 //  - Use: an input or output image as the caller has it (its layout before and after the pass: the pass moves it to what it
 //    needs and back).
 #include "../vk/device.hpp"
@@ -25,13 +25,14 @@ void set_pipeline_cache(VkPipelineCache cache) noexcept;
 
 // The full-screen triangle's vertex stage (every pass's): 3 vertices, no input; gl_FragCoord is the target's pixel
 extern const char* const FullscreenVS;
-// ((amd-3) `blend`: at safe level 2 (Device::blendDyn false) the pass's blend, static; null: off, every colour written)
+// (amd-3, gpu-1 piece 1) `blend`: the pass's blend, static (null: off, every colour written); `samples`: the target's, static
 VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format,
-                      const VkPipelineColorBlendAttachmentState* blend = nullptr) noexcept;
+                      const VkPipelineColorBlendAttachmentState* blend = nullptr, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT) noexcept;
 // The same with a vertex stage of its own (GLSL; no vertex input: a stage reads its vertices from a buffer)
 VkPipeline graphics(const Device& d, const char* name, const std::string& vertex, const std::string& fragment, VkPipelineLayout layout,
-                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend = nullptr) noexcept;
-// A pass's pipeline destroyed (a full-screen one with its libraries), the device done with it
+                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend = nullptr,
+                    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT) noexcept;
+// A pass's pipeline destroyed, the device done with it
 void destroy_pipeline(const Device& d, VkPipeline p) noexcept;
 VkPipeline compute(const Device& d, const char* name, const std::string& glsl, VkPipelineLayout layout) noexcept;
 // A set layout of `types` at bindings 0, 1, ... for `stages`, and a pipeline layout of `sets` with `push` bytes of push constants
@@ -55,11 +56,11 @@ void to_read(VkCommandBuffer cb, std::initializer_list<const Use*> uses, bool ba
 // Every shader write so far seen by every later shader read and write (a pass's own steps)
 void shader_barrier(VkCommandBuffer cb) noexcept;
 // A pass's draw into `target` (in COLOR_ATTACHMENT_OPTIMAL; its contents loaded and kept): begin, every state (the whole as
-// viewport and scissor, the target's samples), the pipeline. `resolve` (optional): an MSAA target's single-sampled picture,
+// viewport and scissor), the pipeline (made for the target's samples). `resolve` (optional): an MSAA target's single-sampled picture,
 // made again from it at the end (in COLOR_ATTACHMENT_OPTIMAL too)
 void begin_draw(const Device& d, VkCommandBuffer cb, const Use& target, VkPipeline pipeline, const Use* resolve = nullptr) noexcept;
-// The draw's blend (src * source + dst * target, colour and alpha alike), after begin_draw
-void set_blend(const Device& d, VkCommandBuffer cb, VkBlendFactor src, VkBlendFactor dst, const float constant[4]) noexcept;
+// The draw's blend constant, after begin_draw (gpu-1 piece 1: its blend is its pipeline's, static: fullscreen's `blend`)
+void set_blend_constant(VkCommandBuffer cb, const float constant[4]) noexcept;
 void end_draw(VkCommandBuffer cb) noexcept;
 // A copy of `from` (an MSAA one resolved) into `to` (single-sampled, the same size and format), left in READ_ONLY_OPTIMAL; `from`
 // back in its own layout

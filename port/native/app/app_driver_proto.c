@@ -1,6 +1,8 @@
 /* app_driver_proto.c: the driver's wire protocol as pure functions over bytes (app_driver_proto.h says what and why).
  * Nothing here keeps state between calls, opens a file, reads the clock or the environment, or touches the program.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_driver_proto.h"
 
 #include <math.h>

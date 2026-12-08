@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # kept.sh WORK [--from REFERENCE]: are the kept files of kept.tsv in the work folder, each with its recorded SHA-1?
 # These are inputs of the gates that no recipe makes again: the recordings the gates play back (made on the retired
 # fork, or with a fault that is fixed), the JIT reference's match race and the gate scenes' two saved states

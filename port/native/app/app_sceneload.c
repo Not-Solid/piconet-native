@@ -23,7 +23,9 @@
  * N-th frame's numbers on a line (and the views compared). APP_SCENE_LOAD_STREAM_TEST=1 (gfx_frame.c): sent with no Aurora
  * too, for the device's reading and a --stream file. APP_SCENE_LOAD_GLOW=0: the world's glows left as before (built as any
  * surface: "The world's glows" below), the before of a glow comparison.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -95,9 +97,11 @@ static struct {
 } s_vw;
 __attribute__((weak)) int menu_view_kind(void);
 __attribute__((weak)) int menu_record_field(float *fovy);
+#include "app_tags.h"
 static void view_watch(void *user, uint32_t viewport, int when)
 {
     (void)user;
+    app_tags_view(viewport, when);   /* (the name tags: each view's place at its start, its tags at its end, app_tags.h) */
     if (viewport == 0 && when != GFX_VIEW_BEFORE)
         s_in_view = when == 0;
     if (viewport == 0 && when == 0 && !gfx_background && !gfx_layer) {

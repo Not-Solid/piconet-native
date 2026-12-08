@@ -1,6 +1,8 @@
 // The panel's look from the game's art (fzgx/art.h, fzgx/panel.h): a packed file unpacked, a texture's pixels, a
 // picture scaled for the screen, and the load's progress.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

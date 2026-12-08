@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # port/native/fzmode: the .fzmode compiler (a C++17 port of the protocol's C#), standalone. A static library with a C
 # entry point (include/fzmode.h), the command line fzmodec, and the gate's tools. No dependency past the C++ library.
 # The tables are generated from the protocol (tools/gen_tables.py; the gate checks them).

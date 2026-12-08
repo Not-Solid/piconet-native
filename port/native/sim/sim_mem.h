@@ -10,7 +10,9 @@
  *
  * SIM_MEMORY_BIG_ENDIAN (1 by default) is the one place the byte order is decided. 0 (host order in memory) is
  * kept for a speed comparison only: the snapshot route and the game's own loaders need 1 (README.md).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_MEM_H
 #define SIM_MEM_H
 #include <stdint.h>

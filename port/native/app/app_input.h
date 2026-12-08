@@ -2,30 +2,31 @@
  * and the start menu (app_menu.c) both read the controllers here, as the recomp reads them: the player's mapping from the
  * files the launcher writes for the recomp, the GameCube adapter read directly, rumble through the core's RumbleAllowed.
  *
- * Ported from (release-065 piconet-runner, forks/recompcore = the recomp's Dolphin):
  *   app_input.c          the ports: Dolphin.ini [Core] SIDeviceN (0 nothing, 6 a controller, 12 the adapter) and
- *                        AdapterRumbleN; SI_DeviceGCController.cpp/SI_DeviceGCAdapter.cpp (origin, the X+Y+Start
- *                        combo, the motor command, CSIDevice_GCController::Rumble with HostHooks rumble_allowed as
- *                        port/moderngekko rumble.cpp holds it); FzgxProbe.cpp OverridePad (FZGX_PAD, the recorded
- *                        pad for tests); the launcher's StandardLayouts.FirstStart when the user folder has no settings
- *   app_input_map.c      the mapping: GCPadNew.ini [GCPadN] (ControllerSettings.cs's keys), Dolphin's control
- *                        expressions (ExpressionParser.cpp), its SDL device's and DInput keyboard's input names
- *                        (SDLGamepad.cpp, NamedKeys.h), and GCPadEmu::GetInput with its groups' maths (Buttons,
- *                        MixedTriggers, OctagonAnalogStick and ReshapableInput::Reshape, MapFloat)
- *   app_input_adapter.c  GCAdapter.cpp over SDL's hidapi (SDL_hid_*, the SDL aurora-present carries) instead of
- *                        libusb: the scan every half second (the launcher's hand-off: its controller helper lets go as
- *                        a game starts, ControllerHelper.HoldForGame), the payload (ProcessInputPayload), the origin on
- *                        a new connection, the rumble payload
+ *                        AdapterRumbleN (the files the launcher writes); the motor command and the core's
+ *                        RumbleAllowed (port/moderngekko rumble.cpp); FzgxProbe.cpp OverridePad's text (FZGX_PAD, the
+ *                        recorded pad for tests); the launcher's StandardLayouts.FirstStart when the user folder has no
+ *                        settings
+ *   app_input_map.c      the mapping: GCPadNew.ini [GCPadN] (ControllerSettings.cs's keys) applied to the devices
+ *   app_input_adapter.c  the GameCube adapter over SDL's hidapi (SDL_hid_*, the SDL aurora-present carries): the scan
+ *                        every half second (the launcher's hand-off: its controller helper lets go as a game starts,
+ *                        ControllerHelper.HoldForGame)
+ *   app_input_names.c    the input names of each device kind, an input's state, the "press to set" capture
+ *   app_input_expr.c     the mapping's expressions (app_input_expr.h); app_input_stick.c the stick and trigger maths
+ *   app_pad_words.c      the controller's serial words, its origin, the SDK's unpacking (app_pad.c calls it)
+ *   Written from SPEC-input.md and the measured vectors (vectors/input, checked by vectors/input/check.sh).
  *
  * Agents' runs set SDL_JOYSTICK_HIDAPI_GAMECUBE=0: then neither SDL nor this module opens the GameCube adapter.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_INPUT_H
 #define APP_INPUT_H
 #include <stddef.h>
 #include <stdint.h>
 
-/* Dolphin's GCPadStatus: what a controller says on the serial bus (sticks 0..255 with 0x80 the centre) */
+/* a controller's status: its buttons, sticks 0..255 with 0x80 the centre, triggers and analog A/B 0..255 */
 typedef struct app_gcpad {
     uint16_t button;                 /* APP_PAD_* */
     uint8_t stick_x, stick_y, substick_x, substick_y;

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """curl-config.py TEMPLATE VALUES OUT [--note TEXT] [--define NAME=VALUE ...]: curl's lib/curl_config-cmake.h.in filled in as CMake's
 configure_file fills it, with the values a configured curl_config.h already holds (VALUES: the last one made here),
 so curl's own CMake scripts never run on a downloaded tree (net/README.md, "The libraries").

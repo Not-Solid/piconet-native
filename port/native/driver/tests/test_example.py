@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The owner's sketch as a test: the online row, the lobby, its 30 slots. Runs against the fake game here
 (`drive run tests/test_example.py --fake`) and, once the game side lands, against the program (no --fake)."""
 from piconet_driver import expect

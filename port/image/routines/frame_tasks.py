@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The frame routine's small services, called with bl (netframe.py assembles the parts in order; its docstring lists
 the control block's words): `netsync` calls the network hook; `racetasks` (on entry, in a session) sets the
 no-pause rule flag and keeps viewport 0's camera record on the local seat, then, from `rt_cam`, which `manager`

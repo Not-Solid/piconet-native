@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # publish-dev.sh: retired 2026-11-16 (native/landpipe). Landing on native/dev and publishing to D:\FZero\menu-dev are
 # one step now, under one lock, with the gates: tools/land.sh (its header has the whole rule).
 #   land.sh BRANCH "what changed"     (was: publish-dev.sh --build WORKTREE "what changed", then a hand fast-forward)

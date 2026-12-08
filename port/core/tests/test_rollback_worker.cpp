@@ -1,6 +1,8 @@
 // Tests of the Rollback library's operations for the deep-rollback worker (research/study-rollback-second-core.md,
 // S1): TakeOver, the per-log and per-memory Moments, the dirty pages and the two comparisons.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/rollback_worker.h"
 #include "harness.h"

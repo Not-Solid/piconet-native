@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Mines that come back: with the host's rule in the race
 block (memmap.RACE_MINE_REGEN, N steps, written by the host from the match start or a replay's header), a mine that
 went off in step s is armed again for the machines of step s + N. With the rule at 0 (a match start without it,

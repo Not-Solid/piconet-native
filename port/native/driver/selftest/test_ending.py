@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The end by exact PID in every exit path (the fake game is the harmless stand-in), the Windows PID's check and its
 Stop-Process path (PING.EXE as the stand-in), the owner check and the cap check before every game (an owner try faked
 by DRIVE_OWNER_ROOT, a folder of the selftest's own: never an owner folder), the free space, and the sandbox's deletion

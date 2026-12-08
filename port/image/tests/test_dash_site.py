@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The dash plate's boost as data (sites_dash.py), run here as the bytes the image holds: the site's routine gives
 int(A + B x D) from the machine's seat's A and B, the game's own 0 and 30 give the game's own frames for every D the
 stat ranges allow, and GX Unleashed's 30 and 15 give its own formula. No game data."""

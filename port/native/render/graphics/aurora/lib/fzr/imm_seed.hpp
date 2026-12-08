@@ -1,43 +1,51 @@
 #pragma once
-// THE IMMEDIATE FORMS' SEED (render1 step 5, main's decision 19): the packet route's form keys (whole gx::PipelineConfig records,
-// not shaders and not hashes) met over every screen a player reaches, shipped beside the program as `fzr_imm_seed.bin`. The start's
-// walk (batch.cpp) reads them once by configs() and tells them to the immediate module (imm_forms::told_ahead), which makes each for the
-// scene's layout and every other layout asked: so nothing of the immediate route is made after the cover lifts, cold or warm.
-// THE FILE: format 3 (render1-a3r2, imm_seed_file.hpp; render1 step 10 (3b)): each distinct ShaderConfig once, then each key a small
-// record (its shader's index, its CALLER and route, the config's other bytes). A head of another format, size or version: not read.
-// THE EXPANSION (render1 step 10 (3b)): a key with a caller is read with its caller's per-path combos applied (handlers.hpp Combo),
-// so a state the caller's code sets on another path is prepared with the key; the rule's keys (caller 0) are read as they are.
-// THE COLLECTION (a test word, for the sweep that makes the seed): AURORA_FZR_IMM_SEED_OUT=<file>: every key the packet route
-// interns in the run (rec::intern_form's first sight) is written there at the run's end, a file of the same form;
-// app/tools/imm-seed-merge.py joins several runs' files into the one seed. THE COUNT (every run): "immediate forms not in the
-// seed: N (after the lift: M)" at the run's end. Stream thread for met(); configs() any thread.
+// THE IMMEDIATE FORMS' SEED (render1 step 5, main's decision 19; gpu-2: its two halves): the immediate route's form keys (whole
+// gx::PipelineConfig records, not shaders and not hashes) told ahead, so nothing of the route is made after the cover lifts.
+// THE RECORDS (`fzr_imm_seed.bin` beside the program, format 3: imm_seed_file.hpp): what the game's CODE sets that no model file
+// gives: the immediate draws' own forms (the HUD, the effects, the lines, the host's menu), some with the drawer that drew them (its
+// CALLER, the handlers' table name). Since gpu-2 the file holds no model mesh's record: those come from THE DISC WALK (disc_walk.cpp),
+// which reads every model file of the disc with the mods' files laid over them and hands the seed, for every mesh list, the record the
+// rule makes of it (its structure and its own material state, no drawer named: caller 0), kept between starts with the walk's result.
+// THE RULE (gpu-seed-1, imm_seed_expand.hpp per_caller) over the records: a family is told only the states its own drawers can set.
+// WHERE IT RUNS (gpu-2): never in the start's frame. The build runs it over the file (render/tools/fzr_spirv_pack: told_of) and ships
+// the told keys beside the program (`fzr_imm_told.bin`, kToldName), which all() reads at the first frame; the walk's thread runs it
+// over the file's records AND the walk's (walk_part) when it walks, and keeps the keys the walk adds with its result; add() tells them
+// when the walk is ready. Until then the seed is not COMPLETE: a form asked before it is made in front and judged when it completes
+// (imm_forms.cpp find: "NOT IN THE SEED" only for a form the complete seed lacks).
 #include "../gx/pipeline.hpp"
 #include "imm_seed_file.hpp"
+#include "imm_seed_expand.hpp"
 
 #include <cstddef>
 #include <vector>
 
 namespace aurora::fzr::imm_seed {
-// the shipped seed's configs (read once beside the program; later calls answer from that read): the count
-size_t configs(std::vector<gx::PipelineConfig>& out) noexcept;
-// (render1-a3r9, item 2b) the same configs in place: read once, never changed after, so the reference stands for the run (no copy)
+constexpr const char* kRecordsName = "fzr_imm_seed.bin";  // the records (committed: port/native/render/backends/aurora/seed/)
+constexpr const char* kToldName = "fzr_imm_told.bin";     // the build's told keys of the records (made by fzr_spirv_pack)
+// THE RULE over records (each with its drawer: 0 none): the told keys, canonical (form_key), in a fixed order
+void told_of(const std::vector<gx::PipelineConfig>& records, const std::vector<uint32_t>& who, std::vector<gx::PipelineConfig>& out,
+             imm_seed_expand::PerCaller* stats = nullptr);
+// (any thread) the records file beside the program (read once; empty when absent or of another config form), with its drawers
+const std::vector<gx::PipelineConfig>& records(const std::vector<uint32_t>** who = nullptr) noexcept;
+// (any thread) THE BUILD's TOLD KEYS beside the program (fzr_imm_told.bin, read once, never expanded at the start; the reference
+// stands for the run): what the first frame tells
 const std::vector<gx::PipelineConfig>& all() noexcept;
-// the packet route met a key for the first time this run (rec::intern_form), or a list call's span drew by it (packet_imm::call_draw,
-// render1-b5i3: the same plain key its pipeline takes, so the seed collects and counts the list spans too); a key met again: nothing
-void met(const gx::PipelineConfig& key) noexcept;
-// (render1-vk105, any thread) the seed holds `key`'s form (its canonical key's hash among the seed's keys)
+// (any thread) the told file's and the records file's bytes' hash and size (the walk's kept result is keyed on them: another seed,
+// another walk part)
+uint64_t told_identity() noexcept;
+uint64_t records_identity() noexcept;
+// (the walk's thread) THE WALK's PART: the rule over the records and the walk's own (caller 0), less the build's told keys; `fileMade`
+// (when given) the records file's caller-0 keys the walk also makes (0 once the file holds no mesh record)
+void walk_part(const std::vector<gx::PipelineConfig>& walkRecords, std::vector<gx::PipelineConfig>& out, size_t* fileMade = nullptr,
+               imm_seed_expand::PerCaller* stats = nullptr);
+// (stream thread, once) the walk's part told ahead (it stays put for the run: by pointer) and the seed COMPLETE; null: no walk part
+// (no disc walk): complete as it is
+void add(const std::vector<gx::PipelineConfig>* part) noexcept;
+// (any thread) the seed is complete (the walk's part told, or no walk)
+bool complete() noexcept;
+// (any thread) the seed holds `key`'s form (its canonical key's hash among the told keys and the walk's part)
 bool has(const gx::PipelineConfig& key) noexcept;
-// (render1-b5m2) the drawer of the next key met: the last IMM's caller and the route (0 an immediate packet, 1 a part's packet of
-// draw bytes: the burners' / effects'; 2 a list call's span, `who` its draw mark), for the count line's names of the keys not in the seed
-void caller(uint32_t who, uint32_t part) noexcept;
-// (render1 step 10 (3a)) the last caller() told, from any thread (the forms' loud line names it)
-void last_caller(uint32_t& who, uint32_t& part) noexcept;
-// a frame ended (the cover's lift is latched here: a key met after it is counted apart)
-void frame() noexcept;
-// the run's end: the count line, and the collected keys written when AURORA_FZR_IMM_SEED_OUT names a file
-void finish() noexcept;
-// the file's two halves (the merge tool's twin): false when the file is not a seed of this build's config form
-// (render1 step 10 (3b)) `callers` (when given) each key's caller and route, beside it (format 3)
+// the file's two halves: false when the file is not a seed of this build's config form; `callers` (when given) each key's drawer
 bool read_file(const char* path, std::vector<gx::PipelineConfig>& out, std::vector<imm_seed_file::Who>* callers = nullptr) noexcept;
 bool write_file(const char* path, const std::vector<gx::PipelineConfig>& keys, const std::vector<imm_seed_file::Who>* callers = nullptr) noexcept;
 }  // namespace aurora::fzr::imm_seed

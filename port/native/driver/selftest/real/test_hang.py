@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A game that hangs mid-test (APP_TEST_HANG, app_hang.c): the game's hang event cuts the client's watchdog, the game is
 ended by its PID, and the failure names the dump."""
 import os

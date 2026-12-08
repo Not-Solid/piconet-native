@@ -14,7 +14,9 @@
  * the start gate's wait (a host matter natively) and the delayed-free pass of the effects (fn_1_4928). The spectator's
  * two routines of the step are: `specstep` before the walk and `specwatch` at its cameras' list (sim_rules_spectate.c;
  * they write the cameras, which the step's own camera tasks then run from, in a rollback's steps too).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 #include "sim_step.h"
 #include "sim_arena.h"
@@ -38,6 +40,8 @@ int (*sim_presentation_task)(uint32_t fn, uint32_t arg);
 /* Per-machine rollback (port/native/app/app_partial.cpp): the walk's call of the machines' task (CarCalc, fn_1_83858)
  * with the manager, its node and the walk's filter; 1 when the host ran it (or put it back) itself */
 int (*sim_machines_task)(uint32_t mgr, uint32_t node, uint32_t arg, uint32_t filter);
+/* the rivals' smoothing (sim_step.h) */
+void (*sim_rivals_draw)(void);
 
 /* ---- the task policy, by retail address (README, "The step entry") ---- */
 enum { RUN, SKIP, EFFECTS, STOP };
@@ -181,6 +185,7 @@ static void run_task(uint32_t mgr, uint32_t node, uint32_t filter, uint32_t fn, 
 /* fn_1_407C, the task manager, over the simulation manager: the same walk, the same words (the current node at
  * mgr+8, .bss 0xDAC and 0xDA8), with filter `filter` (0: every task). The time each task took (node +0x1C,
  * fn_1_3BDC/fn_1_3C18: the time base) is not kept: it is the console's clock, read by nothing of the race. */
+static SIM_THREAD int s_walk_shown;   /* the walk is a displayed frame's last step's (sim_frame_site, not `extra`) */
 static void walk(uint32_t mgr, uint32_t filter)
 {
     const uint32_t skip = sim_g32(mgr + 16);
@@ -191,6 +196,9 @@ static void walk(uint32_t mgr, uint32_t filter)
             sim_s32(SIM_IMG_SPEC_STEP, 0);
             sim_rule_specwatch();
         }
+        /* the rivals' smoothing (sim_step.h; smooth.py's smooth_hook at list 10): a displayed frame's last step only */
+        if (k == 10 && s_walk_shown && sim_rivals_draw)
+            sim_rivals_draw();
         if (skip & (1u << k))
             continue;
         uint32_t node = sim_g32(sim_g32(mgr + 24 + 4 * k) + 8);
@@ -518,7 +526,9 @@ int sim_frame_site(int extra)
             sim_s32(DATA_3599C, 0);
         }
         const uint64_t w0 = sim_split_live ? sim_split_tsc() : 0;
+        s_walk_shown = !extra;
         walk(mgr, extra && !whole ? 1u : (sim_g32(mgr + 20) & 0xFFu));
+        s_walk_shown = 0;
         if (w0)
             sim_split_ticks[SIM_SPLIT_WALK] += sim_split_tsc() - w0;
         if (extra && !whole)

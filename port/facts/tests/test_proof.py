@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The proof: every value the facts table generates equals the constant in today's sources that it will replace.
 Each side is read at test time (places.py), so a change of either fails here. Also: the generated header's layout
 namespace opens with the names the core's layout.h had; the manifest holds the same values; checksum.cpp takes the

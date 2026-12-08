@@ -20,6 +20,10 @@ const Row* find(uint32_t name) noexcept {
   const auto it = std::lower_bound(std::begin(kRows), std::end(kRows), name, [](const Row& r, uint32_t n) { return r.name < n; });
   return it != std::end(kRows) && it->name == name ? it : nullptr;
 }
+const Row* rows(size_t& count) noexcept {
+  count = std::size(kRows);
+  return kRows;
+}
 const Combo* combos(const Row& row) noexcept { return kCombos + row.combo; }
 uint32_t list_writes() noexcept {
   static constexpr uint32_t kListCallers[] = {FZR_HANDLERS_LIST_CALLERS};

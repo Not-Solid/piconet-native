@@ -2,7 +2,9 @@
 // rows of research/study-rollback-second-core.md section 18. A word of the log's region is kept when code the worker
 // never runs writes it and no race step does: an interrupt, a callback, the time base, or the frame's own code before
 // the first step's hook. Each row says how its address is found and which writer justifies it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

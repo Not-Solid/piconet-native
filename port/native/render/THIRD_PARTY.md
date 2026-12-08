@@ -1,8 +1,18 @@
 # Where the renderer's code came from
 
-This folder (`port/native/render`, built as `aurora-present.dll` / `libaurora-present.so`) is GPL-3.0-or-later
-(`LICENSE` here), like the program. Most of it is ours. It began as two outside projects; this note says what is left
-of each and under which licence. (It replaces the former `graphics/aurora/UPSTREAM.md` and `PATCHES.md`, which listed
+This folder (`port/native/render`, built as `aurora-present.dll` / `libaurora-present.so`) is under the Mozilla Public
+License 2.0 (the repository's `LICENSE`), like the program. Most of it is ours. It began as two outside projects; this
+note says what is left of each and under which licence.
+
+The files of `graphics/aurora` carry no licence headers (Aurora's own files have none, and most of them mix Aurora's
+lines with ours). For the Piconet authors' work in that folder this is the licence's Exhibit A notice:
+
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+> distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+Aurora's lines in it stay under Aurora's MIT licence (below). The few files there that do carry a header say
+`MPL-2.0` (wholly ours) or `MPL-2.0 AND MIT` (ours, holding lines carried over from Aurora: `lib/core.cpp`,
+`lib/window.cpp`, `lib/window.hpp`). (It replaces the former `graphics/aurora/UPSTREAM.md` and `PATCHES.md`, which listed
 Aurora's pin and the patch series on it; both are in git history.)
 
 ## GXRuntime (GPL-3.0-or-later)
@@ -10,7 +20,12 @@ Aurora's pin and the patch series on it; both are in git history.)
 The folder was imported (2026-11-22) from the recomp core's `GXRuntime`, a runtime for statically recompiled GameCube
 games by Tomoeko, jw and Douglas Whittingham (last outside commit: recompcore `52c6b46ab5`, 2026-09-04). Its CPU core
 (which mirrored Dolphin's interpreter, GPL-2.0-or-later), guest memory, devices, GX frontend, tests and its Aurora glue
-are deleted (render1-vk35, render1-vk39). Left of it: `LICENSE`, `.gitignore` and a few lines of `CMakeLists.txt`.
+are deleted (render1-vk35, render1-vk39). Nothing of its authors' code is left in this folder or in the program: the
+build file's opening lines and `.gitignore` were written anew and its `LICENSE` file removed (the repository's `LICENSE`
+covers this folder), and the reciprocal estimate tables that came from it are replaced by `port/native/ppc/gekko_fp.h`,
+built from the processor's recorded outputs. A test folder that was never shipped (`port/native/ppc/test`) held
+older copies; it was removed on 2026-12-07. The presenter that came in the same
+folder (`backends/aurora/aurora_present.cpp`, `include/gxruntime/aurora_present.h`) was written by the Piconet authors.
 
 ## Aurora (MIT)
 

@@ -3,7 +3,9 @@
  * (sites_dash.py) and the seats' custom machines (sites_custom.py). Each function reads the words its image routine
  * reads, at the same guest addresses and with the same widths, and gives the stock value back where the routine
  * runs the game's own instruction (a plain start, a seat index outside 0..29, a word that says "none").
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 #include "sim_lanes.h"
 

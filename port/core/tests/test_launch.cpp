@@ -1,7 +1,9 @@
 // Tests of the launch file's reader (files_launch.cpp): every key lands in its setting, a file without a "debug"
 // part leaves every test setting off, and a key it does not know, a value of the wrong kind and a value outside its
 // range are refused with the key's name.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

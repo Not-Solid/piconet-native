@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """mkapp.py: the native program's link (port/native/app/build.sh), from stage 2's library build (sim/build.sh).
 
 The library's link lists (link.tsv: every function and datum the tree names that nothing defines) are settled here

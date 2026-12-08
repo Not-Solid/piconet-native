@@ -13,7 +13,9 @@ port/native/sim/sim_inst.h, "What the code of a step may keep outside the arena"
 Thread-local data is outside the audited segment: it never shows. Exit 1 with the places that break the rule; the
 symbols reached and their counts on stdout (-v: every place with its function).
 step-audit.tsv: symbol (a pattern, * any run of characters), access (r or w: w allows reads too), reason.
-SPDX-License-Identifier: GPL-3.0-or-later"""
+SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/."""
 import argparse
 import bisect
 import fnmatch

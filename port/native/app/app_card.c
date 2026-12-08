@@ -45,7 +45,9 @@
  * Best subfolder and replaces the course's earlier one there. In the original game (no view asked) the card shows each
  * course's fastest ghosts of the store, as a card holding them would (original_ghosts). The Time Attack page's list of ghosts (app_card_ghosts)
  * is the Ghosts folder read on a thread of its own.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>

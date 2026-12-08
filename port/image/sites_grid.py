@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The start grid (Online.Server StartGrid): the word of the patch list that makes the
 game's grid the coordinator's, from the race block (memmap.RACE_GRID_ON, RACE_GRID), which the core writes from the
 match start's `setup.grid`. Native form only: the fork's image does not have it. sites.py calls add() after

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A game's health, the smoke test's part f (handbook/driver.md "The smoke test"): at a game's start the memory and the
 frame times are read once (`begin`, the start's own cost then said apart), at its end (`end`) read again and held to
 bounds chosen from measured runs; the log is read for the words a crash, a hang, a failed assert or a full image pool

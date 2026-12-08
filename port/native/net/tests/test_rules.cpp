@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The C++ custom lobbies' rules (custom_rules.cpp) held to what the launcher's C# answered over the same cases
 // (vectors/rules.tsv, written by record/: Record rules from rules.cases, make_rules.py): each case's '>' lines must be
 // the C#'s, line for line. A row is written as record/Rules.cs Describe writes it.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Piconet TV's notice to players (handbook/app.md "Piconet TV"): on a test server of this PC's own that names a
 broadcast channel, the lobby's recording light (LIVE ON PICONET TV, beside the lobby's clock) only while a TV (a second
 game, started here as Piconet TV with the test server's test broadcaster key) watches that Quick Play lobby; never in a

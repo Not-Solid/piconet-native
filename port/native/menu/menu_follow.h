@@ -7,7 +7,9 @@
  * turning at a steady rate is followed with no lag on average, while what changes faster than the time constant (a
  * hit's wobble, a wall scrape's shake, the body's tilt jolts) is filtered out. It is driven by elapsed time only
  * (fixed sub-steps of at most 1/960 s), so it behaves the same at any rate of pictures. Pure math: no game memory.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_FOLLOW_H
 #define MENU_FOLLOW_H
 

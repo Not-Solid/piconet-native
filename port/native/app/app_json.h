@@ -5,7 +5,9 @@
  * value's constructor). app_json::Parseable says whether the text's first value (what picojson::parse reads) is one
  * JSON value nested 64 deep at most with no such number. The core's own files have files.h TooDeep and TooLarge; the
  * Mods library its json.h ParseBounded.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_JSON_H
 #define APP_JSON_H
 #ifdef __cplusplus

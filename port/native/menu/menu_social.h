@@ -3,7 +3,9 @@
  * box should never disappear/fade away even during transitions. It operates 'on its own clock'"). A fixed zone above
  * the course map's place; the newest lines as one-line tiles, each fading on the box's own clock; Enter opens the line,
  * Enter sends, Esc closes (WoW's, Counter-Strike's); a click on a name: Reply, Mute, View, Hide emblems, Report.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_SOCIAL_H
 #define MENU_SOCIAL_H
 #include <stdint.h>
@@ -27,8 +29,15 @@ int ms_covers(float x, float y); /* the box over an EFB point (the page under it
 /* each menu update on the box's pages: 1 when it took this frame's buttons (Enter, a pad's Z, the line's keys, a name's
  * menu, the pointer on the box) */
 int ms_update(double now, uint32_t pressed, uint32_t held, double dt, int allowed);
-/* the pointer (EFB pixels) on something of the box's that a click takes (a name, a row of a name's menu) */
+/* the pointer (EFB pixels) on something of the box's that a click takes (a name, a row of a name's menu, the jump to
+ * the latest) */
 int ms_pointer_over(float x, float y);
+/* the wheel's turns (+ up) at an EFB point: 1 when the box took them (the pointer over it, lines to scroll: WoW's chat
+ * frame); the page then has none of them */
+int ms_wheel(float x, float y, float turns);
+/* the scroll for the driver's state "chat": the lines kept to scroll (128 at most), the view's foot lines back from the
+ * newest, the lines drawn, the jump to the latest shown, the scroll bar shown */
+void ms_scroll_said(int *kept, int *back, int *drawn, int *latest, int *bar);
 /* flat, after the pages: the page's hints (its own pairs, NULL none), the box's key added ("Chat") */
 void ms_draw(double now, float aspect, uint32_t picture_width, const char *const *page_hints, int nhints, float hints_a);
 /* the box itself, last of the frame over the pages and over a race (one drawing for both) */

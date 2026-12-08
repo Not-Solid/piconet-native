@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """jtcheck.py TREE [-v] [FN...]: every switch of the generated tree's functions against retail's jump tables (dtk asm).
 
 For each function of TREE/src whose retail asm dispatches through a jump table (lis rX, jumptable_..@ha .. bctr),

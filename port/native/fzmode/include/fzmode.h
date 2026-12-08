@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* fzmode: the .fzmode game-mode compiler, a C++17 port of the protocol's C# compiler (external/protocol,
  * net/src/Online.Protocol/Modes), byte for byte: the same package, hash, share code, budget, errors and warnings
  * (tests/gate.sh holds it to the C# on every mode file and test source). A C entry point: no exception crosses it.

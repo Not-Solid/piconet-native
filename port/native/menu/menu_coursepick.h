@@ -10,7 +10,9 @@
  *     RACE's Course rows open it without music.
  *   - As a part inside a page of its own (cpk_grid below): the page owns a cpk_grid, gives it the buttons and the
  *     pointer, and draws it into a band of its own.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_COURSEPICK_H
 #define MENU_COURSEPICK_H
 #include <stdint.h>

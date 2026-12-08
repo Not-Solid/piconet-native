@@ -1,8 +1,10 @@
-// A file of this computer, by its UTF-8 path: the one place the core opens one (File and its two readers, util.h),
+// A file of this computer, by its UTF-8 path: the one place the core opens one (File and its two readers, helpers.h),
 // to read or to write.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#include "util.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <cstring>

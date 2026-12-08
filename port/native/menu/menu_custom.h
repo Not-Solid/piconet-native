@@ -1,7 +1,9 @@
 /* menu_custom.h: Online -> CUSTOM LOBBIES (menu_custom.c; README.md "Custom lobbies"): the browser and its create face,
  * a flat page as Replays' is, and the host's Edit rules, the same editor flat over the lobby's page. Every word of a lobby,
  * a rule or a refusal is the link's (menu_online.h); the page draws them and passes the player's acts on.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CUSTOM_H
 #define MENU_CUSTOM_H
 #include <stdint.h>

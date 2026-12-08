@@ -27,7 +27,9 @@
 //     image keeps while it does not spectate).
 // The scrubber moves the play position's memory, the cameras with it: every word is written again each frame, and a
 // set-up is asked again (SPEC_PENDING) after any move of the picture that is not the next step.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 #include "files.h"

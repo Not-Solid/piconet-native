@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Migrated: the pause menu's script test. A practice race started from PRACTICE, paused, its timeline jumped back,
 REWIND taken there, a moment saved and loaded, RETRY, then QUIT to the page after the race and the main page: every
 row reached by the pad from where the focus is, every result read from the pause menu's own tree (its timeline's

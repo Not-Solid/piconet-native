@@ -13,7 +13,9 @@
  * bytes (the stride from the SDK's vertex layout in force, GXData's vcd and vat, at the GXBegin).
  * Deleted with the cut (render1-vk102): the IMM / IMM_VTX / IMM_CHECK packets, the capture's own buffer, the state IMM before
  * every part packet, the list call's IMM, the host block, the caller id, AURORA_PACKET_IMM_VERIFY.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

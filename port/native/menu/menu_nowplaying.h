@@ -3,7 +3,9 @@
  * uses. In the menus a new track opens it for a few seconds (the name large, and the course under the course's own
  * music or the playlist); then it shrinks to its rest: the bars and the name, small. In races, Practice and replays the
  * rest alone.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_NOWPLAYING_H
 #define MENU_NOWPLAYING_H
 #include <stdint.h>

@@ -16,7 +16,9 @@
 // The replay's front edge (fzgx/replay_front.h; port/core/src/scrub_front.cpp) is a third context of the same kind,
 // "The replay's front edge" below: an arena, a context and a thread of its own, running the same steps from a
 // replay's first race step to its end while the game's thread plays and draws.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
 #include <atomic>

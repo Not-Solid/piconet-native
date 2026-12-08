@@ -5,7 +5,9 @@
  * keep. Only the pipe is a device here (every store of the tree is checked for it, volatile or not): every other
  * address, the CP, PE, PI and VI registers among them, is the arena's memory (gfx_dev.c commits their pages), because the decomp reaches those registers through volatile and
  * plain pointers alike (GXSetCPUFifo writes the PI's FIFO registers through a plain struct pointer).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef PORTABLE_DEVICES_H
 #define PORTABLE_DEVICES_H
 #include <stdint.h>

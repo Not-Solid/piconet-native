@@ -1,7 +1,9 @@
 // Tests of a race's stat pack in the game's memory (stat_pack.cpp): laid over the car data by the frame tick before
 // the race runs, left alone by a rollback, and checked when the race is let go. The car data is made up here
 // (stat_packs.h). The pack's reader, and the pack in a recording: test_stats.cpp.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "stat_packs.h"
 

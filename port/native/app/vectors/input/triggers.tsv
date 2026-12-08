@@ -1,0 +1,2898 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: the triggers (analog byte, digital L/R bit) and the analog accelerator over SDL's trigger axis
+# Recorded by cut-1's harness (2026-12-06) over a fake SDL gamepad "SDL/0/Fake Pad" (SDL's axes -32768..32767,
+# buttons 0/1, SDL's y axes down positive) and the window keyboard "DInput/0/Keyboard Mouse".
+# the port's section: Device = SDL/0/Fake Pad, the gamepad standard layout (Triggers/L = L-Analog = `Trigger L`,
+# Triggers/R = R-Analog = `Trigger R`), then the case's lines. Inputs: SDL's trigger axis 0..32767.
+# columns: case, SDL value from, to (inclusive), analog trigger byte, digital bit (1 = L or R in the buttons),
+# the accelerator amount 0..100 (-1 none mapped)
+L default	0	64	0	0	-1
+L default	65	192	1	0	-1
+L default	193	321	2	0	-1
+L default	322	449	3	0	-1
+L default	450	578	4	0	-1
+L default	579	706	5	0	-1
+L default	707	835	6	0	-1
+L default	836	963	7	0	-1
+L default	964	1092	8	0	-1
+L default	1093	1220	9	0	-1
+L default	1221	1349	10	0	-1
+L default	1350	1477	11	0	-1
+L default	1478	1606	12	0	-1
+L default	1607	1734	13	0	-1
+L default	1735	1863	14	0	-1
+L default	1864	1991	15	0	-1
+L default	1992	2120	16	0	-1
+L default	2121	2248	17	0	-1
+L default	2249	2377	18	0	-1
+L default	2378	2505	19	0	-1
+L default	2506	2634	20	0	-1
+L default	2635	2762	21	0	-1
+L default	2763	2891	22	0	-1
+L default	2892	3019	23	0	-1
+L default	3020	3148	24	0	-1
+L default	3149	3276	25	0	-1
+L default	3277	3405	26	0	-1
+L default	3406	3533	27	0	-1
+L default	3534	3662	28	0	-1
+L default	3663	3790	29	0	-1
+L default	3791	3919	30	0	-1
+L default	3920	4047	31	0	-1
+L default	4048	4176	32	0	-1
+L default	4177	4304	33	0	-1
+L default	4305	4433	34	0	-1
+L default	4434	4561	35	0	-1
+L default	4562	4690	36	0	-1
+L default	4691	4818	37	0	-1
+L default	4819	4947	38	0	-1
+L default	4948	5075	39	0	-1
+L default	5076	5204	40	0	-1
+L default	5205	5332	41	0	-1
+L default	5333	5461	42	0	-1
+L default	5462	5589	43	0	-1
+L default	5590	5718	44	0	-1
+L default	5719	5846	45	0	-1
+L default	5847	5975	46	0	-1
+L default	5976	6103	47	0	-1
+L default	6104	6232	48	0	-1
+L default	6233	6360	49	0	-1
+L default	6361	6489	50	0	-1
+L default	6490	6617	51	0	-1
+L default	6618	6746	52	0	-1
+L default	6747	6874	53	0	-1
+L default	6875	7003	54	0	-1
+L default	7004	7131	55	0	-1
+L default	7132	7260	56	0	-1
+L default	7261	7388	57	0	-1
+L default	7389	7517	58	0	-1
+L default	7518	7645	59	0	-1
+L default	7646	7774	60	0	-1
+L default	7775	7902	61	0	-1
+L default	7903	8031	62	0	-1
+L default	8032	8159	63	0	-1
+L default	8160	8288	64	0	-1
+L default	8289	8416	65	0	-1
+L default	8417	8545	66	0	-1
+L default	8546	8673	67	0	-1
+L default	8674	8802	68	0	-1
+L default	8803	8930	69	0	-1
+L default	8931	9059	70	0	-1
+L default	9060	9187	71	0	-1
+L default	9188	9316	72	0	-1
+L default	9317	9444	73	0	-1
+L default	9445	9573	74	0	-1
+L default	9574	9701	75	0	-1
+L default	9702	9830	76	0	-1
+L default	9831	9958	77	0	-1
+L default	9959	10087	78	0	-1
+L default	10088	10215	79	0	-1
+L default	10216	10344	80	0	-1
+L default	10345	10472	81	0	-1
+L default	10473	10601	82	0	-1
+L default	10602	10729	83	0	-1
+L default	10730	10858	84	0	-1
+L default	10859	10986	85	0	-1
+L default	10987	11115	86	0	-1
+L default	11116	11243	87	0	-1
+L default	11244	11372	88	0	-1
+L default	11373	11500	89	0	-1
+L default	11501	11629	90	0	-1
+L default	11630	11757	91	0	-1
+L default	11758	11886	92	0	-1
+L default	11887	12014	93	0	-1
+L default	12015	12143	94	0	-1
+L default	12144	12271	95	0	-1
+L default	12272	12400	96	0	-1
+L default	12401	12528	97	0	-1
+L default	12529	12657	98	0	-1
+L default	12658	12785	99	0	-1
+L default	12786	12914	100	0	-1
+L default	12915	13042	101	0	-1
+L default	13043	13171	102	0	-1
+L default	13172	13299	103	0	-1
+L default	13300	13428	104	0	-1
+L default	13429	13556	105	0	-1
+L default	13557	13685	106	0	-1
+L default	13686	13813	107	0	-1
+L default	13814	13942	108	0	-1
+L default	13943	14070	109	0	-1
+L default	14071	14199	110	0	-1
+L default	14200	14327	111	0	-1
+L default	14328	14456	112	0	-1
+L default	14457	14584	113	0	-1
+L default	14585	14713	114	0	-1
+L default	14714	14841	115	0	-1
+L default	14842	14970	116	0	-1
+L default	14971	15098	117	0	-1
+L default	15099	15227	118	0	-1
+L default	15228	15355	119	0	-1
+L default	15356	15484	120	0	-1
+L default	15485	15612	121	0	-1
+L default	15613	15741	122	0	-1
+L default	15742	15869	123	0	-1
+L default	15870	15998	124	0	-1
+L default	15999	16126	125	0	-1
+L default	16127	16255	126	0	-1
+L default	16256	16383	127	0	-1
+L default	16384	16511	128	0	-1
+L default	16512	16640	129	0	-1
+L default	16641	16768	130	0	-1
+L default	16769	16897	131	0	-1
+L default	16898	17025	132	0	-1
+L default	17026	17154	133	0	-1
+L default	17155	17282	134	0	-1
+L default	17283	17411	135	0	-1
+L default	17412	17539	136	0	-1
+L default	17540	17668	137	0	-1
+L default	17669	17796	138	0	-1
+L default	17797	17925	139	0	-1
+L default	17926	18053	140	0	-1
+L default	18054	18182	141	0	-1
+L default	18183	18310	142	0	-1
+L default	18311	18439	143	0	-1
+L default	18440	18567	144	0	-1
+L default	18568	18696	145	0	-1
+L default	18697	18824	146	0	-1
+L default	18825	18953	147	0	-1
+L default	18954	19081	148	0	-1
+L default	19082	19210	149	0	-1
+L default	19211	19338	150	0	-1
+L default	19339	19467	151	0	-1
+L default	19468	19595	152	0	-1
+L default	19596	19724	153	0	-1
+L default	19725	19852	154	0	-1
+L default	19853	19981	155	0	-1
+L default	19982	20109	156	0	-1
+L default	20110	20238	157	0	-1
+L default	20239	20366	158	0	-1
+L default	20367	20495	159	0	-1
+L default	20496	20623	160	0	-1
+L default	20624	20752	161	0	-1
+L default	20753	20880	162	0	-1
+L default	20881	21009	163	0	-1
+L default	21010	21137	164	0	-1
+L default	21138	21266	165	0	-1
+L default	21267	21394	166	0	-1
+L default	21395	21523	167	0	-1
+L default	21524	21651	168	0	-1
+L default	21652	21780	169	0	-1
+L default	21781	21908	170	0	-1
+L default	21909	22037	171	0	-1
+L default	22038	22165	172	0	-1
+L default	22166	22294	173	0	-1
+L default	22295	22422	174	0	-1
+L default	22423	22551	175	0	-1
+L default	22552	22679	176	0	-1
+L default	22680	22808	177	0	-1
+L default	22809	22936	178	0	-1
+L default	22937	23065	179	0	-1
+L default	23066	23193	180	0	-1
+L default	23194	23322	181	0	-1
+L default	23323	23450	182	0	-1
+L default	23451	23579	183	0	-1
+L default	23580	23707	184	0	-1
+L default	23708	23836	185	0	-1
+L default	23837	23964	186	0	-1
+L default	23965	24093	187	0	-1
+L default	24094	24221	188	0	-1
+L default	24222	24350	189	0	-1
+L default	24351	24478	190	0	-1
+L default	24479	24607	191	0	-1
+L default	24608	24735	192	0	-1
+L default	24736	24864	193	0	-1
+L default	24865	24992	194	0	-1
+L default	24993	25121	195	0	-1
+L default	25122	25249	196	0	-1
+L default	25250	25378	197	0	-1
+L default	25379	25506	198	0	-1
+L default	25507	25635	199	0	-1
+L default	25636	25763	200	0	-1
+L default	25764	25892	201	0	-1
+L default	25893	26020	202	0	-1
+L default	26021	26149	203	0	-1
+L default	26150	26277	204	0	-1
+L default	26278	26406	205	0	-1
+L default	26407	26534	206	0	-1
+L default	26535	26663	207	0	-1
+L default	26664	26791	208	0	-1
+L default	26792	26920	209	0	-1
+L default	26921	27048	210	0	-1
+L default	27049	27177	211	0	-1
+L default	27178	27305	212	0	-1
+L default	27306	27434	213	0	-1
+L default	27435	27562	214	0	-1
+L default	27563	27691	215	0	-1
+L default	27692	27819	216	0	-1
+L default	27820	27948	217	0	-1
+L default	27949	28076	218	0	-1
+L default	28077	28205	219	0	-1
+L default	28206	28333	220	0	-1
+L default	28334	28462	221	0	-1
+L default	28463	28590	222	0	-1
+L default	28591	28719	223	0	-1
+L default	28720	28847	224	0	-1
+L default	28848	28976	225	0	-1
+L default	28977	29104	226	0	-1
+L default	29105	29233	227	0	-1
+L default	29234	29361	228	0	-1
+L default	29362	29490	229	0	-1
+L default	29491	32767	255	1	-1
+R default	0	64	0	0	-1
+R default	65	192	1	0	-1
+R default	193	321	2	0	-1
+R default	322	449	3	0	-1
+R default	450	578	4	0	-1
+R default	579	706	5	0	-1
+R default	707	835	6	0	-1
+R default	836	963	7	0	-1
+R default	964	1092	8	0	-1
+R default	1093	1220	9	0	-1
+R default	1221	1349	10	0	-1
+R default	1350	1477	11	0	-1
+R default	1478	1606	12	0	-1
+R default	1607	1734	13	0	-1
+R default	1735	1863	14	0	-1
+R default	1864	1991	15	0	-1
+R default	1992	2120	16	0	-1
+R default	2121	2248	17	0	-1
+R default	2249	2377	18	0	-1
+R default	2378	2505	19	0	-1
+R default	2506	2634	20	0	-1
+R default	2635	2762	21	0	-1
+R default	2763	2891	22	0	-1
+R default	2892	3019	23	0	-1
+R default	3020	3148	24	0	-1
+R default	3149	3276	25	0	-1
+R default	3277	3405	26	0	-1
+R default	3406	3533	27	0	-1
+R default	3534	3662	28	0	-1
+R default	3663	3790	29	0	-1
+R default	3791	3919	30	0	-1
+R default	3920	4047	31	0	-1
+R default	4048	4176	32	0	-1
+R default	4177	4304	33	0	-1
+R default	4305	4433	34	0	-1
+R default	4434	4561	35	0	-1
+R default	4562	4690	36	0	-1
+R default	4691	4818	37	0	-1
+R default	4819	4947	38	0	-1
+R default	4948	5075	39	0	-1
+R default	5076	5204	40	0	-1
+R default	5205	5332	41	0	-1
+R default	5333	5461	42	0	-1
+R default	5462	5589	43	0	-1
+R default	5590	5718	44	0	-1
+R default	5719	5846	45	0	-1
+R default	5847	5975	46	0	-1
+R default	5976	6103	47	0	-1
+R default	6104	6232	48	0	-1
+R default	6233	6360	49	0	-1
+R default	6361	6489	50	0	-1
+R default	6490	6617	51	0	-1
+R default	6618	6746	52	0	-1
+R default	6747	6874	53	0	-1
+R default	6875	7003	54	0	-1
+R default	7004	7131	55	0	-1
+R default	7132	7260	56	0	-1
+R default	7261	7388	57	0	-1
+R default	7389	7517	58	0	-1
+R default	7518	7645	59	0	-1
+R default	7646	7774	60	0	-1
+R default	7775	7902	61	0	-1
+R default	7903	8031	62	0	-1
+R default	8032	8159	63	0	-1
+R default	8160	8288	64	0	-1
+R default	8289	8416	65	0	-1
+R default	8417	8545	66	0	-1
+R default	8546	8673	67	0	-1
+R default	8674	8802	68	0	-1
+R default	8803	8930	69	0	-1
+R default	8931	9059	70	0	-1
+R default	9060	9187	71	0	-1
+R default	9188	9316	72	0	-1
+R default	9317	9444	73	0	-1
+R default	9445	9573	74	0	-1
+R default	9574	9701	75	0	-1
+R default	9702	9830	76	0	-1
+R default	9831	9958	77	0	-1
+R default	9959	10087	78	0	-1
+R default	10088	10215	79	0	-1
+R default	10216	10344	80	0	-1
+R default	10345	10472	81	0	-1
+R default	10473	10601	82	0	-1
+R default	10602	10729	83	0	-1
+R default	10730	10858	84	0	-1
+R default	10859	10986	85	0	-1
+R default	10987	11115	86	0	-1
+R default	11116	11243	87	0	-1
+R default	11244	11372	88	0	-1
+R default	11373	11500	89	0	-1
+R default	11501	11629	90	0	-1
+R default	11630	11757	91	0	-1
+R default	11758	11886	92	0	-1
+R default	11887	12014	93	0	-1
+R default	12015	12143	94	0	-1
+R default	12144	12271	95	0	-1
+R default	12272	12400	96	0	-1
+R default	12401	12528	97	0	-1
+R default	12529	12657	98	0	-1
+R default	12658	12785	99	0	-1
+R default	12786	12914	100	0	-1
+R default	12915	13042	101	0	-1
+R default	13043	13171	102	0	-1
+R default	13172	13299	103	0	-1
+R default	13300	13428	104	0	-1
+R default	13429	13556	105	0	-1
+R default	13557	13685	106	0	-1
+R default	13686	13813	107	0	-1
+R default	13814	13942	108	0	-1
+R default	13943	14070	109	0	-1
+R default	14071	14199	110	0	-1
+R default	14200	14327	111	0	-1
+R default	14328	14456	112	0	-1
+R default	14457	14584	113	0	-1
+R default	14585	14713	114	0	-1
+R default	14714	14841	115	0	-1
+R default	14842	14970	116	0	-1
+R default	14971	15098	117	0	-1
+R default	15099	15227	118	0	-1
+R default	15228	15355	119	0	-1
+R default	15356	15484	120	0	-1
+R default	15485	15612	121	0	-1
+R default	15613	15741	122	0	-1
+R default	15742	15869	123	0	-1
+R default	15870	15998	124	0	-1
+R default	15999	16126	125	0	-1
+R default	16127	16255	126	0	-1
+R default	16256	16383	127	0	-1
+R default	16384	16511	128	0	-1
+R default	16512	16640	129	0	-1
+R default	16641	16768	130	0	-1
+R default	16769	16897	131	0	-1
+R default	16898	17025	132	0	-1
+R default	17026	17154	133	0	-1
+R default	17155	17282	134	0	-1
+R default	17283	17411	135	0	-1
+R default	17412	17539	136	0	-1
+R default	17540	17668	137	0	-1
+R default	17669	17796	138	0	-1
+R default	17797	17925	139	0	-1
+R default	17926	18053	140	0	-1
+R default	18054	18182	141	0	-1
+R default	18183	18310	142	0	-1
+R default	18311	18439	143	0	-1
+R default	18440	18567	144	0	-1
+R default	18568	18696	145	0	-1
+R default	18697	18824	146	0	-1
+R default	18825	18953	147	0	-1
+R default	18954	19081	148	0	-1
+R default	19082	19210	149	0	-1
+R default	19211	19338	150	0	-1
+R default	19339	19467	151	0	-1
+R default	19468	19595	152	0	-1
+R default	19596	19724	153	0	-1
+R default	19725	19852	154	0	-1
+R default	19853	19981	155	0	-1
+R default	19982	20109	156	0	-1
+R default	20110	20238	157	0	-1
+R default	20239	20366	158	0	-1
+R default	20367	20495	159	0	-1
+R default	20496	20623	160	0	-1
+R default	20624	20752	161	0	-1
+R default	20753	20880	162	0	-1
+R default	20881	21009	163	0	-1
+R default	21010	21137	164	0	-1
+R default	21138	21266	165	0	-1
+R default	21267	21394	166	0	-1
+R default	21395	21523	167	0	-1
+R default	21524	21651	168	0	-1
+R default	21652	21780	169	0	-1
+R default	21781	21908	170	0	-1
+R default	21909	22037	171	0	-1
+R default	22038	22165	172	0	-1
+R default	22166	22294	173	0	-1
+R default	22295	22422	174	0	-1
+R default	22423	22551	175	0	-1
+R default	22552	22679	176	0	-1
+R default	22680	22808	177	0	-1
+R default	22809	22936	178	0	-1
+R default	22937	23065	179	0	-1
+R default	23066	23193	180	0	-1
+R default	23194	23322	181	0	-1
+R default	23323	23450	182	0	-1
+R default	23451	23579	183	0	-1
+R default	23580	23707	184	0	-1
+R default	23708	23836	185	0	-1
+R default	23837	23964	186	0	-1
+R default	23965	24093	187	0	-1
+R default	24094	24221	188	0	-1
+R default	24222	24350	189	0	-1
+R default	24351	24478	190	0	-1
+R default	24479	24607	191	0	-1
+R default	24608	24735	192	0	-1
+R default	24736	24864	193	0	-1
+R default	24865	24992	194	0	-1
+R default	24993	25121	195	0	-1
+R default	25122	25249	196	0	-1
+R default	25250	25378	197	0	-1
+R default	25379	25506	198	0	-1
+R default	25507	25635	199	0	-1
+R default	25636	25763	200	0	-1
+R default	25764	25892	201	0	-1
+R default	25893	26020	202	0	-1
+R default	26021	26149	203	0	-1
+R default	26150	26277	204	0	-1
+R default	26278	26406	205	0	-1
+R default	26407	26534	206	0	-1
+R default	26535	26663	207	0	-1
+R default	26664	26791	208	0	-1
+R default	26792	26920	209	0	-1
+R default	26921	27048	210	0	-1
+R default	27049	27177	211	0	-1
+R default	27178	27305	212	0	-1
+R default	27306	27434	213	0	-1
+R default	27435	27562	214	0	-1
+R default	27563	27691	215	0	-1
+R default	27692	27819	216	0	-1
+R default	27820	27948	217	0	-1
+R default	27949	28076	218	0	-1
+R default	28077	28205	219	0	-1
+R default	28206	28333	220	0	-1
+R default	28334	28462	221	0	-1
+R default	28463	28590	222	0	-1
+R default	28591	28719	223	0	-1
+R default	28720	28847	224	0	-1
+R default	28848	28976	225	0	-1
+R default	28977	29104	226	0	-1
+R default	29105	29233	227	0	-1
+R default	29234	29361	228	0	-1
+R default	29362	29490	229	0	-1
+R default	29491	32767	255	1	-1
+L threshold50	0	64	0	0	-1
+L threshold50	65	192	1	0	-1
+L threshold50	193	321	2	0	-1
+L threshold50	322	449	3	0	-1
+L threshold50	450	578	4	0	-1
+L threshold50	579	706	5	0	-1
+L threshold50	707	835	6	0	-1
+L threshold50	836	963	7	0	-1
+L threshold50	964	1092	8	0	-1
+L threshold50	1093	1220	9	0	-1
+L threshold50	1221	1349	10	0	-1
+L threshold50	1350	1477	11	0	-1
+L threshold50	1478	1606	12	0	-1
+L threshold50	1607	1734	13	0	-1
+L threshold50	1735	1863	14	0	-1
+L threshold50	1864	1991	15	0	-1
+L threshold50	1992	2120	16	0	-1
+L threshold50	2121	2248	17	0	-1
+L threshold50	2249	2377	18	0	-1
+L threshold50	2378	2505	19	0	-1
+L threshold50	2506	2634	20	0	-1
+L threshold50	2635	2762	21	0	-1
+L threshold50	2763	2891	22	0	-1
+L threshold50	2892	3019	23	0	-1
+L threshold50	3020	3148	24	0	-1
+L threshold50	3149	3276	25	0	-1
+L threshold50	3277	3405	26	0	-1
+L threshold50	3406	3533	27	0	-1
+L threshold50	3534	3662	28	0	-1
+L threshold50	3663	3790	29	0	-1
+L threshold50	3791	3919	30	0	-1
+L threshold50	3920	4047	31	0	-1
+L threshold50	4048	4176	32	0	-1
+L threshold50	4177	4304	33	0	-1
+L threshold50	4305	4433	34	0	-1
+L threshold50	4434	4561	35	0	-1
+L threshold50	4562	4690	36	0	-1
+L threshold50	4691	4818	37	0	-1
+L threshold50	4819	4947	38	0	-1
+L threshold50	4948	5075	39	0	-1
+L threshold50	5076	5204	40	0	-1
+L threshold50	5205	5332	41	0	-1
+L threshold50	5333	5461	42	0	-1
+L threshold50	5462	5589	43	0	-1
+L threshold50	5590	5718	44	0	-1
+L threshold50	5719	5846	45	0	-1
+L threshold50	5847	5975	46	0	-1
+L threshold50	5976	6103	47	0	-1
+L threshold50	6104	6232	48	0	-1
+L threshold50	6233	6360	49	0	-1
+L threshold50	6361	6489	50	0	-1
+L threshold50	6490	6617	51	0	-1
+L threshold50	6618	6746	52	0	-1
+L threshold50	6747	6874	53	0	-1
+L threshold50	6875	7003	54	0	-1
+L threshold50	7004	7131	55	0	-1
+L threshold50	7132	7260	56	0	-1
+L threshold50	7261	7388	57	0	-1
+L threshold50	7389	7517	58	0	-1
+L threshold50	7518	7645	59	0	-1
+L threshold50	7646	7774	60	0	-1
+L threshold50	7775	7902	61	0	-1
+L threshold50	7903	8031	62	0	-1
+L threshold50	8032	8159	63	0	-1
+L threshold50	8160	8288	64	0	-1
+L threshold50	8289	8416	65	0	-1
+L threshold50	8417	8545	66	0	-1
+L threshold50	8546	8673	67	0	-1
+L threshold50	8674	8802	68	0	-1
+L threshold50	8803	8930	69	0	-1
+L threshold50	8931	9059	70	0	-1
+L threshold50	9060	9187	71	0	-1
+L threshold50	9188	9316	72	0	-1
+L threshold50	9317	9444	73	0	-1
+L threshold50	9445	9573	74	0	-1
+L threshold50	9574	9701	75	0	-1
+L threshold50	9702	9830	76	0	-1
+L threshold50	9831	9958	77	0	-1
+L threshold50	9959	10087	78	0	-1
+L threshold50	10088	10215	79	0	-1
+L threshold50	10216	10344	80	0	-1
+L threshold50	10345	10472	81	0	-1
+L threshold50	10473	10601	82	0	-1
+L threshold50	10602	10729	83	0	-1
+L threshold50	10730	10858	84	0	-1
+L threshold50	10859	10986	85	0	-1
+L threshold50	10987	11115	86	0	-1
+L threshold50	11116	11243	87	0	-1
+L threshold50	11244	11372	88	0	-1
+L threshold50	11373	11500	89	0	-1
+L threshold50	11501	11629	90	0	-1
+L threshold50	11630	11757	91	0	-1
+L threshold50	11758	11886	92	0	-1
+L threshold50	11887	12014	93	0	-1
+L threshold50	12015	12143	94	0	-1
+L threshold50	12144	12271	95	0	-1
+L threshold50	12272	12400	96	0	-1
+L threshold50	12401	12528	97	0	-1
+L threshold50	12529	12657	98	0	-1
+L threshold50	12658	12785	99	0	-1
+L threshold50	12786	12914	100	0	-1
+L threshold50	12915	13042	101	0	-1
+L threshold50	13043	13171	102	0	-1
+L threshold50	13172	13299	103	0	-1
+L threshold50	13300	13428	104	0	-1
+L threshold50	13429	13556	105	0	-1
+L threshold50	13557	13685	106	0	-1
+L threshold50	13686	13813	107	0	-1
+L threshold50	13814	13942	108	0	-1
+L threshold50	13943	14070	109	0	-1
+L threshold50	14071	14199	110	0	-1
+L threshold50	14200	14327	111	0	-1
+L threshold50	14328	14456	112	0	-1
+L threshold50	14457	14584	113	0	-1
+L threshold50	14585	14713	114	0	-1
+L threshold50	14714	14841	115	0	-1
+L threshold50	14842	14970	116	0	-1
+L threshold50	14971	15098	117	0	-1
+L threshold50	15099	15227	118	0	-1
+L threshold50	15228	15355	119	0	-1
+L threshold50	15356	15484	120	0	-1
+L threshold50	15485	15612	121	0	-1
+L threshold50	15613	15741	122	0	-1
+L threshold50	15742	15869	123	0	-1
+L threshold50	15870	15998	124	0	-1
+L threshold50	15999	16126	125	0	-1
+L threshold50	16127	16255	126	0	-1
+L threshold50	16256	16383	127	0	-1
+L threshold50	16384	32767	255	1	-1
+L threshold5	0	64	0	0	-1
+L threshold5	65	192	1	0	-1
+L threshold5	193	321	2	0	-1
+L threshold5	322	449	3	0	-1
+L threshold5	450	578	4	0	-1
+L threshold5	579	706	5	0	-1
+L threshold5	707	835	6	0	-1
+L threshold5	836	963	7	0	-1
+L threshold5	964	1092	8	0	-1
+L threshold5	1093	1220	9	0	-1
+L threshold5	1221	1349	10	0	-1
+L threshold5	1350	1477	11	0	-1
+L threshold5	1478	1606	12	0	-1
+L threshold5	1607	1638	13	0	-1
+L threshold5	1639	32767	255	1	-1
+L threshold100	0	64	0	0	-1
+L threshold100	65	192	1	0	-1
+L threshold100	193	321	2	0	-1
+L threshold100	322	449	3	0	-1
+L threshold100	450	578	4	0	-1
+L threshold100	579	706	5	0	-1
+L threshold100	707	835	6	0	-1
+L threshold100	836	963	7	0	-1
+L threshold100	964	1092	8	0	-1
+L threshold100	1093	1220	9	0	-1
+L threshold100	1221	1349	10	0	-1
+L threshold100	1350	1477	11	0	-1
+L threshold100	1478	1606	12	0	-1
+L threshold100	1607	1734	13	0	-1
+L threshold100	1735	1863	14	0	-1
+L threshold100	1864	1991	15	0	-1
+L threshold100	1992	2120	16	0	-1
+L threshold100	2121	2248	17	0	-1
+L threshold100	2249	2377	18	0	-1
+L threshold100	2378	2505	19	0	-1
+L threshold100	2506	2634	20	0	-1
+L threshold100	2635	2762	21	0	-1
+L threshold100	2763	2891	22	0	-1
+L threshold100	2892	3019	23	0	-1
+L threshold100	3020	3148	24	0	-1
+L threshold100	3149	3276	25	0	-1
+L threshold100	3277	3405	26	0	-1
+L threshold100	3406	3533	27	0	-1
+L threshold100	3534	3662	28	0	-1
+L threshold100	3663	3790	29	0	-1
+L threshold100	3791	3919	30	0	-1
+L threshold100	3920	4047	31	0	-1
+L threshold100	4048	4176	32	0	-1
+L threshold100	4177	4304	33	0	-1
+L threshold100	4305	4433	34	0	-1
+L threshold100	4434	4561	35	0	-1
+L threshold100	4562	4690	36	0	-1
+L threshold100	4691	4818	37	0	-1
+L threshold100	4819	4947	38	0	-1
+L threshold100	4948	5075	39	0	-1
+L threshold100	5076	5204	40	0	-1
+L threshold100	5205	5332	41	0	-1
+L threshold100	5333	5461	42	0	-1
+L threshold100	5462	5589	43	0	-1
+L threshold100	5590	5718	44	0	-1
+L threshold100	5719	5846	45	0	-1
+L threshold100	5847	5975	46	0	-1
+L threshold100	5976	6103	47	0	-1
+L threshold100	6104	6232	48	0	-1
+L threshold100	6233	6360	49	0	-1
+L threshold100	6361	6489	50	0	-1
+L threshold100	6490	6617	51	0	-1
+L threshold100	6618	6746	52	0	-1
+L threshold100	6747	6874	53	0	-1
+L threshold100	6875	7003	54	0	-1
+L threshold100	7004	7131	55	0	-1
+L threshold100	7132	7260	56	0	-1
+L threshold100	7261	7388	57	0	-1
+L threshold100	7389	7517	58	0	-1
+L threshold100	7518	7645	59	0	-1
+L threshold100	7646	7774	60	0	-1
+L threshold100	7775	7902	61	0	-1
+L threshold100	7903	8031	62	0	-1
+L threshold100	8032	8159	63	0	-1
+L threshold100	8160	8288	64	0	-1
+L threshold100	8289	8416	65	0	-1
+L threshold100	8417	8545	66	0	-1
+L threshold100	8546	8673	67	0	-1
+L threshold100	8674	8802	68	0	-1
+L threshold100	8803	8930	69	0	-1
+L threshold100	8931	9059	70	0	-1
+L threshold100	9060	9187	71	0	-1
+L threshold100	9188	9316	72	0	-1
+L threshold100	9317	9444	73	0	-1
+L threshold100	9445	9573	74	0	-1
+L threshold100	9574	9701	75	0	-1
+L threshold100	9702	9830	76	0	-1
+L threshold100	9831	9958	77	0	-1
+L threshold100	9959	10087	78	0	-1
+L threshold100	10088	10215	79	0	-1
+L threshold100	10216	10344	80	0	-1
+L threshold100	10345	10472	81	0	-1
+L threshold100	10473	10601	82	0	-1
+L threshold100	10602	10729	83	0	-1
+L threshold100	10730	10858	84	0	-1
+L threshold100	10859	10986	85	0	-1
+L threshold100	10987	11115	86	0	-1
+L threshold100	11116	11243	87	0	-1
+L threshold100	11244	11372	88	0	-1
+L threshold100	11373	11500	89	0	-1
+L threshold100	11501	11629	90	0	-1
+L threshold100	11630	11757	91	0	-1
+L threshold100	11758	11886	92	0	-1
+L threshold100	11887	12014	93	0	-1
+L threshold100	12015	12143	94	0	-1
+L threshold100	12144	12271	95	0	-1
+L threshold100	12272	12400	96	0	-1
+L threshold100	12401	12528	97	0	-1
+L threshold100	12529	12657	98	0	-1
+L threshold100	12658	12785	99	0	-1
+L threshold100	12786	12914	100	0	-1
+L threshold100	12915	13042	101	0	-1
+L threshold100	13043	13171	102	0	-1
+L threshold100	13172	13299	103	0	-1
+L threshold100	13300	13428	104	0	-1
+L threshold100	13429	13556	105	0	-1
+L threshold100	13557	13685	106	0	-1
+L threshold100	13686	13813	107	0	-1
+L threshold100	13814	13942	108	0	-1
+L threshold100	13943	14070	109	0	-1
+L threshold100	14071	14199	110	0	-1
+L threshold100	14200	14327	111	0	-1
+L threshold100	14328	14456	112	0	-1
+L threshold100	14457	14584	113	0	-1
+L threshold100	14585	14713	114	0	-1
+L threshold100	14714	14841	115	0	-1
+L threshold100	14842	14970	116	0	-1
+L threshold100	14971	15098	117	0	-1
+L threshold100	15099	15227	118	0	-1
+L threshold100	15228	15355	119	0	-1
+L threshold100	15356	15484	120	0	-1
+L threshold100	15485	15612	121	0	-1
+L threshold100	15613	15741	122	0	-1
+L threshold100	15742	15869	123	0	-1
+L threshold100	15870	15998	124	0	-1
+L threshold100	15999	16126	125	0	-1
+L threshold100	16127	16255	126	0	-1
+L threshold100	16256	16383	127	0	-1
+L threshold100	16384	16511	128	0	-1
+L threshold100	16512	16640	129	0	-1
+L threshold100	16641	16768	130	0	-1
+L threshold100	16769	16897	131	0	-1
+L threshold100	16898	17025	132	0	-1
+L threshold100	17026	17154	133	0	-1
+L threshold100	17155	17282	134	0	-1
+L threshold100	17283	17411	135	0	-1
+L threshold100	17412	17539	136	0	-1
+L threshold100	17540	17668	137	0	-1
+L threshold100	17669	17796	138	0	-1
+L threshold100	17797	17925	139	0	-1
+L threshold100	17926	18053	140	0	-1
+L threshold100	18054	18182	141	0	-1
+L threshold100	18183	18310	142	0	-1
+L threshold100	18311	18439	143	0	-1
+L threshold100	18440	18567	144	0	-1
+L threshold100	18568	18696	145	0	-1
+L threshold100	18697	18824	146	0	-1
+L threshold100	18825	18953	147	0	-1
+L threshold100	18954	19081	148	0	-1
+L threshold100	19082	19210	149	0	-1
+L threshold100	19211	19338	150	0	-1
+L threshold100	19339	19467	151	0	-1
+L threshold100	19468	19595	152	0	-1
+L threshold100	19596	19724	153	0	-1
+L threshold100	19725	19852	154	0	-1
+L threshold100	19853	19981	155	0	-1
+L threshold100	19982	20109	156	0	-1
+L threshold100	20110	20238	157	0	-1
+L threshold100	20239	20366	158	0	-1
+L threshold100	20367	20495	159	0	-1
+L threshold100	20496	20623	160	0	-1
+L threshold100	20624	20752	161	0	-1
+L threshold100	20753	20880	162	0	-1
+L threshold100	20881	21009	163	0	-1
+L threshold100	21010	21137	164	0	-1
+L threshold100	21138	21266	165	0	-1
+L threshold100	21267	21394	166	0	-1
+L threshold100	21395	21523	167	0	-1
+L threshold100	21524	21651	168	0	-1
+L threshold100	21652	21780	169	0	-1
+L threshold100	21781	21908	170	0	-1
+L threshold100	21909	22037	171	0	-1
+L threshold100	22038	22165	172	0	-1
+L threshold100	22166	22294	173	0	-1
+L threshold100	22295	22422	174	0	-1
+L threshold100	22423	22551	175	0	-1
+L threshold100	22552	22679	176	0	-1
+L threshold100	22680	22808	177	0	-1
+L threshold100	22809	22936	178	0	-1
+L threshold100	22937	23065	179	0	-1
+L threshold100	23066	23193	180	0	-1
+L threshold100	23194	23322	181	0	-1
+L threshold100	23323	23450	182	0	-1
+L threshold100	23451	23579	183	0	-1
+L threshold100	23580	23707	184	0	-1
+L threshold100	23708	23836	185	0	-1
+L threshold100	23837	23964	186	0	-1
+L threshold100	23965	24093	187	0	-1
+L threshold100	24094	24221	188	0	-1
+L threshold100	24222	24350	189	0	-1
+L threshold100	24351	24478	190	0	-1
+L threshold100	24479	24607	191	0	-1
+L threshold100	24608	24735	192	0	-1
+L threshold100	24736	24864	193	0	-1
+L threshold100	24865	24992	194	0	-1
+L threshold100	24993	25121	195	0	-1
+L threshold100	25122	25249	196	0	-1
+L threshold100	25250	25378	197	0	-1
+L threshold100	25379	25506	198	0	-1
+L threshold100	25507	25635	199	0	-1
+L threshold100	25636	25763	200	0	-1
+L threshold100	25764	25892	201	0	-1
+L threshold100	25893	26020	202	0	-1
+L threshold100	26021	26149	203	0	-1
+L threshold100	26150	26277	204	0	-1
+L threshold100	26278	26406	205	0	-1
+L threshold100	26407	26534	206	0	-1
+L threshold100	26535	26663	207	0	-1
+L threshold100	26664	26791	208	0	-1
+L threshold100	26792	26920	209	0	-1
+L threshold100	26921	27048	210	0	-1
+L threshold100	27049	27177	211	0	-1
+L threshold100	27178	27305	212	0	-1
+L threshold100	27306	27434	213	0	-1
+L threshold100	27435	27562	214	0	-1
+L threshold100	27563	27691	215	0	-1
+L threshold100	27692	27819	216	0	-1
+L threshold100	27820	27948	217	0	-1
+L threshold100	27949	28076	218	0	-1
+L threshold100	28077	28205	219	0	-1
+L threshold100	28206	28333	220	0	-1
+L threshold100	28334	28462	221	0	-1
+L threshold100	28463	28590	222	0	-1
+L threshold100	28591	28719	223	0	-1
+L threshold100	28720	28847	224	0	-1
+L threshold100	28848	28976	225	0	-1
+L threshold100	28977	29104	226	0	-1
+L threshold100	29105	29233	227	0	-1
+L threshold100	29234	29361	228	0	-1
+L threshold100	29362	29490	229	0	-1
+L threshold100	29491	29618	230	0	-1
+L threshold100	29619	29747	231	0	-1
+L threshold100	29748	29875	232	0	-1
+L threshold100	29876	30004	233	0	-1
+L threshold100	30005	30132	234	0	-1
+L threshold100	30133	30261	235	0	-1
+L threshold100	30262	30389	236	0	-1
+L threshold100	30390	30518	237	0	-1
+L threshold100	30519	30646	238	0	-1
+L threshold100	30647	30775	239	0	-1
+L threshold100	30776	30903	240	0	-1
+L threshold100	30904	31032	241	0	-1
+L threshold100	31033	31160	242	0	-1
+L threshold100	31161	31289	243	0	-1
+L threshold100	31290	31417	244	0	-1
+L threshold100	31418	31546	245	0	-1
+L threshold100	31547	31674	246	0	-1
+L threshold100	31675	31803	247	0	-1
+L threshold100	31804	31931	248	0	-1
+L threshold100	31932	32060	249	0	-1
+L threshold100	32061	32188	250	0	-1
+L threshold100	32189	32317	251	0	-1
+L threshold100	32318	32445	252	0	-1
+L threshold100	32446	32574	253	0	-1
+L threshold100	32575	32702	254	0	-1
+L threshold100	32703	32766	255	0	-1
+L threshold100	32767	32767	255	1	-1
+L deadzone10	0	3334	0	0	-1
+L deadzone10	3335	3450	1	0	-1
+L deadzone10	3451	3565	2	0	-1
+L deadzone10	3566	3681	3	0	-1
+L deadzone10	3682	3797	4	0	-1
+L deadzone10	3798	3912	5	0	-1
+L deadzone10	3913	4028	6	0	-1
+L deadzone10	4029	4144	7	0	-1
+L deadzone10	4145	4259	8	0	-1
+L deadzone10	4260	4375	9	0	-1
+L deadzone10	4376	4491	10	0	-1
+L deadzone10	4492	4606	11	0	-1
+L deadzone10	4607	4722	12	0	-1
+L deadzone10	4723	4837	13	0	-1
+L deadzone10	4838	4953	14	0	-1
+L deadzone10	4954	5069	15	0	-1
+L deadzone10	5070	5184	16	0	-1
+L deadzone10	5185	5300	17	0	-1
+L deadzone10	5301	5416	18	0	-1
+L deadzone10	5417	5531	19	0	-1
+L deadzone10	5532	5647	20	0	-1
+L deadzone10	5648	5763	21	0	-1
+L deadzone10	5764	5878	22	0	-1
+L deadzone10	5879	5994	23	0	-1
+L deadzone10	5995	6110	24	0	-1
+L deadzone10	6111	6225	25	0	-1
+L deadzone10	6226	6341	26	0	-1
+L deadzone10	6342	6457	27	0	-1
+L deadzone10	6458	6572	28	0	-1
+L deadzone10	6573	6688	29	0	-1
+L deadzone10	6689	6803	30	0	-1
+L deadzone10	6804	6919	31	0	-1
+L deadzone10	6920	7035	32	0	-1
+L deadzone10	7036	7150	33	0	-1
+L deadzone10	7151	7266	34	0	-1
+L deadzone10	7267	7382	35	0	-1
+L deadzone10	7383	7497	36	0	-1
+L deadzone10	7498	7613	37	0	-1
+L deadzone10	7614	7729	38	0	-1
+L deadzone10	7730	7844	39	0	-1
+L deadzone10	7845	7960	40	0	-1
+L deadzone10	7961	8076	41	0	-1
+L deadzone10	8077	8191	42	0	-1
+L deadzone10	8192	8307	43	0	-1
+L deadzone10	8308	8423	44	0	-1
+L deadzone10	8424	8538	45	0	-1
+L deadzone10	8539	8654	46	0	-1
+L deadzone10	8655	8769	47	0	-1
+L deadzone10	8770	8885	48	0	-1
+L deadzone10	8886	9001	49	0	-1
+L deadzone10	9002	9116	50	0	-1
+L deadzone10	9117	9232	51	0	-1
+L deadzone10	9233	9348	52	0	-1
+L deadzone10	9349	9463	53	0	-1
+L deadzone10	9464	9579	54	0	-1
+L deadzone10	9580	9695	55	0	-1
+L deadzone10	9696	9810	56	0	-1
+L deadzone10	9811	9926	57	0	-1
+L deadzone10	9927	10042	58	0	-1
+L deadzone10	10043	10157	59	0	-1
+L deadzone10	10158	10273	60	0	-1
+L deadzone10	10274	10389	61	0	-1
+L deadzone10	10390	10504	62	0	-1
+L deadzone10	10505	10620	63	0	-1
+L deadzone10	10621	10736	64	0	-1
+L deadzone10	10737	10851	65	0	-1
+L deadzone10	10852	10967	66	0	-1
+L deadzone10	10968	11082	67	0	-1
+L deadzone10	11083	11198	68	0	-1
+L deadzone10	11199	11314	69	0	-1
+L deadzone10	11315	11429	70	0	-1
+L deadzone10	11430	11545	71	0	-1
+L deadzone10	11546	11661	72	0	-1
+L deadzone10	11662	11776	73	0	-1
+L deadzone10	11777	11892	74	0	-1
+L deadzone10	11893	12008	75	0	-1
+L deadzone10	12009	12123	76	0	-1
+L deadzone10	12124	12239	77	0	-1
+L deadzone10	12240	12355	78	0	-1
+L deadzone10	12356	12470	79	0	-1
+L deadzone10	12471	12586	80	0	-1
+L deadzone10	12587	12702	81	0	-1
+L deadzone10	12703	12817	82	0	-1
+L deadzone10	12818	12933	83	0	-1
+L deadzone10	12934	13048	84	0	-1
+L deadzone10	13049	13164	85	0	-1
+L deadzone10	13165	13280	86	0	-1
+L deadzone10	13281	13395	87	0	-1
+L deadzone10	13396	13511	88	0	-1
+L deadzone10	13512	13627	89	0	-1
+L deadzone10	13628	13742	90	0	-1
+L deadzone10	13743	13858	91	0	-1
+L deadzone10	13859	13974	92	0	-1
+L deadzone10	13975	14089	93	0	-1
+L deadzone10	14090	14205	94	0	-1
+L deadzone10	14206	14321	95	0	-1
+L deadzone10	14322	14436	96	0	-1
+L deadzone10	14437	14552	97	0	-1
+L deadzone10	14553	14668	98	0	-1
+L deadzone10	14669	14783	99	0	-1
+L deadzone10	14784	14899	100	0	-1
+L deadzone10	14900	15014	101	0	-1
+L deadzone10	15015	15130	102	0	-1
+L deadzone10	15131	15246	103	0	-1
+L deadzone10	15247	15361	104	0	-1
+L deadzone10	15362	15477	105	0	-1
+L deadzone10	15478	15593	106	0	-1
+L deadzone10	15594	15708	107	0	-1
+L deadzone10	15709	15824	108	0	-1
+L deadzone10	15825	15940	109	0	-1
+L deadzone10	15941	16055	110	0	-1
+L deadzone10	16056	16171	111	0	-1
+L deadzone10	16172	16287	112	0	-1
+L deadzone10	16288	16402	113	0	-1
+L deadzone10	16403	16518	114	0	-1
+L deadzone10	16519	16634	115	0	-1
+L deadzone10	16635	16749	116	0	-1
+L deadzone10	16750	16865	117	0	-1
+L deadzone10	16866	16981	118	0	-1
+L deadzone10	16982	17096	119	0	-1
+L deadzone10	17097	17212	120	0	-1
+L deadzone10	17213	17327	121	0	-1
+L deadzone10	17328	17443	122	0	-1
+L deadzone10	17444	17559	123	0	-1
+L deadzone10	17560	17674	124	0	-1
+L deadzone10	17675	17790	125	0	-1
+L deadzone10	17791	17906	126	0	-1
+L deadzone10	17907	18021	127	0	-1
+L deadzone10	18022	18137	128	0	-1
+L deadzone10	18138	18253	129	0	-1
+L deadzone10	18254	18368	130	0	-1
+L deadzone10	18369	18484	131	0	-1
+L deadzone10	18485	18600	132	0	-1
+L deadzone10	18601	18715	133	0	-1
+L deadzone10	18716	18831	134	0	-1
+L deadzone10	18832	18947	135	0	-1
+L deadzone10	18948	19062	136	0	-1
+L deadzone10	19063	19178	137	0	-1
+L deadzone10	19179	19293	138	0	-1
+L deadzone10	19294	19409	139	0	-1
+L deadzone10	19410	19525	140	0	-1
+L deadzone10	19526	19640	141	0	-1
+L deadzone10	19641	19756	142	0	-1
+L deadzone10	19757	19872	143	0	-1
+L deadzone10	19873	19987	144	0	-1
+L deadzone10	19988	20103	145	0	-1
+L deadzone10	20104	20219	146	0	-1
+L deadzone10	20220	20334	147	0	-1
+L deadzone10	20335	20450	148	0	-1
+L deadzone10	20451	20566	149	0	-1
+L deadzone10	20567	20681	150	0	-1
+L deadzone10	20682	20797	151	0	-1
+L deadzone10	20798	20913	152	0	-1
+L deadzone10	20914	21028	153	0	-1
+L deadzone10	21029	21144	154	0	-1
+L deadzone10	21145	21260	155	0	-1
+L deadzone10	21261	21375	156	0	-1
+L deadzone10	21376	21491	157	0	-1
+L deadzone10	21492	21606	158	0	-1
+L deadzone10	21607	21722	159	0	-1
+L deadzone10	21723	21838	160	0	-1
+L deadzone10	21839	21953	161	0	-1
+L deadzone10	21954	22069	162	0	-1
+L deadzone10	22070	22185	163	0	-1
+L deadzone10	22186	22300	164	0	-1
+L deadzone10	22301	22416	165	0	-1
+L deadzone10	22417	22532	166	0	-1
+L deadzone10	22533	22647	167	0	-1
+L deadzone10	22648	22763	168	0	-1
+L deadzone10	22764	22879	169	0	-1
+L deadzone10	22880	22994	170	0	-1
+L deadzone10	22995	23110	171	0	-1
+L deadzone10	23111	23226	172	0	-1
+L deadzone10	23227	23341	173	0	-1
+L deadzone10	23342	23457	174	0	-1
+L deadzone10	23458	23572	175	0	-1
+L deadzone10	23573	23688	176	0	-1
+L deadzone10	23689	23804	177	0	-1
+L deadzone10	23805	23919	178	0	-1
+L deadzone10	23920	24035	179	0	-1
+L deadzone10	24036	24151	180	0	-1
+L deadzone10	24152	24266	181	0	-1
+L deadzone10	24267	24382	182	0	-1
+L deadzone10	24383	24498	183	0	-1
+L deadzone10	24499	24613	184	0	-1
+L deadzone10	24614	24729	185	0	-1
+L deadzone10	24730	24845	186	0	-1
+L deadzone10	24846	24960	187	0	-1
+L deadzone10	24961	25076	188	0	-1
+L deadzone10	25077	25192	189	0	-1
+L deadzone10	25193	25307	190	0	-1
+L deadzone10	25308	25423	191	0	-1
+L deadzone10	25424	25538	192	0	-1
+L deadzone10	25539	25654	193	0	-1
+L deadzone10	25655	25770	194	0	-1
+L deadzone10	25771	25885	195	0	-1
+L deadzone10	25886	26001	196	0	-1
+L deadzone10	26002	26117	197	0	-1
+L deadzone10	26118	26232	198	0	-1
+L deadzone10	26233	26348	199	0	-1
+L deadzone10	26349	26464	200	0	-1
+L deadzone10	26465	26579	201	0	-1
+L deadzone10	26580	26695	202	0	-1
+L deadzone10	26696	26811	203	0	-1
+L deadzone10	26812	26926	204	0	-1
+L deadzone10	26927	27042	205	0	-1
+L deadzone10	27043	27158	206	0	-1
+L deadzone10	27159	27273	207	0	-1
+L deadzone10	27274	27389	208	0	-1
+L deadzone10	27390	27505	209	0	-1
+L deadzone10	27506	27620	210	0	-1
+L deadzone10	27621	27736	211	0	-1
+L deadzone10	27737	27851	212	0	-1
+L deadzone10	27852	27967	213	0	-1
+L deadzone10	27968	28083	214	0	-1
+L deadzone10	28084	28198	215	0	-1
+L deadzone10	28199	28314	216	0	-1
+L deadzone10	28315	28430	217	0	-1
+L deadzone10	28431	28545	218	0	-1
+L deadzone10	28546	28661	219	0	-1
+L deadzone10	28662	28777	220	0	-1
+L deadzone10	28778	28892	221	0	-1
+L deadzone10	28893	29008	222	0	-1
+L deadzone10	29009	29124	223	0	-1
+L deadzone10	29125	29239	224	0	-1
+L deadzone10	29240	29355	225	0	-1
+L deadzone10	29356	29471	226	0	-1
+L deadzone10	29472	29586	227	0	-1
+L deadzone10	29587	29702	228	0	-1
+L deadzone10	29703	29817	229	0	-1
+L deadzone10	29818	32767	255	1	-1
+L threshold30 deadzone20	0	6604	0	0	-1
+L threshold30 deadzone20	6605	6707	1	0	-1
+L threshold30 deadzone20	6708	6810	2	0	-1
+L threshold30 deadzone20	6811	6913	3	0	-1
+L threshold30 deadzone20	6914	7015	4	0	-1
+L threshold30 deadzone20	7016	7118	5	0	-1
+L threshold30 deadzone20	7119	7221	6	0	-1
+L threshold30 deadzone20	7222	7324	7	0	-1
+L threshold30 deadzone20	7325	7427	8	0	-1
+L threshold30 deadzone20	7428	7529	9	0	-1
+L threshold30 deadzone20	7530	7632	10	0	-1
+L threshold30 deadzone20	7633	7735	11	0	-1
+L threshold30 deadzone20	7736	7838	12	0	-1
+L threshold30 deadzone20	7839	7941	13	0	-1
+L threshold30 deadzone20	7942	8043	14	0	-1
+L threshold30 deadzone20	8044	8146	15	0	-1
+L threshold30 deadzone20	8147	8249	16	0	-1
+L threshold30 deadzone20	8250	8352	17	0	-1
+L threshold30 deadzone20	8353	8455	18	0	-1
+L threshold30 deadzone20	8456	8557	19	0	-1
+L threshold30 deadzone20	8558	8660	20	0	-1
+L threshold30 deadzone20	8661	8763	21	0	-1
+L threshold30 deadzone20	8764	8866	22	0	-1
+L threshold30 deadzone20	8867	8969	23	0	-1
+L threshold30 deadzone20	8970	9071	24	0	-1
+L threshold30 deadzone20	9072	9174	25	0	-1
+L threshold30 deadzone20	9175	9277	26	0	-1
+L threshold30 deadzone20	9278	9380	27	0	-1
+L threshold30 deadzone20	9381	9483	28	0	-1
+L threshold30 deadzone20	9484	9585	29	0	-1
+L threshold30 deadzone20	9586	9688	30	0	-1
+L threshold30 deadzone20	9689	9791	31	0	-1
+L threshold30 deadzone20	9792	9894	32	0	-1
+L threshold30 deadzone20	9895	9997	33	0	-1
+L threshold30 deadzone20	9998	10099	34	0	-1
+L threshold30 deadzone20	10100	10202	35	0	-1
+L threshold30 deadzone20	10203	10305	36	0	-1
+L threshold30 deadzone20	10306	10408	37	0	-1
+L threshold30 deadzone20	10409	10511	38	0	-1
+L threshold30 deadzone20	10512	10613	39	0	-1
+L threshold30 deadzone20	10614	10716	40	0	-1
+L threshold30 deadzone20	10717	10819	41	0	-1
+L threshold30 deadzone20	10820	10922	42	0	-1
+L threshold30 deadzone20	10923	11025	43	0	-1
+L threshold30 deadzone20	11026	11127	44	0	-1
+L threshold30 deadzone20	11128	11230	45	0	-1
+L threshold30 deadzone20	11231	11333	46	0	-1
+L threshold30 deadzone20	11334	11436	47	0	-1
+L threshold30 deadzone20	11437	11539	48	0	-1
+L threshold30 deadzone20	11540	11641	49	0	-1
+L threshold30 deadzone20	11642	11744	50	0	-1
+L threshold30 deadzone20	11745	11847	51	0	-1
+L threshold30 deadzone20	11848	11950	52	0	-1
+L threshold30 deadzone20	11951	12053	53	0	-1
+L threshold30 deadzone20	12054	12155	54	0	-1
+L threshold30 deadzone20	12156	12258	55	0	-1
+L threshold30 deadzone20	12259	12361	56	0	-1
+L threshold30 deadzone20	12362	12464	57	0	-1
+L threshold30 deadzone20	12465	12567	58	0	-1
+L threshold30 deadzone20	12568	12669	59	0	-1
+L threshold30 deadzone20	12670	12772	60	0	-1
+L threshold30 deadzone20	12773	12875	61	0	-1
+L threshold30 deadzone20	12876	12978	62	0	-1
+L threshold30 deadzone20	12979	13081	63	0	-1
+L threshold30 deadzone20	13082	13183	64	0	-1
+L threshold30 deadzone20	13184	13286	65	0	-1
+L threshold30 deadzone20	13287	13389	66	0	-1
+L threshold30 deadzone20	13390	13492	67	0	-1
+L threshold30 deadzone20	13493	13595	68	0	-1
+L threshold30 deadzone20	13596	13697	69	0	-1
+L threshold30 deadzone20	13698	13800	70	0	-1
+L threshold30 deadzone20	13801	13903	71	0	-1
+L threshold30 deadzone20	13904	14006	72	0	-1
+L threshold30 deadzone20	14007	14109	73	0	-1
+L threshold30 deadzone20	14110	14211	74	0	-1
+L threshold30 deadzone20	14212	14314	75	0	-1
+L threshold30 deadzone20	14315	14417	76	0	-1
+L threshold30 deadzone20	14418	32767	255	1	-1
+R accel linear	0	64	0	0	0
+R accel linear	65	163	1	0	0
+R accel linear	164	192	1	0	1
+R accel linear	193	321	2	0	1
+R accel linear	322	449	3	0	1
+R accel linear	450	491	4	0	1
+R accel linear	492	578	4	0	2
+R accel linear	579	706	5	0	2
+R accel linear	707	819	6	0	2
+R accel linear	820	835	6	0	3
+R accel linear	836	963	7	0	3
+R accel linear	964	1092	8	0	3
+R accel linear	1093	1146	9	0	3
+R accel linear	1147	1220	9	0	4
+R accel linear	1221	1349	10	0	4
+R accel linear	1350	1474	11	0	4
+R accel linear	1475	1477	11	0	5
+R accel linear	1478	1606	12	0	5
+R accel linear	1607	1734	13	0	5
+R accel linear	1735	1802	14	0	5
+R accel linear	1803	1863	14	0	6
+R accel linear	1864	1991	15	0	6
+R accel linear	1992	2120	16	0	6
+R accel linear	2121	2129	17	0	6
+R accel linear	2130	2248	17	0	7
+R accel linear	2249	2377	18	0	7
+R accel linear	2378	2457	19	0	7
+R accel linear	2458	2505	19	0	8
+R accel linear	2506	2634	20	0	8
+R accel linear	2635	2762	21	0	8
+R accel linear	2763	2785	22	0	8
+R accel linear	2786	2891	22	0	9
+R accel linear	2892	3019	23	0	9
+R accel linear	3020	3112	24	0	9
+R accel linear	3113	3148	24	0	10
+R accel linear	3149	3276	25	0	10
+R accel linear	3277	3405	26	0	10
+R accel linear	3406	3440	27	0	10
+R accel linear	3441	3533	27	0	11
+R accel linear	3534	3662	28	0	11
+R accel linear	3663	3768	29	0	11
+R accel linear	3769	3790	29	0	12
+R accel linear	3791	3919	30	0	12
+R accel linear	3920	4047	31	0	12
+R accel linear	4048	4095	32	0	12
+R accel linear	4096	4176	32	0	13
+R accel linear	4177	4304	33	0	13
+R accel linear	4305	4423	34	0	13
+R accel linear	4424	4433	34	0	14
+R accel linear	4434	4561	35	0	14
+R accel linear	4562	4690	36	0	14
+R accel linear	4691	4751	37	0	14
+R accel linear	4752	4818	37	0	15
+R accel linear	4819	4947	38	0	15
+R accel linear	4948	5075	39	0	15
+R accel linear	5076	5078	40	0	15
+R accel linear	5079	5204	40	0	16
+R accel linear	5205	5332	41	0	16
+R accel linear	5333	5406	42	0	16
+R accel linear	5407	5461	42	0	17
+R accel linear	5462	5589	43	0	17
+R accel linear	5590	5718	44	0	17
+R accel linear	5719	5734	45	0	17
+R accel linear	5735	5846	45	0	18
+R accel linear	5847	5975	46	0	18
+R accel linear	5976	6061	47	0	18
+R accel linear	6062	6103	47	0	19
+R accel linear	6104	6232	48	0	19
+R accel linear	6233	6360	49	0	19
+R accel linear	6361	6389	50	0	19
+R accel linear	6390	6489	50	0	20
+R accel linear	6490	6617	51	0	20
+R accel linear	6618	6717	52	0	20
+R accel linear	6718	6746	52	0	21
+R accel linear	6747	6874	53	0	21
+R accel linear	6875	7003	54	0	21
+R accel linear	7004	7044	55	0	21
+R accel linear	7045	7131	55	0	22
+R accel linear	7132	7260	56	0	22
+R accel linear	7261	7372	57	0	22
+R accel linear	7373	7388	57	0	23
+R accel linear	7389	7517	58	0	23
+R accel linear	7518	7645	59	0	23
+R accel linear	7646	7700	60	0	23
+R accel linear	7701	7774	60	0	24
+R accel linear	7775	7902	61	0	24
+R accel linear	7903	8027	62	0	24
+R accel linear	8028	8031	62	0	25
+R accel linear	8032	8159	63	0	25
+R accel linear	8160	8288	64	0	25
+R accel linear	8289	8355	65	0	25
+R accel linear	8356	8416	65	0	26
+R accel linear	8417	8545	66	0	26
+R accel linear	8546	8673	67	0	26
+R accel linear	8674	8683	68	0	26
+R accel linear	8684	8802	68	0	27
+R accel linear	8803	8930	69	0	27
+R accel linear	8931	9010	70	0	27
+R accel linear	9011	9059	70	0	28
+R accel linear	9060	9187	71	0	28
+R accel linear	9188	9316	72	0	28
+R accel linear	9317	9338	73	0	28
+R accel linear	9339	9444	73	0	29
+R accel linear	9445	9573	74	0	29
+R accel linear	9574	9666	75	0	29
+R accel linear	9667	9701	75	0	30
+R accel linear	9702	9830	76	0	30
+R accel linear	9831	9958	77	0	30
+R accel linear	9959	9993	78	0	30
+R accel linear	9994	10087	78	0	31
+R accel linear	10088	10215	79	0	31
+R accel linear	10216	10321	80	0	31
+R accel linear	10322	10344	80	0	32
+R accel linear	10345	10472	81	0	32
+R accel linear	10473	10601	82	0	32
+R accel linear	10602	10649	83	0	32
+R accel linear	10650	10729	83	0	33
+R accel linear	10730	10858	84	0	33
+R accel linear	10859	10976	85	0	33
+R accel linear	10977	10986	85	0	34
+R accel linear	10987	11115	86	0	34
+R accel linear	11116	11243	87	0	34
+R accel linear	11244	11304	88	0	34
+R accel linear	11305	11372	88	0	35
+R accel linear	11373	11500	89	0	35
+R accel linear	11501	11629	90	0	35
+R accel linear	11630	11632	91	0	35
+R accel linear	11633	11757	91	0	36
+R accel linear	11758	11886	92	0	36
+R accel linear	11887	11959	93	0	36
+R accel linear	11960	12014	93	0	37
+R accel linear	12015	12143	94	0	37
+R accel linear	12144	12271	95	0	37
+R accel linear	12272	12287	96	0	37
+R accel linear	12288	12400	96	0	38
+R accel linear	12401	12528	97	0	38
+R accel linear	12529	12615	98	0	38
+R accel linear	12616	12657	98	0	39
+R accel linear	12658	12785	99	0	39
+R accel linear	12786	12914	100	0	39
+R accel linear	12915	12942	101	0	39
+R accel linear	12943	13042	101	0	40
+R accel linear	13043	13171	102	0	40
+R accel linear	13172	13270	103	0	40
+R accel linear	13271	13299	103	0	41
+R accel linear	13300	13428	104	0	41
+R accel linear	13429	13556	105	0	41
+R accel linear	13557	13598	106	0	41
+R accel linear	13599	13685	106	0	42
+R accel linear	13686	13813	107	0	42
+R accel linear	13814	13925	108	0	42
+R accel linear	13926	13942	108	0	43
+R accel linear	13943	14070	109	0	43
+R accel linear	14071	14199	110	0	43
+R accel linear	14200	14253	111	0	43
+R accel linear	14254	14327	111	0	44
+R accel linear	14328	14456	112	0	44
+R accel linear	14457	14581	113	0	44
+R accel linear	14582	14584	113	0	45
+R accel linear	14585	14713	114	0	45
+R accel linear	14714	14841	115	0	45
+R accel linear	14842	14908	116	0	45
+R accel linear	14909	14970	116	0	46
+R accel linear	14971	15098	117	0	46
+R accel linear	15099	15227	118	0	46
+R accel linear	15228	15236	119	0	46
+R accel linear	15237	15355	119	0	47
+R accel linear	15356	15484	120	0	47
+R accel linear	15485	15564	121	0	47
+R accel linear	15565	15612	121	0	48
+R accel linear	15613	15741	122	0	48
+R accel linear	15742	15869	123	0	48
+R accel linear	15870	15891	124	0	48
+R accel linear	15892	15998	124	0	49
+R accel linear	15999	16126	125	0	49
+R accel linear	16127	16219	126	0	49
+R accel linear	16220	16255	126	0	50
+R accel linear	16256	16383	127	0	50
+R accel linear	16384	16511	128	0	50
+R accel linear	16512	16547	129	0	50
+R accel linear	16548	16640	129	0	51
+R accel linear	16641	16768	130	0	51
+R accel linear	16769	16875	131	0	51
+R accel linear	16876	16897	131	0	52
+R accel linear	16898	17025	132	0	52
+R accel linear	17026	17154	133	0	52
+R accel linear	17155	17202	134	0	52
+R accel linear	17203	17282	134	0	53
+R accel linear	17283	17411	135	0	53
+R accel linear	17412	17530	136	0	53
+R accel linear	17531	17539	136	0	54
+R accel linear	17540	17668	137	0	54
+R accel linear	17669	17796	138	0	54
+R accel linear	17797	17858	139	0	54
+R accel linear	17859	17925	139	0	55
+R accel linear	17926	18053	140	0	55
+R accel linear	18054	18182	141	0	55
+R accel linear	18183	18185	142	0	55
+R accel linear	18186	18310	142	0	56
+R accel linear	18311	18439	143	0	56
+R accel linear	18440	18513	144	0	56
+R accel linear	18514	18567	144	0	57
+R accel linear	18568	18696	145	0	57
+R accel linear	18697	18824	146	0	57
+R accel linear	18825	18841	147	0	57
+R accel linear	18842	18953	147	0	58
+R accel linear	18954	19081	148	0	58
+R accel linear	19082	19168	149	0	58
+R accel linear	19169	19210	149	0	59
+R accel linear	19211	19338	150	0	59
+R accel linear	19339	19467	151	0	59
+R accel linear	19468	19496	152	0	59
+R accel linear	19497	19595	152	0	60
+R accel linear	19596	19724	153	0	60
+R accel linear	19725	19824	154	0	60
+R accel linear	19825	19852	154	0	61
+R accel linear	19853	19981	155	0	61
+R accel linear	19982	20109	156	0	61
+R accel linear	20110	20151	157	0	61
+R accel linear	20152	20238	157	0	62
+R accel linear	20239	20366	158	0	62
+R accel linear	20367	20479	159	0	62
+R accel linear	20480	20495	159	0	63
+R accel linear	20496	20623	160	0	63
+R accel linear	20624	20752	161	0	63
+R accel linear	20753	20807	162	0	63
+R accel linear	20808	20880	162	0	64
+R accel linear	20881	21009	163	0	64
+R accel linear	21010	21134	164	0	64
+R accel linear	21135	21137	164	0	65
+R accel linear	21138	21266	165	0	65
+R accel linear	21267	21394	166	0	65
+R accel linear	21395	21462	167	0	65
+R accel linear	21463	21523	167	0	66
+R accel linear	21524	21651	168	0	66
+R accel linear	21652	21780	169	0	66
+R accel linear	21781	21790	170	0	66
+R accel linear	21791	21908	170	0	67
+R accel linear	21909	22037	171	0	67
+R accel linear	22038	22117	172	0	67
+R accel linear	22118	22165	172	0	68
+R accel linear	22166	22294	173	0	68
+R accel linear	22295	22422	174	0	68
+R accel linear	22423	22445	175	0	68
+R accel linear	22446	22551	175	0	69
+R accel linear	22552	22679	176	0	69
+R accel linear	22680	22773	177	0	69
+R accel linear	22774	22808	177	0	70
+R accel linear	22809	22936	178	0	70
+R accel linear	22937	23065	179	0	70
+R accel linear	23066	23100	180	0	70
+R accel linear	23101	23193	180	0	71
+R accel linear	23194	23322	181	0	71
+R accel linear	23323	23428	182	0	71
+R accel linear	23429	23450	182	0	72
+R accel linear	23451	23579	183	0	72
+R accel linear	23580	23707	184	0	72
+R accel linear	23708	23756	185	0	72
+R accel linear	23757	23836	185	0	73
+R accel linear	23837	23964	186	0	73
+R accel linear	23965	24083	187	0	73
+R accel linear	24084	24093	187	0	74
+R accel linear	24094	24221	188	0	74
+R accel linear	24222	24350	189	0	74
+R accel linear	24351	24411	190	0	74
+R accel linear	24412	24478	190	0	75
+R accel linear	24479	24607	191	0	75
+R accel linear	24608	24735	192	0	75
+R accel linear	24736	24739	193	0	75
+R accel linear	24740	24864	193	0	76
+R accel linear	24865	24992	194	0	76
+R accel linear	24993	25066	195	0	76
+R accel linear	25067	25121	195	0	77
+R accel linear	25122	25249	196	0	77
+R accel linear	25250	25378	197	0	77
+R accel linear	25379	25394	198	0	77
+R accel linear	25395	25506	198	0	78
+R accel linear	25507	25635	199	0	78
+R accel linear	25636	25722	200	0	78
+R accel linear	25723	25763	200	0	79
+R accel linear	25764	25892	201	0	79
+R accel linear	25893	26020	202	0	79
+R accel linear	26021	26049	203	0	79
+R accel linear	26050	26149	203	0	80
+R accel linear	26150	26277	204	0	80
+R accel linear	26278	26377	205	0	80
+R accel linear	26378	26406	205	0	81
+R accel linear	26407	26534	206	0	81
+R accel linear	26535	26663	207	0	81
+R accel linear	26664	26705	208	0	81
+R accel linear	26706	26791	208	0	82
+R accel linear	26792	26920	209	0	82
+R accel linear	26921	27032	210	0	82
+R accel linear	27033	27048	210	0	83
+R accel linear	27049	27177	211	0	83
+R accel linear	27178	27305	212	0	83
+R accel linear	27306	27360	213	0	83
+R accel linear	27361	27434	213	0	84
+R accel linear	27435	27562	214	0	84
+R accel linear	27563	27688	215	0	84
+R accel linear	27689	27691	215	0	85
+R accel linear	27692	27819	216	0	85
+R accel linear	27820	27948	217	0	85
+R accel linear	27949	28015	218	0	85
+R accel linear	28016	28076	218	0	86
+R accel linear	28077	28205	219	0	86
+R accel linear	28206	28333	220	0	86
+R accel linear	28334	28343	221	0	86
+R accel linear	28344	28462	221	0	87
+R accel linear	28463	28590	222	0	87
+R accel linear	28591	28671	223	0	87
+R accel linear	28672	28719	223	0	88
+R accel linear	28720	28847	224	0	88
+R accel linear	28848	28976	225	0	88
+R accel linear	28977	28998	226	0	88
+R accel linear	28999	29104	226	0	89
+R accel linear	29105	29233	227	0	89
+R accel linear	29234	29326	228	0	89
+R accel linear	29327	29361	228	0	90
+R accel linear	29362	29490	229	0	90
+R accel linear	29491	29654	255	1	90
+R accel linear	29655	29981	255	1	91
+R accel linear	29982	30309	255	1	92
+R accel linear	30310	30637	255	1	93
+R accel linear	30638	30964	255	1	94
+R accel linear	30965	31292	255	1	95
+R accel linear	31293	31620	255	1	96
+R accel linear	31621	31947	255	1	97
+R accel linear	31948	32275	255	1	98
+R accel linear	32276	32603	255	1	99
+R accel linear	32604	32767	255	1	100
+R accel smooth	0	64	0	0	0
+R accel smooth	65	192	1	0	0
+R accel smooth	193	321	2	0	0
+R accel smooth	322	449	3	0	0
+R accel smooth	450	578	4	0	0
+R accel smooth	579	706	5	0	0
+R accel smooth	707	835	6	0	0
+R accel smooth	836	963	7	0	0
+R accel smooth	964	1092	8	0	0
+R accel smooth	1093	1220	9	0	0
+R accel smooth	1221	1349	10	0	0
+R accel smooth	1350	1477	11	0	0
+R accel smooth	1478	1606	12	0	0
+R accel smooth	1607	1734	13	0	0
+R accel smooth	1735	1863	14	0	0
+R accel smooth	1864	1991	15	0	0
+R accel smooth	1992	2120	16	0	0
+R accel smooth	2121	2248	17	0	0
+R accel smooth	2249	2316	18	0	0
+R accel smooth	2317	2377	18	0	1
+R accel smooth	2378	2505	19	0	1
+R accel smooth	2506	2634	20	0	1
+R accel smooth	2635	2762	21	0	1
+R accel smooth	2763	2891	22	0	1
+R accel smooth	2892	3019	23	0	1
+R accel smooth	3020	3148	24	0	1
+R accel smooth	3149	3276	25	0	1
+R accel smooth	3277	3405	26	0	1
+R accel smooth	3406	3533	27	0	1
+R accel smooth	3534	3662	28	0	1
+R accel smooth	3663	3790	29	0	1
+R accel smooth	3791	3919	30	0	1
+R accel smooth	3920	4013	31	0	1
+R accel smooth	4014	4047	31	0	2
+R accel smooth	4048	4176	32	0	2
+R accel smooth	4177	4304	33	0	2
+R accel smooth	4305	4433	34	0	2
+R accel smooth	4434	4561	35	0	2
+R accel smooth	4562	4690	36	0	2
+R accel smooth	4691	4818	37	0	2
+R accel smooth	4819	4947	38	0	2
+R accel smooth	4948	5075	39	0	2
+R accel smooth	5076	5180	40	0	2
+R accel smooth	5181	5204	40	0	3
+R accel smooth	5205	5332	41	0	3
+R accel smooth	5333	5461	42	0	3
+R accel smooth	5462	5589	43	0	3
+R accel smooth	5590	5718	44	0	3
+R accel smooth	5719	5846	45	0	3
+R accel smooth	5847	5975	46	0	3
+R accel smooth	5976	6103	47	0	3
+R accel smooth	6104	6130	48	0	3
+R accel smooth	6131	6232	48	0	4
+R accel smooth	6233	6360	49	0	4
+R accel smooth	6361	6489	50	0	4
+R accel smooth	6490	6617	51	0	4
+R accel smooth	6618	6746	52	0	4
+R accel smooth	6747	6874	53	0	4
+R accel smooth	6875	6950	54	0	4
+R accel smooth	6951	7003	54	0	5
+R accel smooth	7004	7131	55	0	5
+R accel smooth	7132	7260	56	0	5
+R accel smooth	7261	7388	57	0	5
+R accel smooth	7389	7517	58	0	5
+R accel smooth	7518	7645	59	0	5
+R accel smooth	7646	7684	60	0	5
+R accel smooth	7685	7774	60	0	6
+R accel smooth	7775	7902	61	0	6
+R accel smooth	7903	8031	62	0	6
+R accel smooth	8032	8159	63	0	6
+R accel smooth	8160	8288	64	0	6
+R accel smooth	8289	8353	65	0	6
+R accel smooth	8354	8416	65	0	7
+R accel smooth	8417	8545	66	0	7
+R accel smooth	8546	8673	67	0	7
+R accel smooth	8674	8802	68	0	7
+R accel smooth	8803	8930	69	0	7
+R accel smooth	8931	8973	70	0	7
+R accel smooth	8974	9059	70	0	8
+R accel smooth	9060	9187	71	0	8
+R accel smooth	9188	9316	72	0	8
+R accel smooth	9317	9444	73	0	8
+R accel smooth	9445	9553	74	0	8
+R accel smooth	9554	9573	74	0	9
+R accel smooth	9574	9701	75	0	9
+R accel smooth	9702	9830	76	0	9
+R accel smooth	9831	9958	77	0	9
+R accel smooth	9959	10087	78	0	9
+R accel smooth	10088	10099	79	0	9
+R accel smooth	10100	10215	79	0	10
+R accel smooth	10216	10344	80	0	10
+R accel smooth	10345	10472	81	0	10
+R accel smooth	10473	10601	82	0	10
+R accel smooth	10602	10617	83	0	10
+R accel smooth	10618	10729	83	0	11
+R accel smooth	10730	10858	84	0	11
+R accel smooth	10859	10986	85	0	11
+R accel smooth	10987	11111	86	0	11
+R accel smooth	11112	11115	86	0	12
+R accel smooth	11116	11243	87	0	12
+R accel smooth	11244	11372	88	0	12
+R accel smooth	11373	11500	89	0	12
+R accel smooth	11501	11584	90	0	12
+R accel smooth	11585	11629	90	0	13
+R accel smooth	11630	11757	91	0	13
+R accel smooth	11758	11886	92	0	13
+R accel smooth	11887	12014	93	0	13
+R accel smooth	12015	12039	94	0	13
+R accel smooth	12040	12143	94	0	14
+R accel smooth	12144	12271	95	0	14
+R accel smooth	12272	12400	96	0	14
+R accel smooth	12401	12477	97	0	14
+R accel smooth	12478	12528	97	0	15
+R accel smooth	12529	12657	98	0	15
+R accel smooth	12658	12785	99	0	15
+R accel smooth	12786	12900	100	0	15
+R accel smooth	12901	12914	100	0	16
+R accel smooth	12915	13042	101	0	16
+R accel smooth	13043	13171	102	0	16
+R accel smooth	13172	13299	103	0	16
+R accel smooth	13300	13310	104	0	16
+R accel smooth	13311	13428	104	0	17
+R accel smooth	13429	13556	105	0	17
+R accel smooth	13557	13685	106	0	17
+R accel smooth	13686	13707	107	0	17
+R accel smooth	13708	13813	107	0	18
+R accel smooth	13814	13942	108	0	18
+R accel smooth	13943	14070	109	0	18
+R accel smooth	14071	14093	110	0	18
+R accel smooth	14094	14199	110	0	19
+R accel smooth	14200	14327	111	0	19
+R accel smooth	14328	14456	112	0	19
+R accel smooth	14457	14469	113	0	19
+R accel smooth	14470	14584	113	0	20
+R accel smooth	14585	14713	114	0	20
+R accel smooth	14714	14835	115	0	20
+R accel smooth	14836	14841	115	0	21
+R accel smooth	14842	14970	116	0	21
+R accel smooth	14971	15098	117	0	21
+R accel smooth	15099	15193	118	0	21
+R accel smooth	15194	15227	118	0	22
+R accel smooth	15228	15355	119	0	22
+R accel smooth	15356	15484	120	0	22
+R accel smooth	15485	15542	121	0	22
+R accel smooth	15543	15612	121	0	23
+R accel smooth	15613	15741	122	0	23
+R accel smooth	15742	15869	123	0	23
+R accel smooth	15870	15884	124	0	23
+R accel smooth	15885	15998	124	0	24
+R accel smooth	15999	16126	125	0	24
+R accel smooth	16127	16218	126	0	24
+R accel smooth	16219	16255	126	0	25
+R accel smooth	16256	16383	127	0	25
+R accel smooth	16384	16511	128	0	25
+R accel smooth	16512	16546	129	0	25
+R accel smooth	16547	16640	129	0	26
+R accel smooth	16641	16768	130	0	26
+R accel smooth	16769	16867	131	0	26
+R accel smooth	16868	16897	131	0	27
+R accel smooth	16898	17025	132	0	27
+R accel smooth	17026	17154	133	0	27
+R accel smooth	17155	17183	134	0	27
+R accel smooth	17184	17282	134	0	28
+R accel smooth	17283	17411	135	0	28
+R accel smooth	17412	17492	136	0	28
+R accel smooth	17493	17539	136	0	29
+R accel smooth	17540	17668	137	0	29
+R accel smooth	17669	17796	138	0	29
+R accel smooth	17797	17797	139	0	29
+R accel smooth	17798	17925	139	0	30
+R accel smooth	17926	18053	140	0	30
+R accel smooth	18054	18096	141	0	30
+R accel smooth	18097	18182	141	0	31
+R accel smooth	18183	18310	142	0	31
+R accel smooth	18311	18390	143	0	31
+R accel smooth	18391	18439	143	0	32
+R accel smooth	18440	18567	144	0	32
+R accel smooth	18568	18680	145	0	32
+R accel smooth	18681	18696	145	0	33
+R accel smooth	18697	18824	146	0	33
+R accel smooth	18825	18953	147	0	33
+R accel smooth	18954	18965	148	0	33
+R accel smooth	18966	19081	148	0	34
+R accel smooth	19082	19210	149	0	34
+R accel smooth	19211	19246	150	0	34
+R accel smooth	19247	19338	150	0	35
+R accel smooth	19339	19467	151	0	35
+R accel smooth	19468	19523	152	0	35
+R accel smooth	19524	19595	152	0	36
+R accel smooth	19596	19724	153	0	36
+R accel smooth	19725	19796	154	0	36
+R accel smooth	19797	19852	154	0	37
+R accel smooth	19853	19981	155	0	37
+R accel smooth	19982	20065	156	0	37
+R accel smooth	20066	20109	156	0	38
+R accel smooth	20110	20238	157	0	38
+R accel smooth	20239	20331	158	0	38
+R accel smooth	20332	20366	158	0	39
+R accel smooth	20367	20495	159	0	39
+R accel smooth	20496	20593	160	0	39
+R accel smooth	20594	20623	160	0	40
+R accel smooth	20624	20752	161	0	40
+R accel smooth	20753	20852	162	0	40
+R accel smooth	20853	20880	162	0	41
+R accel smooth	20881	21009	163	0	41
+R accel smooth	21010	21108	164	0	41
+R accel smooth	21109	21137	164	0	42
+R accel smooth	21138	21266	165	0	42
+R accel smooth	21267	21361	166	0	42
+R accel smooth	21362	21394	166	0	43
+R accel smooth	21395	21523	167	0	43
+R accel smooth	21524	21611	168	0	43
+R accel smooth	21612	21651	168	0	44
+R accel smooth	21652	21780	169	0	44
+R accel smooth	21781	21858	170	0	44
+R accel smooth	21859	21908	170	0	45
+R accel smooth	21909	22037	171	0	45
+R accel smooth	22038	22102	172	0	45
+R accel smooth	22103	22165	172	0	46
+R accel smooth	22166	22294	173	0	46
+R accel smooth	22295	22344	174	0	46
+R accel smooth	22345	22422	174	0	47
+R accel smooth	22423	22551	175	0	47
+R accel smooth	22552	22583	176	0	47
+R accel smooth	22584	22679	176	0	48
+R accel smooth	22680	22808	177	0	48
+R accel smooth	22809	22819	178	0	48
+R accel smooth	22820	22936	178	0	49
+R accel smooth	22937	23053	179	0	49
+R accel smooth	23054	23065	179	0	50
+R accel smooth	23066	23193	180	0	50
+R accel smooth	23194	23285	181	0	50
+R accel smooth	23286	23322	181	0	51
+R accel smooth	23323	23450	182	0	51
+R accel smooth	23451	23514	183	0	51
+R accel smooth	23515	23579	183	0	52
+R accel smooth	23580	23707	184	0	52
+R accel smooth	23708	23741	185	0	52
+R accel smooth	23742	23836	185	0	53
+R accel smooth	23837	23964	186	0	53
+R accel smooth	23965	23966	187	0	53
+R accel smooth	23967	24093	187	0	54
+R accel smooth	24094	24189	188	0	54
+R accel smooth	24190	24221	188	0	55
+R accel smooth	24222	24350	189	0	55
+R accel smooth	24351	24410	190	0	55
+R accel smooth	24411	24478	190	0	56
+R accel smooth	24479	24607	191	0	56
+R accel smooth	24608	24629	192	0	56
+R accel smooth	24630	24735	192	0	57
+R accel smooth	24736	24846	193	0	57
+R accel smooth	24847	24864	193	0	58
+R accel smooth	24865	24992	194	0	58
+R accel smooth	24993	25061	195	0	58
+R accel smooth	25062	25121	195	0	59
+R accel smooth	25122	25249	196	0	59
+R accel smooth	25250	25275	197	0	59
+R accel smooth	25276	25378	197	0	60
+R accel smooth	25379	25486	198	0	60
+R accel smooth	25487	25506	198	0	61
+R accel smooth	25507	25635	199	0	61
+R accel smooth	25636	25696	200	0	61
+R accel smooth	25697	25763	200	0	62
+R accel smooth	25764	25892	201	0	62
+R accel smooth	25893	25904	202	0	62
+R accel smooth	25905	26020	202	0	63
+R accel smooth	26021	26111	203	0	63
+R accel smooth	26112	26149	203	0	64
+R accel smooth	26150	26277	204	0	64
+R accel smooth	26278	26315	205	0	64
+R accel smooth	26316	26406	205	0	65
+R accel smooth	26407	26519	206	0	65
+R accel smooth	26520	26534	206	0	66
+R accel smooth	26535	26663	207	0	66
+R accel smooth	26664	26720	208	0	66
+R accel smooth	26721	26791	208	0	67
+R accel smooth	26792	26920	209	0	67
+R accel smooth	26921	27048	210	0	68
+R accel smooth	27049	27119	211	0	68
+R accel smooth	27120	27177	211	0	69
+R accel smooth	27178	27305	212	0	69
+R accel smooth	27306	27316	213	0	69
+R accel smooth	27317	27434	213	0	70
+R accel smooth	27435	27512	214	0	70
+R accel smooth	27513	27562	214	0	71
+R accel smooth	27563	27691	215	0	71
+R accel smooth	27692	27707	216	0	71
+R accel smooth	27708	27819	216	0	72
+R accel smooth	27820	27900	217	0	72
+R accel smooth	27901	27948	217	0	73
+R accel smooth	27949	28076	218	0	73
+R accel smooth	28077	28091	219	0	73
+R accel smooth	28092	28205	219	0	74
+R accel smooth	28206	28282	220	0	74
+R accel smooth	28283	28333	220	0	75
+R accel smooth	28334	28462	221	0	75
+R accel smooth	28463	28471	222	0	75
+R accel smooth	28472	28590	222	0	76
+R accel smooth	28591	28659	223	0	76
+R accel smooth	28660	28719	223	0	77
+R accel smooth	28720	28846	224	0	77
+R accel smooth	28847	28847	224	0	78
+R accel smooth	28848	28976	225	0	78
+R accel smooth	28977	29031	226	0	78
+R accel smooth	29032	29104	226	0	79
+R accel smooth	29105	29215	227	0	79
+R accel smooth	29216	29233	227	0	80
+R accel smooth	29234	29361	228	0	80
+R accel smooth	29362	29399	229	0	80
+R accel smooth	29400	29490	229	0	81
+R accel smooth	29491	29581	255	1	81
+R accel smooth	29582	29762	255	1	82
+R accel smooth	29763	29941	255	1	83
+R accel smooth	29942	30120	255	1	84
+R accel smooth	30121	30298	255	1	85
+R accel smooth	30299	30475	255	1	86
+R accel smooth	30476	30650	255	1	87
+R accel smooth	30651	30825	255	1	88
+R accel smooth	30826	30999	255	1	89
+R accel smooth	31000	31171	255	1	90
+R accel smooth	31172	31343	255	1	91
+R accel smooth	31344	31514	255	1	92
+R accel smooth	31515	31684	255	1	93
+R accel smooth	31685	31853	255	1	94
+R accel smooth	31854	32021	255	1	95
+R accel smooth	32022	32188	255	1	96
+R accel smooth	32189	32354	255	1	97
+R accel smooth	32355	32520	255	1	98
+R accel smooth	32521	32684	255	1	99
+R accel smooth	32685	32767	255	1	100
+R accel sharp	0	64	0	0	0
+R accel sharp	65	82	1	0	0
+R accel sharp	83	192	1	0	1
+R accel sharp	193	246	2	0	1
+R accel sharp	247	321	2	0	2
+R accel sharp	322	412	3	0	2
+R accel sharp	413	449	3	0	3
+R accel sharp	450	578	4	0	3
+R accel sharp	579	706	5	0	4
+R accel sharp	707	745	6	0	4
+R accel sharp	746	835	6	0	5
+R accel sharp	836	913	7	0	5
+R accel sharp	914	963	7	0	6
+R accel sharp	964	1082	8	0	6
+R accel sharp	1083	1092	8	0	7
+R accel sharp	1093	1220	9	0	7
+R accel sharp	1221	1252	10	0	7
+R accel sharp	1253	1349	10	0	8
+R accel sharp	1350	1423	11	0	8
+R accel sharp	1424	1477	11	0	9
+R accel sharp	1478	1595	12	0	9
+R accel sharp	1596	1606	12	0	10
+R accel sharp	1607	1734	13	0	10
+R accel sharp	1735	1767	14	0	10
+R accel sharp	1768	1863	14	0	11
+R accel sharp	1864	1941	15	0	11
+R accel sharp	1942	1991	15	0	12
+R accel sharp	1992	2116	16	0	12
+R accel sharp	2117	2120	16	0	13
+R accel sharp	2121	2248	17	0	13
+R accel sharp	2249	2291	18	0	13
+R accel sharp	2292	2377	18	0	14
+R accel sharp	2378	2468	19	0	14
+R accel sharp	2469	2505	19	0	15
+R accel sharp	2506	2634	20	0	15
+R accel sharp	2635	2646	21	0	15
+R accel sharp	2647	2762	21	0	16
+R accel sharp	2763	2825	22	0	16
+R accel sharp	2826	2891	22	0	17
+R accel sharp	2892	3004	23	0	17
+R accel sharp	3005	3019	23	0	18
+R accel sharp	3020	3148	24	0	18
+R accel sharp	3149	3185	25	0	18
+R accel sharp	3186	3276	25	0	19
+R accel sharp	3277	3367	26	0	19
+R accel sharp	3368	3405	26	0	20
+R accel sharp	3406	3533	27	0	20
+R accel sharp	3534	3551	28	0	20
+R accel sharp	3552	3662	28	0	21
+R accel sharp	3663	3735	29	0	21
+R accel sharp	3736	3790	29	0	22
+R accel sharp	3791	3919	30	0	22
+R accel sharp	3920	3920	31	0	22
+R accel sharp	3921	4047	31	0	23
+R accel sharp	4048	4107	32	0	23
+R accel sharp	4108	4176	32	0	24
+R accel sharp	4177	4295	33	0	24
+R accel sharp	4296	4304	33	0	25
+R accel sharp	4305	4433	34	0	25
+R accel sharp	4434	4484	35	0	25
+R accel sharp	4485	4561	35	0	26
+R accel sharp	4562	4675	36	0	26
+R accel sharp	4676	4690	36	0	27
+R accel sharp	4691	4818	37	0	27
+R accel sharp	4819	4866	38	0	27
+R accel sharp	4867	4947	38	0	28
+R accel sharp	4948	5059	39	0	28
+R accel sharp	5060	5075	39	0	29
+R accel sharp	5076	5204	40	0	29
+R accel sharp	5205	5254	41	0	29
+R accel sharp	5255	5332	41	0	30
+R accel sharp	5333	5450	42	0	30
+R accel sharp	5451	5461	42	0	31
+R accel sharp	5462	5589	43	0	31
+R accel sharp	5590	5647	44	0	31
+R accel sharp	5648	5718	44	0	32
+R accel sharp	5719	5846	45	0	32
+R accel sharp	5847	5975	46	0	33
+R accel sharp	5976	6046	47	0	33
+R accel sharp	6047	6103	47	0	34
+R accel sharp	6104	6232	48	0	34
+R accel sharp	6233	6247	49	0	34
+R accel sharp	6248	6360	49	0	35
+R accel sharp	6361	6451	50	0	35
+R accel sharp	6452	6489	50	0	36
+R accel sharp	6490	6617	51	0	36
+R accel sharp	6618	6655	52	0	36
+R accel sharp	6656	6746	52	0	37
+R accel sharp	6747	6862	53	0	37
+R accel sharp	6863	6874	53	0	38
+R accel sharp	6875	7003	54	0	38
+R accel sharp	7004	7070	55	0	38
+R accel sharp	7071	7131	55	0	39
+R accel sharp	7132	7260	56	0	39
+R accel sharp	7261	7280	57	0	39
+R accel sharp	7281	7388	57	0	40
+R accel sharp	7389	7491	58	0	40
+R accel sharp	7492	7517	58	0	41
+R accel sharp	7518	7645	59	0	41
+R accel sharp	7646	7705	60	0	41
+R accel sharp	7706	7774	60	0	42
+R accel sharp	7775	7902	61	0	42
+R accel sharp	7903	7920	62	0	42
+R accel sharp	7921	8031	62	0	43
+R accel sharp	8032	8137	63	0	43
+R accel sharp	8138	8159	63	0	44
+R accel sharp	8160	8288	64	0	44
+R accel sharp	8289	8356	65	0	44
+R accel sharp	8357	8416	65	0	45
+R accel sharp	8417	8545	66	0	45
+R accel sharp	8546	8577	67	0	45
+R accel sharp	8578	8673	67	0	46
+R accel sharp	8674	8800	68	0	46
+R accel sharp	8801	8802	68	0	47
+R accel sharp	8803	8930	69	0	47
+R accel sharp	8931	9025	70	0	47
+R accel sharp	9026	9059	70	0	48
+R accel sharp	9060	9187	71	0	48
+R accel sharp	9188	9252	72	0	48
+R accel sharp	9253	9316	72	0	49
+R accel sharp	9317	9444	73	0	49
+R accel sharp	9445	9481	74	0	49
+R accel sharp	9482	9573	74	0	50
+R accel sharp	9574	9701	75	0	50
+R accel sharp	9702	9713	76	0	50
+R accel sharp	9714	9830	76	0	51
+R accel sharp	9831	9947	77	0	51
+R accel sharp	9948	9958	77	0	52
+R accel sharp	9959	10087	78	0	52
+R accel sharp	10088	10183	79	0	52
+R accel sharp	10184	10215	79	0	53
+R accel sharp	10216	10344	80	0	53
+R accel sharp	10345	10422	81	0	53
+R accel sharp	10423	10472	81	0	54
+R accel sharp	10473	10601	82	0	54
+R accel sharp	10602	10664	83	0	54
+R accel sharp	10665	10729	83	0	55
+R accel sharp	10730	10858	84	0	55
+R accel sharp	10859	10908	85	0	55
+R accel sharp	10909	10986	85	0	56
+R accel sharp	10987	11115	86	0	56
+R accel sharp	11116	11155	87	0	56
+R accel sharp	11156	11243	87	0	57
+R accel sharp	11244	11372	88	0	57
+R accel sharp	11373	11405	89	0	57
+R accel sharp	11406	11500	89	0	58
+R accel sharp	11501	11629	90	0	58
+R accel sharp	11630	11658	91	0	58
+R accel sharp	11659	11757	91	0	59
+R accel sharp	11758	11886	92	0	59
+R accel sharp	11887	11914	93	0	59
+R accel sharp	11915	12014	93	0	60
+R accel sharp	12015	12143	94	0	60
+R accel sharp	12144	12173	95	0	60
+R accel sharp	12174	12271	95	0	61
+R accel sharp	12272	12400	96	0	61
+R accel sharp	12401	12435	97	0	61
+R accel sharp	12436	12528	97	0	62
+R accel sharp	12529	12657	98	0	62
+R accel sharp	12658	12701	99	0	62
+R accel sharp	12702	12785	99	0	63
+R accel sharp	12786	12914	100	0	63
+R accel sharp	12915	12970	101	0	63
+R accel sharp	12971	13042	101	0	64
+R accel sharp	13043	13171	102	0	64
+R accel sharp	13172	13243	103	0	64
+R accel sharp	13244	13299	103	0	65
+R accel sharp	13300	13428	104	0	65
+R accel sharp	13429	13520	105	0	65
+R accel sharp	13521	13556	105	0	66
+R accel sharp	13557	13685	106	0	66
+R accel sharp	13686	13801	107	0	66
+R accel sharp	13802	13813	107	0	67
+R accel sharp	13814	13942	108	0	67
+R accel sharp	13943	14070	109	0	67
+R accel sharp	14071	14086	110	0	67
+R accel sharp	14087	14199	110	0	68
+R accel sharp	14200	14327	111	0	68
+R accel sharp	14328	14376	112	0	68
+R accel sharp	14377	14456	112	0	69
+R accel sharp	14457	14584	113	0	69
+R accel sharp	14585	14670	114	0	69
+R accel sharp	14671	14713	114	0	70
+R accel sharp	14714	14841	115	0	70
+R accel sharp	14842	14969	116	0	70
+R accel sharp	14970	14970	116	0	71
+R accel sharp	14971	15098	117	0	71
+R accel sharp	15099	15227	118	0	71
+R accel sharp	15228	15274	119	0	71
+R accel sharp	15275	15355	119	0	72
+R accel sharp	15356	15484	120	0	72
+R accel sharp	15485	15583	121	0	72
+R accel sharp	15584	15612	121	0	73
+R accel sharp	15613	15741	122	0	73
+R accel sharp	15742	15869	123	0	73
+R accel sharp	15870	15899	124	0	73
+R accel sharp	15900	15998	124	0	74
+R accel sharp	15999	16126	125	0	74
+R accel sharp	16127	16220	126	0	74
+R accel sharp	16221	16255	126	0	75
+R accel sharp	16256	16383	127	0	75
+R accel sharp	16384	16511	128	0	75
+R accel sharp	16512	16548	129	0	75
+R accel sharp	16549	16640	129	0	76
+R accel sharp	16641	16768	130	0	76
+R accel sharp	16769	16882	131	0	76
+R accel sharp	16883	16897	131	0	77
+R accel sharp	16898	17025	132	0	77
+R accel sharp	17026	17154	133	0	77
+R accel sharp	17155	17224	134	0	77
+R accel sharp	17225	17282	134	0	78
+R accel sharp	17283	17411	135	0	78
+R accel sharp	17412	17539	136	0	78
+R accel sharp	17540	17573	137	0	78
+R accel sharp	17574	17668	137	0	79
+R accel sharp	17669	17796	138	0	79
+R accel sharp	17797	17925	139	0	79
+R accel sharp	17926	17931	140	0	79
+R accel sharp	17932	18053	140	0	80
+R accel sharp	18054	18182	141	0	80
+R accel sharp	18183	18297	142	0	80
+R accel sharp	18298	18310	142	0	81
+R accel sharp	18311	18439	143	0	81
+R accel sharp	18440	18567	144	0	81
+R accel sharp	18568	18673	145	0	81
+R accel sharp	18674	18696	145	0	82
+R accel sharp	18697	18824	146	0	82
+R accel sharp	18825	18953	147	0	82
+R accel sharp	18954	19059	148	0	82
+R accel sharp	19060	19081	148	0	83
+R accel sharp	19082	19210	149	0	83
+R accel sharp	19211	19338	150	0	83
+R accel sharp	19339	19456	151	0	83
+R accel sharp	19457	19467	151	0	84
+R accel sharp	19468	19595	152	0	84
+R accel sharp	19596	19724	153	0	84
+R accel sharp	19725	19852	154	0	84
+R accel sharp	19853	19866	155	0	84
+R accel sharp	19867	19981	155	0	85
+R accel sharp	19982	20109	156	0	85
+R accel sharp	20110	20238	157	0	85
+R accel sharp	20239	20289	158	0	85
+R accel sharp	20290	20366	158	0	86
+R accel sharp	20367	20495	159	0	86
+R accel sharp	20496	20623	160	0	86
+R accel sharp	20624	20727	161	0	86
+R accel sharp	20728	20752	161	0	87
+R accel sharp	20753	20880	162	0	87
+R accel sharp	20881	21009	163	0	87
+R accel sharp	21010	21137	164	0	87
+R accel sharp	21138	21182	165	0	87
+R accel sharp	21183	21266	165	0	88
+R accel sharp	21267	21394	166	0	88
+R accel sharp	21395	21523	167	0	88
+R accel sharp	21524	21651	168	0	88
+R accel sharp	21652	21655	169	0	88
+R accel sharp	21656	21780	169	0	89
+R accel sharp	21781	21908	170	0	89
+R accel sharp	21909	22037	171	0	89
+R accel sharp	22038	22149	172	0	89
+R accel sharp	22150	22165	172	0	90
+R accel sharp	22166	22294	173	0	90
+R accel sharp	22295	22422	174	0	90
+R accel sharp	22423	22551	175	0	90
+R accel sharp	22552	22667	176	0	90
+R accel sharp	22668	22679	176	0	91
+R accel sharp	22680	22808	177	0	91
+R accel sharp	22809	22936	178	0	91
+R accel sharp	22937	23065	179	0	91
+R accel sharp	23066	23193	180	0	91
+R accel sharp	23194	23213	181	0	91
+R accel sharp	23214	23322	181	0	92
+R accel sharp	23323	23450	182	0	92
+R accel sharp	23451	23579	183	0	92
+R accel sharp	23580	23707	184	0	92
+R accel sharp	23708	23793	185	0	92
+R accel sharp	23794	23836	185	0	93
+R accel sharp	23837	23964	186	0	93
+R accel sharp	23965	24093	187	0	93
+R accel sharp	24094	24221	188	0	93
+R accel sharp	24222	24350	189	0	93
+R accel sharp	24351	24413	190	0	93
+R accel sharp	24414	24478	190	0	94
+R accel sharp	24479	24607	191	0	94
+R accel sharp	24608	24735	192	0	94
+R accel sharp	24736	24864	193	0	94
+R accel sharp	24865	24992	194	0	94
+R accel sharp	24993	25082	195	0	94
+R accel sharp	25083	25121	195	0	95
+R accel sharp	25122	25249	196	0	95
+R accel sharp	25250	25378	197	0	95
+R accel sharp	25379	25506	198	0	95
+R accel sharp	25507	25635	199	0	95
+R accel sharp	25636	25763	200	0	95
+R accel sharp	25764	25816	201	0	95
+R accel sharp	25817	25892	201	0	96
+R accel sharp	25893	26020	202	0	96
+R accel sharp	26021	26149	203	0	96
+R accel sharp	26150	26277	204	0	96
+R accel sharp	26278	26406	205	0	96
+R accel sharp	26407	26534	206	0	96
+R accel sharp	26535	26636	207	0	96
+R accel sharp	26637	26663	207	0	97
+R accel sharp	26664	26791	208	0	97
+R accel sharp	26792	26920	209	0	97
+R accel sharp	26921	27048	210	0	97
+R accel sharp	27049	27177	211	0	97
+R accel sharp	27178	27305	212	0	97
+R accel sharp	27306	27434	213	0	97
+R accel sharp	27435	27562	214	0	97
+R accel sharp	27563	27586	215	0	97
+R accel sharp	27587	27691	215	0	98
+R accel sharp	27692	27819	216	0	98
+R accel sharp	27820	27948	217	0	98
+R accel sharp	27949	28076	218	0	98
+R accel sharp	28077	28205	219	0	98
+R accel sharp	28206	28333	220	0	98
+R accel sharp	28334	28462	221	0	98
+R accel sharp	28463	28590	222	0	98
+R accel sharp	28591	28719	223	0	98
+R accel sharp	28720	28753	224	0	98
+R accel sharp	28754	28847	224	0	99
+R accel sharp	28848	28976	225	0	99
+R accel sharp	28977	29104	226	0	99
+R accel sharp	29105	29233	227	0	99
+R accel sharp	29234	29361	228	0	99
+R accel sharp	29362	29490	229	0	99
+R accel sharp	29491	30450	255	1	99
+R accel sharp	30451	32767	255	1	100
+R accel linear deadzone10	0	3334	0	0	0
+R accel linear deadzone10	3335	3424	1	0	0
+R accel linear deadzone10	3425	3450	1	0	1
+R accel linear deadzone10	3451	3565	2	0	1
+R accel linear deadzone10	3566	3681	3	0	1
+R accel linear deadzone10	3682	3719	4	0	1
+R accel linear deadzone10	3720	3797	4	0	2
+R accel linear deadzone10	3798	3912	5	0	2
+R accel linear deadzone10	3913	4013	6	0	2
+R accel linear deadzone10	4014	4028	6	0	3
+R accel linear deadzone10	4029	4144	7	0	3
+R accel linear deadzone10	4145	4259	8	0	3
+R accel linear deadzone10	4260	4308	9	0	3
+R accel linear deadzone10	4309	4375	9	0	4
+R accel linear deadzone10	4376	4491	10	0	4
+R accel linear deadzone10	4492	4603	11	0	4
+R accel linear deadzone10	4604	4606	11	0	5
+R accel linear deadzone10	4607	4722	12	0	5
+R accel linear deadzone10	4723	4837	13	0	5
+R accel linear deadzone10	4838	4898	14	0	5
+R accel linear deadzone10	4899	4953	14	0	6
+R accel linear deadzone10	4954	5069	15	0	6
+R accel linear deadzone10	5070	5184	16	0	6
+R accel linear deadzone10	5185	5193	17	0	6
+R accel linear deadzone10	5194	5300	17	0	7
+R accel linear deadzone10	5301	5416	18	0	7
+R accel linear deadzone10	5417	5488	19	0	7
+R accel linear deadzone10	5489	5531	19	0	8
+R accel linear deadzone10	5532	5647	20	0	8
+R accel linear deadzone10	5648	5763	21	0	8
+R accel linear deadzone10	5764	5783	22	0	8
+R accel linear deadzone10	5784	5878	22	0	9
+R accel linear deadzone10	5879	5994	23	0	9
+R accel linear deadzone10	5995	6078	24	0	9
+R accel linear deadzone10	6079	6110	24	0	10
+R accel linear deadzone10	6111	6225	25	0	10
+R accel linear deadzone10	6226	6341	26	0	10
+R accel linear deadzone10	6342	6373	27	0	10
+R accel linear deadzone10	6374	6457	27	0	11
+R accel linear deadzone10	6458	6572	28	0	11
+R accel linear deadzone10	6573	6668	29	0	11
+R accel linear deadzone10	6669	6688	29	0	12
+R accel linear deadzone10	6689	6803	30	0	12
+R accel linear deadzone10	6804	6919	31	0	12
+R accel linear deadzone10	6920	6962	32	0	12
+R accel linear deadzone10	6963	7035	32	0	13
+R accel linear deadzone10	7036	7150	33	0	13
+R accel linear deadzone10	7151	7257	34	0	13
+R accel linear deadzone10	7258	7266	34	0	14
+R accel linear deadzone10	7267	7382	35	0	14
+R accel linear deadzone10	7383	7497	36	0	14
+R accel linear deadzone10	7498	7552	37	0	14
+R accel linear deadzone10	7553	7613	37	0	15
+R accel linear deadzone10	7614	7729	38	0	15
+R accel linear deadzone10	7730	7844	39	0	15
+R accel linear deadzone10	7845	7847	40	0	15
+R accel linear deadzone10	7848	7960	40	0	16
+R accel linear deadzone10	7961	8076	41	0	16
+R accel linear deadzone10	8077	8142	42	0	16
+R accel linear deadzone10	8143	8191	42	0	17
+R accel linear deadzone10	8192	8307	43	0	17
+R accel linear deadzone10	8308	8423	44	0	17
+R accel linear deadzone10	8424	8437	45	0	17
+R accel linear deadzone10	8438	8538	45	0	18
+R accel linear deadzone10	8539	8654	46	0	18
+R accel linear deadzone10	8655	8732	47	0	18
+R accel linear deadzone10	8733	8769	47	0	19
+R accel linear deadzone10	8770	8885	48	0	19
+R accel linear deadzone10	8886	9001	49	0	19
+R accel linear deadzone10	9002	9027	50	0	19
+R accel linear deadzone10	9028	9116	50	0	20
+R accel linear deadzone10	9117	9232	51	0	20
+R accel linear deadzone10	9233	9322	52	0	20
+R accel linear deadzone10	9323	9348	52	0	21
+R accel linear deadzone10	9349	9463	53	0	21
+R accel linear deadzone10	9464	9579	54	0	21
+R accel linear deadzone10	9580	9617	55	0	21
+R accel linear deadzone10	9618	9695	55	0	22
+R accel linear deadzone10	9696	9810	56	0	22
+R accel linear deadzone10	9811	9912	57	0	22
+R accel linear deadzone10	9913	9926	57	0	23
+R accel linear deadzone10	9927	10042	58	0	23
+R accel linear deadzone10	10043	10157	59	0	23
+R accel linear deadzone10	10158	10206	60	0	23
+R accel linear deadzone10	10207	10273	60	0	24
+R accel linear deadzone10	10274	10389	61	0	24
+R accel linear deadzone10	10390	10501	62	0	24
+R accel linear deadzone10	10502	10504	62	0	25
+R accel linear deadzone10	10505	10620	63	0	25
+R accel linear deadzone10	10621	10736	64	0	25
+R accel linear deadzone10	10737	10796	65	0	25
+R accel linear deadzone10	10797	10851	65	0	26
+R accel linear deadzone10	10852	10967	66	0	26
+R accel linear deadzone10	10968	11082	67	0	26
+R accel linear deadzone10	11083	11091	68	0	26
+R accel linear deadzone10	11092	11198	68	0	27
+R accel linear deadzone10	11199	11314	69	0	27
+R accel linear deadzone10	11315	11386	70	0	27
+R accel linear deadzone10	11387	11429	70	0	28
+R accel linear deadzone10	11430	11545	71	0	28
+R accel linear deadzone10	11546	11661	72	0	28
+R accel linear deadzone10	11662	11681	73	0	28
+R accel linear deadzone10	11682	11776	73	0	29
+R accel linear deadzone10	11777	11892	74	0	29
+R accel linear deadzone10	11893	11976	75	0	29
+R accel linear deadzone10	11977	12008	75	0	30
+R accel linear deadzone10	12009	12123	76	0	30
+R accel linear deadzone10	12124	12239	77	0	30
+R accel linear deadzone10	12240	12271	78	0	30
+R accel linear deadzone10	12272	12355	78	0	31
+R accel linear deadzone10	12356	12470	79	0	31
+R accel linear deadzone10	12471	12566	80	0	31
+R accel linear deadzone10	12567	12586	80	0	32
+R accel linear deadzone10	12587	12702	81	0	32
+R accel linear deadzone10	12703	12817	82	0	32
+R accel linear deadzone10	12818	12861	83	0	32
+R accel linear deadzone10	12862	12933	83	0	33
+R accel linear deadzone10	12934	13048	84	0	33
+R accel linear deadzone10	13049	13155	85	0	33
+R accel linear deadzone10	13156	13164	85	0	34
+R accel linear deadzone10	13165	13280	86	0	34
+R accel linear deadzone10	13281	13395	87	0	34
+R accel linear deadzone10	13396	13450	88	0	34
+R accel linear deadzone10	13451	13511	88	0	35
+R accel linear deadzone10	13512	13627	89	0	35
+R accel linear deadzone10	13628	13742	90	0	35
+R accel linear deadzone10	13743	13745	91	0	35
+R accel linear deadzone10	13746	13858	91	0	36
+R accel linear deadzone10	13859	13974	92	0	36
+R accel linear deadzone10	13975	14040	93	0	36
+R accel linear deadzone10	14041	14089	93	0	37
+R accel linear deadzone10	14090	14205	94	0	37
+R accel linear deadzone10	14206	14321	95	0	37
+R accel linear deadzone10	14322	14335	96	0	37
+R accel linear deadzone10	14336	14436	96	0	38
+R accel linear deadzone10	14437	14552	97	0	38
+R accel linear deadzone10	14553	14630	98	0	38
+R accel linear deadzone10	14631	14668	98	0	39
+R accel linear deadzone10	14669	14783	99	0	39
+R accel linear deadzone10	14784	14899	100	0	39
+R accel linear deadzone10	14900	14925	101	0	39
+R accel linear deadzone10	14926	15014	101	0	40
+R accel linear deadzone10	15015	15130	102	0	40
+R accel linear deadzone10	15131	15220	103	0	40
+R accel linear deadzone10	15221	15246	103	0	41
+R accel linear deadzone10	15247	15361	104	0	41
+R accel linear deadzone10	15362	15477	105	0	41
+R accel linear deadzone10	15478	15515	106	0	41
+R accel linear deadzone10	15516	15593	106	0	42
+R accel linear deadzone10	15594	15708	107	0	42
+R accel linear deadzone10	15709	15810	108	0	42
+R accel linear deadzone10	15811	15824	108	0	43
+R accel linear deadzone10	15825	15940	109	0	43
+R accel linear deadzone10	15941	16055	110	0	43
+R accel linear deadzone10	16056	16104	111	0	43
+R accel linear deadzone10	16105	16171	111	0	44
+R accel linear deadzone10	16172	16287	112	0	44
+R accel linear deadzone10	16288	16399	113	0	44
+R accel linear deadzone10	16400	16402	113	0	45
+R accel linear deadzone10	16403	16518	114	0	45
+R accel linear deadzone10	16519	16634	115	0	45
+R accel linear deadzone10	16635	16694	116	0	45
+R accel linear deadzone10	16695	16749	116	0	46
+R accel linear deadzone10	16750	16865	117	0	46
+R accel linear deadzone10	16866	16981	118	0	46
+R accel linear deadzone10	16982	16989	119	0	46
+R accel linear deadzone10	16990	17096	119	0	47
+R accel linear deadzone10	17097	17212	120	0	47
+R accel linear deadzone10	17213	17284	121	0	47
+R accel linear deadzone10	17285	17327	121	0	48
+R accel linear deadzone10	17328	17443	122	0	48
+R accel linear deadzone10	17444	17559	123	0	48
+R accel linear deadzone10	17560	17579	124	0	48
+R accel linear deadzone10	17580	17674	124	0	49
+R accel linear deadzone10	17675	17790	125	0	49
+R accel linear deadzone10	17791	17874	126	0	49
+R accel linear deadzone10	17875	17906	126	0	50
+R accel linear deadzone10	17907	18021	127	0	50
+R accel linear deadzone10	18022	18137	128	0	50
+R accel linear deadzone10	18138	18169	129	0	50
+R accel linear deadzone10	18170	18253	129	0	51
+R accel linear deadzone10	18254	18368	130	0	51
+R accel linear deadzone10	18369	18464	131	0	51
+R accel linear deadzone10	18465	18484	131	0	52
+R accel linear deadzone10	18485	18600	132	0	52
+R accel linear deadzone10	18601	18715	133	0	52
+R accel linear deadzone10	18716	18759	134	0	52
+R accel linear deadzone10	18760	18831	134	0	53
+R accel linear deadzone10	18832	18947	135	0	53
+R accel linear deadzone10	18948	19054	136	0	53
+R accel linear deadzone10	19055	19062	136	0	54
+R accel linear deadzone10	19063	19178	137	0	54
+R accel linear deadzone10	19179	19293	138	0	54
+R accel linear deadzone10	19294	19348	139	0	54
+R accel linear deadzone10	19349	19409	139	0	55
+R accel linear deadzone10	19410	19525	140	0	55
+R accel linear deadzone10	19526	19640	141	0	55
+R accel linear deadzone10	19641	19643	142	0	55
+R accel linear deadzone10	19644	19756	142	0	56
+R accel linear deadzone10	19757	19872	143	0	56
+R accel linear deadzone10	19873	19938	144	0	56
+R accel linear deadzone10	19939	19987	144	0	57
+R accel linear deadzone10	19988	20103	145	0	57
+R accel linear deadzone10	20104	20219	146	0	57
+R accel linear deadzone10	20220	20233	147	0	57
+R accel linear deadzone10	20234	20334	147	0	58
+R accel linear deadzone10	20335	20450	148	0	58
+R accel linear deadzone10	20451	20528	149	0	58
+R accel linear deadzone10	20529	20566	149	0	59
+R accel linear deadzone10	20567	20681	150	0	59
+R accel linear deadzone10	20682	20797	151	0	59
+R accel linear deadzone10	20798	20823	152	0	59
+R accel linear deadzone10	20824	20913	152	0	60
+R accel linear deadzone10	20914	21028	153	0	60
+R accel linear deadzone10	21029	21118	154	0	60
+R accel linear deadzone10	21119	21144	154	0	61
+R accel linear deadzone10	21145	21260	155	0	61
+R accel linear deadzone10	21261	21375	156	0	61
+R accel linear deadzone10	21376	21413	157	0	61
+R accel linear deadzone10	21414	21491	157	0	62
+R accel linear deadzone10	21492	21606	158	0	62
+R accel linear deadzone10	21607	21708	159	0	62
+R accel linear deadzone10	21709	21722	159	0	63
+R accel linear deadzone10	21723	21838	160	0	63
+R accel linear deadzone10	21839	21953	161	0	63
+R accel linear deadzone10	21954	22003	162	0	63
+R accel linear deadzone10	22004	22069	162	0	64
+R accel linear deadzone10	22070	22185	163	0	64
+R accel linear deadzone10	22186	22297	164	0	64
+R accel linear deadzone10	22298	22300	164	0	65
+R accel linear deadzone10	22301	22416	165	0	65
+R accel linear deadzone10	22417	22532	166	0	65
+R accel linear deadzone10	22533	22592	167	0	65
+R accel linear deadzone10	22593	22647	167	0	66
+R accel linear deadzone10	22648	22763	168	0	66
+R accel linear deadzone10	22764	22879	169	0	66
+R accel linear deadzone10	22880	22887	170	0	66
+R accel linear deadzone10	22888	22994	170	0	67
+R accel linear deadzone10	22995	23110	171	0	67
+R accel linear deadzone10	23111	23182	172	0	67
+R accel linear deadzone10	23183	23226	172	0	68
+R accel linear deadzone10	23227	23341	173	0	68
+R accel linear deadzone10	23342	23457	174	0	68
+R accel linear deadzone10	23458	23477	175	0	68
+R accel linear deadzone10	23478	23572	175	0	69
+R accel linear deadzone10	23573	23688	176	0	69
+R accel linear deadzone10	23689	23772	177	0	69
+R accel linear deadzone10	23773	23804	177	0	70
+R accel linear deadzone10	23805	23919	178	0	70
+R accel linear deadzone10	23920	24035	179	0	70
+R accel linear deadzone10	24036	24067	180	0	70
+R accel linear deadzone10	24068	24151	180	0	71
+R accel linear deadzone10	24152	24266	181	0	71
+R accel linear deadzone10	24267	24362	182	0	71
+R accel linear deadzone10	24363	24382	182	0	72
+R accel linear deadzone10	24383	24498	183	0	72
+R accel linear deadzone10	24499	24613	184	0	72
+R accel linear deadzone10	24614	24657	185	0	72
+R accel linear deadzone10	24658	24729	185	0	73
+R accel linear deadzone10	24730	24845	186	0	73
+R accel linear deadzone10	24846	24952	187	0	73
+R accel linear deadzone10	24953	24960	187	0	74
+R accel linear deadzone10	24961	25076	188	0	74
+R accel linear deadzone10	25077	25192	189	0	74
+R accel linear deadzone10	25193	25246	190	0	74
+R accel linear deadzone10	25247	25307	190	0	75
+R accel linear deadzone10	25308	25423	191	0	75
+R accel linear deadzone10	25424	25538	192	0	75
+R accel linear deadzone10	25539	25541	193	0	75
+R accel linear deadzone10	25542	25654	193	0	76
+R accel linear deadzone10	25655	25770	194	0	76
+R accel linear deadzone10	25771	25836	195	0	76
+R accel linear deadzone10	25837	25885	195	0	77
+R accel linear deadzone10	25886	26001	196	0	77
+R accel linear deadzone10	26002	26117	197	0	77
+R accel linear deadzone10	26118	26131	198	0	77
+R accel linear deadzone10	26132	26232	198	0	78
+R accel linear deadzone10	26233	26348	199	0	78
+R accel linear deadzone10	26349	26426	200	0	78
+R accel linear deadzone10	26427	26464	200	0	79
+R accel linear deadzone10	26465	26579	201	0	79
+R accel linear deadzone10	26580	26695	202	0	79
+R accel linear deadzone10	26696	26721	203	0	79
+R accel linear deadzone10	26722	26811	203	0	80
+R accel linear deadzone10	26812	26926	204	0	80
+R accel linear deadzone10	26927	27016	205	0	80
+R accel linear deadzone10	27017	27042	205	0	81
+R accel linear deadzone10	27043	27158	206	0	81
+R accel linear deadzone10	27159	27273	207	0	81
+R accel linear deadzone10	27274	27311	208	0	81
+R accel linear deadzone10	27312	27389	208	0	82
+R accel linear deadzone10	27390	27505	209	0	82
+R accel linear deadzone10	27506	27606	210	0	82
+R accel linear deadzone10	27607	27620	210	0	83
+R accel linear deadzone10	27621	27736	211	0	83
+R accel linear deadzone10	27737	27851	212	0	83
+R accel linear deadzone10	27852	27901	213	0	83
+R accel linear deadzone10	27902	27967	213	0	84
+R accel linear deadzone10	27968	28083	214	0	84
+R accel linear deadzone10	28084	28196	215	0	84
+R accel linear deadzone10	28197	28198	215	0	85
+R accel linear deadzone10	28199	28314	216	0	85
+R accel linear deadzone10	28315	28430	217	0	85
+R accel linear deadzone10	28431	28490	218	0	85
+R accel linear deadzone10	28491	28545	218	0	86
+R accel linear deadzone10	28546	28661	219	0	86
+R accel linear deadzone10	28662	28777	220	0	86
+R accel linear deadzone10	28778	28785	221	0	86
+R accel linear deadzone10	28786	28892	221	0	87
+R accel linear deadzone10	28893	29008	222	0	87
+R accel linear deadzone10	29009	29080	223	0	87
+R accel linear deadzone10	29081	29124	223	0	88
+R accel linear deadzone10	29125	29239	224	0	88
+R accel linear deadzone10	29240	29355	225	0	88
+R accel linear deadzone10	29356	29375	226	0	88
+R accel linear deadzone10	29376	29471	226	0	89
+R accel linear deadzone10	29472	29586	227	0	89
+R accel linear deadzone10	29587	29670	228	0	89
+R accel linear deadzone10	29671	29702	228	0	90
+R accel linear deadzone10	29703	29817	229	0	90
+R accel linear deadzone10	29818	29965	255	1	90
+R accel linear deadzone10	29966	30260	255	1	91
+R accel linear deadzone10	30261	30555	255	1	92
+R accel linear deadzone10	30556	30850	255	1	93
+R accel linear deadzone10	30851	31145	255	1	94
+R accel linear deadzone10	31146	31439	255	1	95
+R accel linear deadzone10	31440	31734	255	1	96
+R accel linear deadzone10	31735	32029	255	1	97
+R accel linear deadzone10	32030	32324	255	1	98
+R accel linear deadzone10	32325	32619	255	1	99
+R accel linear deadzone10	32620	32767	255	1	100
+R accel range50	0	64	0	0	0
+R accel range50	65	192	1	0	0
+R accel range50	193	321	2	0	0
+R accel range50	322	327	3	0	0
+R accel range50	328	449	3	0	1
+R accel range50	450	578	4	0	1
+R accel range50	579	706	5	0	1
+R accel range50	707	835	6	0	1
+R accel range50	836	963	7	0	1
+R accel range50	964	983	8	0	1
+R accel range50	984	1092	8	0	2
+R accel range50	1093	1220	9	0	2
+R accel range50	1221	1349	10	0	2
+R accel range50	1350	1477	11	0	2
+R accel range50	1478	1606	12	0	2
+R accel range50	1607	1638	13	0	2
+R accel range50	1639	1734	13	0	3
+R accel range50	1735	1863	14	0	3
+R accel range50	1864	1991	15	0	3
+R accel range50	1992	2120	16	0	3
+R accel range50	2121	2248	17	0	3
+R accel range50	2249	2293	18	0	3
+R accel range50	2294	2377	18	0	4
+R accel range50	2378	2505	19	0	4
+R accel range50	2506	2634	20	0	4
+R accel range50	2635	2762	21	0	4
+R accel range50	2763	2891	22	0	4
+R accel range50	2892	2949	23	0	4
+R accel range50	2950	3019	23	0	5
+R accel range50	3020	3148	24	0	5
+R accel range50	3149	3276	25	0	5
+R accel range50	3277	3405	26	0	5
+R accel range50	3406	3533	27	0	5
+R accel range50	3534	3604	28	0	5
+R accel range50	3605	3662	28	0	6
+R accel range50	3663	3790	29	0	6
+R accel range50	3791	3919	30	0	6
+R accel range50	3920	4047	31	0	6
+R accel range50	4048	4176	32	0	6
+R accel range50	4177	4259	33	0	6
+R accel range50	4260	4304	33	0	7
+R accel range50	4305	4433	34	0	7
+R accel range50	4434	4561	35	0	7
+R accel range50	4562	4690	36	0	7
+R accel range50	4691	4818	37	0	7
+R accel range50	4819	4915	38	0	7
+R accel range50	4916	4947	38	0	8
+R accel range50	4948	5075	39	0	8
+R accel range50	5076	5204	40	0	8
+R accel range50	5205	5332	41	0	8
+R accel range50	5333	5461	42	0	8
+R accel range50	5462	5570	43	0	8
+R accel range50	5571	5589	43	0	9
+R accel range50	5590	5718	44	0	9
+R accel range50	5719	5846	45	0	9
+R accel range50	5847	5975	46	0	9
+R accel range50	5976	6103	47	0	9
+R accel range50	6104	6225	48	0	9
+R accel range50	6226	6232	48	0	10
+R accel range50	6233	6360	49	0	10
+R accel range50	6361	6489	50	0	10
+R accel range50	6490	6617	51	0	10
+R accel range50	6618	6746	52	0	10
+R accel range50	6747	6874	53	0	10
+R accel range50	6875	6881	54	0	10
+R accel range50	6882	7003	54	0	11
+R accel range50	7004	7131	55	0	11
+R accel range50	7132	7260	56	0	11
+R accel range50	7261	7388	57	0	11
+R accel range50	7389	7517	58	0	11
+R accel range50	7518	7536	59	0	11
+R accel range50	7537	7645	59	0	12
+R accel range50	7646	7774	60	0	12
+R accel range50	7775	7902	61	0	12
+R accel range50	7903	8031	62	0	12
+R accel range50	8032	8159	63	0	12
+R accel range50	8160	8191	64	0	12
+R accel range50	8192	8288	64	0	13
+R accel range50	8289	8416	65	0	13
+R accel range50	8417	8545	66	0	13
+R accel range50	8546	8673	67	0	13
+R accel range50	8674	8802	68	0	13
+R accel range50	8803	8847	69	0	13
+R accel range50	8848	8930	69	0	14
+R accel range50	8931	9059	70	0	14
+R accel range50	9060	9187	71	0	14
+R accel range50	9188	9316	72	0	14
+R accel range50	9317	9444	73	0	14
+R accel range50	9445	9502	74	0	14
+R accel range50	9503	9573	74	0	15
+R accel range50	9574	9701	75	0	15
+R accel range50	9702	9830	76	0	15
+R accel range50	9831	9958	77	0	15
+R accel range50	9959	10087	78	0	15
+R accel range50	10088	10157	79	0	15
+R accel range50	10158	10215	79	0	16
+R accel range50	10216	10344	80	0	16
+R accel range50	10345	10472	81	0	16
+R accel range50	10473	10601	82	0	16
+R accel range50	10602	10729	83	0	16
+R accel range50	10730	10813	84	0	16
+R accel range50	10814	10858	84	0	17
+R accel range50	10859	10986	85	0	17
+R accel range50	10987	11115	86	0	17
+R accel range50	11116	11243	87	0	17
+R accel range50	11244	11372	88	0	17
+R accel range50	11373	11468	89	0	17
+R accel range50	11469	11500	89	0	18
+R accel range50	11501	11629	90	0	18
+R accel range50	11630	11757	91	0	18
+R accel range50	11758	11886	92	0	18
+R accel range50	11887	12014	93	0	18
+R accel range50	12015	12123	94	0	18
+R accel range50	12124	12143	94	0	19
+R accel range50	12144	12271	95	0	19
+R accel range50	12272	12400	96	0	19
+R accel range50	12401	12528	97	0	19
+R accel range50	12529	12657	98	0	19
+R accel range50	12658	12779	99	0	19
+R accel range50	12780	12785	99	0	20
+R accel range50	12786	12914	100	0	20
+R accel range50	12915	13042	101	0	20
+R accel range50	13043	13171	102	0	20
+R accel range50	13172	13299	103	0	20
+R accel range50	13300	13428	104	0	20
+R accel range50	13429	13434	105	0	20
+R accel range50	13435	13556	105	0	21
+R accel range50	13557	13685	106	0	21
+R accel range50	13686	13813	107	0	21
+R accel range50	13814	13942	108	0	21
+R accel range50	13943	14070	109	0	21
+R accel range50	14071	14089	110	0	21
+R accel range50	14090	14199	110	0	22
+R accel range50	14200	14327	111	0	22
+R accel range50	14328	14456	112	0	22
+R accel range50	14457	14584	113	0	22
+R accel range50	14585	14713	114	0	22
+R accel range50	14714	14745	115	0	22
+R accel range50	14746	14841	115	0	23
+R accel range50	14842	14970	116	0	23
+R accel range50	14971	15098	117	0	23
+R accel range50	15099	15227	118	0	23
+R accel range50	15228	15355	119	0	23
+R accel range50	15356	15400	120	0	23
+R accel range50	15401	15484	120	0	24
+R accel range50	15485	15612	121	0	24
+R accel range50	15613	15741	122	0	24
+R accel range50	15742	15869	123	0	24
+R accel range50	15870	15998	124	0	24
+R accel range50	15999	16055	125	0	24
+R accel range50	16056	16126	125	0	25
+R accel range50	16127	16255	126	0	25
+R accel range50	16256	16383	127	0	25
+R accel range50	16384	16511	128	0	25
+R accel range50	16512	16640	129	0	25
+R accel range50	16641	16711	130	0	25
+R accel range50	16712	16768	130	0	26
+R accel range50	16769	16897	131	0	26
+R accel range50	16898	17025	132	0	26
+R accel range50	17026	17154	133	0	26
+R accel range50	17155	17282	134	0	26
+R accel range50	17283	17366	135	0	26
+R accel range50	17367	17411	135	0	27
+R accel range50	17412	17539	136	0	27
+R accel range50	17540	17668	137	0	27
+R accel range50	17669	17796	138	0	27
+R accel range50	17797	17925	139	0	27
+R accel range50	17926	18021	140	0	27
+R accel range50	18022	18053	140	0	28
+R accel range50	18054	18182	141	0	28
+R accel range50	18183	18310	142	0	28
+R accel range50	18311	18439	143	0	28
+R accel range50	18440	18567	144	0	28
+R accel range50	18568	18677	145	0	28
+R accel range50	18678	18696	145	0	29
+R accel range50	18697	18824	146	0	29
+R accel range50	18825	18953	147	0	29
+R accel range50	18954	19081	148	0	29
+R accel range50	19082	19210	149	0	29
+R accel range50	19211	19332	150	0	29
+R accel range50	19333	19338	150	0	30
+R accel range50	19339	19467	151	0	30
+R accel range50	19468	19595	152	0	30
+R accel range50	19596	19724	153	0	30
+R accel range50	19725	19852	154	0	30
+R accel range50	19853	19981	155	0	30
+R accel range50	19982	19987	156	0	30
+R accel range50	19988	20109	156	0	31
+R accel range50	20110	20238	157	0	31
+R accel range50	20239	20366	158	0	31
+R accel range50	20367	20495	159	0	31
+R accel range50	20496	20623	160	0	31
+R accel range50	20624	20643	161	0	31
+R accel range50	20644	20752	161	0	32
+R accel range50	20753	20880	162	0	32
+R accel range50	20881	21009	163	0	32
+R accel range50	21010	21137	164	0	32
+R accel range50	21138	21266	165	0	32
+R accel range50	21267	21298	166	0	32
+R accel range50	21299	21394	166	0	33
+R accel range50	21395	21523	167	0	33
+R accel range50	21524	21651	168	0	33
+R accel range50	21652	21780	169	0	33
+R accel range50	21781	21908	170	0	33
+R accel range50	21909	21953	171	0	33
+R accel range50	21954	22037	171	0	34
+R accel range50	22038	22165	172	0	34
+R accel range50	22166	22294	173	0	34
+R accel range50	22295	22422	174	0	34
+R accel range50	22423	22551	175	0	34
+R accel range50	22552	22609	176	0	34
+R accel range50	22610	22679	176	0	35
+R accel range50	22680	22808	177	0	35
+R accel range50	22809	22936	178	0	35
+R accel range50	22937	23065	179	0	35
+R accel range50	23066	23193	180	0	35
+R accel range50	23194	23264	181	0	35
+R accel range50	23265	23322	181	0	36
+R accel range50	23323	23450	182	0	36
+R accel range50	23451	23579	183	0	36
+R accel range50	23580	23707	184	0	36
+R accel range50	23708	23836	185	0	36
+R accel range50	23837	23919	186	0	36
+R accel range50	23920	23964	186	0	37
+R accel range50	23965	24093	187	0	37
+R accel range50	24094	24221	188	0	37
+R accel range50	24222	24350	189	0	37
+R accel range50	24351	24478	190	0	37
+R accel range50	24479	24575	191	0	37
+R accel range50	24576	24607	191	0	38
+R accel range50	24608	24735	192	0	38
+R accel range50	24736	24864	193	0	38
+R accel range50	24865	24992	194	0	38
+R accel range50	24993	25121	195	0	38
+R accel range50	25122	25230	196	0	38
+R accel range50	25231	25249	196	0	39
+R accel range50	25250	25378	197	0	39
+R accel range50	25379	25506	198	0	39
+R accel range50	25507	25635	199	0	39
+R accel range50	25636	25763	200	0	39
+R accel range50	25764	25885	201	0	39
+R accel range50	25886	25892	201	0	40
+R accel range50	25893	26020	202	0	40
+R accel range50	26021	26149	203	0	40
+R accel range50	26150	26277	204	0	40
+R accel range50	26278	26406	205	0	40
+R accel range50	26407	26534	206	0	40
+R accel range50	26535	26541	207	0	40
+R accel range50	26542	26663	207	0	41
+R accel range50	26664	26791	208	0	41
+R accel range50	26792	26920	209	0	41
+R accel range50	26921	27048	210	0	41
+R accel range50	27049	27177	211	0	41
+R accel range50	27178	27196	212	0	41
+R accel range50	27197	27305	212	0	42
+R accel range50	27306	27434	213	0	42
+R accel range50	27435	27562	214	0	42
+R accel range50	27563	27691	215	0	42
+R accel range50	27692	27819	216	0	42
+R accel range50	27820	27851	217	0	42
+R accel range50	27852	27948	217	0	43
+R accel range50	27949	28076	218	0	43
+R accel range50	28077	28205	219	0	43
+R accel range50	28206	28333	220	0	43
+R accel range50	28334	28462	221	0	43
+R accel range50	28463	28507	222	0	43
+R accel range50	28508	28590	222	0	44
+R accel range50	28591	28719	223	0	44
+R accel range50	28720	28847	224	0	44
+R accel range50	28848	28976	225	0	44
+R accel range50	28977	29104	226	0	44
+R accel range50	29105	29162	227	0	44
+R accel range50	29163	29233	227	0	45
+R accel range50	29234	29361	228	0	45
+R accel range50	29362	29490	229	0	45
+R accel range50	29491	29817	255	1	45
+R accel range50	29818	30473	255	1	46
+R accel range50	30474	31128	255	1	47
+R accel range50	31129	31783	255	1	48
+R accel range50	31784	32439	255	1	49
+R accel range50	32440	32767	255	1	50
+L analog range50	0	128	0	0	-1
+L analog range50	129	385	1	0	-1
+L analog range50	386	642	2	0	-1
+L analog range50	643	899	3	0	-1
+L analog range50	900	1156	4	0	-1
+L analog range50	1157	1413	5	0	-1
+L analog range50	1414	1670	6	0	-1
+L analog range50	1671	1927	7	0	-1
+L analog range50	1928	2184	8	0	-1
+L analog range50	2185	2441	9	0	-1
+L analog range50	2442	2698	10	0	-1
+L analog range50	2699	2955	11	0	-1
+L analog range50	2956	3212	12	0	-1
+L analog range50	3213	3469	13	0	-1
+L analog range50	3470	3726	14	0	-1
+L analog range50	3727	3983	15	0	-1
+L analog range50	3984	4240	16	0	-1
+L analog range50	4241	4497	17	0	-1
+L analog range50	4498	4754	18	0	-1
+L analog range50	4755	5011	19	0	-1
+L analog range50	5012	5268	20	0	-1
+L analog range50	5269	5525	21	0	-1
+L analog range50	5526	5782	22	0	-1
+L analog range50	5783	6039	23	0	-1
+L analog range50	6040	6296	24	0	-1
+L analog range50	6297	6553	25	0	-1
+L analog range50	6554	6810	26	0	-1
+L analog range50	6811	7067	27	0	-1
+L analog range50	7068	7324	28	0	-1
+L analog range50	7325	7581	29	0	-1
+L analog range50	7582	7838	30	0	-1
+L analog range50	7839	8095	31	0	-1
+L analog range50	8096	8352	32	0	-1
+L analog range50	8353	8609	33	0	-1
+L analog range50	8610	8866	34	0	-1
+L analog range50	8867	9123	35	0	-1
+L analog range50	9124	9380	36	0	-1
+L analog range50	9381	9637	37	0	-1
+L analog range50	9638	9894	38	0	-1
+L analog range50	9895	10151	39	0	-1
+L analog range50	10152	10408	40	0	-1
+L analog range50	10409	10665	41	0	-1
+L analog range50	10666	10922	42	0	-1
+L analog range50	10923	11179	43	0	-1
+L analog range50	11180	11436	44	0	-1
+L analog range50	11437	11693	45	0	-1
+L analog range50	11694	11950	46	0	-1
+L analog range50	11951	12207	47	0	-1
+L analog range50	12208	12464	48	0	-1
+L analog range50	12465	12721	49	0	-1
+L analog range50	12722	12978	50	0	-1
+L analog range50	12979	13235	51	0	-1
+L analog range50	13236	13492	52	0	-1
+L analog range50	13493	13749	53	0	-1
+L analog range50	13750	14006	54	0	-1
+L analog range50	14007	14263	55	0	-1
+L analog range50	14264	14520	56	0	-1
+L analog range50	14521	14777	57	0	-1
+L analog range50	14778	15034	58	0	-1
+L analog range50	15035	15291	59	0	-1
+L analog range50	15292	15548	60	0	-1
+L analog range50	15549	15805	61	0	-1
+L analog range50	15806	16062	62	0	-1
+L analog range50	16063	16319	63	0	-1
+L analog range50	16320	16576	64	0	-1
+L analog range50	16577	16833	65	0	-1
+L analog range50	16834	17090	66	0	-1
+L analog range50	17091	17347	67	0	-1
+L analog range50	17348	17604	68	0	-1
+L analog range50	17605	17861	69	0	-1
+L analog range50	17862	18118	70	0	-1
+L analog range50	18119	18375	71	0	-1
+L analog range50	18376	18632	72	0	-1
+L analog range50	18633	18889	73	0	-1
+L analog range50	18890	19146	74	0	-1
+L analog range50	19147	19403	75	0	-1
+L analog range50	19404	19660	76	0	-1
+L analog range50	19661	19917	77	0	-1
+L analog range50	19918	20174	78	0	-1
+L analog range50	20175	20431	79	0	-1
+L analog range50	20432	20688	80	0	-1
+L analog range50	20689	20945	81	0	-1
+L analog range50	20946	21202	82	0	-1
+L analog range50	21203	21459	83	0	-1
+L analog range50	21460	21716	84	0	-1
+L analog range50	21717	21973	85	0	-1
+L analog range50	21974	22230	86	0	-1
+L analog range50	22231	22487	87	0	-1
+L analog range50	22488	22744	88	0	-1
+L analog range50	22745	23001	89	0	-1
+L analog range50	23002	23258	90	0	-1
+L analog range50	23259	23515	91	0	-1
+L analog range50	23516	23772	92	0	-1
+L analog range50	23773	24029	93	0	-1
+L analog range50	24030	24286	94	0	-1
+L analog range50	24287	24543	95	0	-1
+L analog range50	24544	24800	96	0	-1
+L analog range50	24801	25057	97	0	-1
+L analog range50	25058	25314	98	0	-1
+L analog range50	25315	25571	99	0	-1
+L analog range50	25572	25828	100	0	-1
+L analog range50	25829	26085	101	0	-1
+L analog range50	26086	26342	102	0	-1
+L analog range50	26343	26599	103	0	-1
+L analog range50	26600	26856	104	0	-1
+L analog range50	26857	27113	105	0	-1
+L analog range50	27114	27370	106	0	-1
+L analog range50	27371	27627	107	0	-1
+L analog range50	27628	27884	108	0	-1
+L analog range50	27885	28141	109	0	-1
+L analog range50	28142	28398	110	0	-1
+L analog range50	28399	28655	111	0	-1
+L analog range50	28656	28912	112	0	-1
+L analog range50	28913	29169	113	0	-1
+L analog range50	29170	29426	114	0	-1
+L analog range50	29427	29490	115	0	-1
+L analog range50	29491	32767	255	1	-1

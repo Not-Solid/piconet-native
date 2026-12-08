@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The image's checks, run by port/check.sh. Every Gecko code and the mod image are built, so the assertions inside
 # the builders run. They need keystone, from PORT_PYTHON or else the .venv of the main checkout (premerge checks
 # commits in a worktree beside it, without its own .venv). A generator or the tests folder that is missing fails, with or without keystone:

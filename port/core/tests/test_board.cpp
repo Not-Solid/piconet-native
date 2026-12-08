@@ -2,7 +2,9 @@
 // the launch file's "board", refused when it is not of this version, the heartbeat and the phase, the mailbox's
 // notice and stop, the stop's reason, the freeze watch's events, the race's snapshot from the game's memory, and the
 // session's phases. The board is a file made as the launcher makes it (View::Make), mapped by the core.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

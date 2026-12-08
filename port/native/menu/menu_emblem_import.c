@@ -5,7 +5,9 @@
  * game function. The game's thread (eimp_frame) checks the game's save files (their checksum is the game's own
  * fn_1_1563E8) and keeps what passes. stb_image is compiled here alone with PNG and JPG only, from memory, its sizes
  * checked before it decodes.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

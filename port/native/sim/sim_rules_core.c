@@ -1,6 +1,8 @@
 /* sim_rules_core.c: the rule sites of the computer drivers, the simulation's generator and the CPU seed (rule-sites.tsv;
  * the image's sites_cpu.py, sites_generator.py and sites.py `cpu_seed`). Each reads the words its image routine reads.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 /* The mode test every site of the image makes first: [memmap.MODE] != 0, a race (not a plain start). */

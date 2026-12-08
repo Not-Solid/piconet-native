@@ -2,7 +2,9 @@
 // which no test here reaches): what of the window's place is kept and when (fzgx/place.h, Tracker), the asking for
 // the video backend's own full screen (fzgx/screen.h), and what each way of showing a picture needs of the emulator
 // (fzgx/present.h, SetupOf).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # owner.sh: says when a game of the owner's runs: moderngekko-run.exe or Dolphin.exe from %LOCALAPPDATA%\Piconet.Launcher,
 # C:\Piconet, D:\Piconet*, or a folder handed to the owner (D:\FZero\<name>-try<n>, D:\FZero\v06x-*), or
 # piconet-native.exe (the native menu demo) from a -try<n> folder or anywhere in D:\FZero\menu-dev\ (its builds are in

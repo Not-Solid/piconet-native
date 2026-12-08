@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # hold-gate.sh BUILD [BUILD_B]: the forced-hold gate ("pair14"). A 30-seat race of the lobby on a LOCAL server (never
 # play.piconet.live or a Fly stack) whose relay clock runs slow against the host's, so both games hold frames
 # (schedule.cpp CatchUpOrHold's held frame: RestoreTo(step, step - 1), the rollback worker's BasesHere), then each

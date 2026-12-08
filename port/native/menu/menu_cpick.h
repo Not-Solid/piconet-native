@@ -13,7 +13,9 @@
  *
  * A colour that is a hue and nothing else (the TRAIL: cpick_hue_only): the swatches and the wheel alone. Its richness
  * and brightness are the caller's one level, whatever colour is loaded; no bars, no HEX box.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CPICK_H
 #define MENU_CPICK_H
 #include <stdint.h>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The image's three test logs are kept only in a game the host has told to keep them (memmap.IMAGE_LOGS, set
 for a launch file that asks for a dump): a players' game writes none of their regions. Here the generator log
 (frame_checksum.py `genlog`); the spectator's log is in test_spectator_out.py, the smoothing's in test_smooth.py

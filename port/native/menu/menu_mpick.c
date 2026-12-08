@@ -1,7 +1,9 @@
 /* menu_mpick.c: the machine picker (menu_mpick.h; GARAGE.md "The machine picker"). The grid that was CHOOSE's
  * (menu_garage_ui.c, choose3d and garagefps: README.md "CHOOSE's machines, live"), made one element: its lists, its
  * live 3D cells and the kept pictures of the cells at rest, the shelves, the focus and the chosen machine's outline.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

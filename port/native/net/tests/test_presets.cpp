@@ -1,7 +1,9 @@
 // test_presets DIR: the presets' store (app/app_presets.cpp) on a folder of its own (DIR, emptied of nothing: the test
 // makes DIR/run-N): saves, a scan again giving the same list, a delete, the case rule, the file names made safe, the
 // bad files skipped, a shared file under its inner name, the limits. No game. Prints each check; exit 1 on a failure.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <chrono>
 #include <cstdio>
 #include <cstring>

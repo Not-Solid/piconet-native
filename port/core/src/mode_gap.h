@@ -10,7 +10,9 @@
 // so it changes only as a seat reaches a new mini-sector. It needs no state on the drawing's side, and a rollback
 // simply draws what the restored page says. A row is one lap long: a racer a lap or more away gives the laps and a
 // time that is less than the whole gap.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -3,7 +3,9 @@
 // what the race reads is the disc's: so the car data and a course file are compared with the disc's own, field by
 // field, and pass for the race only when every field the race reads is the disc's. The Why words are shown to players
 // (on hover): they are the launcher's letter for letter.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <optional>
 #include <string>

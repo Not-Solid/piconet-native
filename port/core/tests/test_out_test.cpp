@@ -1,10 +1,12 @@
 // Whether a machine is out (out_test.h, the game's own verdict): held to the same cases as the image's text and its
 // Python model (port/image/tests/out-cases.tsv, read by test_out_test.py too), and read from a game's memory.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "out_test.h"
-#include "util.h"
+#include "helpers.h"
 
 // Every case of the shared list: the verdict the list says, from the bits as the list gives them.
 void TestTheOutTestsCases()

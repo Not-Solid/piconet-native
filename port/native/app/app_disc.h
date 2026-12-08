@@ -17,7 +17,9 @@
  *               DIR/files/<its path>, kept open (KEPT_MOST); a table entry with no file there is an error when it is read.
  * Nothing is ever written to either, and no game byte leaves them: the native program reads the player's files in place.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_DISC_H
 #define APP_DISC_H
 #include <stddef.h>
@@ -102,6 +104,12 @@ int app_disc_overlaid(const app_disc *d, uint32_t n);
  * For the mods' import, which compares with the disc. */
 uint32_t app_disc_stock_length(const app_disc *d, uint32_t n);
 int64_t app_disc_read_stock(const app_disc *d, uint32_t n, uint64_t offset, void *buf, uint32_t len);
+/* (gpu-1 piece 6) the renderer's walk's read: entry n as the game reads it (a mod's file where one is laid over it), on the
+ * caller's own thread, a folder's file opened and closed (never kept), counted "aside" */
+int64_t app_disc_read_aside(const app_disc *d, uint32_t n, uint64_t offset, void *buf, uint32_t len);
+/* (gpu-1 C) what entry n's bytes are read from, one line into out: "mod <host path> <size> <time written>" (a mod's file),
+ * "file <host path> <size> <time written>" (a game folder's) or "image <path> <size> <time written>"; 0, or -1 */
+int app_disc_source(const app_disc *d, uint32_t n, char *out, uint32_t size);
 /* the files opened and the reads served so far (the kept files' counts: a read of a kept file opens none) */
 void app_disc_counts(const app_disc *d, uint64_t *opens, uint64_t *reads);
 /* the counts with their times: the game's reads (app_disc_read, _here) and the walks' (_aside) apart */

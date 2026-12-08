@@ -8,7 +8,9 @@
 // the Fonts folder beside the runner: port/moderngekko/src/overlay.h), and the game's energy meter from the player's
 // disc as the load's bar. Nothing here reads or writes the game's memory, nothing of it is in a step, and once the
 // race runs it costs the presenting thread one load of a flag a picture.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -1,6 +1,8 @@
 /* app_views.h: views, the program's side (app_views.c; README-views.md): what each view shows and when it lives. The
  * instances are app_races.c's (app_races.h "Views"), the drawing the menu's (menu.h menu_view_*).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_VIEWS_H
 #define APP_VIEWS_H
 #ifdef __cplusplus

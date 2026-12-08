@@ -6,7 +6,9 @@
  * native program cannot boot as it is (main.dol is not the retail file): disc_prepared_open takes them back in memory
  * at every read (disc_folder_source), so the folder is read as the stock disc and never written.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef DISC_RECORD_H
 #define DISC_RECORD_H
 #include <stdint.h>

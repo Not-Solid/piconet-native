@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The local racer's rumble and player sounds (seatport.py), run here as the bytes the image holds against a made-up
 game: the helpers its sites call (the port read before each rumble request, fn_1_F7338's lookup of the port's
 machine, the player index read before each player sound and the flags mask after it) and the finish's stop in

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Mode files made wrong on purpose, for the gate: each variant is a seed file with one to three changes (a line deleted,
 doubled or moved, a token deleted, swapped with the next or replaced, a number made extreme, a character put in, the
 file cut short). The same seed number gives the same variants.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Determinism of the tree: under the held clock the same steps give the same tree at every step. Run it twice and
 compare the two traces' tree files (each step's tree-NNNN.json):
   port/native/driver/drive run port/native/driver/tests/tree/test_held.py --out A

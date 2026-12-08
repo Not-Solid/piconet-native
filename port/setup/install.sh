@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # install.sh WORK [--check | --shared]: the tracked files a work folder runs, put where every script expects them:
 #   WORK/scripts/fastlookup.py   from the recompiler's tree (WORK/DolRecomp/tools, in forks/dolrecomp's commit; trees.sh
 #                 makes it first: without it this is said and it is left out; the machine files' post_emit runs it),

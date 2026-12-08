@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/replay_front.h"
 #include "fzgx/rollback_worker.h"
@@ -23,6 +25,7 @@
 #include "host_timers.h"
 #include "page_guard.h"
 #include "rollback.h"
+#include "rivals.h"
 
 namespace fzgx
 {
@@ -457,6 +460,27 @@ void NetSync()
   // the steps before the one about to run that stood on their rows (a race with RACE_STANDS only): after the session
   // wrote this step's row and step word, whatever restore or jump it made (rollback.h StandRow)
   net::Rollback::WriteStood(g);
+}
+
+void SetRivalsLog(const std::string& log)
+{
+  net::RivalsSet(log);
+}
+
+void RivalsDraw()
+{
+  if (!s_host)
+    return;
+  Guest g(*s_host, Data());
+  net::RivalsDraw(g);
+}
+
+void RivalsRestore()
+{
+  if (!s_host)
+    return;
+  Guest g(*s_host, Data());
+  net::RivalsRestore(g);
 }
 
 bool DriveRewindOn()

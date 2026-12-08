@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seats' boost trail colours: the words of the patch list that give a seat's flame, and what a boost throws off,
 the colours of the race block's table (memmap.RACE_TRAILS, written by the core from the match start or a replay's
 header) in place of the game's. Native form only: the fork's image does not have it. sites.py calls add() before its entry table.

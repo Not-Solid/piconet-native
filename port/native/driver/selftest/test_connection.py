@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The connection: the handshake and the key check both ways, versions, a second peer, and each way a game can
 misbehave on the wire. Each ends in a clear failure within a bound, and the fake game's process is ended."""
 import json

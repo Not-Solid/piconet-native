@@ -6,7 +6,9 @@
  * heap is laid out as the recomp lays it (heap.py on m93's dumps). None of it is read by a step: the blocks are taken
  * from the top of the main heap's largest free block, and only when RESULTS_RESERVE stays beyond them (build.py).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #define MAIN_HEAP 0x801A6410u                /* the executable's: the main heap's index */

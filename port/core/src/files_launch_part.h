@@ -1,6 +1,8 @@
 // One object of the launch file, whose members are taken by name: what the generated reader (launch_file.g.h, from
 // protocol/launch.toml) and files_launch.cpp's own reading take every key with.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seat routines' first part (standin.py assembles the three in order; its docstring says what they do): the
 branch over the data, the slot 'FZSI' (`data`), and the per-machine routine from `routine` on: the uniform rules
 and the retired flag (`u_*`: with the race block's flow word, memmap.RACE_FLOW, flag 0x08000000 for every machine

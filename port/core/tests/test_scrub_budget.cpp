@@ -1,6 +1,8 @@
 // Tests of the replay scrubber's budget for front steps (scrub_budget.cpp): the rule by its numbers, frames of a
 // heavy course run by the rule, and a playback whose host's frames leave no room for a while.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "net_internal.h"

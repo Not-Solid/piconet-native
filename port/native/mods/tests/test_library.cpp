@@ -2,7 +2,9 @@
 // switch and its Down saved at once in Mods/mods.json and changing what a start is given; a mod with a single-player
 // part; a card's tree ticking a part, saved, and the start following), without the page; and the folder a test of
 // the launcher's would write: mods.json and manifests the launcher reads.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "harness.h"
 
 using namespace mods;

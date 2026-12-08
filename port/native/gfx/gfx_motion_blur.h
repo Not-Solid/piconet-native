@@ -6,7 +6,9 @@
  * shutter time in milliseconds a new player starts with. The owner chose 4 ms on 2026-11-16 ("It can be adjusted later
  * if needed"): change this one number to change it everywhere (the settings' default, the Options row, the renderer's
  * start). It must be one of GFX_MOTION_BLUR_SHUTTERS.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef GFX_MOTION_BLUR_H
 #define GFX_MOTION_BLUR_H
 /* GFX_MOTION_BLUR_DEFAULT: Motion Blur for a player who never set it (settings.json without "motionBlur"). OFF since

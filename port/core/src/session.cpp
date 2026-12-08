@@ -1,8 +1,11 @@
 // The relay session from its start to its end: joining, the start gate, the hook before every step (RunSession),
 // the wait for official frames, and what the rest of the core calls (Run, Shutdown).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
+#include "rivals.h"
 
 #include "fzgx/panel.h"
 #include "board_net.h"
@@ -217,7 +220,7 @@ static bool LeaveHandedBack(Session& s, u32 step)
   return true;
 }
 
-Waited WaitFor(Session& s, u32 count, bool hold)
+Waited WaitFor(Session& s, u32 count, bool hold, bool front)
 {
   // (a running race waits longer: the game asks for its seat again meanwhile; a relay heard nothing from ends the wait
   // at RELAY_LOST_END, and a settled race's at RESULTS_LOST)
@@ -226,7 +229,7 @@ Waited WaitFor(Session& s, u32 count, bool hold)
   // (for the freeze report: a frame held here is the core's own wait, said so; written only when it does wait)
   std::atomic<bool>& waits = freeze::ThePulse().waits_for_relay;
   bool drained = false;
-  while (s.official.size() < count)
+  while ((front ? RunAheadFront(s) : s.official.size()) < count)
   {
     // frames past the race's end the relay said never come (relay_wire.cpp TakeTheRelaysEnd): the caller ends the
     // race there (frame.cpp EndAtTheRelaysEnd)
@@ -649,6 +652,9 @@ void RunSession(Guest& g)
   {
     if (now - s.last_join > 100ms)
     {
+      // (this game takes seat rows: a relay from 0.7.5 on keeps its race's late inputs when every game says so;
+      // an older relay drops the packet)
+      Send(s, relay::Encode(relay::Takes{.token = s.token, .flags = relay::TAKES_SEAT_ROWS}));
       Send(s, relay::Encode(relay::Join{.token = s.token}));
       s.last_join = now;
     }
@@ -662,6 +668,7 @@ void RunSession(Guest& g)
       return TakeTheGo(g, s);
     if (now - s.last_ready > 100ms)
     {
+      Send(s, relay::Encode(relay::Takes{.token = s.token, .flags = relay::TAKES_SEAT_ROWS}));
       Send(s, relay::Encode(relay::Ready{.token = s.token, .cookie = s.cookie}));
       s.last_ready = now;
     }
@@ -703,6 +710,7 @@ void RunSession(Guest& g)
   if (TheOptions().debug.dump_step != 0 && g.Read32(STEP) == TheOptions().debug.dump_step + 1 && s.dumps_after < 8)
     Dump(g, std::format("-after-{}{}", ++s.dumps_after, !extra ? "L" : s.hooks_in_frame == 1 ? "F" : "M"));
   ChecksumPrevious(g, s, extra);
+  RivalsKeep(g);  // (the rivals' confirmed picture: this step's state before it runs, rivals.h)
   ShowHits(g, s, extra);
   Audit(g, s, extra);
   if (s.practice)

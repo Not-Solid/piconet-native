@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A stat pack a seat (sites_seats.py, and custom_step's stock path in sites_custom.py), run here as the bytes the image
 holds: a seat whose row is on takes its row at racer creation and in every step, every other seat the game's own
 copy; each machine reads its own seat's energy use and speed cap. No game data."""

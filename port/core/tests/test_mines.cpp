@@ -2,7 +2,9 @@
 // a match start or a replay's header, the milliseconds after which a mine that went off comes back, into the race
 // block's word in steps (the image's sites_mines.py counts it); and a recording of a race with it, version 5. What the
 // image does with the word: port/image/tests/test_mines.py.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "stat_packs.h"
 

@@ -1,6 +1,8 @@
 /* sim_state.h: what the comparison reads out of an arena, the same bytes and the same hash as the core reads out of
  * the recomp's memory (port/core/src/instruments.cpp MachineState, checksum.cpp StateChecksum).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_STATE_H
 #define SIM_STATE_H
 #include <stdint.h>

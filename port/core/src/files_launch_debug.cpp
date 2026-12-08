@@ -2,7 +2,9 @@
 // kind by a function of its own: the settled switches' keys (refused), the high refresh rate's re-draw, the
 // per-machine rollback's settings, the freeze on purpose, the emulator's side, and the file's "lanes". ReadDebug (files_launch.cpp) calls them after the generated
 // reader's keys (launch_file.g.h); in a file of their own for that file's length only.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 #include "files_launch_part.h"

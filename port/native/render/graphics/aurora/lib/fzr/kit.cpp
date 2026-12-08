@@ -30,6 +30,22 @@ uint32_t be32(const uint8_t* p) noexcept { return uint32_t(p[0]) << 24 | uint32_
 uint16_t be16(const uint8_t* p) noexcept { return static_cast<uint16_t>(p[0] << 8 | p[1]); }
 
 std::unordered_map<uint32_t, std::shared_ptr<const FileKit>> g_files;  // (the stream thread's: by geom file number)
+// (gpu-1 piece 2) a baked layout's descriptor (geom::descriptor) put once in the vertex buffer, never retired: its byte place;
+// UINT32_MAX: no room now (asked again at the next bake)
+uint32_t layout_place(uint16_t lid) noexcept {
+  static std::mutex lock;
+  static std::unordered_map<uint16_t, uint32_t> places;
+  std::lock_guard lk(lock);
+  if (const auto it = places.find(lid); it != places.end())
+    return it->second;
+  uint32_t d[geom::kDescriptorWords];
+  geom::descriptor(lid, d);
+  Mesh m;
+  if (!mesh_make(d, sizeof d, nullptr, 0, m))
+    return UINT32_MAX;
+  places.emplace(lid, m.vtxAt);
+  return m.vtxAt;
+}
 std::shared_ptr<Events> g_events;
 std::mutex g_backLock;
 std::vector<std::shared_ptr<const FileKit>> g_back;  // (given back by the render worker; let go on the stream thread)
@@ -478,6 +494,12 @@ void make_mesh(const geom::Copy& cp, uint64_t bias, const geom::Mesh& g, MeshKit
   }
   const uint16_t lid = sc.vtxStride == g.stride ? geom::bake_layout(af, g.stride) : uint16_t{0};
   k.vertexKey = xxh3_hash_s(af, sizeof af, g.stride);
+  const uint32_t lay = lid != 0 ? layout_place(lid) : UINT32_MAX;
+  if (lid != 0 && lay == UINT32_MAX) {
+    ++g_st.noRoom;
+    models::held_note(models::Held::NotBaked);
+    return;
+  }
   if (lid == 0) {
     ++g_st.notBaked;
     models::held_note(models::Held::NotBaked);  // (render1-vk171: never drawn: THE HELD CHECK)
@@ -510,7 +532,7 @@ void make_mesh(const geom::Copy& cp, uint64_t bias, const geom::Mesh& g, MeshKit
       ++g_st.noRoom, all = false;
       continue;
     }
-    o.count = l.indexCount, o.layout = lid, o.which = l.which;
+    o.count = l.indexCount, o.layout = lid, o.lay = lay, o.which = l.which, o.slots = l.slots;
     o.first = o.m.idxAt / 2u, o.vertexOffset = static_cast<int32_t>(o.m.vtxAt / geom::layout(lid)->stride);
     ++k.lists, ++g_st.lists;
   }

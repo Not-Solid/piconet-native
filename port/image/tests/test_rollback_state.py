@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The image's list of memory never rolled back (untracked.py) against the list of rollback's state
 (port/facts/rollback-state.tsv): every range the image keeps out of a rollback has its row there, and no row says
 "kept by the image" that the image does not keep. The core's test holds the undo log to the same rows."""

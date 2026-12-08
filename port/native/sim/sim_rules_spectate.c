@@ -41,7 +41,9 @@
  * Picture only, as the image: the cameras' records and tasks, the control block, port 0's HUD bits. Never a machine's
  * block, a progress record, the slot's seat, the input rows or a generator.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #define CTL(off) (SIM_IMG_CONTROL + (uint32_t)(off))

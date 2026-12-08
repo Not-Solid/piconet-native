@@ -1,6 +1,8 @@
 // Tests of true widescreen as the launch file carries it (files_launch.cpp, boot.cpp's TrueAspectWord; the image's
 // side: port/image/sites_view.py). Split from test_launch.cpp, the launchers' third key of the picture.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

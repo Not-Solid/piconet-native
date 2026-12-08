@@ -1,7 +1,9 @@
 // A displayed race frame's accounts (frame.cpp NormalStep): the frame before as a line of the rollback log and a
 // part of the timing sums, the averages and counters to the mod, the pictures the host has shown. They read and
 // report; nothing here changes what a step computes.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 
@@ -87,6 +89,10 @@ void ReportCounters(Guest& g, Session& s, u32 step)
                    s.holds, s.watched_pages, s.late_pages, s.total_frames,
                    s.total_frames ? s.total_track_us / s.total_frames : 0.0,
                    s.total_frames ? s.total_restore_us / s.total_frames : 0.0);
+    if (s.seat_rows_taken != 0 || s.up_holds_made != 0)
+      Notice("fzgx: step {}: seat rows taken {}, the relay's deadline frontier {}, whole official {}, newest seat known {}; "
+             "upstream holds made (test) {}",
+             step, s.seat_rows_taken, s.deadline, s.official.size(), SeatsKnown(s), s.up_holds_made);
     Notice("fzgx: step {}: sound commands {}, dropped as a re-simulated step's {}; rivals drawn jumping {} (without "
            "smoothing {}) in {} frames",
            step, g.Read32(CONTROL + 36), g.Read32(CONTROL + 32), g.Read32(layout::SMOOTH + 0x600 + 12),

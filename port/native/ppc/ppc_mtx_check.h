@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* ppc_mtx_check.h: the test switch of ppc_mtx.c's fast paths (its section "the fast paths") and the check's counts.
  * The embedder may set ppc_mtx_mode before the sim runs; nothing of a race depends on it (every mode stores the same
  * bytes). Defined by the plain copy of ppc_mtx.c only. */

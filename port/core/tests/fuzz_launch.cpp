@@ -2,7 +2,9 @@
 // a launch file with every key, changed (a value at any depth swapped for a hostile one, a member dropped, a list
 // grown, bytes turned, the text cut), read by files_launch.cpp and, when it is taken, set up as its race or playback
 // by fzgx::Init, which reads its match (files_match.cpp). The input is DIR/current.json before it is read.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fuzz.h"
 

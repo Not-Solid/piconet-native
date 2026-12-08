@@ -1,7 +1,6 @@
 // fzr::rec's KEPT DECODE (render1-vk30, plan step 10 cut D2(c)): what is left of the recorder once its rows, ids, writers,
 // arenas, texture sets and starts are deleted (rec.cpp, gone). GX register words decoded on the stream's thread from what the
-// packets carry, no record and no shadow of the command stream: the FORM TABLE by key (intern_form / key_of: the packet route's
-// form ids), the TEXTURE RECORD of a map from a register file (tex_record_of: its content from texwrite's pages), the COPY / CLEAR
+// packets carry, no record and no shadow of the command stream: the TEXTURE RECORD of a map from a register file (tex_record_of: its content from texwrite's pages), the COPY / CLEAR
 // RECORD of a COPY packet (copy_from, copy_take ..), the host words (host_from_words, ident_from), THE FALLBACKS' ONE COUNT, and
 // the host's stage clocks' entry (aurora_present_stage_cpu*). The register shadow's own decode (values_of, state_of, target_of)
 // is shadow.cpp's.
@@ -10,7 +9,6 @@
 #include "stagecpu.hpp"
 #include "fzr.hpp"
 #include "gen.hpp"
-#include "imm_seed.hpp"
 #include "../gx/gx.hpp"
 #include "../gx/gbuffer.hpp"
 #include "../gx/mblur.hpp"
@@ -44,15 +42,6 @@ inline uint64_t mix64(uint64_t a, uint64_t b) noexcept {
   x ^= x >> 33, x *= 0xFF51AFD7ED558CCDull, x ^= x >> 33;
   return x;
 }
-// THE FORM TABLE: a key the packets' readers met (intern_form), by its id, for the run
-struct FormRow {
-  gx::PipelineConfig key;
-  uint64_t gen = 0;
-  uint8_t maps = 0;  // the GX maps the key's stages sample (gx build_shader_info)
-};
-std::mutex g_tableLock;
-std::unordered_map<uint64_t, std::unique_ptr<FormRow>> g_forms;
-std::atomic<uint64_t> g_formsBuilt{0};
 uint32_t tex_bytes(uint32_t w, uint32_t h, uint32_t fmt, uint32_t levels) noexcept {  // GX's tiling: blocks of 32 bytes (RGBA8: 64)
   uint32_t bw = 4, bh = 4, bb = 32;
   if (fmt == GX_TF_I4 || fmt == GX_TF_C4 || fmt == GX_TF_CMPR)
@@ -71,16 +60,6 @@ uint32_t tex_bytes(uint32_t w, uint32_t h, uint32_t fmt, uint32_t levels) noexce
 // THE STREAM'S CONTENT (cut D2(a)): texwrite's 1 KiB pages (gx::texture::content_serial), fed by the host's MEM_WRITTEN
 uint64_t content_of(uint32_t phys, uint32_t bytes) noexcept { return gx::texture::content_serial(phys, bytes); }
 }  // namespace
-
-const gx::PipelineConfig* key_of(uint64_t form, uint64_t* genForm) noexcept {
-  const std::lock_guard lock{g_tableLock};
-  const auto it = g_forms.find(form);
-  if (it == g_forms.end() || it->second == nullptr)
-    return nullptr;
-  if (genForm != nullptr)
-    *genForm = it->second->gen;
-  return &it->second->key;
-}
 
 // ---- THE COPY / CLEAR RECORD (rec9; the COPY packet's since render1-vk27) ----
 void copy_from(const fzr_rec_copy& raw, CopyRecord& c) noexcept {
@@ -300,39 +279,6 @@ void ident_from(uint32_t mark, uint32_t material, uint32_t object, uint64_t genF
     ident[1] = material, ident[2] = object;
   }
   ident[3] = gx::mblur::draw_flags(mark);
-}
-uint64_t packet_form_id(const gx::PipelineConfig& key) noexcept {
-  return xxh3_hash(key) ^ 0x494D4D5041434B31ull;  // ("IMMPACK1": the packet's own id space beside the recorder's form hashes)
-}
-uint64_t intern_form(const gx::PipelineConfig& key, uint64_t* genForm) noexcept {
-  // (render1-b5e) THE ROW's ID IS THE WHOLE KEY, as the recorder's form id is its form's registers whole: gen::form_id leaves out
-  // what the generator takes as a VALUE (the fog type, the destination alpha's class), so two keys apart only there shared one row
-  // and its FIRST key (Classic from frame 376: a fog-off draw drew by a fog-on key's row, its block 80 bytes longer, the picture
-  // 1 apart). The generator's id (genForm) stays gen::form_id: the ident and the forms the generator makes are its
-  const uint64_t gen = gen::form_id(key);
-  const uint64_t id = packet_form_id(key);
-  if (genForm != nullptr)
-    *genForm = gen;
-  thread_local std::unordered_map<uint64_t, bool> met;  // (a thread's memo: the mutex only at a first sight)
-  if (met.contains(id))
-    return id;
-  {
-    const std::lock_guard lock{g_tableLock};
-    const auto [it, fresh] = g_forms.try_emplace(id);
-    if (fresh) {
-      it->second = std::make_unique<FormRow>();
-      it->second->key = key, it->second->gen = gen;
-      imm_seed::met(key);  // (decision 19: the seed's collection and its count)
-      const auto sampled = gx::build_shader_info(key.shaderConfig).sampledTextures;
-      for (uint32_t m = 0; m < 8; m++)
-        it->second->maps |= static_cast<uint8_t>((sampled.test(m) ? 1u : 0u) << m);
-      g_formsBuilt.fetch_add(1, std::memory_order_relaxed);
-    }
-  }
-  if (met.size() > 65536)
-    met.clear();
-  met.emplace(id, true);
-  return id;
 }
 TexRecord tex_record_of(const Shadow& s, uint32_t m, const HostTexWords* host) noexcept {
   TexRecord u;

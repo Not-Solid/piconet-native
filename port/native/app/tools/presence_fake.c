@@ -6,7 +6,9 @@
  *   MS OP TEXT     (MS: ms since the fake started; OP: 0 handshake, 1 frame, 2 close, 3 ping)
  * plus "MS connected" and "MS gone" for each client. It ends by itself after SECONDS (no window, no input: stop it
  * only by its exact PID if ever needed). Build: tools/presence-test.sh.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

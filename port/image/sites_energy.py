@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The energy meter under a mode's max energy (piconet-docs research/game-modes/vocabulary.md 4.4). A drawing-only site in
 the getter `fn_1_867F8`, which seven places call, all of them drawing and none a step: the meter `fn_1_C8DC0` (0xC8EA4, 0xC8F78,
 0xC9158) and its second form `fn_1_C96A4` (0xC9768, 0xC9834, 0xC9B28), and the face board `fn_1_D27B8` (0xD2998).

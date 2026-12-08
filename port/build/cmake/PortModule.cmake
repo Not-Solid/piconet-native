@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # cmake -DPARAMS=FILE -P PortModule.cmake: the native module (the superbuild's target `module`; PARAMS is the file
 # CMakeLists.txt wrote at configure time). Into W/work/cg-N and W/work/mod-cg-N, both deleted first:
 #   1. the recompiler's input, cg-N/main-combo.dol: the stock executable with the patch list's words, main.rel's

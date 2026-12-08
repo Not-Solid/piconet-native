@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A replay played from REPLAYS and the bar over it: the scrubber (its value the time played), the play mark, the race
 order, the followed racer's card, the course, the camera, the hints; paused and played by the pointer, the time moving
 on; left with B, back on the page with its row focused. It plays one of the owner's replays (always on a copy of the

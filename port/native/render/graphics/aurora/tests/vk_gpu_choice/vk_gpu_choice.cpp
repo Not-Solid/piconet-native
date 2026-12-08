@@ -41,10 +41,10 @@ using aurora::vk::req::DeviceFacts;
 // a device that has every feature of the list, with update-after-bind limits `uab` (all three)
 DeviceFacts device(uint32_t uab) {
   DeviceFacts f;
-  f.api13 = f.libraries = f.dynamicRendering = f.synchronization2 = f.demote = f.presents = true;
+  f.api13 = f.dynamicRendering = f.synchronization2 = f.demote = f.presents = true;
   f.arrayDynamicIndexing = f.sampledImageUpdateAfterBind = true;
   f.uabStageSampledImages = f.uabSetSampledImages = f.uabStageResources = uab;
-  f.multiDrawIndirect = f.drawIndirectFirstInstance = f.blendPerDraw = f.vertexInputPerDraw = true;
+  f.multiDrawIndirect = f.drawIndirectFirstInstance = f.dualSourceBlend = true;
   return f;
 }
 // one case: the facts and the requirement named (nullptr: all met)
@@ -103,12 +103,15 @@ void requirements() {
   DeviceFacts mdi = intel;
   mdi.multiDrawIndirect = false;
   need("no multi-draw indirect (AURORA_TEST_UNMET's case) -> refused naming it", mdi, kMdi);
+  DeviceFacts dual = intel;
+  dual.dualSourceBlend = false;
+  need("no dual-source blending -> refused naming it (gpu-1: the one blend state U)", dual, "dual-source blending (dualSrcBlend)");
   std::size_t n = 0;
   aurora::vk::req::first_unmet(intel, &n);
   ++g_cases;
-  std::printf("%s the list has %zu requirements (15: 0.7.33's 14, the three texture rows now on the update-after-bind limits, and the feature)\n",
-              n == 15 ? "ok  " : "FAIL", n);
-  g_failed += n == 15 ? 0 : 1;
+  std::printf("%s the list has %zu requirements (13: gpu-1 piece 1 took the blend per draw out and dual-source blending in, piece 2 "
+              "the vertex input per draw out, piece 3 the pipeline libraries out)\n", n == 13 ? "ok  " : "FAIL", n);
+  g_failed += n == 13 ? 0 : 1;
 }
 }  // namespace
 

@@ -1,7 +1,9 @@
 // A game whose racer is out or has finished watches the race a little behind live, on official frames only: it
 // never predicts and never rolls back, so every machine moves as in a replay (a watched machine predicted and rolled
 // back is jumpy).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
 // While its racer races a game runs ahead of the official frames and rolls back where a prediction was wrong. A
 // watching game has no input of its own that matters, so it predicted every racer and rolled back in almost every

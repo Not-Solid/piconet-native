@@ -11,7 +11,9 @@
 // its sound queue, and a lunging rival's smoothing offset shrunk fast, so the corrected path is drawn as a short jab.
 // Both are presentation only: nothing the race reads is written (the sound queue and the smoothing's offsets lie
 // outside the rolled-back memory, and no step reads them).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -25,7 +27,9 @@ class HitShow
 {
 public:
   using u32 = std::uint32_t;
-  static constexpr u32 RING = 64;    // steps remembered (a rollback is at most 24 deep: MAX_AHEAD)
+  // steps remembered (a rollback is at most 24 deep, MAX_AHEAD, past the frames the relay's deadline passed; those run
+  // ahead of the whole official frames by the relay's cap on late inputs kept, at most 30, and 2: 56)
+  static constexpr u32 RING = 64;
   static constexpr u32 WINDOW = 12;  // a hit is shown when it lies at most this many steps before the frame's own
   static constexpr u32 NEAR = 4;     // a hit within this many steps of one the player saw (same seat) is that one
 

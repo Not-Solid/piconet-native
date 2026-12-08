@@ -13,7 +13,9 @@
  * Plain C calls of a C++ unit (the callbacks Velopack calls are this unit's own, never the program's:
  * README-windows.md "Calls"). Every call but net_update_progress blocks: only the updates' own
  * thread calls them (app_update.c), and net_update_apply the game thread once the other calls are over (a package is
- * ready). SPDX-License-Identifier: GPL-3.0-or-later */
+ * ready). SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef NET_UPDATE_H
 #define NET_UPDATE_H
 

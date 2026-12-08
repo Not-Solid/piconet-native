@@ -312,7 +312,10 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   ONLINE, REPLAYS, GAME, STORAGE, ABOUT (`s_tab_word`). The rows are setting rows; the values are the program's through
   `menu_option_look/_step/_amount/_text/_capturing` (menu.h), filled in app_menu.c. The inventory of every setting is
   [app/OPTIONS.md](../port/native/app/OPTIONS.md). SOUND: Master volume, Music (On / Off), Music, Sound effects and
-  Lobby sounds volume, Other racers' sounds. ONLINE: Racer name, Avatar (its picture and name as the value; A opens the emblem shelf under the
+  Lobby sounds volume, Other racers' sounds, Console sound, then the heading SPATIAL AUDIO (a `ROW_HEAD` as STORAGE's:
+  the owner's group for the placed sound, 2026-12-08) and under it Spatial audio (Stereo / Headphones / 5.1 / 7.1; a
+  speaker layout the open device cannot play is greyed and cannot be chosen: the look's `shut`, below; handbook app.md
+  "Spatial audio") and Acoustics (On / Off, live: handbook app.md "Acoustics"). ONLINE: Racer name, Avatar (its picture and name as the value; A opens the emblem shelf under the
   row, `avatar_*` in menu_options.c, Machine emblem and None its two lead cells; A keeps, B leaves), Show other players' emblems, Hide swear words, Chat in races, Discord status,
   Silent notices, Server (Official / Custom / None) and, with Custom, Server address (a text row: the page's field and
   on-screen keyboard, `edit_long` shows its field over the keyboard as STORAGE's paths; `menu_option_text` takes the item).
@@ -374,7 +377,7 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
 | Flat drawing in 1080ths, text, fields, on-screen keyboard, hold-to-confirm, key repeat | [menu_ui.c](../port/native/menu/menu_ui.c) (`mui_`) | README "Text entry" |
 | Scrolling lists, chat history | [menu_ui_list.c](../port/native/menu/menu_ui_list.c) (`mui_`) | draws only visible rows |
 | Flat page helpers | [menu_2d.h](../port/native/menu/menu_2d.h) (`m2_`, defined in menu_garage_ui.c) | |
-| Setting rows: switch, choice, stepper, slider, range | [menu_setrow.c](../port/native/menu/menu_setrow.c) (`msr_`) | one look and one input on every page |
+| Setting rows: switch, choice, stepper, slider, range | [menu_setrow.c](../port/native/menu/menu_setrow.c) (`msr_`) | one look and one input on every page; a choice's values that cannot be chosen now are `shut` (greyed, a click does nothing, the program's steps pass over them; in the driver's tree each value of such a row is a node `KEY.N`, disabled when shut) |
 | Yes/no question | [menu_confirm.c](../port/native/menu/menu_confirm.c) (`mcf_`) | modal |
 | Course picker cards | [menu_coursepick.c](../port/native/menu/menu_coursepick.c) (`cpk_`) | the one way to pick a course |
 | Course picker piece, Course & Music | [menu_picker.c](../port/native/menu/menu_picker.c) (`mpk_`) | modal |
@@ -396,7 +399,9 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   A race runs on the stat pack its mode's file states (`stats "NAME"`, `stats stock`), else on the main page's Stats;
   the page names it as a plain value on START's line (`menu_mode_row.pack`). A mode's pack parameter has no row.
 - The main page (owner 2026-11-18: "get rid of SOLO, and just replace it with PRACTICE. RACE goes away too"):
-  PRACTICE, ONLINE, GARAGE, CREATE, REPLAYS, OPTIONS, EXIT (`ROW_*`; 0.76 apart, rows_low 2). PRACTICE opens
+  PRACTICE, ONLINE, GARAGE, CREATE, REPLAYS, OPTIONS, EXIT (`ROW_*`; 0.76 apart, rows_low 2; then fitted into the
+  picture like every row page's list: `rows_fit`, between Now playing's box and the hint row, moved in or made
+  smaller only when it does not fit: menu README "The rows fit the picture"; at 16:9 it is made smaller). PRACTICE opens
   the Practice page itself (`practice_open`); its back and a practice race's page after (`PRACTICE_FROM`) go to the
   main page. Practice's built-in Race is RACE's race (Laps, CPU level, CPU racers, course, machine). `MAIN_SOLO 1`
   brings SOLO back as the first row: the Solo page, RACE, TIME ATTACK and GRAND PRIX are all kept in code, unreachable.
@@ -510,7 +515,7 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   the race's, everywhere it shows (chatkey-1; the owner, 2026-12-03: "It's simple, it's a text box with chat. That's
   all. The one used in races looks good ... It operates 'on its own clock'"). A fixed zone (`ms_race_zone`: right edge
   81 in, 455..627 1080ths, above the course map's place) on every page it shows on and over the lobby's race; the
-  newest three lines as one-line tiles (Lobby green, Global blue, the player's own name gold), each in over 0.25 s,
+  newest three lines as tiles, their words wrapped, never cut (Lobby green, Global blue, the player's own name gold), each in over 0.25 s,
   shown 6 s, faded over 1 s on the box's own clock (`box_clock`: real time; no page, sheet, load, race start or end
   stops, restarts or hides it). Where: online, on the menu's pages over the race (menu.c `chat_page`, `chat_placed`: a
   change from or to one included, never faded with it) and over the lobby's race (Options > Online > Chat in races:
@@ -518,7 +523,11 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   (last of the pages' frame and of the race's overlay). WoW's and Counter-Strike's keys: the keyboard's Enter opens
   the line at once wherever the box shows (the window gives it to the chat: menu.h `menu_chat_key`, 2 over the pages,
   1 over a race where Esc then does Start), Enter sends (an empty line closes), Esc closes (the words kept), Tab or
-  /g /l /s change the channel, Page Up / Down and the wheel read back while typing; a pad's Z opens it with the
+  /g /l /s change the channel, the line wraps and grows upward, 255 bytes at most (WoW's); scrolling is WoW's chat
+  frame's (chatscroll-1, menu/README.md "Scrolling, wrapping, WoW's length"): 128 lines kept, the wheel over the box
+  (a message a notch; elsewhere the page's), Page Up / Down and Shift+Page Down with the line open, a pad's line its
+  C-stick, a line arriving while scrolled up never moves the view, the jump to the latest and the shared scroll bar at
+  the zone's right; a pad's Z opens it with the
   on-screen keyboard (the pages only), except on the lobby's MACHINE sheet, where Z is the sheet's "All 41" (menu.c
   `mo_sheet_uses_z`; no "Chat" hint for a pad there). A click or right-click on a name: Reply, Mute, View, Hide
   emblems, Report. The box never holds the menu from a player who is not typing (pick-1; the owner: "like any other
@@ -527,7 +536,7 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
   going on to the page. One line (`S.typing`): it has the keys only where the box shows. The log is
   menu_online.c's (`mo_log_*`). A line the server refuses comes back on the closed line, all chosen
   (`sent_refused`). The driver's state `chat` counts the frames the box belonged on the screen, was drawn in and was
-  missing from (`ms_frame_said`, `ms_frames_counted`).
+  missing from (`ms_frame_said`, `ms_frames_counted`), and its scroll (`ms_scroll_said`).
 - The keyboard's Enter is the chat's and never a menu's confirm (chatkey-1): the window's Enter is `MENU_BTN_ENTER`
   alone (app_window.c, app_window_sdl.c `key_bit`), and no menu reads the keyboard port's pad with Enter held
   (app_input.c `app_input_menu_sources`, `s_enter_hidden`; its default Buttons/Start is RETURN). Space is the

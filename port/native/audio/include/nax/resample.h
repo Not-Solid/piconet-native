@@ -13,9 +13,13 @@
  * `pull`). The resampler's output at a step is the input's time `delay` samples behind the newest frame pulled (half the
  * taps); nax_resampler_prime fills the history so that the first output stands at the first frame the caller pulls
  * after `lead` (a seek: the frames before the place in the history, as a continuous play would have them).
+ * `step` (input frames an output frame) may be changed between two steps by a fraction of a percent: the sound's queue
+ * (nax/queue.h) trims it to follow the two clocks; the table's cutoff stays where the rate pair put it.
  * Not thread-safe: one thread at a time (app_sound.c holds its players' lock).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef NAX_RESAMPLE_H
 #define NAX_RESAMPLE_H
 

@@ -1,4 +1,7 @@
 @echo off
+rem SPDX-License-Identifier: MPL-2.0
+rem This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+rem distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 rem run.cmd: this build's start line. "Start Piconet menu demo.cmd" (two folders up) opens the newest build's.
 rem The program, its DLLs, fonts, bundle and race.win are this folder's. Your files are in the folder two up,
 rem one copy for every build: data\ (settings, machines, replays ...), menu-tune.txt and last-run.txt.

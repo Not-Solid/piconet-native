@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seats' custom machines (sites_custom.py), run here as the bytes the image holds against a made-up race block:
 each site reads the seat's own entry, a seat without one (and a plain start) does what the game did, and the
 game's routines a site calls are stand-ins that note their arguments. No game data."""

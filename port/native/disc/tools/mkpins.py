@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # mkpins.py DiscPins.json OUT.c: the launcher's disc pins (Launcher.Core/DiscPins.json, copied unchanged beside this
 # folder) as C data, disc_pins_game (disc_check.h). Nothing in the output is typed by hand.
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import json
 import sys
 

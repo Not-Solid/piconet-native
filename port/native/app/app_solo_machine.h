@@ -11,7 +11,9 @@
  * +0x81B4), colours (fn_1_151C9C: +0x81A8 + 8k), name, paint, the results' pilot (+0x81A0) and machine (+5), the
  * emblems (fn_1_82C70: +7 their count, the slots from +0x20). Our build is kept here in host memory; at the mode's set-up
  * it is written there in that shape (the game's own structure as its own select screen leaves it) and nowhere else.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_SOLO_MACHINE_H
 #define APP_SOLO_MACHINE_H
 #include <stdint.h>

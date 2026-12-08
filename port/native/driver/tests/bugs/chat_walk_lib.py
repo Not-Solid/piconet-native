@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The chat walk's shared parts (chat-0731): two games on this PC's own lobby server (tests/flow/flow_lobby.py: never
 play.piconet.live or a Fly stack), the player (A) and a talker (B) whose lines give A something to read; what the chat is
 now, as the tree says it; the log's new lines since a mark; a counter of the player's actions per job.

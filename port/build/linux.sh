@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # linux.sh STEP [ARGS]: the port built for Linux, in LB (LINUX_BUILD, default ~/linux-build: a folder of the Linux
 # file system, never the work folder on the Windows drive). The tools come from port/setup/linux-tools.sh.
 #   trees            LB/work: the five source trees by port/setup/trees.sh, as the Windows ones are made

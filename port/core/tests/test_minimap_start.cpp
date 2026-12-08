@@ -1,7 +1,9 @@
 // The course map's start mark (fzgx/minimap.h Start, RoadAcross, StartMark, AddMark): the line read from a course
 // file made here (never the game's), the road's extent across it from the preview's triangles, and the mark's place,
 // size and direction on the map.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

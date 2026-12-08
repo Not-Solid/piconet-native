@@ -14,11 +14,10 @@
  *
  * Its inputs are read every 8 ms. It reads the settings and writes none, opens the GameCube adapter only once the
  * launcher asks and a port is set to it (the game's start does the same: the hand-off), and starts no race.
- * The capture is Dolphin's InputDetector (CoreDevice.cpp): every input of the device from its state at the start; the
- * first to rise more than 0.55 above where it rested is said, by its parent-most name (a Shift key: "Shift"), with the
- * expression the mapping window would write (MappingCommon GetExpressionForControl: the name, in backticks unless it
- * is all letters); none in time: null.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * The capture ({"do":"capture"} -> {"is":"captured"}): app_input_names.c app_input_hcap_* (SPEC-input.md "The capture").
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -40,8 +39,6 @@
 #define LONGEST_CAPTURE_MS 15000
 #define LONGEST_RUMBLE_MS 1000
 #define LONGEST_COMMAND 4096
-#define DETECT 0.55   /* CoreDevice.cpp INPUT_DETECT_THRESHOLD */
-#define MOST_INPUTS 512
 
 static double now_ms(void)
 {
@@ -273,13 +270,6 @@ static struct {
     int adapter_asked;
     int watched;
     text said_devices, said_ports, said_adapter, said_pad;
-    /* the capture (InputDetector) */
-    int capturing, capture_id, complete;
-    char capture_device[1024];
-    double capture_start, capture_wait;
-    int inputs;
-    double initial[MOST_INPUTS], last[MOST_INPUTS];
-    unsigned char ready[MOST_INPUTS];
     int rumbling;
     double rumble_end;
 } H = {.watched = -1, .rumbling = -1};
@@ -463,100 +453,33 @@ static void start_rumble(int port, int ms)
     H.rumble_end = now_ms() + (ms < 50 ? 50 : ms > LONGEST_RUMBLE_MS ? LONGEST_RUMBLE_MS : ms);
 }
 
-/* ---- the capture ---- */
-static const app_input_device *capture_dev(void) { return app_input_device_find(H.capture_device); }
-
-static void say_captured(const char *input)
+/* ---- the capture: {"do":"capture","id":N,"device":D,"ms":M} starts one (a capture still running ends first, with
+ * nothing); capture() runs at each of the helper's reads and says {"is":"captured",...} once (app_input_hcap_*) ---- */
+static app_input_hcap s_cap;
+static void say_captured(int id, const char *device, const char *input, const char *expression)
 {
     text t = {0};
-    putf(&t, "{\"is\":\"captured\",\"id\":%d,\"device\":", H.capture_id);
-    quoted(&t, H.capture_device);
-    if (input) {
-        puts_(&t, ",\"input\":");
+    putf(&t, "{\"is\":\"captured\",\"id\":%d,\"device\":", id);
+    quoted(&t, device);
+    puts_(&t, ",\"input\":");
+    if (input)
         quoted(&t, input);
-        /* GetExpressionForControl: the default device's own control, quoted unless all letters */
-        int alpha = 1;
-        for (const char *c = input; *c; c++)
-            alpha &= (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z');
-        text e = {0};
-        if (!alpha)
-            puts_(&e, "`");
-        puts_(&e, input);
-        if (!alpha)
-            puts_(&e, "`");
-        puts_(&t, ",\"expression\":");
-        quoted(&t, e.s ? e.s : "");
-        free(e.s);
-    } else
-        puts_(&t, ",\"input\":null,\"expression\":null");
+    else
+        puts_(&t, "null");
+    puts_(&t, ",\"expression\":");
+    if (expression)
+        quoted(&t, expression);
+    else
+        puts_(&t, "null");
     puts_(&t, "}");
     say(t.s);
     free(t.s);
 }
-
-/* the parent-most input of a key: DInputKeyboardMouse's combined Alt, Shift, Ctrl over their left and right keys */
-static const char *parent_most(const app_input_device *d, const char *name)
-{
-    static const char *const combined[][3] = {
-        {"Alt", "LMENU", "RMENU"}, {"Shift", "LSHIFT", "RSHIFT"}, {"Ctrl", "LCONTROL", "RCONTROL"}};
-    if (d->keyboard)
-        for (int i = 0; i < 3; i++)
-            if (!strcmp(name, combined[i][1]) || !strcmp(name, combined[i][2]))
-                return combined[i][0];
-    return name;
-}
-
 static void start_capture(const char *device, int ms, int id)
 {
-    if (H.capturing)
-        say_captured(NULL);   /* the one before is over, with nothing */
-    H.capturing = 0;
-    snprintf(H.capture_device, sizeof H.capture_device, "%s", device);
-    H.capture_id = id;
-    if (!device[0])
-        return;
-    H.capturing = 1, H.complete = 0;
-    H.capture_wait = ms < 500 ? 500 : ms > LONGEST_CAPTURE_MS ? LONGEST_CAPTURE_MS : ms;
-    H.capture_start = now_ms();
-    const app_input_device *d = capture_dev();
-    H.inputs = d ? app_input_device_inputs(d) : 0;
-    if (H.inputs > MOST_INPUTS)
-        H.inputs = MOST_INPUTS;
-    for (int i = 0; i < H.inputs; i++) {
-        char name[64];
-        double v = 0;
-        app_input_device_input(d, i, name, sizeof name, &v);
-        H.initial[i] = H.last[i] = v;
-        H.ready[i] = 1;
-    }
-    if (!H.inputs)
-        H.complete = 1;   /* no device, or no input: complete at once, with nothing */
+    app_input_hcap_start(&s_cap, device, ms, LONGEST_CAPTURE_MS, id, now_ms(), say_captured);
 }
-
-static void capture(void)
-{
-    if (!H.capturing)
-        return;
-    const app_input_device *d = capture_dev();
-    const char *found = NULL;
-    char name[64];
-    if (!H.complete && (now_ms() - H.capture_start >= H.capture_wait || !d))
-        H.complete = 1;
-    for (int i = 0; !H.complete && d && i < H.inputs && !found; i++) {
-        double v = 0;
-        if (!app_input_device_input(d, i, name, sizeof name, &v))
-            continue;
-        if (!H.ready[i] && v < 1 - DETECT)
-            H.ready[i] = 1;
-        H.last[i] = v;
-        if (H.ready[i] && H.last[i] - fabs(H.initial[i]) > DETECT)
-            found = parent_most(d, name);
-    }
-    if (!found && !H.complete)
-        return;
-    say_captured(found);
-    H.capturing = 0;
-}
+static void capture(void) { app_input_hcap_tick(&s_cap, now_ms(), say_captured); }
 
 /* ---- the launcher's lines, read on a thread of their own (reading blocks) ---- */
 #define MOST_LINES 256

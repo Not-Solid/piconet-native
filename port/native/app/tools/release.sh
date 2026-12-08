@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # release.sh VERSION [options]: a release of the native program, its steps in order: build, package, (signing: none),
 # upload the feed, publish the GitHub release, update the site. Without a publish flag it is a DRY RUN: it prints
 # what every step would do (the commands, the files with their sizes and SHA-256, where they go) and changes nothing

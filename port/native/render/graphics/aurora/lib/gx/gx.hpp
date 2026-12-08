@@ -595,10 +595,9 @@ struct AttrConfig {
   bool nbt3 = false; // GX_NRM_NBT3
 };
 
-// BlendData (render1 step 3 P2, main's decision 26): ONE dual-source pipeline for the colour blends opaque (NONE, ONE/ZERO),
-// SA/ISA, ONE/ONE and SA/ONE, the draw's mode being data (record head word 3 bits 4-5, bit 6 the fixed destination alpha
-// written: GenForm::BlendData); colour {One, OneMinusSrc1}, alpha {Constant, Zero} with the fixed alpha written (its value the
-// blend constant, as before) else {One, OneMinusSrc1Alpha}: the GX alpha exactly (gen_pipeline.cpp pipeline_options)
+// BlendData (render1 step 3 P2; gpu-1 piece 1: every form on a layout of one colour target): the dual-source text whose two outputs
+// make the draw's equation, the record's blend word saying which (fzr form_key.hpp (6)): the ONE U state for every equation it takes,
+// the equation's own factors (dual-source remapped) for the others (gen_pipeline.cpp tell_pipeline)
 enum class DstAlphaMode : u8 { None, Replace, DualSource, BlendData };
 
 struct ShaderConfig {
@@ -711,10 +710,6 @@ struct GenForm {
     OwnArrays = 16,  // indexed attributes read the head's own buffer `uint abuf[]` (the frame's arrays, as the
                      // GX path binds them) at the record's array starts, not the vertex bytes `vbuf`: a client that draws
                      // the frame's own vertices with its arrays where the GX path put them (the immediate route)
-    BlendData = 32,  // THE BLEND MODE IS DATA (with FogData; gen.cpp shape_form sets it for a config gx::blend_class takes): the
-                     // record head's word 3 bits 4-5 the class (0 opaque, 1 SA/ISA, 2 ONE/ONE, 3 SA/ONE), bit 6 the fixed
-                     // destination alpha written; where the layout allows dual source (DstAlphaMode::BlendData) the form's
-                     // pipeline is one for every class (gen.cpp make: shared), elsewhere the class's own as before
     // (render1-vk69, what-made-it-run.md 5.1c) THE CONSTANT BLOCK: the members whose every value is the WAY's (a function of the
     // draw's key alone: the Program words `prog`, the key's data `gen_data`) are read from a second base, `gen_c` (the head's
     // gen_cbase(inst): a block made once a way and kept), not from the draw's record; each texgen data slot's matrix
@@ -723,10 +718,10 @@ struct GenForm {
     // where (an identity is the way's constant, a matrix moves with the draw). crec / tgAt / constPlaces below
     ConstBlock = 64,
     VertexIn = 128,   // THE VERTICES BAKED (render1-vk61; fzr geom.hpp "THE BAKED VERTICES"): a triangle config's attributes come
-                     // from the fixed vertex input (`fzr_a_*`, locations 0-14, the draw's own layout set by the walk), the
+                     // from the baked stream (`fzr_a_*`, locations 0-14, pulled from `vbuf` by the layout's descriptor: gpu-1), the
                      // mesh's stream made once at its first draw: native, each attribute 4-byte aligned, the components as the
                      // list holds them; the V words still say each one's form (none, count, fraction bits, colour format): the
-                     // same arithmetic as the storage decode, with no `vbuf` read and no byte swap (gen.cpp: every engine form)
+                     // same arithmetic as the storage decode, with no byte swap (gen.cpp: every engine form)
     // (render1-vk110) THE HDR HUD's TWIN IS A VALUE (what-made-it-run.md 10.L, 10.M fifth session): the head gives `uint gen_twin()`,
     // the draw's twin word (fzr/imm_forms.hpp TwinKind; the immediate head reads it from the draw's camera record). The fragment
     // ends with the twin's tail under it: 0 the draw as it is; k != 0 its twin of kind k, white where the draw's coverage by kind k
@@ -734,6 +729,10 @@ struct GenForm {
     // colour), masks and depth are the draw's dynamic state (vk/pipelines.hpp twin_of): a twin and its draw are ONE pipeline. Every
     // immediate form asks it (imm_forms make_gx): the head's contract, not a variant
     TwinWord = 1u << 24,
+    // (gpu-1 piece 4) THE MOTION TWIN: the form's own text, record and vertex stage with a fragment that writes the motion alone (the
+    // motion attachment's place, 0), its discards kept (the alpha compare, the coverage mask): the motion pass's pipeline of the form
+    // (vk.cpp motion pass; fzr/gen_pipeline.cpp tell_motion_twin). No colour, no twin word's tail
+    MotionOnly = 1u << 25,
   };
   std::string_view head;
   u32 headVec4 = 0, blockVec4 = 0;

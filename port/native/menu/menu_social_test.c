@@ -7,7 +7,9 @@
  * MENU_SOCIAL_TEST_DRIP_LOOP=1: round again after the last (a try copy's lines coming all along). MENU_SOCIAL_TEST_NOLOBBY=1: online, in no lobby (the
  * Lobby channel off). Never a real player's data; never with a server (the hooks are replaced only while the
  * variable is set). Tests only.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

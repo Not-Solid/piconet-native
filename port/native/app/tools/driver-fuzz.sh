@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # driver-fuzz.sh [seconds, default 60] [seed, default the clock] [folder for the build and what is found]: fuzzes the
 # driver protocol's reader (driver_proto_fuzz.c over app_driver_proto.c and app_sha1.c), port/core/tests/fuzz.sh's
 # way: built with gcc and the address and undefined-behaviour sanitizers (and float-cast-overflow), a structured

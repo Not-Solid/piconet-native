@@ -1,6 +1,8 @@
 // archive.cpp: mods/archive.h (ModArchive.cs). The folder reader is here; a .zip's and a .7z's entries come from
 // archive_zip.cpp and archive_7z.cpp (archive_raw.h), and this file makes their paths safe and holds the limits.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "mods/archive.h"
 
 #include <deque>

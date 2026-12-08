@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # signal-check-linux.sh PROGDIR [SIGNAL ...]: a Linux program folder's end on a signal (app_window_sdl.c
 # app_window_signals): for each SIGNAL (default TERM INT HUP) a player's start of PROGDIR/piconet-native in xwrap91's own
 # Xvfb on lavapipe (never the desktop), muted, no lobby, throwaway folders in a new temporary folder; once its log says

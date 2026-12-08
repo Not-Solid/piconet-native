@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # trees.sh WORK [--no-externals]: the five source trees of forks/upstream.tsv, each checked out by forks/apply.sh
 # at its pinned commit (the submodule forks/TREE's; it fails unless the checkout has the pinned tree id), at its
 # place in the work folder WORK (a folder under /mnt/<drive>, for the Windows compilers):

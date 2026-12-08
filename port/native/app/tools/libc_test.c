@@ -6,7 +6,9 @@
  * 2. Every %s form against the host's snprintf with a text of its own (no overlap): the same bytes and length, at every
  *    room from 0 up.
  * Prints "libc_test: PASS (N checks, 0 failed)" and exits 0, else each failure and 1.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

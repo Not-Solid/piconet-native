@@ -9,7 +9,9 @@
  *   CRI    the ADX middleware's server threads (main.dol's fn_8004E7D4..fn_8004E9A8, made by OSCreateThread and never
  *          run natively): their loops' bodies, once a field, in the order their priorities give them (app_cri_field)
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_report.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +29,11 @@
 #include "sim_arena.h"   /* sim_on_worker */
 #include "app_launch.h"   /* app_at_end */
 #include "app_music.h"    /* app_sound_said, Music On / Off */
+#include "app_sound_records.h"   /* the sound's records and --sound-check (sound-3) */
+#include "app_sound_render.h"    /* the sound renderer (sound-4) */
+#include "app_sound_dir.h"       /* each voice's direction (spatial audio) */
+#include "nax/render.h"
+#include "nax/resample.h"
 void app_worker_give_up(const char *why);   /* app_worker.cpp: a rollback worker's job ends here, never returns */
 int app_worker_front(void);                 /* app_worker.cpp: this thread runs the replay's front edge's steps */
 const uint8_t *app_worker_front_aram(void); /* ... and the race's ARAM for them */
@@ -112,6 +119,7 @@ void ARQPostRequest(uintptr_t req, uint32_t owner, uint32_t type, uint32_t prio,
         if ((dst & (ARAM_SIZE - 1)) + len > ARAM_SIZE || !sim_arena_has(src, len))
             app_fail("ARQ main memory 0x%08X -> ARAM 0x%X (0x%X bytes) out of range", src, dst, len);
         app_races_copy(app_aram + (dst & (ARAM_SIZE - 1)), app_g(src), len, "its ARAM copy");   /* (in parts: app_races.h) */
+        snd_rec_aram(app_aram, dst & (ARAM_SIZE - 1), len);   /* (the sound's records: the write by list) */
     } else {
         if ((src & (ARAM_SIZE - 1)) + len > ARAM_SIZE || !sim_arena_has(dst, len))
             app_fail("ARQ ARAM 0x%X -> main memory 0x%08X (0x%X bytes) out of range", src, dst, len);
@@ -147,8 +155,22 @@ uintptr_t AIRegisterDMACallback(uintptr_t cb)
 }
 /* the audio interface's 5 ms tick: what the console's DMA-done interrupt runs (app_main.c's frame loop) */
 static void dsp_resume(void);
+static const nax_resample_table *s_lf_tab;   /* (a live fade's outgoing race under the renderer: lf_mix_dev, below) */
+static SIM_INST nax_mixer *s_nax;     /* (the DSP: below) */
+static int sound_ctl_wanted(void);    /* the game's DSP is the control step (below, after the device's state) */
 void app_sound_tick(void)
 {
+    {   /* the game's DSP: the control step (the renderer makes what is heard), the exact mixer where a mix of the
+         * game's own is wanted (sound_ctl_wanted); a change at a list's edge */
+        const int ctl = sound_ctl_wanted();
+        if (s_nax && nax_control(s_nax) != ctl) {
+            nax_set_control(s_nax, ctl);
+            if (!sim_on_worker)
+                app_say("sound: the game's DSP is now %s", ctl ? "the control step (the voices' words exact, nothing mixed)"
+                                                              : "the exact mixer");
+        }
+    }
+    snd_rec_tick();   /* (the sound's records: the voices' sync flags before the AX frame's sync) */
     dsp_resume();
     /* the game registers its callback through main.dol's own AIRegisterDMACallback (fn_8001DF00, compiled from the
      * decomp: the word 0x801A69A4, which __AIDHandler calls), the SDK layer's name above only when called by it */
@@ -157,6 +179,8 @@ void app_sound_tick(void)
         ((void (*)(void))sim_fn_host(cb))();
     else if (s_ai_cb)
         ((void (*)(void))s_ai_cb)();
+    snd_rnd_tick_end();   /* (the renderer: this list's record, with what the driver set for the next, to the device) */
+    snd_fx_watch();       /* (a line when the game's aux effects change) */
 }
 uint32_t app_sound_ai_buffer(uint32_t *len)
 {
@@ -187,6 +211,7 @@ static SIM_INST uint64_t s_field_end, s_ai_due, s_ai_now;
 uint64_t app_sound_cpu_ticks(void) { return s_ai_now; }
 void app_sound_field(void)
 {
+    snd_rnd_field();   /* (the renderer: this field's lists are one burst) */
     s_field_end += VI_FIELD_TICKS;
     const uint64_t blocks = s_ai_len >= 32 ? s_ai_len / 32 : NAX_FRAME_SAMPLES * 4 / 32;
     if (!s_ai_due)
@@ -484,6 +509,130 @@ static int32_t race_sounds_gain(void *user, uint32_t pb_addr, const uint16_t pb[
     return full ? 32768 : (int32_t)(((int64_t)s_rs_gain * s_mx_effects) >> 15);
 }
 
+/* --ax-record FILE (a test tool, licence clean-up axrec-1): everything the mixer is given and gives back, list by
+ * list, so that any mixer can be run on exactly the game's inputs with nothing rebuilt from the disc. Records (all
+ * words little-endian): [u32 tag][u32 list][u32 addr or value][u32 length][length bytes]. Tags: 'ARAM' the whole
+ * audio memory before the first list; 'ARAW' a range of it the game changed since the list before (found by
+ * comparison, before this list's first mail); 'MAIL' a mail to the mixer (the value in addr); 'MRIN' main memory as
+ * the mixer first maps it in this list (console byte order); 'GAIN' the voice gain asked for the PB at addr when not
+ * 32768 (int32); 'MOUT' every range of this list as it is after the list; 'OUT ' the output frame (160 left/right
+ * int16, host order); 'LEND' the list's end. The file starts with "AXREC1\0\0", u32 version 1, u32 audio memory size.
+ * The format and its use: fzgx-docs agent_docs/licence-clean/ax/TESTPLAN-ax.md. Only the race that is heard. */
+static FILE *s_rec;
+static const char *s_rec_path;
+static uint8_t *s_rec_aram;               /* the audio memory as the last list saw it */
+static uint32_t s_rec_list, s_rec_in;     /* the list's number; 1: its first mail was recorded */
+enum { REC_RANGES = 1024 };
+static struct { uint32_t lo, hi; } s_rec_r[REC_RANGES];   /* this list's main-memory ranges recorded (sorted, apart) */
+static int s_rec_n, s_rec_full_said;
+int app_sound_ax_record(const char *path) { s_rec_path = path; return 0; }
+static void rec_put(uint32_t tag, uint32_t a, uint32_t len, const void *bytes)
+{
+    const uint32_t h[4] = {tag, s_rec_list, a, len};
+    fwrite(h, 4, 4, s_rec);
+    if (len)
+        fwrite(bytes, 1, len, s_rec);
+}
+#define REC_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
+static void rec_close(void)
+{
+    if (s_rec)
+        fclose(s_rec);
+    s_rec = NULL;
+}
+/* the audio memory's changes since the list before, before this list's first mail */
+static void rec_list_begin(void)
+{
+    if (s_rec_in)
+        return;
+    s_rec_in = 1, s_rec_n = 0;
+    if (!s_rec_aram) {
+        s_rec_aram = (uint8_t *)malloc(ARAM_SIZE);
+        if (!s_rec_aram)
+            app_fail("--ax-record: no memory for the audio memory's copy");
+        memcpy(s_rec_aram, app_aram, ARAM_SIZE);
+        rec_put(REC_TAG('A', 'R', 'A', 'M'), 0, ARAM_SIZE, app_aram);
+        return;
+    }
+    for (uint32_t b = 0; b < ARAM_SIZE; b += 4096) {
+        if (!memcmp(s_rec_aram + b, app_aram + b, 4096))
+            continue;
+        uint32_t lo = b, hi = b + 4096;
+        while (s_rec_aram[lo] == app_aram[lo])
+            lo++;
+        while (s_rec_aram[hi - 1] == app_aram[hi - 1])
+            hi--;
+        rec_put(REC_TAG('A', 'R', 'A', 'W'), lo, hi - lo, app_aram + lo);
+        memcpy(s_rec_aram + lo, app_aram + lo, hi - lo);
+    }
+}
+/* a main-memory range the mixer maps: the parts not yet recorded in this list, as they are now (its input) */
+static void rec_map(uint32_t addr, uint32_t size)
+{
+    uint32_t at = addr;
+    const uint32_t end = addr + size;
+    int i = 0;
+    while (at < end) {
+        while (i < s_rec_n && s_rec_r[i].hi <= at)
+            i++;
+        const uint32_t gap_end = i < s_rec_n && s_rec_r[i].lo < end ? s_rec_r[i].lo : end;
+        if (gap_end > at) {
+            if (s_rec_n == REC_RANGES) {
+                if (!s_rec_full_said++)
+                    app_say("sound: --ax-record: more than %d ranges in list %u: the file is incomplete", REC_RANGES, s_rec_list);
+                return;
+            }
+            rec_put(REC_TAG('M', 'R', 'I', 'N'), at, gap_end - at, app_g(at));
+            memmove(&s_rec_r[i + 1], &s_rec_r[i], (size_t)(s_rec_n - i) * sizeof s_rec_r[0]);
+            s_rec_r[i].lo = at, s_rec_r[i].hi = gap_end, s_rec_n++;
+            i++;
+        }
+        at = i < s_rec_n && s_rec_r[i].lo < end ? s_rec_r[i].hi : end;
+    }
+}
+/* the list has run: every range as it is now (the PBs written back, the aux buffers, the output), and the output */
+static void rec_list_end(void)
+{
+    for (int i = 0; i < s_rec_n; i++)
+        rec_put(REC_TAG('M', 'O', 'U', 'T'), s_rec_r[i].lo, s_rec_r[i].hi - s_rec_r[i].lo, app_g(s_rec_r[i].lo));
+    rec_put(REC_TAG('O', 'U', 'T', ' '), 0, NAX_FRAME_SAMPLES * 4, nax_output(s_nax));
+    rec_put(REC_TAG('L', 'E', 'N', 'D'), 0, 0, NULL);
+    s_rec_in = 0, s_rec_list++;
+}
+static int rec_on(void) { return s_rec && !app_race_background && !sim_on_worker; }
+static uint8_t *rec_bus_map(void *user, uint32_t addr, uint32_t size)
+{
+    uint8_t *p = nax_map(user, addr, size);
+    if (p && rec_on())
+        rec_map(addr, size);
+    return p;
+}
+static int32_t rec_gain(void *user, uint32_t pb_addr, const uint16_t pb[NAX_PB_WORDS])
+{
+    const int32_t g = race_sounds_gain(user, pb_addr, pb);
+    if (g != 32768 && rec_on())
+        rec_put(REC_TAG('G', 'A', 'I', 'N'), pb_addr, 4, &g);
+    return g;
+}
+/* every mail to the mixer goes here */
+static int rec_mail(uint32_t m)
+{
+    if (!rec_on())
+        return nax_mail(s_nax, m);
+    rec_list_begin();
+    rec_put(REC_TAG('M', 'A', 'I', 'L'), m, 0, NULL);
+    const int ran = nax_mail(s_nax, m);
+    if (ran)
+        rec_list_end();
+    return ran;
+}
+
+/* the mixer's own lines (a feature the game never uses reached it) into the run log */
+static void nax_said(void *user, const char *line)
+{
+    (void)user;
+    app_say("sound: the mixer: %s", line);
+}
 void DSPInit(void)
 {
     aram_open();
@@ -492,6 +641,19 @@ void DSPInit(void)
     nax_config c;
     memset(&c, 0, sizeof c);
     c.bus.map = nax_map;
+    if (s_rec_path && !s_rec && !app_race_background) {
+        static const char magic[8] = "AXREC1\0";
+        const uint32_t v[2] = {1, ARAM_SIZE};
+        if (!(s_rec = fopen(s_rec_path, "wb")))
+            app_fail("--ax-record: %s cannot be written", s_rec_path);
+        setvbuf(s_rec, NULL, _IOFBF, 1u << 22);
+        fwrite(magic, 1, 8, s_rec);
+        fwrite(v, 4, 2, s_rec);
+        app_at_end(rec_close);
+        app_say("sound: --ax-record: the mixer's inputs and outputs to %s", s_rec_path);
+    }
+    if (s_rec)
+        c.bus.map = rec_bus_map;
     c.bus.host_order = 0;                 /* main memory in the console's byte order */
     c.aram = app_aram;
     c.aram_size = ARAM_SIZE;
@@ -502,10 +664,21 @@ void DSPInit(void)
         c.pb_hook = pb_hooks;
         c.hook_user = getenv("SOUND_PB_LOG") ? (void *)1 : NULL;
     }
-    c.voice_gain = race_sounds_gain;      /* the race's sounds under the menus (open: every voice in full) */
+    c.voice_gain = s_rec ? rec_gain : race_sounds_gain;   /* the race's sounds under the menus (open: every voice in full) */
+    c.say = nax_said;                     /* "unsupported: ..." once per kind; counts in nax_get_stats */
     s_nax = nax_create(&c);
     if (!s_nax)
         app_fail("DSPInit: the native mixer did not start");
+    snd_rnd_gain = race_sounds_gain;   /* (the renderer asks each running voice's gain: the control step mixes nothing) */
+    if (sound_ctl_wanted()) {
+        nax_set_control(s_nax, 1);
+        if (!sim_on_worker)
+            app_say("sound: the game's DSP is the control step from its start (the voices' words exact, nothing mixed)");
+    }   /* (--sound-check control, the renderer: the control step) */
+    if (app_sound_check)
+        app_say("sound: --sound-check %s: %s", app_sound_check == 1 ? "records" : "control", app_sound_check == 1
+                ? "a second exact mixer from the records alone, compared with the game's list by list"
+                : "the game's mixer is the control step; the sound heard is a second exact mixer's, from the records");
 }
 void DSPAddTask(uintptr_t task)
 {
@@ -523,12 +696,19 @@ uint32_t DSPCheckMailToDSP(void) { return 0; }   /* the mail is taken at once */
 #include "sim_step.h"   /* (render1-vk41: sim_split_tsc) */
 extern int app_split_timing;              /* app_main.c: APP_FRAME_TIMES's game split is on */
 extern uint64_t app_split_nax_ticks;      /* ... and its mixer's column: the AX lists nax runs (and their output's push) */
+static SIM_INST uint32_t s_mail_bytes;   /* the BABE mail's length (the next mail is the list's address) */
 void DSPSendMailToDSP(uintptr_t mail)
 {
     const uint64_t t0 = app_split_timing && !sim_on_worker ? sim_split_tsc() : 0;
-    if (s_nax && nax_mail(s_nax, (uint32_t)mail)) {
+    if (s_mail_bytes && s_nax)
+        snd_rec_before((uint32_t)mail | 0x80000000u, s_mail_bytes / 2);   /* (the sound's records: before the DSP) */
+    s_mail_bytes = ((uint32_t)mail >> 16) == 0xBABE ? ((uint32_t)mail & 0xFFFF) : 0;
+    if (s_nax && rec_mail((uint32_t)mail)) {
         s_dsp_list_done = 1;
-        sound_out(nax_output(s_nax), NAX_FRAME_SAMPLES);
+        snd_rec_after(s_nax, race_sounds_gain);
+        snd_fx_check_list();   /* (--sound-fx-check: the game's effects against ours) */
+        const int16_t *heard = snd_rec_output();   /* (--sound-check control: the records' mixer's frame) */
+        sound_out(heard ? heard : nax_output(s_nax), NAX_FRAME_SAMPLES);
     }
     if (t0)
         app_split_nax_ticks += sim_split_tsc() - t0;
@@ -538,7 +718,7 @@ static void dsp_resume(void)
     if (!s_dsp_task || !(s_dsp_list_done || app_r32(AX_DSP_FLAG) == 2))
         return;
     if (s_dsp_list_done && s_nax)
-        nax_mail(s_nax, 0xCDD10003u);  /* the DSP library's mail that resumes the task (__DSPHandler's, natively here) */
+        rec_mail(0xCDD10003u);  /* the DSP library's mail that resumes the task (__DSPHandler's, natively here) */
     s_dsp_list_done = 0;
     const uint32_t cb = app_r32(s_dsp_task + 0x2C);
     if (cb)
@@ -557,6 +737,27 @@ uint64_t app_sound_lists(void) { return s_nax ? nax_get_stats(s_nax)->lists : 0;
 #endif
 static FILE *s_wav;
 static uint64_t s_wav_frames;
+static uint32_t s_wav_rate;          /* the WAV's rate: the renderer's (48,000 Hz), or the game's lists' (32,028 Hz) */
+static int s_wav_rnd = -1;           /* the WAV is the renderer's (its own could not start: the lists'): -1 not decided */
+static void wav_put(const int16_t *lr, int frames)
+{
+    if (s_wav) {
+        fwrite(lr, 4, (size_t)frames, s_wav);
+        s_wav_frames += (uint64_t)frames;
+    }
+}
+/* the WAV is written by the renderer (its own, on the game's thread, list by list: app_sound_render.c snd_rnd_wav) */
+static int wav_by_renderer(void)
+{
+    if (s_wav_rnd < 0 && s_wav) {
+        s_wav_rnd = snd_rnd_wav(48000.0, wav_put) == 0;
+        if (s_wav_rnd)
+            s_wav_rate = 48000;
+        app_say("sound: --wav: %s", s_wav_rnd ? "what the renderer plays (its own, list by list, 48 kHz)"
+                                              : "the game's lists (32,028 Hz)");
+    }
+    return s_wav_rnd > 0;
+}
 static void wav_header(uint32_t frames)
 {
     const uint32_t data = frames * 4u;
@@ -569,8 +770,9 @@ static void wav_header(uint32_t frames)
     LE32(16, 16u);
     LE16(20, 1u);
     LE16(22, 2u);
-    LE32(24, (uint32_t)(AI_RATE_DIVIDEND / AI_DIVISOR_32K));   /* 32028, as Dolphin's WaveFileWriter writes it */
-    LE32(28, (uint32_t)(AI_RATE_DIVIDEND / AI_DIVISOR_32K) * 4u);
+    const uint32_t rate = s_wav_rate ? s_wav_rate : (uint32_t)(AI_RATE_DIVIDEND / AI_DIVISOR_32K);   /* (32028) */
+    LE32(24, rate);
+    LE32(28, rate * 4u);
     LE16(32, 4u);
     LE16(34, 16u);
     memcpy(h + 36, "data", 4);
@@ -587,8 +789,9 @@ static void wav_close(void)
     fclose(s_wav);
     s_wav = NULL;
     if (app_verbose)
-        app_say("sound: %llu frames of 32 kHz stereo written (%.1f s, %llu command lists)", (unsigned long long)s_wav_frames,
-                (double)s_wav_frames / app_sound_rate, (unsigned long long)app_sound_lists());
+        app_say("sound: %llu frames of %u Hz stereo written (%.1f s, %llu command lists)", (unsigned long long)s_wav_frames,
+                s_wav_rate ? s_wav_rate : 32028u, (double)s_wav_frames / (s_wav_rate ? (double)s_wav_rate : app_sound_rate),
+                (unsigned long long)app_sound_lists());
 }
 int app_sound_wav(const char *path)
 {
@@ -610,14 +813,43 @@ static struct {
     int (SIM_HOSTCALL *resume)(void *);     /* SDL_ResumeAudioStreamDevice */
     int (SIM_HOSTCALL *pause)(void *);      /* SDL_PauseAudioStreamDevice */
     void (SIM_HOSTCALL *destroy)(void *);   /* SDL_DestroyAudioStream */
+    void *(SIM_HOSTCALL *open)(uint32_t, const app_sdl_spec *, void *, void *);   /* SDL_OpenAudioDeviceStream */
+    const char *(SIM_HOSTCALL *err)(void);
+    const char *(SIM_HOSTCALL *driver_now)(void);
+    uint32_t (SIM_HOSTCALL *device_of)(void *);
+    _Bool (SIM_HOSTCALL *format_of)(uint32_t, app_sdl_spec *, int *);
+    const char *(SIM_HOSTCALL *name_of)(uint32_t);
+    _Bool (SIM_HOSTCALL *set_hint)(const char *, const char *);
+    _Bool (SIM_HOSTCALL *reset_hint)(const char *);
+    const char *drivers;                    /* SDL's audio drivers here, for the log */
 } s_sdl;
-/* the way to the speakers, the recomp's: the game's samples pushed into Dolphin's MixerFifo (nax/fifo.h) as they are
- * made, never waiting; the device's thread pulls what it needs (SDL's stream callback, as Cubeb's data callback asks
- * Dolphin's Mixer). The frames keep the clock's pace (app_window_frame); the fifo's rules take up the two clocks'
- * difference: over AudioBufferSize (80 ms) the pull jumps back half a queue, empty it plays the last granules again
- * (AudioFillGaps), fading out */
-#include "nax/fifo.h"
-static nax_fifo s_fifo;
+/* ---- the device's period (sound-2, 2026-12-06; the renderer since the cut-over: handbook/app.md "The sound renderer") ----
+ * The device's period: what SDL's device thread hands the device at a time (SDL's sample frames at the device's rate:
+ * WASAPI's shared engine period, 10 ms on most Windows devices; SDL's dummy driver 1024 frames). On WASAPI the stream
+ * asks for the device's shortest shared period (SDL rounds the hint to the engine's fundamental period and clamps it to
+ * its minimum and maximum: SDL 3.4 SDL_wasapi.c, IAudioClient3); a device whose engine allows only 10 ms keeps it.
+ * Pulls later than two periods (the device's buffer ran dry: a click) are counted; a shortened period that runs late
+ * is given up once. */
+#define SOUND_SHORT_FRAMES "128"     /* SDL_AUDIO_DEVICE_SAMPLE_FRAMES asked on WASAPI: under any engine's period */
+#define SOUND_LATE_GROW 3            /* late pulls within SOUND_LATE_WINDOW lists that give a short period up */
+#define SOUND_LATE_WINDOW 2000       /* lists (10 s) */
+static double s_period_ms;           /* the device's period, 0 unknown */
+static int s_dev_rate = 48000;       /* the stream's rate: the device's own */
+static int s_dev_ch = 2;             /* the stream's channels (spatial audio: 6 or 8 on speakers, else 2) */
+static int s_short_period;           /* the period is shorter than the device's default (asked on WASAPI): may grow */
+static int s_grown;                  /* given up once */
+static int s_late;                   /* pulls later than two periods (the device thread adds) */
+static double s_last_pull_ms;        /* (the device's thread) */
+/* --sound-click-test (a test word, sound-2): each D-pad press on port 1 the game reads (app_pad.c PADRead) puts a 1 ms
+ * click into the second list made after that read: the list a sound the game asks for on that step lands in (its
+ * driver takes the request at the first AI tick, the voice is mixed at the second; as on the console). The log says
+ * each click's list and the time from the read to its push; a microphone hears it at the speaker (handbook/app.md) */
+int app_sound_click_test;
+static double s_click_read_ms;
+static uint64_t s_click_field;
+/* the way to the speakers: the renderer (app_sound_render.c, audio/include/nax/render.h) makes the game's sound at
+ * the device's pull from the records of the game's control step. (Until the cut-over, 12-06, the exact mixer's lists
+ * went through a queue, nax/queue.h, made at once at each field's end: handbook/app.md "The sound renderer") */
 /* the host's music's clock (the host's players below, "The host's players' clock") */
 static double s_hm_rate = (double)AI_RATE_DIVIDEND / (double)AI_DIVISOR_32K;   /* (app_sound_rate; NAX_RATE on the device) */
 static int s_hm_on_device;                                                     /* mixed at the device's pull */
@@ -639,14 +871,14 @@ static int open_muted(void)
     return on;
 }
 
-/* APP_SOUND_DEVICE_WAV=FILE (a test tool): what the device is fed, as its thread pulls it, into FILE (32 kHz stereo,
- * the device's rate), and FILE.csv a line a pull ("ms,frames,queue,fills,jumps,silent,granules,state": the process's
- * milliseconds, the fifo's granules queued and its rules' counts so far, the device's state: 0 playing, 1 fading out,
- * 2 silent before its stop). Proves the device's edges without a sound: muted runs (--mute) open the device for it
+/* APP_SOUND_DEVICE_WAV=FILE (a test tool): what the device is fed, as its thread pulls it, into FILE (stereo, 16-bit,
+ * the stream's rate), and FILE.csv a line a pull ("ms,frames,state": the process's milliseconds, the frames, the
+ * device's end state: 0 playing, 1 fading out, 2 silent before its stop). Proves the device's edges without a sound: muted runs (--mute) open the device for it
  * only on SDL's dummy driver (SDL_AUDIODRIVER=dummy, which plays nothing and pulls on the clock as a real one) */
 static struct {
-    FILE *wav, *csv, *push;   /* push: the main thread's, a line a push ("ms,frames,queue,shown") */
+    FILE *wav, *csv, *push;   /* push: the main thread's, a line a list ("ms,frames,shown") */
     uint64_t frames;
+    int ch;     /* the stream's channels at the capture's start (spatial audio: 6 or 8 on speakers; a later reopen at others is not captured) */
     int lock;   /* the device's thread holds it while it writes; the close takes it for good */
 } s_cap;
 static double sound_now_ms(void)
@@ -672,16 +904,16 @@ static int capture_wanted(void)
 static void capture_header(uint32_t frames)
 {
     uint8_t h[44];
-    const uint32_t data = frames * 4u;
+    const uint32_t ch = (uint32_t)s_cap.ch, data = frames * 2u * ch;
     memcpy(h, "RIFF", 4);
     LE32(4, 36u + data);
     memcpy(h + 8, "WAVEfmt ", 8);
     LE32(16, 16u);
     LE16(20, 1u);
-    LE16(22, 2u);
-    LE32(24, (uint32_t)NAX_RATE);
-    LE32(28, (uint32_t)NAX_RATE * 4u);
-    LE16(32, 4u);
+    LE16(22, ch);
+    LE32(24, (uint32_t)s_dev_rate);
+    LE32(28, (uint32_t)s_dev_rate * 2u * ch);
+    LE16(32, 2u * ch);
     LE16(34, 16u);
     memcpy(h + 36, "data", 4);
     LE32(40, data);
@@ -696,15 +928,16 @@ static void capture_open(void)
     char csv[1024];
     snprintf(csv, sizeof csv, "%s.csv", p);
     s_cap.wav = fopen(p, "wb");
+    s_cap.ch = s_dev_ch;
     s_cap.csv = s_cap.wav ? fopen(csv, "w") : NULL;
     if (!s_cap.wav)
         return;
     capture_header(0);
     if (s_cap.csv)
-        fprintf(s_cap.csv, "ms,frames,queue,fills,jumps,silent,granules,state\n");
+        fprintf(s_cap.csv, "ms,frames,state\n");
     snprintf(csv, sizeof csv, "%s.push.csv", p);
     if ((s_cap.push = fopen(csv, "w")))
-        fprintf(s_cap.push, "ms,frames,queue,shown\n");
+        fprintf(s_cap.push, "ms,frames,shown\n");
     snprintf(csv, sizeof csv, "%s.csv", p);
     app_say("sound: the device's feed captured to %s (and its pulls to %s)", p, csv);
 }
@@ -725,20 +958,17 @@ static void capture_close(void)
     if (s_cap.push)
         fclose(s_cap.push), s_cap.push = NULL;
     app_say("sound: the device's feed captured: %llu frames (%.2f s)", (unsigned long long)s_cap.frames,
-            (double)s_cap.frames / NAX_RATE);
+            (double)s_cap.frames / s_dev_rate);
 }
 /* (the device's thread) */
 static void capture_pull(const int16_t *lr, int frames, int state)
 {
-    if (!s_cap.wav || __atomic_exchange_n(&s_cap.lock, 1, __ATOMIC_ACQUIRE))
+    if (!s_cap.wav || s_cap.ch != s_dev_ch || __atomic_exchange_n(&s_cap.lock, 1, __ATOMIC_ACQUIRE))
         return;
-    fwrite(lr, 4, (size_t)frames, s_cap.wav);
+    fwrite(lr, 2u * (unsigned)s_dev_ch, (size_t)frames, s_cap.wav);
     s_cap.frames += (uint64_t)frames;
-    if (s_cap.csv) {
-        const nax_fifo_counts c = nax_fifo_counts_now(&s_fifo);
-        fprintf(s_cap.csv, "%.2f,%d,%u,%u,%u,%u,%u,%d\n", sound_now_ms(), frames, (unsigned)nax_fifo_depth(&s_fifo), c.fills,
-                c.jumps, c.silent, c.granules, state);
-    }
+    if (s_cap.csv)
+        fprintf(s_cap.csv, "%.2f,%d,%d\n", sound_now_ms(), frames, state);
     __atomic_store_n(&s_cap.lock, 0, __ATOMIC_RELEASE);
 }
 static void *sdl_sym(void *lib, const char *name)
@@ -752,7 +982,7 @@ static void *sdl_sym(void *lib, const char *name)
 /* ---- the device's two edges (the owner, 2026-11-15: "when starting, and ending the program, the audio stutters for a
  * very brief moment") ----
  * The start, before: the device opened at the game's first sound list (its eighth frame) and ran at once on an empty
- * fifo, while the program was still in its start (Aurora's, the pipelines' 14 threads, the menu's set-up over the
+ * queue, while the program was still in its start (Aurora's, the pipelines' 14 threads, the menu's set-up over the
  * disc: the pushes came with gaps of 350, 590 and 160 ms, APP_SOUND_DEVICE_WAV 2026-11-15); the race's sounds of the
  * grid came, the queue had nothing in reserve, and the pull ran dry within 30 ms of the first sound: four gaps of 7 ms
  * and five granules played again in the first quarter second. And as the queue's length at the device's start stays
@@ -760,20 +990,34 @@ static void *sdl_sym(void *lib, const char *name)
  * the course's load muted (fzgx_port::LiftLoadPace: "no sound until the course is loaded"); here the same: the game's
  * sound goes to the device only from app_sound_begin (app_main.c: the menu's start, once its set-up over the disc is
  * through, so the title's music from its first list; at once without a menu), and the device, open but paused until
- * then, starts after the start hold (app_main.c: the program's one wait for Aurora's first race pictures, 50-85 ms)
- * once SOUND_START_GRANULES are queued: half the fifo's target (Dolphin's own steady point, where its jump and its gap
- * fill put the queue), 40 ms, so the first pull finds sound and the queue sits in the middle of its band.
+ * then, starts after the start hold (app_main.c: the program's one wait for Aurora's first race pictures, 50-85 ms);
+ * the renderer's records are made only while it runs (app_sound_render.c snd_rnd_device).
  * The end, before: the device the device kept pulling while the program tore its drawing down (the pipelines' threads, Aurora's
- * device: 230 ms and more in the owner's log); the fifo, still running, found its queue empty and played its last
- * granules again (Dolphin's gap fill: half a queue, 40 ms, twice, the second fading), and the process's end then cut
- * the device wherever it was. The recomp's emulator stops its sound first (AudioCommon::ShutdownSoundStream:
- * SetSoundStreamRunning(false), the fifo's gap fill off, the stream stopped) before the rest goes; here the same, with
- * an edge no buffer can click on: app_sound_end (the frame loop's end, and atexit for every other way out) turns the
- * fifo's running off, the device's thread fades what it feeds to zero over SOUND_END_FADE_MS and then feeds silence,
+ * device: 230 ms and more in the owner's log); the queue, still running, found itself empty and filled the gap, and
+ * the process's end then cut the device wherever it was. Now the sound stops first, with an edge no buffer can click
+ * on: app_sound_end (the frame loop's end, and atexit for every other way out): the device's thread fades what it
+ * feeds to zero over SOUND_END_FADE_MS and then feeds silence,
  * and once SOUND_END_SILENCE frames of silence have gone to the device (two of its buffers: SDL's 1024 frames at
  * 32 kHz) the stream is paused (SDL then plays silence itself) and destroyed, the device closed on silence. */
-#define SOUND_START_GRANULES 10      /* 40 ms (half a granule each, 128 frames of 32028 Hz) */
 static int s_sound_begun;            /* app_sound_begin: the program's start is over */
+/* the game's DSP is the control step (the renderer makes what is heard), but where a mix of the game's own is
+ * wanted: a live fade's outgoing race (its lists heard falling through the fade's ring), and the test tools that
+ * compare with it (--sound-check records, --sound-fx-check, --ax-record) */
+static int lf_outgoing(void);
+static int sound_ctl_wanted(void)
+{
+    if (app_sound_check == 2)
+        return 1;
+    if (lf_outgoing())
+        return 0;
+    return !(app_sound_check == 1 || app_sound_fx_check || s_rec_path);
+}
+/* the game's sound goes to the speakers now (the renderer's records say it: app_sound_render.c) */
+int app_sound_heard_now(void)
+{
+    extern int app_frame_unshown;   /* app_main.c */
+    return s_sound_begun && !app_frame_unshown;
+}
 void app_sound_begin(void)
 {
     if (s_sound_begun)
@@ -792,7 +1036,7 @@ static int s_dev_resumed;            /* the device runs (its thread pulls) */
 /* (the device's thread) the fade, in place; the state it leaves */
 static int end_fade(int16_t *lr, int frames)
 {
-    const float step = 1.0f / (float)(SOUND_END_FADE_MS * NAX_RATE / 1000);
+    const float step = 1.0f / (float)(SOUND_END_FADE_MS * s_dev_rate / 1000);
     int silent = 0;
     for (int i = 0; i < frames; i++) {
         if (s_end_gain > 0.0f) {
@@ -811,6 +1055,17 @@ static int end_fade(int16_t *lr, int frames)
     }
     return 1;
 }
+/* (the device's thread) the fade on the channels past the front pair, from the gain `g` it started at */
+static void end_fade_more(int16_t *mc, int ch, int frames, float g)
+{
+    const float step = 1.0f / (float)(SOUND_END_FADE_MS * s_dev_rate / 1000);
+    for (int i = 0; i < frames; i++) {
+        for (int k = 2; k < ch; k++)
+            mc[ch * i + k] = g > 0.0f ? (int16_t)lrintf((float)mc[ch * i + k] * g) : 0;
+        if (g > 0.0f)
+            g -= step;
+    }
+}
 static void sleep_ms(int ms)
 {
 #ifdef _WIN32
@@ -827,7 +1082,6 @@ void app_sound_end(void)
         return;
     if (s_sdl.stream) {
         const double t0 = sound_now_ms();
-        nax_fifo_set_running(&s_fifo, 0);   /* Dolphin's stop: no gap filled, no granule played again */
         __atomic_store_n(&s_end_state, 1, __ATOMIC_RELEASE);
         while (s_dev_resumed && __atomic_load_n(&s_end_silent, __ATOMIC_ACQUIRE) < SOUND_END_SILENCE &&
                sound_now_ms() - t0 < SOUND_END_WAIT_MS)
@@ -839,9 +1093,194 @@ void app_sound_end(void)
             s_sdl.destroy(s_sdl.stream);
         s_sdl.stream = NULL;
         app_say("sound: the device stopped on silence: the sound faded out over %d ms, then %.0f ms of silence fed, closed %.0f ms "
-                "after the end was asked", SOUND_END_FADE_MS, silent * 1000.0 / NAX_RATE, sound_now_ms() - t0);
+                "after the end was asked", SOUND_END_FADE_MS, silent * 1000.0 / s_dev_rate, sound_now_ms() - t0);
+        snd_rnd_end_say();
+        snd_dir_end_say();
+        if (app_sound_fx_check)
+            snd_fx_check_say();
+        app_say("sound: over the run: the device's period %.2f ms, pulls later than two periods %d", s_period_ms,
+                __atomic_load_n(&s_late, __ATOMIC_ACQUIRE));
     }
     capture_close();
+}
+
+/* the stream on the default device (opened paused) at its own rate, its format said, the renderer started for it:
+ * 0, -1 no device (SDL's error stands), -2 the renderer could not start (said; the stream closed). `shortest`: on WASAPI
+ * ask for the device's shortest shared period (above) */
+/* ---- Spatial audio (surround-1, surround-2; the setting spatial-1): the channels the stream is opened with and the
+ * renderer's way, from Options' Spatial audio (app_core.h APP_SPATIAL_*; --sound-spatial-audio over it) and the device's
+ * own channels. Stereo: plain stereo as before, nothing placed (SDL hands it to a speaker device as it always did); Headphones: stereo made
+ * binaural, whatever the device (render.h); 5.1 and 7.1: the stream opened with 6 or 8 channels and every placed sound
+ * panned over those speakers. A speaker choice the device cannot play (it was unplugged, the saved choice kept) plays
+ * the nearest it can: 7.1 on a device of 6 or 7 channels as 5.1, either on a device of 4 or 5 channels on its four
+ * speakers (quad), on fewer than 4 plain stereo. The menu shows a speaker choice the device cannot play greyed
+ * (app_sound_spatial_fits) ---- */
+static int s_spatial_setting = APP_SPATIAL_AUDIO_DEFAULT;
+int app_sound_spatial_forced = -1;
+int app_sound_device_channels;
+static int s_dev_hw = 2;   /* the device's own channels at the last opening */
+static int s_dev_opened;   /* a device was opened once (s_dev_hw is the device's) */
+static const char *layout_name(int ch)
+{
+    return ch == 1 ? "mono" : ch == 2 ? "stereo" : ch == 3 ? "2.1" : ch == 4 ? "quad" : ch == 5 ? "4.1" : ch == 6 ? "5.1"
+         : ch == 7 ? "6.1" : ch == 8 ? "7.1" : "more than 7.1";
+}
+int app_sound_device_hw(void) { return s_dev_opened ? s_dev_hw : 0; }
+int app_sound_spatial_fits(int value, int hw)
+{
+    return value == APP_SPATIAL_51 ? hw >= 6 : value == APP_SPATIAL_71 ? hw >= 8 : 1;
+}
+static int spatial_choice(int hw, int *way, const char **why)
+{
+    const int mode = app_sound_spatial_forced >= 0 ? app_sound_spatial_forced : s_spatial_setting;
+    const int forced = app_sound_spatial_forced >= 0;
+    s_dev_hw = hw, s_dev_opened = 1;
+    if (mode == APP_SPATIAL_HEADPHONES) {
+        *way = NAX_SUR_HEADPHONES;
+        *why = forced ? "--sound-spatial-audio headphones" : "Spatial audio is Headphones";
+        return 2;
+    }
+    if (mode == APP_SPATIAL_VALUES) {   /* (a test only, for a listening comparison: never the setting's) */
+        *way = NAX_SUR_HEADPHONES | NAX_SUR_NO_AIR;
+        *why = "--sound-spatial-audio headphones-noair (no air absorption by distance)";
+        return 2;
+    }
+    if (mode == APP_SPATIAL_51 || mode == APP_SPATIAL_71) {
+        const int want = mode == APP_SPATIAL_71 ? 8 : 6;
+        const int ch = hw >= want ? want : hw >= 6 ? 6 : hw >= 4 ? 4 : 2;
+        if (ch == want) {
+            *way = NAX_SUR_SPEAKERS;
+            *why = mode == APP_SPATIAL_71 ? (forced ? "--sound-spatial-audio 7.1" : "Spatial audio is 7.1")
+                                          : (forced ? "--sound-spatial-audio 5.1" : "Spatial audio is 5.1");
+            return ch;
+        }
+        if (ch >= 4) {
+            *way = NAX_SUR_SPEAKERS;
+            *why = ch == 6 ? "Spatial audio is 7.1 and the device has fewer than 8 channels: 5.1, the nearest it can play"
+                           : "Spatial audio is 5.1 or 7.1 and the device has 4 or 5 channels: its four speakers, the nearest it can play";
+            return ch;
+        }
+        *way = NAX_SUR_OFF;
+        *why = "Spatial audio is 5.1 or 7.1 and the device has fewer than 4 channels: plain stereo, the nearest it can play";
+        return 2;
+    }
+    *way = NAX_SUR_OFF;
+    *why = forced ? "--sound-spatial-audio stereo" : "Spatial audio is Stereo";
+    return 2;
+}
+static void hm_lock(void);
+static void hm_unlock(void);
+static int device_open(int shortest)
+{
+    const char *drv = s_sdl.driver_now ? s_sdl.driver_now() : NULL;
+    const int asked = shortest && drv && !strcmp(drv, "wasapi") && s_sdl.set_hint;
+    if (asked)
+        s_sdl.set_hint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES", SOUND_SHORT_FRAMES);
+    /* the renderer's stream at the device's own rate (no conversion after it: SDL hands the samples on as made) */
+    app_sdl_spec def = {0, 0, 0};
+    int def_frames = 0;
+    int rate = s_sdl.format_of && s_sdl.format_of(0xFFFFFFFFu, &def, &def_frames) && def.freq >= 22050 && def.freq <= 192000
+                   ? def.freq : 48000;
+    if (app_sound_device_rate)
+        rate = app_sound_device_rate;   /* (--sound-device-rate, a test's) */
+    const int hw = app_sound_device_channels ? app_sound_device_channels : def.channels > 0 ? def.channels : 2;
+    int way;
+    const char *why;
+    s_dev_ch = spatial_choice(hw, &way, &why);
+    const app_sdl_spec spec = {0x8010, s_dev_ch, rate};
+    s_sdl.stream = s_sdl.open(0xFFFFFFFFu, &spec, app_sound_pull_thunk(), NULL);
+    if (asked && s_sdl.reset_hint)
+        s_sdl.reset_hint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES");   /* (read only at an open: nothing else takes it) */
+    if (!s_sdl.stream)
+        return -1;
+    const uint32_t dev = s_sdl.device_of ? s_sdl.device_of(s_sdl.stream) : 0;
+    app_sdl_spec got = {0, 0, 0};
+    int frames = 0;
+    const int known = dev && s_sdl.format_of && s_sdl.format_of(dev, &got, &frames);
+    const char *name = dev && s_sdl.name_of ? s_sdl.name_of(dev) : NULL;
+    const int f = got.format;
+    const char *fmt = f == 0x8010 ? "S16" : f == 0x8120 ? "F32" : f == 0x8020 ? "S32" : f == 0x0008 ? "U8" : f == 0x8008 ? "S8" : "?";
+    app_report("sound", app_sound_muted ? "device, muted" : "device", "SDL's audio driver %s opened \"%s\"%s",
+               drv ? drv : "?", name ? name : "the default device",
+               app_sound_muted ? " at gain 0 (--mute with APP_SOUND_OPEN_MUTED or a capture)" : "");
+    if (known)
+        app_say("sound: SDL's audio driver %s opened \"%s\": %s, %d channels, %d Hz, %d-frame buffers (the stream at %d Hz"
+                "%s)%s%s; SDL's audio drivers here: %s", drv ? drv : "?", name ? name : "?",
+                fmt, got.channels, got.freq, frames, rate, rate == got.freq ? "" : ", converted by SDL", asked ? " (its shortest period asked)" : "",
+                app_sound_muted ? " (muted: gain 0, APP_SOUND_OPEN_MUTED)" : "", s_sdl.drivers);
+    else
+        app_say("sound: SDL's audio driver %s opened the default device (its format not read)%s; SDL's audio drivers here: %s",
+                drv ? drv : "?", app_sound_muted ? " (muted: gain 0, APP_SOUND_OPEN_MUTED)" : "", s_sdl.drivers);
+    s_period_ms = known && got.freq > 0 && frames > 0 ? frames * 1000.0 / got.freq : 0;
+    s_dev_rate = rate;
+    s_lf_tab = nax_resample_table_get(app_sound_rate, (double)rate);   /* (a live fade's outgoing race) */
+    {   /* the one line: the device's channels, ours, spatial audio on or off and why */
+        static const char *const wn[4] = {"stereo, nothing placed", "on the speakers", "made for headphones",
+                                          "made for headphones the first build's way"};
+        app_say("sound: the device: %d channels (%s%s), the game's stream %d (%s): spatial audio %s: %s%s", hw, layout_name(hw),
+                app_sound_device_channels ? ", taken so by --sound-device-channels" : def.channels > 0 ? "" : ", not read: taken as 2",
+                s_dev_ch, layout_name(s_dev_ch), wn[(way & NAX_SUR_WAY) <= 3 ? way & NAX_SUR_WAY : 0], why,
+                known && got.channels != s_dev_ch ? " (SDL converts to the device's opened channels)" : "");
+    }
+    if (snd_rnd_open(rate, s_dev_ch, way) != 0) {
+        app_say("sound: the renderer could not start (no memory): no sound");
+        app_report("sound", "none", "the renderer could not start");
+        if (s_sdl.destroy)
+            s_sdl.destroy(s_sdl.stream);
+        s_sdl.stream = NULL;
+        return -2;
+    }
+    if (s_hm_on_device) {   /* (the host's music at the stream's rate: its players' converters follow, hm_rs_ready) */
+        hm_lock();
+        s_hm_rate = s_dev_rate;
+        hm_unlock();
+    }
+    app_say("sound: the game's sound is made by the renderer at the device's pull, the stream at the device's own rate");
+    /* (a WASAPI engine's default period is 10 ms: a shorter one came from the ask, and may be given up) */
+    s_short_period = asked && s_period_ms > 0 && s_period_ms < 9.5;
+    /* the launch file's "volume" (the Settings page's Volume): the stream's own gain, linear; the mix, and the WAV,
+     * stay the game's own */
+    if (app_sound_muted && s_gain)
+        s_gain(s_sdl.stream, 0.0f);   /* (opened for the capture or APP_SOUND_OPEN_MUTED: nothing heard) */
+    else if (app_sound_volume != 100 && s_gain)
+        s_gain(s_sdl.stream, (float)app_sound_volume / 100.0f);
+    return 0;
+}
+/* (the game's thread) a shortened period that ran late SOUND_LATE_GROW times within SOUND_LATE_WINDOW lists is given
+ * up, once: the stream reopened at the device's default period (a short silence) */
+static void device_late_check(void)
+{
+    static uint32_t lists;
+    static int from;
+    if (!s_short_period || s_grown || !s_dev_resumed)
+        return;
+    const int late = __atomic_load_n(&s_late, __ATOMIC_ACQUIRE);
+    if (late - from >= SOUND_LATE_GROW) {
+        s_grown = 1;
+        const double was = s_period_ms;
+        if (s_sdl.pause)
+            s_sdl.pause(s_sdl.stream);
+        if (s_sdl.destroy)
+            s_sdl.destroy(s_sdl.stream);
+        s_sdl.stream = NULL;
+        s_dev_resumed = 0, snd_rnd_device(0);
+        s_last_pull_ms = 0;
+        const int r = device_open(0);
+        app_say("sound: the device ran late %d times within %d s at its %.2f ms period: reopened at its default period "
+                "(%s), once", late - from, SOUND_LATE_WINDOW / 200, was,
+                r == 0 ? "open" : "it did not open again: no sound");
+        return;
+    }
+    if (++lists % SOUND_LATE_WINDOW == 0)
+        from = late;
+}
+
+uint64_t app_frame_number(void);
+void app_sound_click_press(void)
+{
+    snd_rnd_click(nax_rnd_clock_ms());   /* (in the next record, the first list of the field after this read) */
+    s_click_read_ms = sound_now_ms();
+    s_click_field = app_frame_number();
 }
 
 static void sdl_open(void)
@@ -878,70 +1317,47 @@ static void sdl_open(void)
         app_report("sound", "none", "the SDL3 loaded has no audio");
         return;
     }
-    const app_sdl_spec spec = {0x8010, 2, NAX_RATE};
-    /* the game's samples at the AI's rate into a 32 kHz device, as Dolphin's DMA fifo takes its input divisor (3372) to
-     * the device's rate; Dolphin's defaults: 80 ms, gaps filled */
-    nax_fifo_init(&s_fifo, app_sound_rate, NAX_RATE, NAX_FIFO_BUFFER_MS, 1);
+    s_sdl.open = open;
+    s_sdl.err = err;
+    s_sdl.device_of = (uint32_t (SIM_HOSTCALL *)(void *))sdl_sym(lib, "SDL_GetAudioStreamDevice");
+    s_sdl.format_of = (_Bool (SIM_HOSTCALL *)(uint32_t, app_sdl_spec *, int *))sdl_sym(lib, "SDL_GetAudioDeviceFormat");
+    s_sdl.name_of = (const char *(SIM_HOSTCALL *)(uint32_t))sdl_sym(lib, "SDL_GetAudioDeviceName");
+    s_sdl.set_hint = (_Bool (SIM_HOSTCALL *)(const char *, const char *))sdl_sym(lib, "SDL_SetHint");
+    s_sdl.reset_hint = (_Bool (SIM_HOSTCALL *)(const char *))sdl_sym(lib, "SDL_ResetHint");
     /* the drivers this SDL has (Linux: PulseAudio, PipeWire and ALSA when its build found them, each library loaded by
      * name only when tried) and the one it opened: a line each, so a player's log says why there is no sound */
     int (SIM_HOSTCALL *ndrivers)(void) = (int (SIM_HOSTCALL *)(void))sdl_sym(lib, "SDL_GetNumAudioDrivers");
     const char *(SIM_HOSTCALL *driver_at)(int) = (const char *(SIM_HOSTCALL *)(int))sdl_sym(lib, "SDL_GetAudioDriver");
-    const char *(SIM_HOSTCALL *driver_now)(void) = (const char *(SIM_HOSTCALL *)(void))sdl_sym(lib, "SDL_GetCurrentAudioDriver");
-    char drivers[256] = "";
+    s_sdl.driver_now = (const char *(SIM_HOSTCALL *)(void))sdl_sym(lib, "SDL_GetCurrentAudioDriver");
+    static char drivers[256] = "";
     for (int i = 0, n = ndrivers && driver_at ? ndrivers() : 0; i < n; i++) {
         const char *d = driver_at(i);
         snprintf(drivers + strlen(drivers), sizeof drivers - strlen(drivers), "%s%s", i ? " " : "", d ? d : "?");
     }
-    if (!init(0x10u) || !(s_sdl.stream = open(0xFFFFFFFFu, &spec, app_sound_pull_thunk(), NULL))) {
-        app_say("sound: no audio device (%s); SDL's audio drivers here: %s", err ? err() : "?", drivers[0] ? drivers : "(none)");
-        app_report("sound", "none", "no audio device: %s; SDL's audio drivers here: %s", err ? err() : "?", drivers[0] ? drivers : "(none)");
+    s_sdl.drivers = drivers[0] ? drivers : "(none)";
+    s_gain = (_Bool (SIM_HOSTCALL *)(void *, float))sdl_sym(lib, "SDL_SetAudioStreamGain");
+    const int opened = init(0x10u) ? device_open(1) : -1;
+    if (opened == -2)
+        return;   /* (the renderer could not start: said) */
+    if (opened != 0) {
+        app_say("sound: no audio device (%s); SDL's audio drivers here: %s", err ? err() : "?", s_sdl.drivers);
+        app_report("sound", "none", "no audio device: %s; SDL's audio drivers here: %s", err ? err() : "?", s_sdl.drivers);
         s_sdl.stream = NULL;
         return;
     }
-    {
-        uint32_t (SIM_HOSTCALL *device_of)(void *) = (uint32_t (SIM_HOSTCALL *)(void *))sdl_sym(lib, "SDL_GetAudioStreamDevice");
-        _Bool (SIM_HOSTCALL *format_of)(uint32_t, app_sdl_spec *, int *) =
-            (_Bool (SIM_HOSTCALL *)(uint32_t, app_sdl_spec *, int *))sdl_sym(lib, "SDL_GetAudioDeviceFormat");
-        const char *(SIM_HOSTCALL *name_of)(uint32_t) = (const char *(SIM_HOSTCALL *)(uint32_t))sdl_sym(lib, "SDL_GetAudioDeviceName");
-        const uint32_t dev = device_of ? device_of(s_sdl.stream) : 0;
-        app_sdl_spec got = {0, 0, 0};
-        int frames = 0;
-        const int known = dev && format_of && format_of(dev, &got, &frames);
-        const char *name = dev && name_of ? name_of(dev) : NULL;
-        const int f = got.format;
-        const char *fmt = f == 0x8010 ? "S16" : f == 0x8120 ? "F32" : f == 0x8020 ? "S32" : f == 0x0008 ? "U8" : f == 0x8008 ? "S8" : "?";
-        app_report("sound", app_sound_muted ? "device, muted" : "device", "SDL's audio driver %s opened \"%s\"%s",
-                   driver_now ? driver_now() : "?", name ? name : "the default device",
-                   app_sound_muted ? " at gain 0 (--mute with APP_SOUND_OPEN_MUTED or a capture)" : "");
-        if (known)
-            app_say("sound: SDL's audio driver %s opened \"%s\": %s, %d channels, %d Hz, %d-frame buffers (the game's 32 kHz "
-                    "stereo converted by SDL)%s; SDL's audio drivers here: %s", driver_now ? driver_now() : "?", name ? name : "?",
-                    fmt, got.channels, got.freq, frames, app_sound_muted ? " (muted: gain 0, APP_SOUND_OPEN_MUTED)" : "",
-                    drivers);
-        else
-            app_say("sound: SDL's audio driver %s opened the default device (its format not read)%s; SDL's audio drivers here: %s",
-                    driver_now ? driver_now() : "?", app_sound_muted ? " (muted: gain 0, APP_SOUND_OPEN_MUTED)" : "", drivers);
-    }
-    /* the launch file's "volume" (the Settings page's Volume): the stream's own gain, linear, as the recomp's emulator
-     * sets its output's volume (Dolphin CubebStream::SetVolume: cubeb_stream_set_volume(volume / 100)); the mix, and the WAV, stay the game's own */
-    _Bool (SIM_HOSTCALL *gain)(void *, float) = (_Bool (SIM_HOSTCALL *)(void *, float))sdl_sym(lib, "SDL_SetAudioStreamGain");
-    s_gain = gain;
-    if (app_sound_muted && gain)
-        gain(s_sdl.stream, 0.0f);   /* (opened for the capture or APP_SOUND_OPEN_MUTED: nothing heard) */
-    else if (app_sound_volume != 100 && gain)
-        gain(s_sdl.stream, (float)app_sound_volume / 100.0f);
     if (capture_wanted())
         capture_open();
     /* the host's music on the device's clock from here (no --wav: a WAV file keeps it in the game's lists) */
     s_hm_on_device = s_wav == NULL;
     if (s_hm_on_device)
-        s_hm_rate = NAX_RATE;
+        s_hm_rate = s_dev_rate;
     app_say("sound: the host's music (decks, Feather, the lobby's tones) %s", s_hm_on_device
-            ? "plays on the device's clock, at its 32000 Hz: its speed is its own whatever the game's frame rate"
+            ? "plays on the device's clock, at its stream's rate: its speed is its own whatever the game's frame rate"
             : "plays in the game's sound lists (a --wav file is written: it takes the mix)");
     app_at_end(app_sound_end);   /* (registered after the drawing's end: runs before it) */
     if (app_verbose)
-        app_say("sound: SDL3 audio stream open (32 kHz stereo, paused until the start is over), volume %d", app_sound_volume);
+        app_say("sound: SDL3 audio stream open (%d Hz, %d channels, paused until the start is over), volume %d", s_dev_rate,
+                s_dev_ch, app_sound_volume);
 }
 /* Options' Volume, at once: the stream's gain again (as at its opening) */
 void app_sound_set_volume(int volume)
@@ -950,48 +1366,94 @@ void app_sound_set_volume(int volume)
     if (s_sdl.stream && s_gain && !app_sound_muted)
         s_gain(s_sdl.stream, (float)app_sound_volume / 100.0f);
 }
+/* Options' Spatial audio (app_sound_render.h): the way at once when the stream's channels stay, else the stream opened
+ * again for its channels (a short silence: SOUND's page only) */
+void app_sound_set_spatial_audio(int mode)
+{
+    mode = mode < 0 || mode >= APP_SPATIAL_VALUES ? APP_SPATIAL_AUDIO_DEFAULT : mode;
+    if (mode == s_spatial_setting)
+        return;
+    s_spatial_setting = mode;
+    if (!s_sdl.stream || app_sound_spatial_forced >= 0)
+        return;
+    int way;
+    const char *why;
+    const int ch = spatial_choice(s_dev_hw, &way, &why);
+    if (ch == s_dev_ch) {
+        snd_rnd_set_way(way);
+        app_say("sound: spatial audio %s on the open stream (%d channels): %s", way == NAX_SUR_HEADPHONES ? "made for headphones"
+                : way == NAX_SUR_SPEAKERS ? "on the speakers" : "stereo, nothing placed", s_dev_ch, why);
+        return;
+    }
+    if (s_sdl.pause)
+        s_sdl.pause(s_sdl.stream);
+    if (s_sdl.destroy)
+        s_sdl.destroy(s_sdl.stream);
+    s_sdl.stream = NULL;
+    s_dev_resumed = 0, snd_rnd_device(0);
+    s_last_pull_ms = 0;
+    const int r = device_open(0);
+    app_say("sound: Spatial audio changed: the device opened again for %d channels (%s)", s_dev_ch,
+            r == 0 ? "open" : "it did not open again: no sound");
+}
 /* 1 when the sound plays (a device open): the frames then keep the clock's pace with or without a window (app_main.c) */
 int app_sound_playing(void) { return s_sdl.stream != NULL; }
 
 static void host_mix(int16_t *lr, int frames);
+static void said_game(const int16_t *lr, int frames);
+static void lf_mix_dev(int16_t *lr, int frames);
 /* the device's thread (SDL's stream callback, through app_core.cpp's thunk): `additional` bytes wanted now */
 void app_sound_pull(void *stream, int additional, int total)
 {
     (void)total;
-    int16_t lr[2 * 512];
-    for (int left = additional / 4; left > 0;) {
+    /* a pull later than two device periods (+2 ms): the device's buffer ran dry before it (a click), counted */
+    const double now = sound_now_ms();
+    if (s_period_ms > 0 && s_last_pull_ms > 0 && now - s_last_pull_ms > 2.0 * s_period_ms + 2.0 &&
+        !__atomic_load_n(&s_end_state, __ATOMIC_ACQUIRE))
+        __atomic_add_fetch(&s_late, 1, __ATOMIC_RELEASE);
+    s_last_pull_ms = now;
+    int16_t lr[2 * 512], mc[8 * 512];
+    const int ch = s_dev_ch;   /* (spatial audio: more than 2 on speakers; the stereo's sounds below on the front pair) */
+    for (int left = additional / (2 * ch); left > 0;) {
         const int n = left < 512 ? left : 512;
-        nax_fifo_pull(&s_fifo, lr, (size_t)n);
+        snd_rnd_pull(ch == 2 ? lr : mc, n);   /* (the renderer: the game's voices made now, app_sound_render.c) */
+        if (ch > 2)
+            for (int i = 0; i < n; i++)
+                lr[2 * i] = mc[ch * i], lr[2 * i + 1] = mc[ch * i + 1];
+        lf_mix_dev(lr, n);     /* (a live fade's outgoing race, falling) */
+        said_game(lr, n);
         if (s_hm_on_device)
             host_mix(lr, n);   /* (the host's music on the device's clock) */
+        const float g0 = s_end_gain;
         const int end = __atomic_load_n(&s_end_state, __ATOMIC_ACQUIRE) ? end_fade(lr, n) : 0;
-        capture_pull(lr, n, end);
-        s_sdl.put(stream, lr, n * 4);
+        if (ch > 2) {
+            for (int i = 0; i < n; i++)
+                mc[ch * i] = lr[2 * i], mc[ch * i + 1] = lr[2 * i + 1];
+            if (end)   /* (the other channels faded alike) */
+                end_fade_more(mc, ch, n, g0);
+        }
+        capture_pull(ch == 2 ? lr : mc, n, end);
+        s_sdl.put(stream, ch == 2 ? lr : mc, n * 2 * ch);
         left -= n;
     }
 }
 
-/* APP_SOUND_LOG=1: once a second of sound, the fifo's queue (now, least, most) and its rules' counts since the last line */
+/* APP_SOUND_LOG=1: once a second of sound (200 lists), the device's pulls later than two periods since the last line
+ * and the renderer's last field's hand-off (its push to the device's pull that took it, ms) */
 static void sound_log(void)
 {
     static int on = -1;
     static uint32_t lists;
-    static size_t least = (size_t)-1, most;
-    static nax_fifo_counts last;
+    static int late_last;
     if (on < 0)
         on = getenv("APP_SOUND_LOG") != NULL;
-    if (!on)
+    if (!on || ++lists % 200)
         return;
-    const size_t d = nax_fifo_depth(&s_fifo);
-    least = d < least ? d : least, most = d > most ? d : most;
-    if (++lists % 200)
-        return;
-    const nax_fifo_counts c = nax_fifo_counts_now(&s_fifo);
-    const double ms = (double)NAX_FIFO_GRANULE / 2 * 1000.0 / app_sound_rate;
-    app_say("sound: queue %.0f ms (%.0f..%.0f), jumps %u, fills %u, silent %u, drops %u, granules %u", (double)d * ms,
-            (double)least * ms, (double)most * ms, c.jumps - last.jumps, c.fills - last.fills, c.silent - last.silent,
-            c.drops - last.drops, c.granules - last.granules);
-    last = c, least = (size_t)-1, most = 0;
+    const int late = __atomic_load_n(&s_late, __ATOMIC_ACQUIRE);
+    app_say("sound: the device's period %.2f ms, late pulls %d; the renderer's last hand-off %.2f ms", s_period_ms,
+            late - late_last, snd_rnd_last_handoff_ms());
+    late_last = late;
+    snd_dir_say();   /* (the placed voices now: app_sound_dir.c) */
 }
 
 /* ---- the host's music players: a track of the disc decoded as the game's CRI library decodes it (audio/src/adx.c),
@@ -1048,7 +1510,7 @@ extern app_disc app_the_disc;
 /* The host's players' clock (decksrc-1, the owner 12-03: "The speed itself on the playback is wrong right now. It's
  * slower than normal"): the game makes its sound per game frame (its 5 ms lists on the AI's ticks, app_sound_tick), so
  * a game drawing 50 frames a second makes 50/60 of a second of sound each second, and a track mixed into those lists
- * played 50/60 as fast, its tempo down by that and the fifo's gap fill (nax/fifo.h) repeating 36 ms pieces between.
+ * played 50/60 as fast, its tempo down by that and gaps filled between.
  * With a sound device open (and no --wav file written) the host's music is mixed where the device takes its samples
  * (app_sound_pull, host_mix), on the device's own clock at its rate (NAX_RATE): the music keeps its true speed whatever
  * the game's frame rate, and plays on through the game's loads. Without a device (--mute) or with a --wav file it is
@@ -1324,7 +1786,7 @@ static void feather_mix(int16_t *lr, int frames)
  * muted run (--mute) opens no device and hears nothing. Asked on the game's thread; the mix may run on a rollback
  * worker's, so a tone is written into the buffer the mix is not reading (two, by the serial) and then published. */
 #define TONE_PI 3.14159265358979323846
-#define TONE_MOST 24000                  /* samples: the longest tone (0.70 s) at the game's ~32 kHz, with room */
+#define TONE_MOST 140000                 /* samples: the longest tone (0.70 s) at 192 kHz (the device's rate), with room */
 static int16_t s_tone_buf[2][TONE_MOST];
 static int s_tone_len[2];
 static _Atomic unsigned s_tone_serial;   /* bumped by each tone asked: the mix starts it from its first sample */
@@ -1346,7 +1808,7 @@ void app_sound_tone(int tone, int volume)
     if (tone < 0 || tone > 3)
         return;
     static float mix[TONE_MOST];
-    const double rate = app_sound_rate;
+    const double rate = s_hm_on_device ? s_hm_rate : app_sound_rate;   /* (the rate it is mixed at) */
     double end = 0;
     for (int k = 0; k < s_tone_count[tone]; k++)
         end = fmax(end, s_tone_notes[tone][k][1] + s_tone_notes[tone][k][2]);
@@ -1725,25 +2187,99 @@ static int16_t s_lf[2 * LF_RING];
 static unsigned s_lf_r, s_lf_w;       /* (frames; the ring's read and write counts) */
 static float s_lf_gain, s_lf_step;    /* the outgoing race's level and its fall a sample */
 static int s_lf_on;
+static unsigned s_lf_gen;             /* (the renderer's way) a fade's start: the device's thread takes the ring from here */
 extern int app_races_fading(void);    /* app_races.c: the running race is a live fade's outgoing one */
+static int lf_outgoing(void) { return s_lf_on && app_race_background && app_races_fading(); }
 void app_sound_live_fade(double seconds)
 {
-    s_lf_on = 1, s_lf_gain = s_out, s_lf_r = s_lf_w = 0;
+    s_lf_on = 1, s_lf_gain = s_out;
+    if (s_sdl.stream)   /* (the device's thread reads the ring: it starts at the writer's place) */
+        __atomic_add_fetch(&s_lf_gen, 1, __ATOMIC_ACQ_REL);
+    else
+        s_lf_r = s_lf_w = 0;
     /* (its fall ends a little before the picture's: the last part of a fade draws it no more, app_races.c FADE_STOP) */
     s_lf_step = seconds > 0 ? (float)(1.0 / (0.8 * seconds * app_sound_rate)) : 1.0f;
     s_out = 0;   /* (the new race's own sound from silence, up over the fade) */
     app_sound_fade(1, seconds);
 }
+/* (the log's proof of the fade's outgoing race: what its own lists gave, from the exact mixer's frames, and what the
+ * device's thread mixed of the ring) */
+static struct { uint64_t frames, lists; double sq; int peak; } s_lf_said;
+static uint64_t s_lfd_mixed;   /* (the device's thread's frames mixed, atomic) */
 static void lf_take(const int16_t *lr, int frames)
 {
-    for (int i = 0; i < frames && s_lf_w - s_lf_r < LF_RING; i++) {
+    if (!s_lf_said.lists)
+        __atomic_store_n(&s_lfd_mixed, 0, __ATOMIC_RELEASE);
+    s_lf_said.lists++, s_lf_said.frames += (uint64_t)frames;
+    for (int i = 0; i < 2 * frames; i++) {
+        s_lf_said.sq += (double)lr[i] * lr[i];
+        s_lf_said.peak = abs(lr[i]) > s_lf_said.peak ? abs(lr[i]) : s_lf_said.peak;
+    }
+    unsigned w = s_lf_w;
+    for (int i = 0; i < frames && w - __atomic_load_n(&s_lf_r, __ATOMIC_ACQUIRE) < LF_RING; i++) {
         s_lf_gain = fmaxf(s_lf_gain - s_lf_step, 0);
-        const unsigned at = s_lf_w++ % LF_RING;
+        const unsigned at = w++ % LF_RING;
         s_lf[2 * at] = (int16_t)lrintf((float)lr[2 * i] * s_lf_gain);
         s_lf[2 * at + 1] = (int16_t)lrintf((float)lr[2 * i + 1] * s_lf_gain);
     }
-    if (s_lf_gain <= 0)
+    __atomic_store_n(&s_lf_w, w, __ATOMIC_RELEASE);
+    if (s_lf_gain <= 0) {
         s_lf_on = 0;
+        app_say("sound: the live fade: the outgoing race's own sound (the exact mixer's frames, its %llu lists: %llu "
+                "frames at the game's rate, %.0f ms; their level %.1f dBFS, peak %d) fell to nothing; %s %llu frames of it "
+                "so far", (unsigned long long)s_lf_said.lists, (unsigned long long)s_lf_said.frames,
+                1000.0 * (double)s_lf_said.frames / app_sound_rate,
+                s_lf_said.frames ? 10.0 * log10(s_lf_said.sq / (2.0 * (double)s_lf_said.frames) / (32768.0 * 32768.0) + 1e-30) : -300.0,
+                s_lf_said.peak, s_sdl.stream ? "the device's thread mixed, resampled to the stream's rate," :
+                "no device open: nothing mixed,", (unsigned long long)(s_sdl.stream ?
+                __atomic_load_n(&s_lfd_mixed, __ATOMIC_ACQUIRE) : 0));
+        memset(&s_lf_said, 0, sizeof s_lf_said);
+    }
+}
+/* (the device's thread, the renderer's way) the outgoing race's falling lists, from the game's 32,028 Hz to the
+ * stream's rate (nax/resample.h), mixed into the pull; started once 48 ms are in the ring, stopped when it runs dry */
+static nax_resampler s_lf_rs;
+static struct { unsigned gen, r, avail; int on; } s_lfd;
+static void lf_pull(void *user, int16_t lr2[2])
+{
+    (void)user;
+    if (s_lfd.avail == 0) {
+        lr2[0] = lr2[1] = 0;
+        return;
+    }
+    const unsigned at = s_lfd.r++ % LF_RING;
+    s_lfd.avail--;
+    lr2[0] = s_lf[2 * at], lr2[1] = s_lf[2 * at + 1];
+}
+static void lf_mix_dev(int16_t *lr, int frames)
+{
+    const unsigned gen = __atomic_load_n(&s_lf_gen, __ATOMIC_ACQUIRE);
+    if (!gen || !s_lf_tab)
+        return;
+    const unsigned w = __atomic_load_n(&s_lf_w, __ATOMIC_ACQUIRE);
+    if (gen != s_lfd.gen) {   /* a new fade: from the writer's place */
+        s_lfd.gen = gen, s_lfd.r = __atomic_load_n(&s_lf_r, __ATOMIC_ACQUIRE), s_lfd.on = 0;
+        nax_resampler_reset(&s_lf_rs, s_lf_tab);
+    }
+    s_lfd.avail = w - s_lfd.r;
+    if (!s_lfd.on) {
+        if (s_lfd.avail < 1536)
+            return;
+        s_lfd.on = 1;
+    }
+    int i = 0;
+    for (; i < frames; i++) {
+        if (s_lfd.avail == 0) {
+            s_lfd.on = 0;
+            break;
+        }
+        float o[2];
+        nax_resampler_step(&s_lf_rs, lf_pull, NULL, o);
+        lr[2 * i] = clip16((float)lr[2 * i] + o[0]);
+        lr[2 * i + 1] = clip16((float)lr[2 * i + 1] + o[1]);
+    }
+    __atomic_add_fetch(&s_lfd_mixed, (uint64_t)i, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_lf_r, s_lfd.r, __ATOMIC_RELEASE);
 }
 static void lf_mix(int16_t *lr, int frames)
 {
@@ -1754,9 +2290,6 @@ static void lf_mix(int16_t *lr, int frames)
     }
 }
 
-/* the speakers pace the program: the game makes its sound at the console's rate (200 lists a second), and the queue
- * the device has not played yet is kept under 60 ms (12 lists) by waiting; a queue far behind (a stall) is dropped
- * to 20 ms rather than played late */
 /* ---- the sound path's own numbers (app_music.h app_sound_said; the driver's state "sound", app_driver.c) ----
  * Published from the heard race's output (sound_out, never a background race's) for a reader on any thread: the music's
  * two gains as the mixer has them now (the game's music voices: Music Volume, Music On / Off and the course music's
@@ -1774,8 +2307,25 @@ static struct {
 static int s_said_lock;              /* (a spin over a copy: the reader is the game's thread, once a state request) */
 static double s_said_sq;
 static int s_said_n;
+/* the shown race's own numbers (its mixer's gains, its music voices, its music player): its instance's (SIM_INST), so
+ * read on the game's thread, list by list: on the device's thread they would be another instance's (rel-075: with a
+ * device open the TV's test read the game's music gain at 1 after the race's end, the shown race's being 0) */
+static void said_race(void)
+{
+    while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
+        ;
+    s_said.music_on = app_sound_music_on();
+    s_said.music = (float)(((int64_t)s_mx_music * s_gm) >> 15) / 32768.0f;
+    s_said.effects = (float)(((int64_t)s_rs_gain * s_mx_effects) >> 15) / 32768.0f;
+    s_said.voices = s_rs_matched;
+    s_said.track = s_mlg.track, s_said.played = s_mlg.played, s_said.lists = s_mlg.lists;
+    s_said.stalls = s_mlg.stalls_all, s_said.jumps = s_mlg.jumps_all;
+    __atomic_store_n(&s_said_lock, 0, __ATOMIC_RELEASE);
+}
 static void said_take(const int16_t *lr, int frames)
 {
+    if (!s_sdl.stream)   /* (no device: this is the game's thread; with one, sound_out_rnd says them) */
+        said_race();
     for (int i = 0; i < frames; i++)
         s_said_sq += (double)lr[2 * i] * lr[2 * i] + (double)lr[2 * i + 1] * lr[2 * i + 1];
     s_said_n += frames;
@@ -1791,13 +2341,7 @@ static void said_take(const int16_t *lr, int frames)
             deck = d;
     while (__atomic_exchange_n(&s_said_lock, 1, __ATOMIC_ACQUIRE))
         ;
-    s_said.music_on = app_sound_music_on();
-    s_said.music = (float)(((int64_t)s_mx_music * s_gm) >> 15) / 32768.0f;
     s_said.host_music = s_hm_vol;
-    s_said.effects = (float)(((int64_t)s_rs_gain * s_mx_effects) >> 15) / 32768.0f;
-    s_said.voices = s_rs_matched;
-    s_said.track = s_mlg.track, s_said.played = s_mlg.played, s_said.lists = s_mlg.lists;
-    s_said.stalls = s_mlg.stalls_all, s_said.jumps = s_mlg.jumps_all;
     s_said.deck_heard = deck >= 0;
     s_said.deck_s = deck >= 0 ? (float)app_sound_deck_played(deck) : 0;
     if (level >= 0)
@@ -1860,6 +2404,49 @@ static void host_mix(int16_t *lr, int frames)
     said_take(lr, frames);
 }
 
+/* the output level's ramp (out_level) without samples: the renderer applies the level itself */
+static void out_advance(int frames)
+{
+    const float d = s_out_step * (float)frames;
+    s_out = s_out < s_out_to ? fminf(s_out + d, s_out_to) : fmaxf(s_out - d, s_out_to);
+}
+/* sound_out with the renderer: the game's lists are silent (the control step); what the program does per list */
+static void sound_out_rnd(const int16_t *lr_game, int frames)
+{
+    out_advance(frames);
+    snd_rnd_level(s_out);
+    said_race();
+    if (s_out_said == 0 && s_out <= 0) {   /* (Piconet TV's hold: the game's sound out, said once) */
+        extern uint64_t app_frame_number(void);   /* app_main.c */
+        s_out_said = 1;
+        /* (the game's frame too: the level steps with the game's lists, which follow its frames; the mix's frames are
+         * the device's, which go on through a long frame of the game) */
+        app_say("sound: Piconet TV: the game's sound is out (level 0) at the mix's frame %llu (frame %llu)",
+                (unsigned long long)s_frames_out, (unsigned long long)app_frame_number());
+    }
+    if (s_wav && !wav_by_renderer()) {   /* (the lists are the control step's: silent) */
+        fwrite(lr_game, 4, (size_t)frames, s_wav);
+        s_wav_frames += (uint64_t)frames;
+    }
+    if (!s_hm_on_device) {
+        hm_lock();
+        hm_volume_step(frames, 0);
+        hm_unlock();
+    }
+    snd_rnd_say();
+    extern int app_frame_unshown, app_start_hold;   /* app_main.c */
+    if (s_cap.push)
+        fprintf(s_cap.push, "%.2f,%d,%d\n", sound_now_ms(), frames, !app_frame_unshown);
+    device_late_check();
+    sound_log();
+    if (s_sdl.stream && !s_dev_resumed && !app_start_hold && s_sound_begun) {
+        s_sdl.resume(s_sdl.stream);
+        s_dev_resumed = 1, snd_rnd_device(1);
+        if (app_verbose || s_cap.wav)
+            app_say("sound: the device starts (the renderer)");
+    }
+}
+
 static void sound_out(const int16_t *lr_game, int frames)
 {
     if (app_race_background) {   /* a background race is never heard (app_races.h), but a live fade's outgoing one */
@@ -1867,6 +2454,13 @@ static void sound_out(const int16_t *lr_game, int frames)
             lf_take(lr_game, frames);
         return;
     }
+    if (s_sdl.stream) {
+        sound_out_rnd(lr_game, frames);
+        return;
+    }
+    /* no device (a muted run, none could open, the first lists before it opens): the game's lists (silent but where a
+     * mix of the game's is wanted: sound_ctl_wanted) for the WAV's fallback and the test's numbers, and the host's
+     * music on the game's clock */
     int16_t mixed[2 * 4096];
     const int16_t *lr = lr_game;
     /* the host's music here, on the game's clock, only with no device to play it (or a --wav file: s_hm_on_device) */
@@ -1885,8 +2479,10 @@ static void sound_out(const int16_t *lr_game, int frames)
     } else
         said_game(lr_game, frames);
     if (s_out_said == 0 && s_out <= 0) {   /* (Piconet TV's hold: the game's sound out, said once) */
+        extern uint64_t app_frame_number(void);   /* app_main.c */
         s_out_said = 1;
-        app_say("sound: Piconet TV: the game's sound is out (level 0) at the mix's frame %llu", (unsigned long long)s_frames_out);
+        app_say("sound: Piconet TV: the game's sound is out (level 0) at the mix's frame %llu (frame %llu)",
+                (unsigned long long)s_frames_out, (unsigned long long)app_frame_number());
     }
     if (!s_hm_on_device) {
         if (lr == mixed)
@@ -1899,30 +2495,12 @@ static void sound_out(const int16_t *lr_game, int frames)
             said_take(lr, frames);
         }
     }
-    if (s_wav) {
+    if (s_wav && !wav_by_renderer()) {
         fwrite(lr, 4, (size_t)frames, s_wav);   /* host order: the WAV's little-endian on x86-64 */
         s_wav_frames += (uint64_t)frames;
     }
     if (!s_sdl.tried)
-        sdl_open();
-    extern int app_frame_unshown;   /* app_main.c: a frame that shows nothing is not paced, nor heard */
-    if (!s_sdl.stream)
-        return;
-    nax_fifo_set_running(&s_fifo, !app_frame_unshown);   /* (not running: the pull plays silence, no gap fill) */
-    if (s_cap.push)
-        fprintf(s_cap.push, "%.2f,%d,%u,%d\n", sound_now_ms(), frames, (unsigned)nax_fifo_depth(&s_fifo), !app_frame_unshown);
-    if (app_frame_unshown || !s_sound_begun)
-        return;
-    nax_fifo_push(&s_fifo, lr, (size_t)frames);
-    extern int app_start_hold;   /* app_main.c */
-    if (!s_dev_resumed && !app_start_hold && nax_fifo_depth(&s_fifo) >= SOUND_START_GRANULES) {
-        s_sdl.resume(s_sdl.stream);
-        s_dev_resumed = 1;
-        if (app_verbose || s_cap.wav)
-            app_say("sound: the device starts, %.0f ms of the game's sound queued", (double)nax_fifo_depth(&s_fifo) *
-                    (NAX_FIFO_GRANULE / 2) * 1000.0 / app_sound_rate);
-    }
-    sound_log();
+        sdl_open();   /* (opened: the next list goes to the renderer, sound_out_rnd) */
 }
 
 /* ---- CRI's server threads ----
@@ -2027,6 +2605,7 @@ int app_cri_resume(uint32_t entry)
 /* a race's sound buffers, at its free (app_races.c: its state is the loaded one) */
 void app_sound_race_free(void)
 {
+    snd_rec_race_free();
     if (s_nax)
         nax_destroy(s_nax);
     s_nax = 0;

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A small C lexer and an edit list: enough to rewrite source text without touching comments or strings.
 
 Tokens keep their offsets, so a pass names the text it replaces and everything else is copied through

@@ -8,7 +8,9 @@
  * --menu FONTDIR: the start menu over the race (port/native/menu), its buttons from --menu-script FILE (lines
  * "STEP KEYS": from that step on these are held, KEYS of u d a b or - for none; never real keys), its clock 1/60 s a
  * step. --png-every N (with --png): each Nth step's picture from --png-from on, waited for and saved as it comes.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -75,13 +75,14 @@ const void* make(const gx::PipelineConfig& config, const gfx::RenderTargetLayout
   text::Fixed fx;
   parts_of(config, ask, program, cls, fx);
   if (const gx::PipelineConfig cc = form_key::canonical(config);
-      form_key::is_family(cc.shaderConfig) && gx::blend_data(cc, target, ask) && form_key::blend_class(cc) >= 0) {
-    // (lane A item 3, form_key.hpp (6)) the one dual-source pipeline of every class it takes: the class and the fixed alpha are the
-    // record's blend word, so the fixed state holds neither (the same text, one pipeline)
+      gx::blend_data(cc, target, ask) && form_key::u_covers(cc)) {
+    // (lane A item 3, gpu-1 piece 1, form_key.hpp (6)) the ONE U pipeline of every equation it takes: the equation, the fixed alpha
+    // and the write mask are the record's blend word, so the fixed state holds none of them (the same text, one pipeline)
     gx::PipelineConfig f = cc;
     form_key::fold_blend(f);
     fx.blendMode = static_cast<uint8_t>(f.blendMode), fx.blendSrc = static_cast<uint8_t>(f.blendFacSrc);
     fx.blendDst = static_cast<uint8_t>(f.blendFacDst), fx.logicOp = static_cast<uint8_t>(f.blendOp), fx.dstAlpha = f.dstAlpha;
+    fx.colorUpdate = f.colorUpdate, fx.alphaUpdate = f.alphaUpdate;
   }
   const uint64_t pk = program_key(program, cls, fx, target, head, layoutKind);
   {

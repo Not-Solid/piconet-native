@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """gen_facts.py OUT.h: the facts the sim library reads, as a C header, from the facts table (port/facts/generated/
 facts.py), the mode block's sizes (port/core/src/mode.h) and the image's memory map (port/image/routines/memmap.py:
 every number of it as SIM_IMG_<NAME>, the words the image's routines read, which the native frame routine and the

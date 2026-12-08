@@ -17,7 +17,9 @@
  * on each frame of the mode machine gives it its buttons and its clock. Without a script the buttons are the input
  * module's (app_input.c): every controller port as the player mapped it, and the keys of the program's window (--show,
  * app_window.c), the same pads the game's own PAD reads get.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +85,8 @@ void app_create_frame(void);
 #include "app_update.h"
 #include "app_version.h"
 #include "app_tv.h"
+#include "app_sound_render.h"   /* Console sound: app_sound_set_character */
+#include "app_sound_acou.h"     /* Acoustics: app_sound_set_acoustics */
 
 
 const char *app_menu_fonts;    /* --menu */
@@ -404,6 +408,7 @@ static void script_mouse(uint32_t frame)
 }
 
 static void veil_show(void);   /* (the start's veil, below app_menu_start) */
+static const char *s_veil_at = "the menu came on over the demo race";   /* (the veil's lines: what asked it to show) */
 static double now_s(void)
 {
 #ifdef _WIN32
@@ -1296,6 +1301,11 @@ static void choice(menu_opt_look *o, int chosen, int count, const char *const *n
     if (chosen >= 0 && chosen < count)
         snprintf(o->value, sizeof o->value, "%s", names[chosen]);
 }
+/* Spatial audio's value (APP_SPATIAL_*; one off the list reads as the default) */
+static int spatial_now(const app_settings *s)
+{
+    return s->spatial_audio < 0 || s->spatial_audio >= APP_SPATIAL_VALUES ? APP_SPATIAL_AUDIO_DEFAULT : s->spatial_audio;
+}
 static void toggle(menu_opt_look *o, int on)
 {
     o->kind = MENU_OPT_TOGGLE, o->on = on != 0;
@@ -1800,6 +1810,31 @@ static int option_look(int item, int port, menu_opt_look *o)
     }
     case MENU_OPT_NOTICES_SILENT: toggle(o, s.notices_silent); break;
     case MENU_OPT_MUSIC: toggle(o, s.music_on); break;
+    case MENU_OPT_CONSOLE_SOUND: toggle(o, s.console_sound); break;
+    case MENU_OPT_ACOUSTICS: toggle(o, s.acoustics); break;
+    case MENU_OPT_SPATIAL_AUDIO: {   /* (a speaker layout the open device cannot play: shown greyed, never stepped to) */
+        static const char *const n[APP_SPATIAL_VALUES] = {"Stereo", "Headphones", "5.1", "7.1"};
+        const int v = spatial_now(&s);
+        choice(o, v, APP_SPATIAL_VALUES, n);
+        const int hw = app_sound_device_hw();
+        int lo = -1, hi = -1;
+        o->shut = 0, o->line[0] = 0;   /* (the look is the row's last one again: menu_options.c src_look) */
+        for (int k = 0; k < APP_SPATIAL_VALUES; k++) {
+            if (hw && !app_sound_spatial_fits(k, hw))
+                o->shut |= 1u << k;
+            else
+                hi = k, lo = lo < 0 ? k : lo;
+        }
+        o->first = v <= lo, o->last = v >= hi;
+        if (o->shut) {
+            if (o->shut & (1u << v))   /* (the saved choice no longer fits: kept, the nearest plays: app_sound.c) */
+                snprintf(o->line, sizeof o->line, "Your sound device has %d channel%s: %s.", hw, hw == 1 ? "" : "s",
+                         hw >= 6 ? "5.1 plays" : hw >= 4 ? "it plays on 4 speakers" : "Stereo plays");
+            else
+                snprintf(o->line, sizeof o->line, "Your sound device has %d channel%s.", hw, hw == 1 ? "" : "s");
+        }
+        break;
+    }
     case MENU_OPT_AVATAR:   /* (an action row: the menu draws its picture and name, menu_options.c; the words for the log) */
         o->kind = MENU_OPT_ACTION;
         snprintf(o->value, sizeof o->value, "%.16s", !s.avatar[0] ? "Machine emblem" : !strcmp(s.avatar, "none") ? "None" : s.avatar);
@@ -2186,6 +2221,9 @@ static void apply_now(const app_settings *s)
     custom_textures_apply(s);
     menu_set_reduced_motion(s->reduced_motion);
     app_sound_set_music(s->music_on);   /* Music On / Off: the music's gains at once, 50 ms ramp (app_sound.c) */
+    app_sound_set_character(s->console_sound);    /* Console sound: a 10 ms crossfade, nothing else moves (app_sound_render.h) */
+    app_sound_set_acoustics(s->acoustics);   /* Acoustics: live (app_sound_acou.h) */
+    app_sound_set_spatial_audio(s->spatial_audio);   /* Spatial audio: at once (2 ms), or the device opened again for its channels (app_sound.c) */
     gfx_set_motion_blur(s->motion_blur);          /* Motion Blur, game-wide (gfx.h): from the next picture */
     gfx_set_motion_blur_shutter_ms(s->motion_blur_shutter);   /* (and its shutter, the same way) */
     gfx_set_per_pixel_lighting(s->per_pixel_lighting);   /* Per-pixel lighting (gfx.h): once its pipelines are made */
@@ -2302,6 +2340,8 @@ static void option_step(int item, int port, int step)
     case MENU_OPT_HIDE_SWEAR_WORDS: flag = &s.hide_swear_words; break;
     case MENU_OPT_NOTICES_SILENT: flag = &s.notices_silent; break;   /* (app_sound.c reads it at each notice) */
     case MENU_OPT_MUSIC: flag = &s.music_on; break;   /* (apply_now tells the mixer: app_sound_set_music) */
+    case MENU_OPT_CONSOLE_SOUND: flag = &s.console_sound; break;   /* (apply_now: app_sound_set_character) */
+    case MENU_OPT_ACOUSTICS: flag = &s.acoustics; break;   /* (apply_now: app_sound_set_acoustics, live) */
     default: break;
     }
     if (flag) {
@@ -2324,6 +2364,16 @@ static void option_step(int item, int port, int step)
     case MENU_OPT_DISPLAY_MODE: s.window_mode = step_in(two, 2, s.window_mode != 0, step); break;   /* (apply_now: the window) */
     case MENU_OPT_VERTICAL_SYNC: s.vertical_sync = step_in(two, 2, s.vertical_sync != 0, step); break;
     case MENU_OPT_RACE_CHAT: s.race_chat = step_in(three, 3, s.race_chat, step); break;
+    case MENU_OPT_SPATIAL_AUDIO: {   /* (apply_now: app_sound_set_spatial_audio; a value the device cannot play is passed
+                                      * over, and none past the last it can play: the value stays) */
+        const int hw = app_sound_device_hw();
+        int to = spatial_now(&s) + (step > 0 ? 1 : -1);
+        while (to >= 0 && to < APP_SPATIAL_VALUES && hw && !app_sound_spatial_fits(to, hw))
+            to += step > 0 ? 1 : -1;
+        if (to >= 0 && to < APP_SPATIAL_VALUES)
+            s.spatial_audio = to;
+        break;
+    }
     case MENU_OPT_HIGH_REFRESH:   /* (on: CRT simulation Off, saved; Off never turns it on again by itself) */
         s.high_refresh = (uint32_t)step_in(k_hfr, 3, (int)s.high_refresh, step);
         if (s.high_refresh != 0)
@@ -2640,10 +2690,16 @@ void app_menu_start(void)
     if (!s_on && !app_menu_fonts) {
         /* (render1-vk21) a demo race with no menu (a test's --race-from --demo): no menu, but the start is the menu's all the
          * same at its first go: the start hold and its gate (app_main.c: the game held until every pipeline told ahead is made)
-         * and the veil asked to show from the next whole frame */
+         * and the veil asked to show from the next whole frame. (classic-1) Classic's start the same way (app_original.c: at
+         * the original game's first frame with its heaps made, the player's settings and save, then this; its cover held from
+         * Aurora's first picture, app_main.c start_cover): one cover, gate and lift for every start. Before, Classic had none:
+         * its pictures were shown from Aurora's first one while the preparation ran behind them, and the renderer's cover never
+         * lifted (no lift line, no lift check; anything made by a draw counted under the cover) */
         static int started;
         if (!started++) {
             extern int app_start_hold;
+            extern int app_original_on;
+            s_veil_at = app_original_on ? "Classic's start (the original game's settings and save read)" : "the demo race's first go (no menu)";
             app_start_hold = 1;
             veil_show();
         }
@@ -2763,6 +2819,8 @@ static void menu_pointer_look(void)
         }
         down = -1;
     }
+    if (pt.valid && pt.wheel != 0 && menu_chat_wheel(pt.x, pt.y, pt.wheel))
+        pt.wheel = 0;                /* the wheel over the chat box scrolls it alone (menu_social.c: WoW's chat frame) */
     if (row >= 0 && pt.wheel != 0)   /* the wheel over a row steps its value (left, right) */
         menu_click(row, pt.wheel > 0 ? MENU_BTN_RIGHT : MENU_BTN_LEFT);
     int bar_wheel = 0;
@@ -2910,12 +2968,11 @@ static void veil_frame(void)
     if (state > 0 && t >= cap) {
         if (state == 3)   /* (nogx11: the preparation's hang guard: never in a sound start) */
             app_say("start: !!! THE PREPARATION'S HANG GUARD FIRED: the renderer's pipelines were still being made %.1f minutes after "
-                    "the menu came on: the picture shown, NOT whole (a hang or a fault: report it) !!!", t / 60.0);
-        state = gfx_veil(-1), app_say("start: the veil's cap: the picture shown %.0f ms after the menu came on, whole or not", t * 1e3);
+                    "%s: the picture shown, NOT whole (a hang or a fault: report it) !!!", t / 60.0, s_veil_at);
+        state = gfx_veil(-1), app_say("start: the veil's cap: the picture shown %.0f ms after %s, whole or not", t * 1e3, s_veil_at);
     }
     else if (state == 0)
-        app_say("start: the picture shown %.0f ms after the menu came on over the demo race (held black until a frame was drawn "
-                "whole)", t * 1e3);
+        app_say("start: the picture shown %.0f ms after %s (held black until a frame was drawn whole)", t * 1e3, s_veil_at);
     if (state <= 0)
         s_veil = 0;
 }

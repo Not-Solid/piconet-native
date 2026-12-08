@@ -5,7 +5,9 @@
  * (the GameCube control) and the input the port's mapping gives that control (the pad's part, its glyph), the parts
  * held now (the live test), the capture of an action's input with a swap when another action had it, and a device
  * that takes a port by a press.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "../menu/menu_ctl.h"
 
 int app_core_saved_bindings(int port, uint8_t out[0x54]);   /* app_core.cpp: the save's button settings */

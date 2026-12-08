@@ -29,9 +29,7 @@
   X(vkCmdExecuteCommands) X(vkFreeCommandBuffers) X(vkFreeDescriptorSets)                                                     \
   X(vkDestroySampler) X(vkResetDescriptorPool) X(vkCmdWriteTimestamp2) X(vkCmdBeginQuery) X(vkCmdEndQuery)
 #define VKB_XFNS(X)                                                                                                            \
-  X(vkCmdSetVertexInputEXT) X(vkCmdSetLogicOpEXT) X(vkCmdSetColorBlendEnableEXT) X(vkCmdSetColorBlendEquationEXT)             \
-  X(vkCmdSetColorWriteMaskEXT) X(vkCmdSetRasterizationSamplesEXT) X(vkCmdSetSampleMaskEXT) X(vkCmdSetAlphaToCoverageEnableEXT) \
-  X(vkCmdSetLogicOpEnableEXT) X(vkCmdPushDescriptorSetKHR)
+  X(vkCmdPushDescriptorSetKHR)
 
 // (render1-vk2, for vk3's present) the instance: SDL's surface extensions + the optional present ones where the loader lists them
 struct Instance {
@@ -50,19 +48,8 @@ struct Dev {
   uint32_t qfam = 0;
   VkPhysicalDeviceProperties props{};
   VkPhysicalDeviceMemoryProperties mem{};
-  bool vertexInputDyn = false;  // ((amd-0731) logicOpDyn gone: the logic op is never dynamic)
-  // (amd-3) THE SAFE LEVEL (lib/vk/whole.cpp: the start words, the vendor rule, the level remembered for this GPU and driver after a
-  // black picture, a device without libraries): 0 four libraries and a link; 1 and up EVERY PIPELINE MADE WHOLE (`whole`: no
-  // graphics pipeline libraries made or enabled)
-  int level = 0;
-  bool whole = false;
-  // (amd-3) level 2 and up: the colour blend's enable and equation (with them dual-source blending) STATIC in every pipeline, a
-  // pipeline a blend state (pipes::blend_key); else set per draw as data (VK_EXT_extended_dynamic_state3). The write mask stays
-  // dynamic at every level (it is no part of a driver's dual-source choice, and static it multiplied the pipelines)
-  bool blendDyn = true;
   bool arrayDynamic = false, arrayNonUniform = false, waveFragment = false;  // (render1-vk38: the generated texts' arrays and wave)
   bool pipeStats = false, occlusionPrecise = false;  // (render1-vk54: the overdraw count's queries, where the GPU has them)
-  VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout sets[3]{};
   std::vector<VkDynamicState> dynVI, dynPR, dynFS, dynFO, dynAll;
@@ -70,10 +57,12 @@ struct Dev {
 
 constexpr VkFormat kColor = VK_FORMAT_B8G8R8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT;
 // THE TARGET's FORMATS a fragment shader / fragment output library is made for (the bench: one BGRA8 colour + D32)
+// (gpu-1 piece 1) and its sample count: the pipeline's own (no dynamic sample count: one route for every card)
 struct Formats {
   uint32_t count = 1;
   VkFormat color[4]{kColor, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED};
   VkFormat depth = kDepth;
+  uint32_t samples = 1;
 };
 
 struct Buf {

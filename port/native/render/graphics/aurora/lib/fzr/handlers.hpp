@@ -5,6 +5,7 @@
 // constant: dst alpha, z, cull, blend, colour / alpha write, texture-matrix slots, alpha compare) or none ("no run-time
 // axes"). The rows: handlers_table.inc (generated, never edited by hand). A caller is named as the exe sends it
 // (sim_fn_guest_at): fn_800xxxxx's address, or (M << 24) | offset for fn_M_XXXXX.
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -24,6 +25,7 @@ struct Combo {
   int16_t v[Fields];
 };
 const Row* find(uint32_t name) noexcept;  // the caller's row; nullptr: NOT IN TABLE
+const Row* rows(size_t& count) noexcept;   // (gpu-seed-1) every row, in name order (the seed's keys with no drawer named)
 const Combo* combos(const Row& row) noexcept;  // the row's first combo (row.combos of them)
 std::string name_of(uint32_t name);       // "fn_800xxxxx" / "fn_M_XXXXX"
 // (render1-vk155) THE LIST CALL's WRITE STATES: every (colour write, alpha write) pair the game's code can hold at a baked model's

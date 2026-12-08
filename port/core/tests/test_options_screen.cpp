@@ -1,7 +1,9 @@
 // Tests of the start that opens the game's own controller options (options_screen.cpp; a launch file's
 // "controllerSetup"): the watch's states against a game that is four words of a mode machine and one flag, moved
 // here as the game moves them. No game: the test host's memory.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

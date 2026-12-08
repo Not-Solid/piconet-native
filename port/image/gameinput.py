@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game's code as the native form needs it, made from the stock game's files and the bundle's patch list
 (port/image/build.py). Two outputs, both game data: they stay in the work folder.
 

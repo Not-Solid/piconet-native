@@ -36,6 +36,7 @@ sim/sim_demo.o	s_music_pick	host	the menu's demo race: the music picked
 sim/sim_demo.o	s_music_again	host	the menu's demo race: the music's restart, once
 sim/sim_frame.o	sim_machines_task	frozen	the per-machine rollback's hook (the app sets it at its start; it answers 0 on a worker's thread)
 sim/sim_frame.o	sim_presentation_task	frozen	the app's hook for the presentation's tasks (set at its start)
+sim/sim_frame.o	sim_rivals_draw	frozen	the rivals' smoothing's hook (port/core/src/rivals.h; the app sets it at its start, the same function every frame); called only in a displayed frame's last step on the game's thread (app_step.c: nothing on a worker's)
 sim/sim_image.o	sim_host_mode	frozen	the mode engine's entry (set at the start)
 sim/sim_image.o	s_routines	frozen	the image's routines' guest addresses, bound when the image is installed (the same in every race)
 sim/sim_rules_2d.o	sim_2d_hook	frozen	the game's 2D measure (APP_TEST_2D): the app's hook (gfx_fzr_hud.c sets it at the start, with Aurora); it returns at once on any thread but the shown frame's drawing (gfx_background)

@@ -1,0 +1,97 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: mapping expressions: the value of each text over fixed inputs
+# Recorded by cut-1's harness (2026-12-06) over a fake SDL gamepad "SDL/0/Fake Pad" (SDL's axes -32768..32767,
+# buttons 0/1, SDL's y axes down positive) and the window keyboard "DInput/0/Keyboard Mouse".
+# inputs at the time: Fake Pad: Button S = 1, Button E = 0, Button W = 1, Left X = 16384 (Left X+ = 16384/32767,
+# Left X- = 0), Left Y = -8192 (Left Y+ = 8192/32768), Trigger L = 32767, Trigger R = 0; keyboard: A held, LSHIFT held.
+# columns: the text (between | |), parsed (1) or taken whole as one input's name (0), value (%.17g)
+||	1	0
+|   |	1	0
+|`Button S`|	1	1
+|`Button E`|	1	0
+|Button S|	0	1
+|`Left X+`|	1	0.500015259254738
+|`Left X-`|	1	0
+|`Left Y+`|	1	0.25
+|`Left Y-`|	1	0
+|`Trigger L`|	1	1
+|`Trigger R`|	1	0
+|`Button A`|	1	1
+|`Button X`|	1	1
+|`Button N`|	1	0
+|`Nothing`|	1	0
+|Nothing|	1	0
+|`SDL/0/Fake Pad:Button S`|	1	1
+|`DInput/0/Keyboard Mouse:A`|	1	1
+|`DInput/0/Keyboard Mouse:Shift`|	1	1
+|`DInput/0/Keyboard Mouse:LSHIFT`|	1	1
+|`SDL/9/Gone:Button S`|	1	0
+|0.5|	1	0.5
+|'0.5'|	1	0.5
+|'abc'|	1	0
+|1.5.2|	1	0
+|2|	1	2
+|`Button S` | `Button E`|	1	1
+|`Button S` & `Button E`|	1	0
+|`Button S` ^ `Button E`|	1	1
+|`Button S` ^ `Button W`|	1	0
+|`Left X+` ^ `Left Y+`|	1	0.500015259254738
+|!`Button S`|	1	0
+|!`Left X+`|	1	0.499984740745262
+|-`Left X+`|	1	-0.500015259254738
+|+`Left X+`|	1	0.500015259254738
+|- -`Left X+`|	1	0.500015259254738
+|`Left X+` + `Left Y+`|	1	0.750015259254738
+|`Left X+` - `Left Y+`|	1	0.250015259254738
+|`Left X+` * 2|	1	1.000030518509476
+|`Left X+` / 2|	1	0.250007629627369
+|`Left X+` / 0|	1	0
+|0 / 0|	1	-nan
+|`Left X+` % 0.3|	1	0.20001525925473801
+|1 % 0|	1	0
+|`Left X+` < 0.6|	1	1
+|`Left X+` > 0.6|	1	0
+|1 + 2 * 3|	1	7
+|(1 + 2) * 3|	1	9
+|2 * 3 + 1|	1	7
+|1 - 2 - 3|	1	-4
+|8 / 4 / 2|	1	1
+|1 | 0 & 0|	1	1
+|(1 | 0) & 0|	1	0
+|0.2 ^ 0.7 | 0.5|	1	0.69999999999999996
+|1 < 2 & 3|	1	1
+|1 + 1 < 3|	1	1
+|`Button S`, `Button E`|	1	0
+|1, 2, 3|	1	3
+|(`Button S`)|	1	1
+|((`Left X+`))|	1	0.500015259254738
+|/* a comment */ `Button S`|	1	1
+|`Button S` /* trailing */|	1	1
+|/* unclosed `Button S`|	0	0
+|`Button S` ||	0	0
+|| `Button S`|	0	0
+|(`Button S`|	0	0
+|`Button S`)|	0	0
+|toggle(`Button S`)|	0	0
+|`Button S` += 1|	0	0
+|`Button S` = 1|	0	0
+|$var|	0	0
+|@(Ctrl+A)|	0	0
+|`Button S` ? 1 : 0|	0	0
+|`unclosed|	0	0
+|Button S | Button E|	0	0
+|`Button S`|`Button W`|	1	1
+|  `Button S`  |	1	1
+|1e3|	0	0
+|.5|	0	0
+|0.25*4|	1	1
+|3 - -1|	1	4
+|!0|	1	1
+|!!1|	1	1
+|!(0.25)|	1	0.75
+|`Left X+` * `Left X+`|	1	0.25001525948758285
+|1 / 3|	1	0.33333333333333331
+|2 % 0.75|	1	0.5
+|-0.5 % 0.3|	1	-0.20000000000000001
+|(1, 0)|	1	0
+|1 > 0 > 0|	1	1
+|`Left X+` & 0.3 | 0.2|	1	0.29999999999999999

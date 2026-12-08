@@ -1,9 +1,12 @@
 // The tests' instruments in the relay session: the added lag and jitter, the trace and the memory dumps, the state
 // altered on purpose, the forced rollbacks and their audit, the rollback log. Each is off unless the launch file's
 // "debug" part names it (fzgx::Debug): nothing here reads anything else.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
+#include "game_facts.h"
 
 #include <algorithm>
 #include <chrono>
@@ -54,6 +57,57 @@ Clock::duration Held(Session& s, u32 fixed_ms)
   return std::chrono::microseconds(static_cast<long long>(fixed_ms) * 1000 + jitter_us);
 }
 
+Clock::time_point UpHeld(Session& s)
+{
+  const std::vector<u32>& h = TheOptions().debug.up_holds;
+  const auto now = Clock::now();
+  if (h.size() != 3 || now < s.up_hold_until)
+    return s.up_hold_until;
+  if (s.countdown_over == 0)
+    return {};  // (the race's own steps only: the countdown is the start's, which this does not touch)
+  const auto hold = std::chrono::milliseconds(h[0]);
+  bool starts = false;
+  if (h[1] != 0)
+  {
+    if (s.up_next == Clock::time_point{})
+      s.up_next = now + std::chrono::milliseconds(h[1]);
+    starts = now >= s.up_next;
+    if (starts)
+      s.up_next += std::chrono::milliseconds(h[1]);
+  }
+  else if (now - s.up_rolled >= std::chrono::microseconds(16683))
+  {
+    s.up_rolled = now;
+    s.jitter_state ^= s.jitter_state << 13;
+    s.jitter_state ^= s.jitter_state >> 17;
+    s.jitter_state ^= s.jitter_state << 5;
+    starts = s.jitter_state % 1000 < h[2];
+  }
+  if (!starts)
+    return {};
+  ++s.up_holds_made;
+  s.up_hold_until = now + hold;
+  return s.up_hold_until;
+}
+
+std::string PosesNow(const Guest& g, const Session& s)
+{
+  std::string out;
+  const u32 machines = g.Ram(game::MACHINES_AT, 4) != nullptr ? g.Read32(game::MACHINES_AT) : 0;
+  for (const int seat : s.seats)
+  {
+    const u32 m = machines + static_cast<u32>(seat) * game::MACHINE_SIZE + game::MACHINE_POSITION_X;
+    float p[3];
+    for (int k = 0; k < 3; ++k)
+    {
+      const u32 v = machines != 0 && g.Ram(m + 4 * k, 4) != nullptr ? g.Read32(m + 4 * k) : 0;
+      std::memcpy(&p[k], &v, 4);
+    }
+    out += std::format(";{:.3f} {:.3f} {:.3f}", p[0], p[1], p[2]);
+  }
+  return out;
+}
+
 void FlushOutgoing(Session& s)
 {
   Release(s.outgoing, Clock::now(),
@@ -72,6 +126,11 @@ void Trace(Guest& g, Session& s, u32 step, u32 value, bool extra)
   const char kind = !extra ? 'L' : s.hooks_in_frame == 1 ? 'F' : 'M';
   const u32 module = g.Read32(MODULE_POINTER);
   s.trace_lines += std::format("{},{},{:08x},{}\n", step, kind, value, module != 0 ? g.Read32(module + RACE_CLOCK) : 0);
+  if (s.pose_log)
+  {
+    const std::string line = std::format("{},{}{}\n", step, kind, PosesNow(g, s));
+    s.pose_log->WriteBytes(line.data(), line.size());
+  }
   if (s.trace_lines.size() > 60000)
   {
     s.trace->WriteBytes(s.trace_lines.data(), s.trace_lines.size());
@@ -103,6 +162,8 @@ WorkerTrace TraceOnWorker(Guest& gw, u32 step)
   w.clock = module != 0 ? gw.Read32(module + RACE_CLOCK) : 0;
   if (step >= d.trace_from && step < d.trace_to)
     w.state = MachineState(gw);
+  if (!d.pose_log.empty() && s_session)
+    w.poses = PosesNow(gw, *s_session);
   return w;
 }
 
@@ -111,6 +172,11 @@ void TraceAdopted(Session& s, u32 step, u32 value, const WorkerTrace& w)
   if (!s.trace || !w.have)
     return;
   s.trace_lines += std::format("{},W,{:08x},{}\n", step, value, w.clock);
+  if (s.pose_log && !w.poses.empty())
+  {
+    const std::string line = std::format("{},W{}\n", step, w.poses);
+    s.pose_log->WriteBytes(line.data(), line.size());
+  }
   if (s.trace_states && step >= TheOptions().debug.trace_from && step < TheOptions().debug.trace_to)
   {
     const u32 head[4] = {Swap32(0x465A5354), Swap32(step), Swap32(static_cast<u32>('W')), Swap32(static_cast<u32>(w.state.size()))};
@@ -288,6 +354,12 @@ void OpenTrace(Session& s)
   }
   if (TheOptions().debug.trace_to != 0)
     s.trace_states = std::make_unique<File>(path + ".states", "wb");
+  if (const std::string& poses = TheOptions().debug.pose_log; !poses.empty())
+  {
+    s.pose_log = std::make_unique<File>(poses, "wb");
+    if (!s.pose_log->IsOpen())
+      s.pose_log.reset();
+  }
   if (s.trace_states && !s.trace_states->IsOpen())
     s.trace_states.reset();
 }

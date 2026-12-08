@@ -1,6 +1,8 @@
 // Tests of a mod pack's files over the disc's (the launch file's "overlay", fzgx/mod_files.h): what the reader takes,
 // and which files the runner takes in the offline game and in a race.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

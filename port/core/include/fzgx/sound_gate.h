@@ -5,7 +5,9 @@
 // neither edge clicks, and its volume is never above the player's own (0 when the player's is 0, as under --mute).
 // Plain arithmetic, so that the host and the core's tests share it: the host asks for the level at each tick of
 // its own, on its window's thread, and sets its stream's volume when it changed.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

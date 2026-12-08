@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-net.sh linux|win OUT: the lobby link's objects into OUT/net (README.md, "The libraries"), for app/build.sh and
 # app/build-win.sh: curl 8.23.0 (curl.se; HTTP only; Linux with mbedTLS 3.6.7 LTS and third_party/curl-linux/curl_config.h,
 # Windows with Schannel and third_party/curl-win/curl_config.h, curl's lib/config-win32.h unguarded), from ~/projects/native-dev/third_party-src (README.md), the

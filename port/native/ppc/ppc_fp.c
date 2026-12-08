@@ -1,7 +1,12 @@
-/* ppc_fp.c: the out-of-line parts of ppc_ops.h: the rare-case sequences, the estimate tables, the float mode.
+/* ppc_fp.c: the out-of-line parts of ppc_ops.h: the narrowing below FLT_MIN, the fused single operations on
+ * registers that hold doubles, the float mode. They are integer code where they can be: the same on every host.
  *
- * The estimate tables and their two functions follow GXRuntime's cpu_interpreter_float.c / _table.c (which
- * follow Dolphin's; GPL-3.0-or-later, as this repository). They are integer code: the same on every host. */
+ * The processor's estimates (frsqrte, fres), the 25-bit multiplier and the once-rounded single fused multiply-add are
+ * gekko_fp.h's, one copy for the program, written from the processor's recorded outputs (port/native/ppc/vectors),
+ * IEEE 754 and the processor's manual.
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* the game's own code: the arena's base read once a function (sim_mem.h SIM_BIAS) */
 #define SIM_BIAS_ONCE 1
 #include "ppc_ops.h"
@@ -25,125 +30,23 @@ float ppc_round_single_slow(double d) {
 #endif
 }
 
-/* Jit64's correction of a fused double result that lies exactly between two singles. */
-static double fma_tie_fix(double r, double a, double c, double b) {
-    double t4 = r - b;
-    double t5 = r - t4;
-    double t7 = __builtin_fma(a, c, -t4);
-    double t8 = t5 - b;
-    double t9 = t7 - t8;
-    uint64_t rb = ppc_f64_bits(r), eb = ppc_f64_bits(t9);
-    int64_t adjust = (t9 == 0.0 || t9 != t9) ? 0 : (((int64_t)(eb ^ rb) >> 63) | 1);
-    return ppc_f64_from_bits(rb + (uint64_t)adjust);
+/* The fused single operations written out (clean-float-1, 2026-12-06, from IEEE 754-2008's fusedMultiplyAdd and the
+ * narrowing above; the rules themselves are gekko_fp.h's): the exact a*c+b rounded once to single (gekko_fma_single_d
+ * gives a double that narrows to it), then the sim's narrowing, ppc_round_single_slow (a result tiny after rounding is
+ * a zero of its sign). Checked by port/native/ppc/vectors/check.sh: fmadds_single.tsv, fmadds_d.tsv.
+ *
+ * ppc_fmadds_slow: a*b+c on singles. An operand goes through a register first (ppc_canon_bits: under NI a denormal is
+ * a zero of its sign, a signalling NaN comes out quiet), so the result does not depend on the host's input flush. */
+float ppc_fmadds_slow(float a, float b, float c) {
+    return ppc_round_single_slow(gekko_fma_single_d(ppc_canon_tested(a), ppc_canon_tested(b), ppc_canon_tested(c)));
 }
-
-/* fmadds as the reference computes it: the operands widened (a denormal is zero under NI), one fused
- * operation in double, the tie correction, the narrowing. */
-__attribute__((noinline, cold)) float ppc_fmadds_slow(float a, float b, float c) {
-    double da = (double)ppc_canon_tested(a), db = (double)ppc_canon_tested(b), dc = (double)ppc_canon_tested(c);
-    double r = __builtin_fma(da, db, dc);
-    if ((ppc_f64_bits(r) & 0x1FFFFFFFu) == 0x10000000u)
-        r = fma_tie_fix(r, da, db, dc);
-    return ppc_round_single_slow(r);
-}
-
-/* The same on doubles: frA * frC + frB with frC rounded to 25 bits (the identity on a single). */
+/* fmadds / fmsubs with registers that hold doubles: frA * frC +- frB, the multiplier frC rounded as the processor
+ * does (gekko_round25). */
 float ppc_fmadds_d(double a, double c, double b) {
-    c = ppc_round25(c);
-    double r = __builtin_fma(a, c, b);
-    if ((ppc_f64_bits(r) & 0x1FFFFFFFu) == 0x10000000u)
-        r = fma_tie_fix(r, a, c, b);
-    return ppc_round_single_slow(r);
+    return ppc_round_single_slow(gekko_fma_single_d(a, gekko_round25(c), b));
 }
-/* frA * frC - frB: the host's fused subtract, as in the reference (a NaN frB keeps its sign on x86) */
 float ppc_fmsubs_d(double a, double c, double b) {
-    c = ppc_round25(c);
-    double r = __builtin_fma(a, c, -b);
-    if ((ppc_f64_bits(r) & 0x1FFFFFFFu) == 0x10000000u)
-        r = fma_tie_fix(r, a, c, -b);
-    return ppc_round_single_slow(r);
-}
-
-typedef ppc_estimate_t Estimate;   /* (ppc_ops.h: frsqrte's table is read by its inline common path too) */
-
-const Estimate ppc_native_frsqrte_table[32] = {
-    {0x1a7e800, -0x568}, {0x17cb800, -0x4f3}, {0x1552800, -0x48d}, {0x130c000, -0x435},
-    {0x10f2000, -0x3e7}, {0x0eff000, -0x3a2}, {0x0d2e000, -0x365}, {0x0b7c000, -0x32e},
-    {0x09e5000, -0x2fc}, {0x0867000, -0x2d0}, {0x06ff000, -0x2a8}, {0x05ab800, -0x283},
-    {0x046a000, -0x261}, {0x0339800, -0x243}, {0x0218800, -0x226}, {0x0105800, -0x20b},
-    {0x3ffa000, -0x7a4}, {0x3c29000, -0x700}, {0x38aa000, -0x670}, {0x3572000, -0x5f2},
-    {0x3279000, -0x584}, {0x2fb7000, -0x524}, {0x2d26000, -0x4cc}, {0x2ac0000, -0x47e},
-    {0x2881000, -0x43a}, {0x2665000, -0x3fa}, {0x2468000, -0x3c2}, {0x2287000, -0x38e},
-    {0x20c1000, -0x35e}, {0x1f12000, -0x332}, {0x1d79000, -0x30a}, {0x1bf4000, -0x2e6},
-};
-
-static const Estimate fres_table[32] = {
-    {0x7ff800, 0x3e1}, {0x783800, 0x3a7}, {0x70ea00, 0x371}, {0x6a0800, 0x340},
-    {0x638800, 0x313}, {0x5d6200, 0x2ea}, {0x579000, 0x2c4}, {0x520800, 0x2a0},
-    {0x4cc800, 0x27f}, {0x47ca00, 0x261}, {0x430800, 0x245}, {0x3e8000, 0x22a},
-    {0x3a2c00, 0x212}, {0x360800, 0x1fb}, {0x321400, 0x1e5}, {0x2e4a00, 0x1d1},
-    {0x2aa800, 0x1be}, {0x272c00, 0x1ac}, {0x23d600, 0x19b}, {0x209e00, 0x18b},
-    {0x1d8800, 0x17c}, {0x1a9000, 0x16e}, {0x17ae00, 0x15b}, {0x14f800, 0x15b},
-    {0x124400, 0x143}, {0x0fbe00, 0x143}, {0x0d3800, 0x12d}, {0x0ade00, 0x12d},
-    {0x088400, 0x11a}, {0x065000, 0x11a}, {0x041c00, 0x108}, {0x020c00, 0x106},
-};
-
-/* frsqrte: the double in the register in, a double out (27 significant bits: see ppc_fmuls_d). */
-double ppc_native_frsqrte(double value) {
-    uint64_t bits = ppc_f64_bits(value);
-    uint64_t mantissa = bits & 0x000FFFFFFFFFFFFFull;
-    uint64_t sign = bits & 0x8000000000000000ull;
-    int64_t exponent = (int64_t)(bits & 0x7FF0000000000000ull);
-
-    /* the module's runtime tests "value == 0.0" as a float compare: under NI (denormals-are-zero) a double
-     * denormal takes this exit too, with its fraction left in (no single widens to such a double) */
-    if (exponent == 0 && (PPC_NI || mantissa == 0))
-        return ppc_f64_from_bits(bits | 0x7FF0000000000000ull);
-    if (exponent == (int64_t)0x7FF0000000000000ull) {
-        if (mantissa == 0)
-            return sign ? ppc_f64_from_bits(0x7FF8000000000000ull) : 0.0;
-        return ppc_f64_from_bits(bits | 0x0008000000000000ull);
-    }
-    if (sign)
-        return ppc_f64_from_bits(0x7FF8000000000000ull);
-    if (exponent == 0) {
-        do {
-            exponent -= (int64_t)0x0010000000000000ull;
-            mantissa <<= 1;
-        } while ((mantissa & 0x0010000000000000ull) == 0);
-        mantissa &= 0x000FFFFFFFFFFFFFull;
-        exponent += (int64_t)0x0010000000000000ull;
-    }
-    uint64_t exponent_lsb = (uint64_t)exponent & 0x0010000000000000ull;
-    exponent = ((int64_t)0x3FF0000000000000ull - (exponent - (int64_t)0x3FE0000000000000ull) / 2) &
-               (int64_t)0x7FF0000000000000ull;
-    uint32_t i = (uint32_t)((exponent_lsb | mantissa) >> 37);
-    const Estimate *e = &ppc_native_frsqrte_table[i / 2048u];
-    return ppc_f64_from_bits((uint64_t)exponent | ((uint64_t)(e->base + e->dec * (int32_t)(i % 2048u)) << 26));
-}
-
-/* fres */
-double ppc_native_fres(double value) {
-    uint64_t bits = ppc_f64_bits(value);
-    uint64_t mantissa = bits & 0x000FFFFFFFFFFFFFull;
-    uint64_t sign = bits & 0x8000000000000000ull;
-    uint64_t exponent = bits & 0x7FF0000000000000ull;
-
-    if (exponent == 0 && (PPC_NI || mantissa == 0)) /* as in frsqrte */
-        return ppc_f64_from_bits(bits | 0x7FF0000000000000ull);
-    if (exponent == 0x7FF0000000000000ull) {
-        if (mantissa == 0)
-            return ppc_f64_from_bits(sign);
-        return ppc_f64_from_bits(bits | 0x0008000000000000ull);
-    }
-    if (exponent < (895ull << 52))
-        return ppc_f64_from_bits(sign | 0x47EFFFFFE0000000ull);
-    if (exponent >= (1149ull << 52))
-        return ppc_f64_from_bits(sign);
-    exponent = 0x7FD0000000000000ull - exponent;
-    uint32_t i = (uint32_t)(mantissa >> 37);
-    const Estimate *e = &fres_table[i / 1024u];
-    return ppc_f64_from_bits(sign | exponent | ((uint64_t)(e->base - (e->dec * (int32_t)(i % 1024u) + 1) / 2) << 29));
+    return ppc_round_single_slow(gekko_fma_single_d(a, gekko_round25(c), -b));
 }
 
 /* ---- the float mode of the sim thread ----

@@ -34,7 +34,9 @@
 // it. The play position never runs that step: the game would see the race over and go on to its results. So the
 // last picture is the one before it; playing into it pauses there, and Space there starts again from the race's
 // first step. The game's window stays until the player closes it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

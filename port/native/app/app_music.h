@@ -13,7 +13,9 @@
  * chosen theme, its final-lap part included; menu/README.md "Course music"); the race's memory is written as without
  * it. The host's engine plays only the menu's own music (the MUSIC tab's choice), asking the demo races to leave theirs
  * out (sim_demo_music_pick).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_MUSIC_H
 #define APP_MUSIC_H
 #include <stdint.h>

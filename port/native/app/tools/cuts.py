@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """cuts.py LOG...: the stage-cpu STALL lines of drains holding list conversions (lc_1b_convert) or first-use textures: wall, own
 CPU, the conversions' sum/count, tg_2_textures, im_3_textures (ms)."""
 import re, sys

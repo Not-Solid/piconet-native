@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Gecko code fixing the race setup's randomness, so that a race depends only on the setup and the inputs, not on
 each game's boot history:  setup.py [SHUFFLE] [CPU_SEED]   (defaults 0x00001234 0x12345678)
 - SHUFFLE: the DOL's generator (0x801A63C0), which shuffles the CPUs' machines at setup, is held at this value

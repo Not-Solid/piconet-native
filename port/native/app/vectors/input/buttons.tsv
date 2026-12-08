@@ -1,0 +1,112 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: buttons, the D-pad and digital sticks through the standard layouts
+# Recorded by cut-1's harness (2026-12-06) over a fake SDL gamepad "SDL/0/Fake Pad" (SDL's axes -32768..32767,
+# buttons 0/1, SDL's y axes down positive) and the window keyboard "DInput/0/Keyboard Mouse".
+# columns: case, buttons (APP_PAD_* word, hex), stick x, y, C-stick x, y, L, R analog, A, B analog (hex), connected, has accelerator, accelerator amount
+gamepad SDL button 0	0100	80	80	80	80	00	00	FF	00	1	0	0
+gamepad SDL button 1	0200	80	80	80	80	00	00	00	FF	1	0	0
+gamepad SDL button 2	0400	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 3	0800	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 4	0000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 5	0000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 6	1000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 7	0000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 8	0000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 9	0000	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 10	0010	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 11	0008	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 12	0004	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 13	0001	80	80	80	80	00	00	00	00	1	0	0
+gamepad SDL button 14	0002	80	80	80	80	00	00	00	00	1	0	0
+gamepad at rest	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard X	0100	80	80	80	80	00	00	FF	00	1	0	0
+keyboard Z	0200	80	80	80	80	00	00	00	FF	1	0	0
+keyboard C	0400	80	80	80	80	00	00	00	00	1	0	0
+keyboard S	0800	80	80	80	80	00	00	00	00	1	0	0
+keyboard D	0010	80	80	80	80	00	00	00	00	1	0	0
+keyboard RETURN	1000	80	80	80	80	00	00	00	00	1	0	0
+keyboard I	0000	80	80	80	DC	00	00	00	00	1	0	0
+keyboard K	0000	80	80	80	24	00	00	00	00	1	0	0
+keyboard J	0000	80	80	24	80	00	00	00	00	1	0	0
+keyboard L	0000	80	80	DC	80	00	00	00	00	1	0	0
+keyboard Q	0040	80	80	80	80	FF	00	00	00	1	0	0
+keyboard W	0020	80	80	80	80	00	FF	00	00	1	0	0
+keyboard T	0008	80	80	80	80	00	00	00	00	1	0	0
+keyboard G	0004	80	80	80	80	00	00	00	00	1	0	0
+keyboard F	0001	80	80	80	80	00	00	00	00	1	0	0
+keyboard H	0002	80	80	80	80	00	00	00	00	1	0	0
+keyboard LSHIFT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard RSHIFT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard LCONTROL	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard RCONTROL	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard A	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard SPACE	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard UP	0000	80	E5	80	80	00	00	00	00	1	0	0
+keyboard DOWN	0000	80	1B	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard LEFT	0000	1B	80	80	80	00	00	00	00	1	0	0
+keyboard UP LEFT	0000	39	C7	80	80	00	00	00	00	1	0	0
+keyboard DOWN LEFT	0000	39	39	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN LEFT	0000	1B	80	80	80	00	00	00	00	1	0	0
+keyboard RIGHT	0000	E5	80	80	80	00	00	00	00	1	0	0
+keyboard UP RIGHT	0000	C7	C7	80	80	00	00	00	00	1	0	0
+keyboard DOWN RIGHT	0000	C7	39	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN RIGHT	0000	E5	80	80	80	00	00	00	00	1	0	0
+keyboard LEFT RIGHT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard UP LEFT RIGHT	0000	80	E5	80	80	00	00	00	00	1	0	0
+keyboard DOWN LEFT RIGHT	0000	80	1B	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN LEFT RIGHT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard UP LSHIFT	0000	80	B2	80	80	00	00	00	00	1	0	0
+keyboard DOWN LSHIFT	0000	80	4E	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN LSHIFT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard LEFT LSHIFT	0000	4E	80	80	80	00	00	00	00	1	0	0
+keyboard UP LEFT LSHIFT	0000	5C	A4	80	80	00	00	00	00	1	0	0
+keyboard DOWN LEFT LSHIFT	0000	5C	5C	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN LEFT LSHIFT	0000	4E	80	80	80	00	00	00	00	1	0	0
+keyboard RIGHT LSHIFT	0000	B2	80	80	80	00	00	00	00	1	0	0
+keyboard UP RIGHT LSHIFT	0000	A4	A4	80	80	00	00	00	00	1	0	0
+keyboard DOWN RIGHT LSHIFT	0000	A4	5C	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN RIGHT LSHIFT	0000	B2	80	80	80	00	00	00	00	1	0	0
+keyboard LEFT RIGHT LSHIFT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard UP LEFT RIGHT LSHIFT	0000	80	B2	80	80	00	00	00	00	1	0	0
+keyboard DOWN LEFT RIGHT LSHIFT	0000	80	4E	80	80	00	00	00	00	1	0	0
+keyboard UP DOWN LEFT RIGHT LSHIFT	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard I	0000	80	80	80	DC	00	00	00	00	1	0	0
+keyboard K	0000	80	80	80	24	00	00	00	00	1	0	0
+keyboard I K	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard J	0000	80	80	24	80	00	00	00	00	1	0	0
+keyboard I J	0000	80	80	3F	C1	00	00	00	00	1	0	0
+keyboard K J	0000	80	80	3F	3F	00	00	00	00	1	0	0
+keyboard I K J	0000	80	80	24	80	00	00	00	00	1	0	0
+keyboard L	0000	80	80	DC	80	00	00	00	00	1	0	0
+keyboard I L	0000	80	80	C1	C1	00	00	00	00	1	0	0
+keyboard K L	0000	80	80	C1	3F	00	00	00	00	1	0	0
+keyboard I K L	0000	80	80	DC	80	00	00	00	00	1	0	0
+keyboard J L	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard I J L	0000	80	80	80	DC	00	00	00	00	1	0	0
+keyboard K J L	0000	80	80	80	24	00	00	00	00	1	0	0
+keyboard I K J L	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard I RCONTROL	0000	80	80	80	AE	00	00	00	00	1	0	0
+keyboard K RCONTROL	0000	80	80	80	52	00	00	00	00	1	0	0
+keyboard I K RCONTROL	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard J RCONTROL	0000	80	80	52	80	00	00	00	00	1	0	0
+keyboard I J RCONTROL	0000	80	80	60	A0	00	00	00	00	1	0	0
+keyboard K J RCONTROL	0000	80	80	60	60	00	00	00	00	1	0	0
+keyboard I K J RCONTROL	0000	80	80	52	80	00	00	00	00	1	0	0
+keyboard L RCONTROL	0000	80	80	AE	80	00	00	00	00	1	0	0
+keyboard I L RCONTROL	0000	80	80	A0	A0	00	00	00	00	1	0	0
+keyboard K L RCONTROL	0000	80	80	A0	60	00	00	00	00	1	0	0
+keyboard I K L RCONTROL	0000	80	80	AE	80	00	00	00	00	1	0	0
+keyboard J L RCONTROL	0000	80	80	80	80	00	00	00	00	1	0	0
+keyboard I J L RCONTROL	0000	80	80	80	AE	00	00	00	00	1	0	0
+keyboard K J L RCONTROL	0000	80	80	80	52	00	00	00	00	1	0	0
+keyboard I K J L RCONTROL	0000	80	80	80	80	00	00	00	00	1	0	0
+no section (default mapping) keyboard X	0100	80	80	80	80	00	00	FF	00	1	0	0
+no section (default mapping) keyboard UP	0000	80	E5	80	80	00	00	00	00	1	0	0
+no section (default mapping) keyboard Q	0040	80	80	80	80	FF	00	00	00	1	0	0
+no section (default mapping) keyboard I	0000	80	80	80	DC	00	00	00	00	1	0	0
+device not plugged in	0000	80	80	80	80	00	00	00	00	0	0	0
+device not plugged in, Always Connected	0000	80	80	80	80	00	00	00	00	1	0	0
+# a button on an axis (Buttons/A = `Left X+`): SDL LEFTX value from which A is on
+button on axis	A on from LEFTX 16384
+joystick Button 3, Hat 0 N (hat bit 1), Axis 1 = 16384	0300	B2	80	80	80	00	00	FF	FF	1	0	0
+joystick Axis 1 = -32768	0000	1B	80	80	80	00	00	00	00	1	0	0

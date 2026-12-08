@@ -2,7 +2,9 @@
 // the phase, the race), by the host's watching thread (its own beat, a freeze's reports) and by whoever asks for a
 // stop; the launcher's mailbox is read on the game's thread once a picture. Every write is a few stores into the
 // mapping: nothing waits, and a launcher that is gone, slow or never reads changes nothing here.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "board_net.h"
 

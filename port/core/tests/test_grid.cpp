@@ -2,7 +2,9 @@
 // start's set-up or a replay's header (the coordinator's RaceSetup.Grid: the seats in starting order, pole first)
 // into the race block (RACE_GRID_ON, RACE_GRID), which the image's site hands the game's grid sort (sites_grid.py,
 // port/image/tests/test_grid.py); and a recording of a race with it, version 7.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "stat_packs.h"
 

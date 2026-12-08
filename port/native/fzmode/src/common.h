@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The fzmode compiler's shared parts: the C# compiler's (external/protocol net/src/Online.Protocol/Modes) types, its
 // syntax tree, its exceptions and the .NET formatting the messages use. The port follows the C# file for file and name
 // for name (a C# record is a struct of the same fields, a static class a namespace), so that the two read side by side.

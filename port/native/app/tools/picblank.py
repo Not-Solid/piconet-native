@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """picblank.py PNG [--min-colours N] [--max-share F]: is a picture (near) blank? (nogxY, 2026-11-23: a build that draws
 nothing passed start-check and smoke, which counted frames and never looked at one: today's GONE renderer with its
 defaults then, the part mask unset, drew no part and no catch-all.) The measure, on the picture's RGB (alpha left out), sampled

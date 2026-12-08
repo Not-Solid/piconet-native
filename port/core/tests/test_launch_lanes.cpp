@@ -2,7 +2,9 @@
 // absent: every launcher writes 0, and the multicore physics is parked on branch parked/lanes (a count is refused);
 // "debug.machineLanes" is no setting any more; "debug.partialRollback" holds the per-machine rollback's. And the
 // settled A/B switches' keys, refused.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

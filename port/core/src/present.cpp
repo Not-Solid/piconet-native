@@ -26,7 +26,9 @@
 // leave it no frame (review-036 made the two exclusive until a window run proves them together). Later: a frame held
 // this way is where the presenter could draw the held picture again with the corrected camera; Host::PictureHeld is
 // that hook, called for every skipped frame.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

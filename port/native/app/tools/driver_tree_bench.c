@@ -1,6 +1,8 @@
 /* driver_tree_bench.c: the tree's cost a frame, the drawing stubbed (a lobby-sized page: 52 nodes, 40 hit regions),
  * with the driver off and on. gcc -std=gnu17 -O2 -Iapp -Imenu app/tools/driver_tree_bench.c menu/menu_tree.c
- * app/app_driver_proto.c app/app_sha1.c -lm (from port/native). SPDX-License-Identifier: GPL-3.0-or-later */
+ * app/app_driver_proto.c app/app_sha1.c -lm (from port/native). SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 #include <time.h>

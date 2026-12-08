@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The rank icons (1st, 2nd, 3rd above machines; fn_1_12999C, rankicons.py, at its two port reads 0x129AA8 and
 0x129AC0): the helpers run here as the bytes the image holds, against a made-up camera block. An icon is held back
 (0) for the racer the HUD follows as fn_1_6B48(0) reads it (the chase camera's racer, or the TV cameras' racer in

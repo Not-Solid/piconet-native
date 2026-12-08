@@ -1,7 +1,9 @@
 // Hits a rollback reveals (src/hits.h): which hits and lunges a displayed frame shows, from what each step left.
 // The hook's order is the game's: before every step the state the step before left is observed, and at a displayed
 // frame's first step the frame before's last step is the one it showed (Present).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

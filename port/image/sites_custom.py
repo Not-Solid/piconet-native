@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seats' custom machines (garage-built: three parts, their colours and a pilot): the words of the patch list that make the game read a seat's parts from the race block's table
 (memmap.RACE_CUSTOM, written by the host from the match start or a replay's header) instead of a pad port's garage
 record. Native form only: the fork's image does not have it. sites.py calls add() before its entry table.

@@ -6,7 +6,9 @@
  *   PICTURE a picture made into an emblem: the square (pan with the C-stick or MOVE, zoom with L / R), shrink smooth or
  *           pixel art, dithering, brightness, contrast, the background by its edge colour (a picture without alpha)
  *           and an eraser, the result as the game draws it; START opens it in DRAW.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_GARAGE_IMPORT_H
 #define MENU_GARAGE_IMPORT_H
 #include <stdint.h>

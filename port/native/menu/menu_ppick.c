@@ -1,6 +1,8 @@
 /* menu_ppick.c: the parts picker (menu_ppick.h; GARAGE.md "The parts picker"). The grid that was PARTS'
  * (garagebuild2: README.md "The Garage's stations"), made one element with the pilots as its fourth kind.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

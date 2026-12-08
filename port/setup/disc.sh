@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # disc.sh WORK [DISC]: everything a build takes from the player's disc image, into the work folder. No game is run,
 # the image is only read, and the same image gives the same bytes every time.
 #   WORK/extracted/GFZE01          the disc as a folder (sys/, files/), laid out as the gates' saved states expect:

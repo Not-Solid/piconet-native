@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The machine setting's curve as data (sites_curve.py) and the energy boost's length (sites_dash.py), run here as the
 bytes the image holds: every site gives the seat's own number with the seat's record named, and the game's own word
 without it; the two calls name the seat for the call's length only; the slots are protocol/stats.toml's (the

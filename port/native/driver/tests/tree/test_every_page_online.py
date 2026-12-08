@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's page walk, its online part: ONLINE, QUICK PLAY and CUSTOM LOBBIES, each by the player's path and
 back, on this PC's own test server (test_lobby.py's, reached with the player's word --lobby ws://127.0.0.1:PORT/ws).
 On each: its id, no `unnamed` or `error` node, the focus somewhere; one line a page (test_every_page.py's Walk). The

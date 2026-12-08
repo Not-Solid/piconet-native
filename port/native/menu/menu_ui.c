@@ -1,6 +1,8 @@
 /* menu_ui.c: flat drawing in the picture's 1080ths, text fields, the on-screen keyboard (menu_ui.h; README.md "Text
  * entry, the on-screen keyboard and scrolling lists"). Lists and the chat history are menu_ui_list.c.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -259,7 +261,7 @@ static int units_n(const char *s, int bytes)
         u += units_of(menu_utf8_next(&p));
     return u;
 }
-int mui_field_units(const mui_field *f) { return units_n(f->text, f->len); }
+int mui_field_units(const mui_field *f) { return f->kind == MUI_FIELD_CHAT ? f->len : units_n(f->text, f->len); }
 
 /* C#'s char.IsControl (Cc) and the server's direction-turning characters (LauncherMessages.ChatText) */
 static int is_control(uint32_t c) { return c < 0x20 || (c >= 0x7F && c < 0xA0); }
@@ -323,7 +325,9 @@ int mui_field_insert(mui_field *f, const char *utf8)
         }
         char b[4];
         const int n = put_utf8(b, c);
-        if (units + units_of(c) > f->max_units || f->len + n >= MUI_FIELD_BYTES) {
+        /* (a chat line counts bytes, WoW's: a character that would pass the limit is refused whole, never split) */
+        const int over = f->kind == MUI_FIELD_CHAT ? f->len + n > f->max_units : units + units_of(c) > f->max_units;
+        if (over || f->len + n >= MUI_FIELD_BYTES) {
             refused++;
             break;
         }
@@ -411,7 +415,9 @@ void mui_field_key(mui_field *f, int key, int mods)
     case MUI_KEY_ESCAPE: f->event = MUI_CANCEL; return;
     case MUI_KEY_TAB: f->event = shift ? MUI_TAB_BACK : MUI_TAB; return;   /* (the screen's: the next tab) */
     case MUI_KEY_PAGE_UP: f->event = MUI_PAGE_UP; return;                   /* (the screen's list) */
-    case MUI_KEY_PAGE_DOWN: f->event = MUI_PAGE_DOWN; return;
+    case MUI_KEY_PAGE_DOWN:                                                 /* (a chat line's Shift: WoW's Chat Bottom) */
+        f->event = shift && f->kind == MUI_FIELD_CHAT ? MUI_PAGE_BOTTOM : MUI_PAGE_DOWN;
+        return;
     case MUI_KEY_A:
         if (ctrl)
             f->anchor = 0, f->caret = f->len;
@@ -512,7 +518,7 @@ void mui_field_draw(mui_field *f, float x0, float y0, float x1, float y1, float 
         f->edited_at = now;
     if (f->refused_at == 1)
         f->refused_at = now;
-    f->box[0] = x0, f->box[1] = y0, f->box[2] = x1, f->box[3] = y1, f->size = size;
+    f->box[0] = x0, f->box[1] = y0, f->box[2] = x1, f->box[3] = y1, f->size = size, f->row_h = 0;
     const float pad = size * 0.45f, ym = (y0 + y1) / 2, ix0 = x0 + pad, ix1 = x1 - pad;
     /* the box: black under the words, a thin line round it (the accent while it takes the keys; white a moment on a
      * refused key) */
@@ -570,12 +576,121 @@ void mui_field_draw(mui_field *f, float x0, float y0, float x1, float y1, float 
     }
 }
 
+/* ==== a field's words wrapped (a chat line, chatscroll-1; the owner, 2026-12-05: "it should just word wrap"): the rows
+ * at the box's width, the box grown upward to hold them, never moved sideways ==== */
+#define FIELD_ROWS 32
+/* the words as shown, an IME's composition at the caret; the caret's and the selection's places in them */
+static int field_shown(const mui_field *f, char *shown, int cap, int *caret, int *anchor, int *cl)
+{
+    int n = shown_of(f, shown, cap - 260);
+    *caret = shown_at(f, f->caret), *anchor = shown_at(f, f->anchor);
+    *cl = (int)strlen(f->compose);
+    if (*cl) {
+        memmove(shown + *caret + *cl, shown + *caret, (size_t)(n - *caret + 1));
+        memcpy(shown + *caret, f->compose, (size_t)*cl);
+        n += *cl;
+    }
+    return n;
+}
+/* the rows' first bytes (mui_wrap: at spaces, a word longer than a row broken inside it) */
+static int field_rows(const char *shown, float x0, float x1, float size, int most, int *starts)
+{
+    most = most < 1 ? 1 : most > FIELD_ROWS ? FIELD_ROWS : most;
+    const float pad = size * 0.45f;
+    const int n = mui_wrap(MENU_UI, shown, size, x1 - x0 - 2 * pad, starts, most);
+    if (n < 1)
+        starts[0] = 0;
+    return n < 1 ? 1 : n;
+}
+float mui_field_wrapped_height(const mui_field *f, float x0, float x1, float size, float one_h, float row_h, int most)
+{
+    static char shown[MUI_FIELD_BYTES * 3 + 260];
+    int caret, anchor, cl, st[FIELD_ROWS];
+    field_shown(f, shown, (int)sizeof shown, &caret, &anchor, &cl);
+    return one_h + (float)(field_rows(shown, x0, x1, size, most, st) - 1) * row_h;
+}
+void mui_field_draw_wrapped(mui_field *f, float x0, float x1, float y1, float size, float one_h, float row_h, int most,
+                            int focused, double now)
+{
+    if (f->edited_at < 0)
+        f->edited_at = now;
+    if (f->refused_at == 1)
+        f->refused_at = now;
+    static char shown[MUI_FIELD_BYTES * 3 + 260];
+    int caret, anchor, cl, st[FIELD_ROWS];
+    const int n = field_shown(f, shown, (int)sizeof shown, &caret, &anchor, &cl);
+    const int rows = field_rows(shown, x0, x1, size, most, st);
+    const float y0 = y1 - one_h - (float)(rows - 1) * row_h, pad = size * 0.45f, ix0 = x0 + pad;
+    f->box[0] = x0, f->box[1] = y0, f->box[2] = x1, f->box[3] = y1, f->size = size, f->row_h = row_h, f->scroll = 0;
+    mui_rrect(x0, y0, x1, y1, 6, 0x000000C8u);
+    const int flash = f->refused_at > 0 && now - f->refused_at < 0.25;
+    mui_outline(x0, y0, x1, y1, focused ? 2.0f : 1.0f, flash ? TC(MENU_WHITE) : focused ? TC(MENU_ACCENT) : TC(MENU_OFF));
+    mui_clip_push(x0 + 1, y0 + 1, x1 - 1, y1 - 1);
+    if (!n && f->placeholder)
+        mui_text(ix0, y0 + one_h / 2, MENU_UI, f->placeholder, size, focused ? TC(MENU_OFF) : TC(MENU_FAINT));
+    const int sa = caret < anchor ? caret : anchor, sb = caret < anchor ? anchor : caret;
+    const int at = caret + (cl ? f->compose_caret : 0);
+    int caret_row = 0;
+    for (int k = 0; k < rows; k++) {
+        const int s = st[k], e = k + 1 < rows ? st[k + 1] : n;
+        const float ym = y0 + one_h / 2 + (float)k * row_h;
+        if (sa != sb && sa < e && sb > s) {           /* the selection behind its words, this row's part */
+            const int a = sa > s ? sa : s, b = sb < e ? sb : e;
+            mui_rect(ix0 + mui_text_width_n(MENU_UI, shown + s, a - s, size), ym - size * 0.5f,
+                     ix0 + mui_text_width_n(MENU_UI, shown + s, b - s, size), ym + size * 0.5f,
+                     (TC(MENU_ACCENT) & 0xFFFFFF00u) | 0x70u);
+        }
+        if (e > s)
+            mui_text_n(ix0, ym, MENU_UI, shown + s, e - s, size, TC(MENU_WHITE));
+        if (cl && caret < e && caret + cl > s) {      /* the composition underlined, this row's part */
+            const int a = caret > s ? caret : s, b = caret + cl < e ? caret + cl : e;
+            mui_line(ix0 + mui_text_width_n(MENU_UI, shown + s, a - s, size), ym + size * 0.42f,
+                     ix0 + mui_text_width_n(MENU_UI, shown + s, b - s, size), ym + size * 0.42f, 2, TC(MENU_WHITE));
+        }
+        if (s <= at)
+            caret_row = k;
+    }
+    if (focused) {                                    /* the caret: steady for half a second after an edit, then blinking */
+        const double t = now - f->edited_at;
+        const float ym = y0 + one_h / 2 + (float)caret_row * row_h;
+        const float cx = ix0 + mui_text_width_n(MENU_UI, shown + st[caret_row], at - st[caret_row], size);
+        if (t < 0.5 || fmod(t - 0.5, 1.06) < 0.53)
+            mui_rect(cx - 1, ym - size * 0.48f, cx + 1.5f, ym + size * 0.48f, TC(MENU_WHITE));
+    }
+    mui_clip_pop();
+    const int used = mui_field_units(f);
+    if (focused && used * 4 >= f->max_units * 3) {
+        char c[24];
+        snprintf(c, sizeof c, "%d/%d", used, f->max_units);
+        mui_text_align(x1, y1 + size * 0.55f, MENU_UI, c, size * 0.6f, 1, used >= f->max_units ? TC(MENU_WHITE) : TC(MENU_FAINT));
+    }
+}
+/* the byte of the wrapped words under a point (the rows as last drawn) */
+static int wrapped_hit(const mui_field *f, float x, float y)
+{
+    static char shown[MUI_FIELD_BYTES * 3 + 4];
+    const int n = shown_of(f, shown, (int)sizeof shown);
+    int st[FIELD_ROWS];
+    const int rows = field_rows(shown, f->box[0], f->box[2], f->size, FIELD_ROWS, st);
+    const float one_h = f->box[3] - f->box[1] - (float)(rows - 1) * f->row_h;
+    int k = (int)floorf((y - (f->box[1] + one_h / 2 - f->row_h / 2)) / f->row_h);
+    k = k < 0 ? 0 : k >= rows ? rows - 1 : k;
+    const int s = st[k], e = k + 1 < rows ? st[k + 1] : n;
+    return text_at(f, s + mui_text_hit(MENU_UI, shown + s, e - s, f->size, x - (f->box[0] + f->size * 0.45f)));
+}
+
 int mui_field_pointer(mui_field *f, float x, float y, int pressed, int held, double now)
 {
     const int over = x >= f->box[0] && x < f->box[2] && y >= f->box[1] && y < f->box[3];
     if (!held)
         f->dragging = 0;
-    if ((pressed && over) || (held && f->dragging)) {
+    if (((pressed && over) || (held && f->dragging)) && f->row_h > 0) {
+        const int at = wrapped_hit(f, x, y);
+        f->caret = at;
+        if (pressed)
+            f->anchor = at, f->dragging = 1, mui_focus(f);
+        f->edited_at = now;
+    } else if ((pressed && over) || (held && f->dragging)) {
         char shown[MUI_FIELD_BYTES * 3 + 4];
         const int n = shown_of(f, shown, (int)sizeof shown);
         const float ix0 = f->box[0] + f->size * 0.45f - f->scroll;

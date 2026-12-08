@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """buildcache.py: the build cache every worktree's build-fast.sh shares (README.md "The shared build cache").
 
   buildcache.py run --root TOK=DIR... [-o OUT]... [-x OPT]... [-d DEPFILE] [-l LIST]... [-i IN...] -- CMD

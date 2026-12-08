@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-win.sh TREE LIB OUT: the native program for Windows x86-64 (piconet-native.exe), built on this PC's Linux
 # side with the LLVM on disk against the installed MSVC and Windows SDK (../tools/win-toolchain.sh). The same sources
 # as build.sh; README-windows.md says what differs.
@@ -72,8 +75,11 @@ done
 "$L/llvm-lib" /nologo /out:"$O/mods/mods.lib" "$O"/mods/*.o
 "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -c "$here/app_core.cpp" -o "$O/obj/app_core.o"
 # the program's other C++ units over the core (fastbuild.py APP_CXX), linked with the core's objects
-for f in app_partial app_lanes app_worker app_dialog app_presets app_kdiag; do
-  "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$N/sim" -c "$here/$f.cpp" -o "$O/core/$f.o"
+# (app_acou: the bake's tracer's header, Embree's, with its configured rtcore_config.h; no errno from the C library's
+# math, whose sqrt the Linux tree defines as the game's)
+EMBREE_INC="-I $N/audio/third_party/embree/include -I $N/audio/third_party/embree/include/embree4 -I ${EMBREE_SRC:-$HOME/projects/native-dev/third_party-src/embree-4.4.1/src/embree-4.4.1}/include"
+for f in app_partial app_lanes app_worker app_dialog app_presets app_kdiag app_acou; do
+  "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$N/sim" $([ $f = app_acou ] && echo "$EMBREE_INC -fno-math-errno") -c "$here/$f.cpp" -o "$O/core/$f.o"
 done
 "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$FZMODE/include" -I "$LIB/gen" -c "$here/app_modes.cpp" -o "$O/core/app_modes.o"
 "$L/clang++" $WIN_T $WIN_INC $CORE_CXX -gcodeview $CORE_WIN_DEFS -Wall -Wextra $CORE_INC -I "$here" -I "$LIB/gen" -c "$here/app_balance.cpp" -o "$O/core/app_balance.o"
@@ -110,6 +116,8 @@ done
 # winabi's rewrite (they call none of the program's functions; app_main.c calls theirs as a host's)
 export WIN_T WIN_INC
 "$N/net/build-net.sh" win "$O" > "$O/net.txt" 2>&1 || { tail -30 "$O/net.txt"; exit 1; }
+# the acoustics bake's ray tracer (Embree: audio/third_party/embree/README.md): plain objects in OUT/embree, outside winabi's rewrite
+"$N/audio/third_party/embree/build-embree.sh" win "$O" > "$O/embree.txt" 2>&1 || { tail -30 "$O/embree.txt"; exit 1; }
 # the disc checks (port/native/disc): plain Windows objects, outside winabi's rewrite (they call none of the program's
 # functions); SHA-256 from BCrypt
 DISC=$N/disc
@@ -153,7 +161,7 @@ grep -v -e '/sim/sim_sdk.o$' "$O/objs.txt" > "$O/objs-link.txt"
 "$L/llvm-rc" /no-preprocess /fo "$O/piconet-native.res" "$here/piconet-native.rc"
 "$L/lld-link" /nologo /out:"$O/piconet-native.exe" /subsystem:windows /entry:app_cpu_entry /machine:x64 /base:0x400000 /dynamicbase:no \
   /debug /pdb:"$O/piconet-native.pdb" /force:multiple /opt:ref \
-  "$O"/obj/*.o "$O"/core/*.o "$O"/lzma/*.o "$O"/net/*.o "$O"/disc/*.o $(cat "$O/objs-link.txt") "$O"/last/*.o "$O/mods/mods.lib" \
+  "$O"/obj/*.o "$O"/core/*.o "$O"/lzma/*.o "$O"/net/*.o "$O"/embree/*.o "$O"/disc/*.o $(cat "$O/objs-link.txt") "$O"/last/*.o "$O/mods/mods.lib" \
   $WRAPS \
   $WIN_LIBPATH msvcrt.lib msvcprt.lib ucrt.lib vcruntime.lib oldnames.lib legacy_stdio_definitions.lib kernel32.lib user32.lib shell32.lib gdi32.lib ws2_32.lib dbghelp.lib advapi32.lib crypt32.lib secur32.lib bcrypt.lib iphlpapi.lib \
   "${VELOPACK_LIBC:-$HOME/projects/velopack-libc/1.2.161}/lib/velopack_libc_win_x64_msvc.dll.lib" delayimp.lib /delayload:velopack_libc.dll /nodefaultlib:libcmt.lib \

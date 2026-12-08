@@ -1,6 +1,8 @@
 /* entry_cpu.h: the processor check before the program starts, and what a start is (entry_cpu.c: a unit compiled for any
  * x86-64, outside the Windows ABI rewrite: a host function to every caller, README-windows.md "Calls")
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_CPU_H
 #define APP_CPU_H
 #ifdef __cplusplus
@@ -23,6 +25,11 @@ int app_start_aurora_hidden_at_start(void);
 /* APP_TEST_START_LOG=1 (or APP_TEST_START_AS_PLAYER) at the start: the units that decide by the latch say their
  * decision in the log, also where they are silent otherwise (updates, Discord status) */
 int app_start_test_log(void);
+/* the rolling start on the racing lines' test switches as the process started (core files.h RACE_ROLLING_LINES;
+ * app_core.cpp's host): FZGX_TEST_NO_ROLLING_LINES=1 the game acts as one without the start (its hello says nothing,
+ * its races roll from the grid spots); FZGX_TEST_ROLL_NO_RUNUP=1 that start placed at the grid spots, no run-up */
+int app_start_test_no_rolling_lines(void);
+int app_start_test_roll_no_runup(void);
 /* APP_START_GATE=0 (the game not held under the preparing screen, as before; app_main.c start_gate) and APP_VEIL_MAKING_CAP
  * (seconds, the veil's cap while pipelines are made; 0: not set, app_menu.c veil_frame's default) as they were when the
  * process started (latched as above) */
@@ -31,6 +38,14 @@ int app_start_veil_making_cap_ms(void);
 /* APP_TEST_SCREEN_HZ=N (a test's): the screen the window is on said to run at N Hz (app_window*.c app_window_screen_hz);
  * 0 none */
 int app_start_test_screen_hz(void);
+/* APP_TEST_TAGS (a test's; app_tags.c): "0" no name tags (the cost's A/B), "all" every seat but the followed one, CPUs too, any
+ * distance, no limit and no overlap rule (the cost of thirty), "probe" as all, each drawn as the walls' probes (menu_tags.c),
+ * "cover" one square over the whole picture where the tags are drawn (the HUD's order): 1 to 4; 0 not set */
+int app_start_test_tags(void);
+/* APP_TEST_VIEW=x,y,w[,deg] (a test's; gfx_fzr_world.c, world-s3): one more view of the held course in every frame of the shown
+ * race, a rectangle at x, y (shares of the picture from its top left) w wide (a share; as tall a share: the picture's shape), its
+ * camera the game's turned deg degrees about the up axis through the followed machine. 1 with out = x, y, w, deg; else 0 */
+int app_start_test_view(float out[4]);
 /* APP_TEST_ADAPTER_SCAN=vvvv:pppp (hex; a hidden run's only): the GameCube adapter's presence scan made in a hidden run
  * as at a player's first start, against that VID:PID (one that does not exist): HID enumeration only, never an open
  * (app_input_adapter_forbidden stays set). The real adapter's 057e:0337 is refused. 1 with *vid, *pid set; else 0 */

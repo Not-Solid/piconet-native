@@ -2,8 +2,8 @@
 // (render1-vk96, hotfix-071c, intel-1) WHAT THE RENDERER REQUIRES OF THE GPU AND ITS DRIVER: THE ONE LIST, as a function of plain
 // facts (no Vulkan type) so it is tested with made-up devices (tests/vk_gpu_choice). vk_core.inl first_unmet fills the facts from
 // the probed device; a device without one of them is not made, and the first missing one is named (the start's message to the
-// player, in these words). What is used only where the device has it (non-uniform indexing, the dynamic states 2, BC, anisotropy,
-// the present extensions) is not here.
+// player, in these words). What is used only where the device has it (non-uniform indexing, BC, anisotropy, the present
+// extensions) is not here.
 // Included by vk_core.inl's two users before their namespaces (lib/vk/device.cpp, tests/vk_bench/vk_device.inl) and by table.hpp.
 //
 // THE TEXTURE TABLE AND THE LIMITS (intel-1): the table (table.hpp, kTableSlots sampled images in one binding) is in a set made
@@ -26,7 +26,6 @@ constexpr uint32_t kStageResourcesNeeded = kTableSlots + 4 * 16;
 
 struct DeviceFacts {
   bool api13 = false;                // Vulkan 1.3
-  bool libraries = false;            // graphics pipeline libraries, or a safe level that makes every pipeline whole (amd-3)
   bool dynamicRendering = false, synchronization2 = false, demote = false;  // (Vulkan 1.3 features)
   bool presents = false;             // VK_KHR_swapchain (true with no window)
   bool arrayDynamicIndexing = false; // shaderSampledImageArrayDynamicIndexing
@@ -35,18 +34,18 @@ struct DeviceFacts {
   uint32_t uabSetSampledImages = 0;    // maxDescriptorSetUpdateAfterBindSampledImages
   uint32_t uabStageResources = 0;      // maxPerStageUpdateAfterBindResources
   bool multiDrawIndirect = false, drawIndirectFirstInstance = false;
-  bool blendPerDraw = false;         // VK_EXT_extended_dynamic_state3 colorBlendEnable, colorBlendEquation, colorWriteMask
-  bool vertexInputPerDraw = false;   // VK_EXT_vertex_input_dynamic_state
+  bool dualSourceBlend = false;      // dualSrcBlend (core 1.0 feature) and maxFragmentDualSrcAttachments >= 1 (gpu-1 piece 1)
 };
 
-// the first requirement `f` lacks, in the player's message's words; nullptr: it meets them all (`count`: the list's length)
-inline const char* first_unmet(const DeviceFacts& f, std::size_t* count = nullptr) noexcept {
+// the first requirement `f` lacks, in the player's message's words; nullptr: it meets them all (`count`: the list's length).
+// (gpu-1) `each` (null: none): called with every row in order, its words and whether `f` meets it (the start's list line)
+inline const char* first_unmet(const DeviceFacts& f, std::size_t* count = nullptr, void (*each)(const char*, bool, void*) = nullptr,
+                               void* user = nullptr) noexcept {
   const struct {
     const char* what;
     bool met;
   } needs[] = {
       {"Vulkan 1.3", f.api13},
-      {"graphics pipeline libraries (VK_EXT_graphics_pipeline_library)", f.libraries},
       {"dynamic rendering (Vulkan 1.3 dynamicRendering)", f.dynamicRendering},
       {"synchronization2 (Vulkan 1.3)", f.synchronization2},
       {"shaderDemoteToHelperInvocation (Vulkan 1.3)", f.demote},
@@ -61,13 +60,14 @@ inline const char* first_unmet(const DeviceFacts& f, std::size_t* count = nullpt
       // a group's lists as one indirect draw (vk.cpp emit), each list's record found by its first instance (gl_InstanceIndex)
       {"multi-draw indirect (multiDrawIndirect)", f.multiDrawIndirect},
       {"indirect draws with a first instance (drawIndirectFirstInstance)", f.drawIndirectFirstInstance},
-      // (amd-0731) the states every draw sets as data, called with no fallback (vk.cpp emit / draw_clear, pipelines.cpp
-      // set_draw_state / set_vertex_input): without them those calls were null calls, a crash at the first draw
-      {"the blend set per draw (VK_EXT_extended_dynamic_state3 colorBlendEnable, colorBlendEquation, colorWriteMask)", f.blendPerDraw},
-      {"the vertex input set per draw (VK_EXT_vertex_input_dynamic_state)", f.vertexInputPerDraw},
+      // (gpu-1 piece 1) THE ONE BLEND STATE U: every form's blend is its shader's two outputs (fzr form_key.hpp (6))
+      {"dual-source blending (dualSrcBlend)", f.dualSourceBlend},
   };
   if (count != nullptr)
     *count = sizeof needs / sizeof needs[0];
+  for (const auto& need : needs)
+    if (each != nullptr)
+      each(need.what, need.met, user);
   for (const auto& need : needs)
     if (!need.met)
       return need.what;

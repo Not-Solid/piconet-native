@@ -1,6 +1,8 @@
 /* menu_inst.c: handles with owners (menu_inst.h). The instances are the app's (app_races.c); weak, so a program
  * without them (gfxrun) has one instance, id 1, and every handle is good.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 #include "sim_mem.h"

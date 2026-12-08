@@ -1,7 +1,9 @@
 /* sim_rules_lanes.c: the lanes' serial points (sim_lanes.h; rule-sites-lanes.tsv puts the calls at the places). Not an
  * image rule: no race changes by it. On the game's thread (every race, every step but a lane's job) the hook is NULL
  * and the call is a test.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_lanes.h"
 #include "sim_image.h"
 

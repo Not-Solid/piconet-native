@@ -45,9 +45,6 @@ namespace aurora::gx {
 struct PipelineConfig;
 }
 namespace aurora::fzr::rec {
-// THE FORM TABLE: a key the packets' readers met, interned by intern_form, by its id (any thread; the pointer stands for the run).
-// Null: an id no reader has met.
-const gx::PipelineConfig* key_of(uint64_t form, uint64_t* genForm = nullptr) noexcept;
 // ---- THE TEXTURE RECORD of a map (fzr2/CUTOUT.md M3's record): its registers, its host texture, its content (the stream's newest
 // write serial told over its texels: texwrite's pages) ----
 struct TexRecord {
@@ -151,11 +148,6 @@ bool fallback_lifted() noexcept;
 void fallback_under(bool under) noexcept;
 // (render1-b5d) ident_of's words from the mark, the ident's material / object and the key's gen::form_id (the packet's reader)
 void ident_from(uint32_t mark, uint32_t material, uint32_t object, uint64_t genForm, uint32_t ident[4]) noexcept;
-// (render1-b5d) THE FORM TABLE BY KEY: a key met by the packet's reader (rec::state_of of its register file) interned as a form id
-// key_of answers (its own id space: gen::form_id of the key, salted); `genForm` its gen::form_id. Any thread
-uint64_t intern_form(const gx::PipelineConfig& key, uint64_t* genForm = nullptr) noexcept;
-// (render1-a3s3) the packet route's form id of a key (intern_form's, without the table): the row's lookup id, never a pipeline's key
-uint64_t packet_form_id(const gx::PipelineConfig& key) noexcept;
 // (render1-b5d) A HOST TEXTURE's words as the host sent them (GX_AURORA_LOAD_TEXOBJ, gfx_host_texture), carried by the packet
 struct HostTexWords {
   uint64_t address = 0;

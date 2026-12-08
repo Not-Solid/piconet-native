@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # genrec.py NAMES OUT_DIR HEADER...: THE RECORDER'S EXPORTS, recorded by ONE rule (fzr9-trace2; build.sh runs it).
 #
 # Every export in NAMES (the real DLL's own export table, build.sh) whose name begins with PREFIX (aurora_present_rec_) is

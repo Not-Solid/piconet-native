@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # recomp-dumps.sh NAME REPLAY DUMP_STEP STATES_FROM STATES_TO: the recomp's side of the side-by-side comparison.
 # One playback of REPLAY on a built recomp (the gates' replay-check.sh, unchanged), with the core's own test
 # instruments in its launch file (protocol/formats.md 2, fzgx::Debug):

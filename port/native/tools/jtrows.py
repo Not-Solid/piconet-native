@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """jtrows.py FN TU REL TABLE [TABLE..] (run in the decomp's src/, TU relative to it, REL the row's file): site-overrides rows that give FN's switches retail's case labels.
 
 FN's unit text (TU, the decomp's translation unit, units.unit_text) is parsed; each named jump table is paired with

@@ -13,7 +13,9 @@
  *
  * The trace (--trace FILE) has the core's debug.trace form, a line a step: step,L,checksum,race clock, taken where
  * the core takes it, at the hook before the next step (the state after step s and its frame).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -786,6 +788,14 @@ static int presentation_task(uint32_t fn, uint32_t arg)
     return 1;
 }
 
+/* The rivals' smoothing (sim_step.h sim_rivals_draw; port/core/src/rivals.h): the shown race's displayed frame's last
+ * step only (never the rollback worker's steps) */
+static void rivals_draw(void)
+{
+    if (!sim_on_worker)
+        app_core_rivals_draw();
+}
+
 /* A replay from the launch file: the core's session plays it, at the frame routine's network hook (netframe.py
  * `netsync`, fzgx::NetSync: StartPlayback's session words, TakeTheGo, LockstepFrame's official rows into the input
  * ring and the official end), where frame_entry.py calls it: the race-start gate's wait (`g_wait`) and before the
@@ -1085,6 +1095,9 @@ int app_step_site(void)
 }
 static int step_site_body(void)
 {
+    /* the race's own drawn places back where the rivals' smoothing drew others in the frame before (rivals.h, the image's
+     * smooth_restore): before anything of this frame's steps reads them, the core's hook first */
+    app_core_rivals_restore();
     /* (render1-vk145) a demo race behind the menu, past its gate: once its machine rests it waits here until shown, and the
      * menu starts over it then, as at its gate before (app_races.h app_races_bg_settled) */
     if (!app_race_background && s_demo && app_r32(CTL_RUNNING) != 0)
@@ -1117,6 +1130,8 @@ static int step_site_body(void)
         sim_presentation_task = presentation_task;
     if (sim_machines_task != app_partial_task)
         sim_machines_task = app_partial_task;   /* per-machine rollback (app_partial.cpp): a race of the core's session */
+    if (sim_rivals_draw != rivals_draw)
+        sim_rivals_draw = rivals_draw;   /* the rivals' smoothing (rivals.h) */
     /* frame_entry.py's press of A, on entry (before `speccontrols` and the gate): control +0xA34 1 (the core's PRESS_A:
      * session.cpp passes a racer's results pages in time) presses A on port 0 for this frame, held and newly pressed
      * (.bss 0x9F8 and 0xA00, bit 0x100), and goes back to 0 */
@@ -1221,10 +1236,14 @@ static int step_site_body(void)
              * pad's record by them, as in every race of the menu's, where the core writes them (boot.cpp
              * WriteControllerOptions). The demo is no race of the core's, so before 0.7.34 the drive had the game's
              * defaults (a player's report: "it does not use your calibrated control stick and customized button
-             * layout"). Written from X, through the flight, so the seat's first record has them. */
-            {
+             * layout"). Written from X, through the flight, so the seat's first record has them. A course change is a
+             * new race (app_races.h: a fresh boot, the game's defaults in it): written there from its first step shown,
+             * through every load under the drive (padfix-2: test_drive_controls_course_change.py). The edge is the
+             * shown race's alone: a race loading behind (on a thread of its own) steps here too, and its steps once
+             * cleared it, so the save was read again at every shown step of a switch (a file read and a line each). */
+            if (!app_race_background) {
                 static int s_opts_was;
-                const int now = app_demo_driving() && !app_race_background;
+                const int now = app_demo_driving();
                 if (now)
                     app_core_drive_controls(!s_opts_was);
                 s_opts_was = now;
@@ -1679,6 +1698,8 @@ void app_gfx_end(void)
         app_sceneload_say();
         void app_flat_say(void);      /* app_flat.c: the pictures between's flat parts */
         app_flat_say();
+        void app_tags_say(void);      /* app_tags.c: the name tags drawn, their slots told */
+        app_tags_say();
         void app_menu_between_say(void);   /* app_menu.c: the one between's far end, against the next true picture's field */
         app_menu_between_say();
     }

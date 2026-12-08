@@ -371,7 +371,8 @@ PPC_INLINE void rd_mtx(const float *m, float *o, unsigned n, unsigned want) {
  *   - a fused lane that ppc_fmadds's tested form would hand to its slow sequence (a zero exponent with both factors
  *     not zero) is either made by that sequence in place (v_fma_fix, in a second try `X_fix`: the transforms and
  *     translates) or sends the call to `X_old`. (Under ppc_ops.h's plain forms `X_old` no longer has that sequence:
- *     the fused instruction alone is the reference, a lane of the packed one too, test/t_fpx.c "packed". The detour
+ *     the fused instruction alone is the reference, a lane of the packed one too (proven lane by lane by the former
+ *     ppc/test harness). The detour
  *     here gives the same bits and is kept until the fast paths are measured without it.);
  *   - every computed lane must be plain: a zero or a normal number. Then ppc_canon leaves it as it is (ppc_psq_st),
  *     and no NaN or infinity took part (only sums, products and fused ones are computed, which keep both), so the
@@ -424,7 +425,7 @@ PPC_INLINE vf v_neg(vf v) { return _mm_xor_ps(v, _mm_castsi128_ps(V_I(0x80000000
 PPC_INLINE vi v_nz(vf a) { return _mm_castps_si128(_mm_cmp_ps(a, _mm_setzero_ps(), _CMP_NEQ_UQ)); }
 /* the lanes where ppc_fmadds(a, b, c) = r takes its slow sequence: r's exponent zero, a and b not zero. Under
  * ppc_ops.h's plain forms ppc_fmadds has no slow sequence (the fused instruction alone is the reference, a lane of the
- * packed one too: test/t_fpx.c "packed"), so no lane does (render1-vk66: the detour measured, 8.2 of
+ * packed one too, proven by the former ppc/test harness), so no lane does (render1-vk66: the detour measured, 8.2 of
  * what-made-it-run.md, and dropped there; its operands' tests fall away with it). */
 PPC_INLINE vi v_fma_slow(vf r, vi nza, vi nzb) {
 #if PPC_PLAIN_FORMS && !defined(PPC_MTX_V0)
@@ -454,7 +455,8 @@ PPC_INLINE int v_all(vi ok, int lanes) { return (V_MASK(ok) & lanes) == lanes; }
 #if PPC_PLAIN_FORMS && !defined(PPC_MTX_V0)
 /* ppc_canon on four host lanes under the plain forms: ppc_canon_plain's one subtraction of zero, packed (the same
  * instruction on each lane, in the sim's float mode: a denormal its signed zero, a signalling NaN quiet, anything
- * else itself: the reference on every one of the 2^32 singles, test/t_fpx.c canon). Three instructions with the
+ * else itself: the reference on every one of the 2^32 singles, proven by the former ppc/test harness). Three
+ * instructions with the
  * byte order's two shuffles where the integer form took ten (render1-vk66: the matrix stack's push and pop) */
 PPC_INLINE vf v_canon(vf v) {
     vf z = _mm_setzero_ps();

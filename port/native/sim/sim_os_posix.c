@@ -1,7 +1,9 @@
 /* sim_os_posix.c: sim_os.h on Linux (x86-64 and AArch64). Built with the C library's headers when they are there;
  * without them (the AArch64 objects of this PC, which has no AArch64 sysroot) the few calls are declared with the
  * Linux ABI's own values, which are the same on both architectures, and the fault reporter is left out.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_os.h"
 
 #if __has_include(<sys/mman.h>)

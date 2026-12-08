@@ -4,8 +4,8 @@
 //     fn_1_12907C after the rank markers): the Check task (fn_1_128F54, a flag-0 task of the frame's last step)
 //     writes each viewport's gap to that rival, 0.0 for none, and the sign is not drawn for 0.0; the gaps are
 //     written 0.0;
-//   - the name tags over the other players' machines (routines/nametags.py, on in a session and in a replay's
-//     playback) and a mode's own `tag` texts: a seat without a player name gets no ordinary tag, and a seat whose
+//   - the name tags over the other players' machines (natively app/app_tags.h's, drawn by the host; the image's
+//     routines/nametags.py in the fork; on in a session and in a replay's playback) and a mode's own `tag` texts: a seat without a player name gets no ordinary tag, and a seat whose
 //     window tag byte is 0 no mode tag; the names' first bytes and the tag bytes are written 0 (the results' rows
 //     then show the pilots' names).
 // Piconet TV's race (Host::TvPicture: a watched race of the TV's) has the clean picture too: always the CHECK sign,
@@ -16,7 +16,9 @@
 // and the sign is the gaps' only other reader (the decomp: fn_1_128F10 sets them up, fn_1_128F54 writes them,
 // fn_1_12907C reads them; no step task reads them); the names and the tag bytes are the data window's, which no step
 // reads, and the state checksum covers only the machines.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

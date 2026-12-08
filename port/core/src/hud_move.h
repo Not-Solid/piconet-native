@@ -19,7 +19,9 @@
 // No other part takes "hide".
 // A part's name is one of PARTS. BOOST (the energy meter's lightning, a sprite of its own) takes ENERGY's move and
 // pivot unless the layout names it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

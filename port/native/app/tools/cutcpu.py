@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """cutcpu.py LOG...: per course cut (the app's "races: the cut N" line), the drain's own CPU (thread CPU, AURORA_STAGE_CPU's
 STALL lines) of the next stalled drains: the first and the most of the next 3, and the list conversions in them (ms / count)."""
 import re, sys

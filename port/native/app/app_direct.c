@@ -14,7 +14,9 @@
  *       (fn_1_3ED8C(0, laps, 1, course, 1, racers, 0)) and the four ports' entries (fn_1_3EC88(1, entries)).
  * The race block (facts RACE, the launch file's race) is the native program's to write (app_race_block).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_flow.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +37,7 @@
 #include "app_music.h"
 #include "../net/net_lobby.h"
 #include "../menu/menu_lobby.h"
+#include "app_sound_acou.h"
 
 #define BSS(x) (SIM_MAIN_REL + SIM_REL_BSS + (uint32_t)(x))
 #define TEXT(x) (SIM_MAIN_REL + SIM_REL_TEXT + (uint32_t)(x))
@@ -266,6 +269,34 @@ void app_seats_list(void)
     if (!app_direct_on || app_r32(SIM_IMG_MODE) == 0)
         return;
     memcpy(app_g(BSS(0x2625C)), app_g(SIM_IMG_RACE + SIM_IMG_RACE_MACHINES), 30);
+    /* ... and each seat's stock colour (the match's "stockColor", app_core_seat_stock) as the game's own colour bit,
+     * a byte a seat at .bss 0x523C, as the machine select gives it: a human's (the seats below the race's humans,
+     * .bss 0x3C30 +8: fn_1_3EB78) 1 << N, the main model's set; a CPU's (fn_1_3EA90) 0x10 << N, the opponents' set.
+     * fn_1_3181C copies it into the seat's entry (with several humans it moves theirs to the 0x10 group itself),
+     * fn_1_818BC loads the colour's machine texture of that set with it and keeps the colour in the car (+0x3B8), and
+     * the pilot's files follow from there as on the console: the model's <pilot>_100_cvN.tpl (fn_1_A744C), the race's
+     * face boxes' <pilot>_face_cvN.tpl (fn_1_D123C), a mod's files of those names among them. The group is the
+     * seat's set's, never the byte found there (it was 00 for the human seat 0): a bit of the other group copies the
+     * other set's file over the model's texture, scrambled (menu_garage.c's swap note). Before, the bit stayed colour
+     * 0 and only the machine's texture was swapped after the load (the core's paint, which now finds the colour's
+     * file loaded already), so every pilot kept its base face (a player's report on 0.7.34). Drawing only: no step
+     * reads the bit or the car's colour (the exact gate; races with colours compared, face-1 NOTES.md). */
+    const uint32_t humans = *app_g(BSS(0x3C30 + 8));
+    char said[512];
+    int n = 0;
+    for (int seat = 0; seat < 30; seat++) {
+        const int k = app_core_seat_stock(seat);
+        if (k <= 0)
+            continue;
+        uint8_t *bit = app_g(BSS(0x523C) + (uint32_t)seat);
+        const uint8_t was = *bit;
+        *bit = (uint8_t)((uint32_t)seat < humans ? 1u << k : 0x10u << k);
+        if (n < (int)sizeof said - 24)
+            n += snprintf(said + n, sizeof said - (size_t)n, "%s%d: %02X to %02X", n ? ", " : "", seat, was, *bit);
+    }
+    if (n)
+        app_say("seats: the stock colours as the game's own colour bits (.bss 0x523C; %u human%s): %s", humans,
+                humans == 1 ? "" : "s", said);
 }
 
 /* ---- a race from the menu (M0.md): Solo -> RACE asks for it (app_menu.c); the demo hands back, and at the title
@@ -813,7 +844,9 @@ static void start_frame(const start_row *r)
                 (unsigned long long)app_frame_number(), r->begins_words,
                 r->by == APP_WHOLE_BY_THREE ? "the countdown's \"3\"" : r->by == APP_WHOLE_BY_READY ? "as soon as built" : "the quick load");
     }
-    const int ready = r->ready();
+    /* (acoustics, a test word: the course's bake, begun at its load, done before the race is shown; a race of the
+     * lobby's never waits for it) */
+    const int ready = r->ready() && (app_kind_lobby(r->kind) || !snd_acou_hold());
     const int change = app_world_change(r->world, -1, r->by, ready);
     if (!r->go(change, ready))
         return;
@@ -876,6 +909,12 @@ static void race_behind_frame(void)
 
 /* a race of the menu's is behind the demo, not shown yet (asked, loading, or waiting for its cut) */
 int app_direct_race_behind(void) { return s_behind != 0; }
+/* (acoustics, app_sound_acou.c) the course of a Practice or Solo race of the menu's behind the demo (asked, or prepared
+ * before its START), 0 none: while it stands, the demo's own course reads start no bake over its */
+uint32_t app_direct_race_course(void)
+{
+    return s_behind > 0 && (s_asked == APP_KIND_PRACTICE || s_asked == APP_KIND_SOLO) ? s_race.course : 0;
+}
 /* ... and it is a Solo mode's of the game's (app_races.c: its gate is its own, app_races_hold_first) */
 int app_direct_race_solo(void) { return s_behind > 0 && (s_asked == APP_KIND_SOLO_MODE); }
 /* a Solo mode's race asked behind the shown race (app_solo.c): 1 a background race takes it; 0 none possible now */

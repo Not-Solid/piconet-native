@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The hand-back's monitors (monitors.py), run here as the bytes the image holds against a made-up race seen from seat
 0, one drawn frame a step through a whole hand-back: when they are on, which picture the screen shows (and that each
 is decoded once), which sounds play and when (once each, also when steps are skipped), where they are placed against

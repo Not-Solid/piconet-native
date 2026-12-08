@@ -3,7 +3,9 @@
  *
  * The file holds records: 'B' u32 n, then n bytes of the stream; 'M' u32 kind, u32 value for a mark (1 a draw-done,
  * 2 a token, 3 a copy to the display: its number). All little-endian words. tools/streamcmp.py reads it.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdint.h>
 #include "gfx_internal.h"

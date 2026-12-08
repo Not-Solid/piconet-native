@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The client's end of the connection (PROTOCOL.md): a listener on 127.0.0.1 that takes exactly one game, the
 handshake, then one request at a time with a wall-clock watchdog beside it, and the game's events."""
 import queue

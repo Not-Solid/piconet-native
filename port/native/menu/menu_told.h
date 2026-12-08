@@ -3,7 +3,9 @@
  * `told`: a desync, a requeue and its cause, the servers at capacity, a retired server's words, the link lost), drawn
  * flat at the top's middle under the program's own small plates, on the online pages and over the online race it came
  * in. It stays until the link takes it down (the player acts, or their next race starts): never the next lobby state.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_TOLD_H
 #define MENU_TOLD_H
 #include <stdint.h>

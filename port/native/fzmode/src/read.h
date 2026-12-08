@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModePackage.cs's Read (and ModeReader) and ModeCode.cs's Check: a package's bytes read back and checked as the service
 // takes an upload (owner: read.cpp, code.cpp). A package refused throws ModeInternalError with the C#'s exception type
 // (InvalidDataException) and its message.

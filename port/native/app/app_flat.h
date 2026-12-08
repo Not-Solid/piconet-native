@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* app_flat.h: flat parts in the pictures between (app_flat.c) */
 #ifndef APP_FLAT_H
 #define APP_FLAT_H
@@ -21,6 +24,8 @@ APP_FLAT_ABI int app_flat_on(void);
  * for. `first`: a request's first picture (the end line's counts). Returns the slots in use (0: none this frame) */
 APP_FLAT_ABI uint32_t app_flat_at(double share, int first, float out[APP_FLAT_SLOTS][16]);
 APP_FLAT_ABI void app_flat_say(void);   /* the run's end line */
+/* the slots this frame's parts hold (app_tags.c: the name tags hold theirs at the top, given before these: app_tags_slots_held) */
+APP_FLAT_ABI uint32_t app_flat_slots_now(void);
 #ifdef __cplusplus
 }
 #endif

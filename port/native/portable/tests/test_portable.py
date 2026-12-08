@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Tests of the portable pass. Run: python3 -m unittest discover -s port/native/portable/tests
 
 No decomp and no game file is needed: every input is a few lines written here. The cases about fused

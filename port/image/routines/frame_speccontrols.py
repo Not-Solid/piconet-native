@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The spectator's controls, `speccontrols`: the first part of frame_spectate.py's text, which says what the routine
 does and substitutes the names in capitals (S_MODE and the like). From the pad's sample and what is newly pressed
 (`sc_not_up` to the tests of the spectator's HUD, the game's mode and the race phase), A (`sc_no_a`), the mode in

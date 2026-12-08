@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # check.sh: this folder's checks, for scripts/check.sh: the tests of port/setup and port/build (main.rel's unpacking,
 # the on-demand modules' link, the tracked build scripts byte for byte, install.sh, what makes a manifest complete,
 # a player copy and its refusals) and the tables' shape. No disc, no work folder, no Windows tool.

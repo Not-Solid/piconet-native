@@ -31,7 +31,9 @@
  *                               ("updates: the apply, not run (a test's feed): ...") unless PICONET_UPDATE_APPLY=run
  *   PICONET_UPDATE_EVERY_S=N    the time between looks (7200 by default)
  *   PICONET_UPDATE_AFTER_PLAY_S=N  a race's end looks again when the last look is older than this (1800)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_UPDATE_H
 #define APP_UPDATE_H
 

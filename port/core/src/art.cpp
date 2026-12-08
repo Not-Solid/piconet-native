@@ -1,6 +1,8 @@
 // Pictures from the game's own files (fzgx/art.h): the .lz unpacker and a .tpl texture as pixels. The packed
 // format and the texture file's layout as piconet-tools reads them (Fzgx.GameCube: AvLz, AvTpl).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/art.h"
 

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The read gate (gate.sh runs it): ModePackage.Read and ModeCode.Check in C++ (src/read.cpp, src/code.cpp) against the
 # C#'s, on every package the record's sources compile to (the C#'s own packages, from the record) and READ_FUZZ
 # packages made wrong from them (tests/read_fuzz.py, seed READ_SEED): the same packages taken, read back field for

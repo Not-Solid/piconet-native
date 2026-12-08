@@ -1,7 +1,9 @@
 // What the tests of a race's stat pack share: a pack made up here as the match start carries it, a bundle and a
 // race's launch file with one, and car data made up here as the game's loader leaves it in memory. No value is the
 // game's: a made-up table holds a number worked out of the block and the offset.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

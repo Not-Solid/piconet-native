@@ -1,6 +1,8 @@
 // The status board's file, mapped into this process (board_net.h Mapping): the one place the core maps a file.
 // The launcher made it and keeps it; the game opens it for reading and writing, shared, and never changes its size.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "board_net.h"
 

@@ -7,7 +7,8 @@
  * The kinds:
  *   MSR_SWITCH   Off / On, a switch drawn green when on. Left Off, Right On, A flips; no repeat.
  *   MSR_CHOICE   named values (Aspect ratio's 16:9 / 16:9 (whole picture) / 4:3, a mode's choice): 2 to 6 that fit as segments, the
- *                chosen one filled green; else the value between two arrows. Left / Right a value back or on, held at
+ *                chosen one filled green, one that cannot be chosen now greyed (`shut`); else the value between
+ *                two arrows. Left / Right a value back or on, held at
  *                the ends; A the next, round to the first; a press a step (no repeat: each value passed applies).
  *   MSR_STEPPER  numbers (Laps 1..99, a delay, CPU racers): the value between two arrows. Left / Right a step, and
  *                held they go on (the menu's one repeat, menu_ui.h mui_repeat_update) and stop at the ends; A the
@@ -25,7 +26,9 @@
  * slider's number 32), the value parts 48 high with corners 6, a switch 76 x 40. Colours from the theme: the chosen
  * segment, a switch on, a focused slider's or range's fill the green accent with black on it; a choice's arrows dimmed at
  * its ends (a stepper's not: it goes round).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_SETROW_H
 #define MENU_SETROW_H
 #include <stdint.h>
@@ -41,6 +44,8 @@ typedef struct msr_look {
     int on;                    /* SWITCH */
     int count, chosen;         /* CHOICE: its values' words when 2 to 6 (count; 0: the value between arrows), the chosen */
     const char *names[6];
+    unsigned shut;             /* CHOICE: values that cannot be chosen now (bit k: names[k]): drawn greyed, a click on one
+                                * does nothing (the page's steps pass over them; first and last count only the others) */
     int first, last;           /* CHOICE, STEPPER, SLIDER: at the range's ends (a choice's arrow dimmed; A goes round; a
                                 * stepper's fresh Left / Right go round) */
     float amount;              /* SLIDER: 0..1 */

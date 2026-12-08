@@ -12,7 +12,9 @@
  *                     machine fn_1_ECC: the ordered draws fn_1_545B8 to the frame end fn_8006FEFC, without the
  *                     sound's frame fn_1_A0214 and the heap's delayed frees fn_1_4928 (the game calls them after
  *                     fn_1_545B8 and before fn_1_9E1D0; they draw nothing, the loop calls them)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,12 +42,12 @@ extern void fn_8000659C(void);
 
 extern void fn_1_3CC4(void);
 extern u32 fn_1_435C(u32);
-extern s32 fn_1_8DB94(void);
+extern uint8_t fn_1_8DB94(void);     /* a u8 (car.c), as the definition returns it: research/unprototyped-calls.md B5 */
 extern void fn_1_106EB0(void *);
 extern void *fn_1_86254(s32 index);
 extern s32 camera_get_flags(void);
 extern void camera_update(void);
-extern s32 fn_1_58C4(void);
+extern uint8_t fn_1_58C4(void);      /* a u8 (alloc.c), as the definition returns it */
 extern u32 fn_1_5948(u32);
 extern void fn_1_9A770(void);
 extern void fn_1_C7224(void);
@@ -190,6 +192,7 @@ void gfx_set_hud_owner(int (*owner)(void)) { s_hud_owner = owner; }
 /* (read by a view's runner too, DESIGN.md piece B: a word written and read whole; the outgoing race of a live fade draws none) */
 int gfx_hud_hidden(void) { return __atomic_load_n(&s_hud_hidden, __ATOMIC_RELAXED) || (gfx_background && gfx_layer == 1); }
 static int s_hud_pass;   /* the HUD's pass open (from the post to the overlay's start: gfx_hud_end) */
+static int s_hud_piece_now;   /* the HUD's own host piece draws (hud_piece: the name tags, first in the HUD's pass) */
 static int s_overlay_now;   /* the overlay's hook runs (overlay_call) */
 static unsigned long long s_hud_rows, s_hud_open;   /* THE CHECK: host rows inside the pass; passes never ended */
 /* The answer is EVERY shown frame's, a race drawn in it or not: taken at the shown race's drawing's start (post_frame_begin)
@@ -225,7 +228,7 @@ void gfx_hud_end(void)
 }
 void gfx_hud_row(void)
 {
-    if (s_hud_pass && !gfx_background && s_hud_rows++ < 4)
+    if (s_hud_pass && !s_hud_piece_now && !gfx_background && s_hud_rows++ < 4)
         fprintf(stderr, "gfx: THE HUD CHECK FAILURE: a host row drawn inside the game's HUD's pass (before the HUD's end): the "
                 "host's interface held with the HUD\n");
 }
@@ -388,14 +391,17 @@ void gfx_post_point(void)
  * ordered draws: burners, effects, the translucent): the motion blur here, before the 2D layers and the HUD, unless the
  * overlay draws a world of its own this frame (gfx_set_post_owner) */
 int gfx_frame_blank;   /* (app_core.cpp: Piconet TV between races, the shown race's frame draws nothing: no post) */
+static void hud_piece(void);
 void gfx_run_post_point(void)
 {
     if (gfx_frame_blank && !gfx_background)
         return;
     if (gfx_split_on && !gfx_background)   /* (render1-vk41: the game split's world / 2D seam, after DrawOrdSys) */
         gfx_split_at[4] = sim_split_tsc(), gfx_split_ours[3] = gfx_split_ours_now();
-    if (!gfx_background && !(s_post_owner && s_overlay_hook && s_post_owner()))
+    if (!gfx_background && !(s_post_owner && s_overlay_hook && s_post_owner())) {
         gfx_post_point();
+        hud_piece();   /* (tags-2: the HUD's own host piece, first in the HUD's pass: the name tags) */
+    }
 }
 /* The overlay's draws carry Aurora's draw mark of the host's view-fixed drawing (GX_AURORA SET_DRAW_TAG, kind
  * AURORA_TAG_VIEW 3): high refresh's pictures between (AURORA_REDRAW) leave them where the true picture has them
@@ -660,6 +666,44 @@ static void overlay_call(int mark)
         gfx_draw_mark(0), host_scope(0);
     gfx_dev_direct(0);
 }
+/* THE HUD's OWN HOST PIECE (tags-2, gfx.h gfx_set_hud_piece): the host's drawing that belongs under the game's HUD, drawn once a
+ * frame right after the post point (the world drawn, its motion blur and scene load there), first in the HUD's pass: the name tags
+ * (app/app_tags.h). As the overlay's drawing: the game's commands so far read first and ours straight to the GPU, inside the
+ * host's scope with the host's view mark (the pictures between move only what the piece marks itself: the tags' flat slots); the
+ * HUD CHECK takes its rows as the HUD's own. The game's marks as they were are told again after it (the game's drawing goes on). */
+static void (*s_hud_piece)(void);
+static uint64_t s_piece_frame = ~0ull;
+void gfx_set_hud_piece(void (*piece)(void)) { s_hud_piece = piece; }
+uint64_t app_frame_number(void) __attribute__((weak));
+void sim_rule_mark_host_back(uint32_t told, uint32_t host) __attribute__((weak));
+static void hud_piece(void)
+{
+    if (!s_hud_piece || gfx_background || s_overlay_now)
+        return;
+    const uint64_t frame = app_frame_number ? app_frame_number() : 0;
+    if (app_frame_number && frame == s_piece_frame)
+        return;   /* (once a frame) */
+    s_piece_frame = frame;
+    const int mark = gfx_aurora_on();
+    uint32_t told[4];
+    gfx_host_told(told);
+    const uint32_t host_mark = s_host_mark;
+    const int direct = gfx_fifo_catch_up(0);
+    gfx_dev_direct(direct);
+    s_hud_piece_now = 1, s_in_overlay = mark;
+    if (mark)
+        host_scope(1), gfx_draw_mark(3u << 8);
+    s_hud_piece();
+    s_in_overlay = 0, s_hud_piece_now = 0;
+    if (mark) {
+        memcpy(s_told, told, sizeof told);   /* (the game's mark, ident and scope words as before the piece) */
+        s_host_mark = host_mark;
+        if (sim_rule_mark_host_back)
+            sim_rule_mark_host_back(told[0], host_mark);
+    }
+    gfx_dev_direct(0);
+}
+
 /* APP_FRAME_TIMES (app_main.c, a measuring tool): the overlay's wall time summed until the frame's line takes it */
 double gfx_overlay_s, gfx_overlay_cycles;
 double (*gfx_frame_times_cycles)(void);   /* (the program's: the game thread's CPU cycles; set while APP_FRAME_TIMES is on) */

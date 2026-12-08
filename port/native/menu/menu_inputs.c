@@ -17,7 +17,9 @@
  *
  * The pad: the GameCube's status as the serial device has it (app_input_pad, 0..255 with 128 the centre), through the
  * SDK's PADClamp, which the skin's numbers are made for (PadSkin.ClampedStick, ClampedCStick, ClampedTrigger).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

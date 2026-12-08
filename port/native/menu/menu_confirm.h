@@ -6,7 +6,9 @@
  * Use (menu.c's EXIT): mcf_ask(MY_ID, "EXIT THE GAME?", now); then each update while mcf_asking() is MY_ID, give it
  * the buttons and act on its answer; draw it last over the pages (mcf_draw, flat), and route the pointer through
  * mcf_pointer_at / mcf_click while it asks.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CONFIRM_H
 #define MENU_CONFIRM_H
 #include <stdint.h>

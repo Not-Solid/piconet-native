@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The client's port (PROTOCOL.md "Connection"): the one function that picks the port a game dials, for the client
 (conn.Listener) and for app/tools/driver-raw.py.
 

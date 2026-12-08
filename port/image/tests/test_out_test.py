@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A machine is out by the game's own verdict (outtest.py), in every routine of the
 image that asks, and the race waits for the player seats alone (raceend.py, 6.2): run here as the bytes the image
 holds, against made-up games. The verdict's cases are the game's fn_1_32600 read instruction by instruction.

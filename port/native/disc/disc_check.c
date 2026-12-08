@@ -1,6 +1,8 @@
 /* disc_check.c: the launcher's disc checks over any source (disc_check.h): Files/DiscPrep.Game.cs (Refusal),
  * DiscPrep.Copy.cs (Extract, without writing), DiscPrep.Words.cs (the words tried), DiscPrep.Record.cs (the digests).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "disc_check.h"
 #include "disc_sha256.h"
 #include "disc_text.h"

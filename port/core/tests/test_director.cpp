@@ -1,7 +1,9 @@
 // The camera director (fzgx/spectator.h): who a watching game follows when nobody is at its controls. The start,
 // the leader, the fights for a place, the shots' least and most length, a racer out, away or finished, the
 // finish, and that the same steps give the same cuts.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

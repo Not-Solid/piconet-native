@@ -32,7 +32,9 @@
  * hits it claims), else (a container) the union of its children's; a node with none of these has no rect.
  * Hit regions no node names are nodes of role "unnamed" (a page not yet covered). Only the drawing's real pass counts
  * (the backing's mask pass says nothing).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_TREE_H
 #define MENU_TREE_H
 #include <stdint.h>

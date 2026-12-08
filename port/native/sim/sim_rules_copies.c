@@ -30,7 +30,9 @@
  *
  * Without the host's hook (the part off, the original game, a build without the host) each row does nothing.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 
 /* gfx_fzr_copies.c sets it while Aurora has the part on (else 0: the rows do nothing) */

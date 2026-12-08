@@ -2,7 +2,9 @@
  * the place the game's own drawing of the part is, in the layer being drawn (GX_AURORA_FZR, GXAurora.h). Each part's host
  * side is a file of its own beside this one (fzr_NAME.c: what the game decided at its draw sites, read by rule rows, put
  * here); nothing in this file knows a part's ops.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "gfx.h"
 #include "gfx_internal.h"
 #include "portable_devices.h"
@@ -521,6 +523,10 @@ void gfx_pk_line(unsigned long long frames)
                 (double)gfx_rows_counts[0] / fr, gfx_rows_counts[1], (double)gfx_rows_counts[1] / fr,
                 (double)gfx_rows_counts[5] / fr, gfx_rows_counts[2], gfx_rows_counts[3], gfx_rows_counts[4], gfx_rows_counts[6],
                 (double)gfx_rows_counts[6] / fr);
+        extern unsigned long long gfx_rows_notex[2];
+        fprintf(stderr, "gfx: (shopfix-1) the models' rows of meshes with layers, by the game's own layer records at the draw: every "
+                "texture object 0 (drawn with the no-texture stage, as the game's layers loop does) %llu, a texture object set %llu\n",
+                gfx_rows_notex[0], gfx_rows_notex[1]);
         fprintf(stderr, "gfx: (render1-vk104, stage 2 rules 2 / 3 / 5; render1-vk105: by kind) the immediate rows' records a frame: states asked %.1f; "
                 "SHAPE %.1f (%.0f bytes), PROGRAM %.1f (%.0f bytes), VALUES %.1f (%.0f bytes); %.0f bytes of the three; TEX %.1f (%.0f bytes); "
                 "VIEW (all rows) %.1f\n", (double)gfx_imm_state_counts[0] / fr,

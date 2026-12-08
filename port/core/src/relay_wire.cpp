@@ -1,13 +1,15 @@
 // The relay's packets: the one place a datagram of the relay is received and its bytes are read (Drain, Handle),
 // and what this game sends it (Send, SendInputs, Ping).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 
 #include "board_net.h"
 
 #include "host_timers.h"
-#include "util.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <chrono>
@@ -138,6 +140,7 @@ void TakeJoined(Session& s, const relay::Joined& j)
       }
     }
     s.phase = Phase::Joined;
+    s.seat_have.assign(s.seats.size(), 0);
     GiveTheReplayItsPlace(s);
     s.cookie = j.cookie;
     s.target = j.closed;
@@ -193,6 +196,63 @@ void TakePong(Session& s, const relay::Pong& p)
   }
 }
 
+// The seats' known records past the whole official frames (LATE INPUTS KEPT, Session::seat_rows): those below the
+// whole frames dropped (their rows are official), and each seat index's run of known steps from there.
+void SeatsAdvance(Session& s)
+{
+  const u32 have = static_cast<u32>(s.official.size());
+  s.seat_rows.erase(s.seat_rows.begin(), s.seat_rows.lower_bound(have));
+  for (std::size_t j = 0; j < s.seat_have.size(); ++j)
+  {
+    u32 t = std::max(s.seat_have[j], have);
+    for (auto it = s.seat_rows.find(t); it != s.seat_rows.end() && it->first == t && (it->second.second >> j & 1) != 0; ++it)
+      ++t;
+    s.seat_have[j] = t;
+  }
+}
+
+// "seat rows" (a relay from 0.7.5 on, in a race whose every game takes them): seats' official records that came
+// before their whole frame did, and the relay's deadline frontier. Each is final: the same record comes again in its
+// official frame. Kept only for steps from the whole frames on and not far past this game's step (as TakeOfficial).
+void TakeSeatRows(Session& s, const relay::SeatRows& r)
+{
+  if (s.seats.empty() || s.watcher || r.player_seats != s.player_seats)
+    return;
+  const u32 have = static_cast<u32>(s.official.size());
+  bool fresh = r.deadline > s.deadline && u64{r.deadline} < u64{s.frontier} + MAX_BEHIND;
+  if (fresh)
+    s.deadline = r.deadline;
+  std::size_t at = 0;
+  for (std::size_t j = 0; j < s.seats.size(); ++j)
+  {
+    const int seat = s.seats[j];
+    const u32 length = static_cast<u32>((seat < 16 ? r.lengths0 >> (4 * seat) : r.lengths1 >> (4 * (seat - 16))) & 0xF);
+    for (u32 k = 0; k < length; ++k, at += RECORD)
+    {
+      if (at + RECORD > r.records.size())
+        return;  // (lengths that say more than the packet holds: no relay's)
+      const u32 t = r.first_frame + k;
+      if (t < have || u64{t} >= u64{s.frontier} + MAX_BEHIND)
+        continue;
+      auto [it, made] = s.seat_rows.try_emplace(t);
+      if (made)
+        it->second.first.assign(s.seats.size() * RECORD, 0);
+      if ((it->second.second >> j & 1) == 0)
+      {
+        std::copy_n(r.records.begin() + static_cast<std::ptrdiff_t>(at), RECORD, it->second.first.begin() + j * RECORD);
+        it->second.second |= 1u << j;
+        fresh = true;
+      }
+    }
+  }
+  ++s.seat_rows_taken;
+  if (fresh)
+  {
+    s.last_new_official = Clock::now();  // (the relay brings news: WaitFor waits on)
+    SeatsAdvance(s);
+  }
+}
+
 // "official": the frames the relay closed, kept until the ones before them are here. Their rows are of the seats
 // joined: a packet that names other seats is not this race's (its length was checked against its own mask).
 void TakeOfficial(Session& s, const relay::Official& o)
@@ -239,6 +299,8 @@ void TakeOfficial(Session& s, const relay::Official& o)
     s.pending.erase(it);
     NoteOfficialRow(s, static_cast<u32>(s.official.size()) - 1);
   }
+  if (!s.seat_have.empty())
+    SeatsAdvance(s);
 }
 
 // "desync": the relay found this game's state different from the majority's.
@@ -300,6 +362,10 @@ void Body(Session& s, relay::Type type, const u8* b, size_t len)
   case relay::Type::Official:
     if (const auto o = relay::DecodeOfficial(b, len))
       TakeOfficial(s, *o);
+    break;
+  case relay::Type::SeatRows:
+    if (const auto r = relay::DecodeSeatRows(b, len))
+      TakeSeatRows(s, *r);
     break;
   case relay::Type::Desync:
     if (const auto d = relay::DecodeDesync(b, len))
@@ -370,10 +436,11 @@ void Send(Session& s, const std::vector<u8>& packet)
 {
   if (s.playback || Blackout(s))
     return;
-  if (s.lag_ms == 0 && s.jitter_ms == 0)
+  const Clock::time_point held = TheOptions().debug.up_holds.empty() ? Clock::time_point{} : UpHeld(s);
+  if (s.lag_ms == 0 && s.jitter_ms == 0 && held == Clock::time_point{})
     s.socket.Send(packet.data(), packet.size(), s.relay);
   else
-    s.outgoing.emplace_back(Clock::now() + Held(s, s.lag_ms / 2), packet);
+    s.outgoing.emplace_back(std::max(Clock::now() + Held(s, s.lag_ms / 2), held), packet);
 }
 
 void Drain(Session& s)
@@ -398,6 +465,23 @@ void Drain(Session& s)
   }
   FlushOutgoing(s);
   Release(s.lagged, now, [&](const std::vector<u8>& packet) { Handle(s, packet.data(), packet.size()); });
+}
+
+// LATE INPUTS KEPT: in the race, whether this game runs ahead of the official frames now (its race's steps under
+// rollback), said to the relay every 250 ms and when it changes (Takes Ahead): a relay from 0.7.5 on waits for this
+// seat's late input up to its cap only while it does. In lockstep (the countdown, the results) each input is sent as its
+// step runs, after the official frame before: a frame waiting for it would keep the next late. An older relay drops it.
+void SayAhead(Session& s, bool ahead)
+{
+  if (s.playback || s.watcher || s.phase != Phase::Running)
+    return;
+  const auto now = Clock::now();
+  if (ahead == s.said_ahead && now - s.last_takes < 250ms)
+    return;
+  s.said_ahead = ahead;
+  s.last_takes = now;
+  Send(s, relay::Encode(relay::Takes{.token = s.token,
+                                     .flags = static_cast<u8>(relay::TAKES_SEAT_ROWS | (ahead ? relay::TAKES_AHEAD : 0))}));
 }
 
 void SendInputs(Session& s)

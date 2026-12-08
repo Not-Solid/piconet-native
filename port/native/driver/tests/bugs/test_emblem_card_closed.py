@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The Garage's EMBLEM station opened with the pointer, then closed with B: its Shortcuts chip (words and hit region)
 goes with the station (before the fix the closed station kept it, drawn and clickable, for 20 s after the pointer's
 last move: menu_garage_emblem.c card(), drawn after the station's fold, unfolded).

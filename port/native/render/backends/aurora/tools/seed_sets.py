@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """seed_sets.py --base SEED.db --out OUT.db [--keep-sets] NAME=pipeline_cache.db ...
 
 The pipeline seed with named sets: OUT.db holds every row of SEED.db (the seed so far) and of each run's pipeline_cache.db

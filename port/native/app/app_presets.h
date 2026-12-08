@@ -13,7 +13,9 @@
  * APP_PRESET_BODY_MAX bytes or more is refused; 255 presets a page (by name: the rest not listed, one log line); a name
  * is 1..32 characters (UTF-16 units) once trimmed, and 95 bytes of UTF-8 at most.
  * The log: "presets: ..." for each scan (its count), save and delete.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_PRESETS_H
 #define APP_PRESETS_H
 #include <stdint.h>

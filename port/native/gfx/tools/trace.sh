@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # trace.sh: frame traces (fzr batch 5, harness D): one command to record, one to replay, one to compare.
 #   trace.sh record NAME COPY [wincheck options...]   ONE hidden game through app/tools/wincheck.sh (--exact, the demo race, menu
 #                                                     off) with Aurora's recorder before the real DLL: the trace of the run up

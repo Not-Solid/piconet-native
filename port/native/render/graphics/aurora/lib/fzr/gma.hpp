@@ -100,6 +100,8 @@ bool program_from_gma(const material::Records& rec, const std::array<uint16_t, 3
 namespace aurora::fzr::gma {
 // the venue's material hooks the port knows (guest addresses: main.rel's .text at 0x801BA73C, the fixed load of sim_image.h)
 inline constexpr uint32_t kHookColour = 0x80248AE0;   // fn_1_8E3A4 (car.c): a machine's colour change (writes the mesh header)
+inline constexpr uint32_t kHookPaint = 0x8030C3D8;    // fn_1_151C9C (bg_aur.c): the same for the select screens, Customize, the
+                                                     //   interview (the game runs both: sim_rules_geom.c HOOK_COLOUR / HOOK_PAINT)
 inline constexpr uint32_t kHookHaze = 0x8028F978;     // fn_1_D523C (mdlload.c): one indirect DECAL stage of an animated map
 inline constexpr uint32_t kHookFlat = 0x80210E60;     // fn_1_56724 (objput.c, "return 1"): the silhouettes' MESH hook (lbl_801A6D90)
 inline constexpr uint32_t kHookCas = 0x802B6720;      // fn_1_FBFE4 (bg_cas.c, Big Blue): its layers' palette stages (indirect)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game mode's sites (piconet-docs research/game-modes/: the design, its vocabulary; the race map's hook table):
 the mode's block, the mode point, the speed's hold and a seat's own Restore. With no mode in the race (memmap.MODES
 +4 is 0: a match start without one, every recording made before modes) every site does what the game does, and

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The simulation set: which of the decomp's functions the native sim is generated from.
 
 The set is not a list of names kept by hand: it is walked from seeds through the decomp's own

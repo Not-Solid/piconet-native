@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """driver-raw.py: the driver's wire protocol by hand (port/native/driver/PROTOCOL.md), for the game side's proofs.
 
     python3 -I driver-raw.py [options] [--req JSON]... -- PROGRAM [words...]

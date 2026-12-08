@@ -15,7 +15,9 @@
  * sentence, the three the launcher's C# tells apart: DISC_ENDS (InvalidDataException: the image ends inside a
  * file, a broken table), DISC_LIMIT (DiscLimitException: more than any GameCube disc holds), DISC_IO (IOException).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef DISC_SOURCE_H
 #define DISC_SOURCE_H
 #include <stdint.h>

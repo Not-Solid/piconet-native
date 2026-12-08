@@ -9,7 +9,9 @@
 // Every sixteenth step is run again from a copy of memory, as a rollback would, and has to give the same bytes. Built
 // by hand, with the core's sources at the optimisation the game has (a mode's cost is an optimised build's question):
 //   g++ -std=c++20 -O2 -Iinclude -Isrc -Ithird_party/picojson -I<protocol>/protocol/generated tests/mode_bench.cpp src/*.cpp -llzma
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
 #include <bit>

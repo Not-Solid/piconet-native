@@ -2,7 +2,9 @@
  * the menu, so one picture shows them all (README.md "The draw layer", the checks). Drawn by menu.c's overlay inside
  * menu_gx_begin/_end; nothing of it runs without the switch. Its motion runs on its own frame count (one a call), so
  * a lockstep run's pictures repeat.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A stat pack a seat (handbook/stat-pack-constants.md, "A pack a seat"): the words of the
 patch list that make a machine take its seat's own stats and constants from the seats' block (memmap.SEAT_BLOCK),
 which the core writes for every race and replay. Native form only: the fork's image does not have them. sites.py

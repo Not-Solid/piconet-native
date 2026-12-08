@@ -1,7 +1,9 @@
 /* disc_image.c: a plain GameCube image (disc_source.h): the file's kind, the block reader over a plain ISO/GCM
  * file, and the image's layout read as Launcher.Core's Files/DiscImage.cs reads it (the same checks in the same
  * order, the same sentences).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "disc_source.h"
 #include "disc_text.h"
 

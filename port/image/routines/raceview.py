@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A racer changes the camera view in a race of ours, as on a console (for the frame routine, netframe.py, which
 includes this code and calls `raceview_install` on entry every frame).
 

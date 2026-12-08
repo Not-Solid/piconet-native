@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The portable pass (native runner, stage 0): the decomp's simulation functions as C that clang compiles.
 
     portable.py generate --decomp DIR [--split DIR] --out DIR [--clang PATH] [--stubs]
@@ -36,7 +39,7 @@ import sites         # noqa: E402
 import textpass      # noqa: E402
 import units as units_mod     # noqa: E402
 
-GENERATOR_FILES = ["fma-overrides.tsv", "site-overrides.tsv", "sites.py", "asmgraph.py", "arity.py", "arity-known.tsv", "recovery-known.tsv", "unlocated-known.tsv", "astpass.py", "clex.py", "compat.py", "decomp.py",
+GENERATOR_FILES = ["fma-overrides.tsv", "site-overrides.tsv", "sites.py", "asmgraph.py", "arity.py", "arity-known.tsv", "calltypes.py", "calls-known.tsv", "recovery-known.tsv", "unlocated-known.tsv", "astpass.py", "clex.py", "compat.py", "decomp.py",
                    "kernels.py", "macros.py", "memrule.py", "names.py", "portable.py", "signatures.py", "simset.py", "textpass.py",
                    "units.py"]
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^">]+)[">]', re.M)
@@ -786,6 +789,36 @@ def generate(args, carry: bool = True, redo: Optional[Set[str]] = None) -> int:
             _stop("arity: calls pass fewer arguments than their callee takes and the assembly does not say "
                              "what retail passes (arity.py); look at each, then list it in portable/arity-known.tsv "
                              "with why:\n  " + "\n  ".join("\t".join(map(str, r)) for r in new))
+        # calls whose float or result types disagree with the definition (calltypes.py): the cast where the rule
+        # spells it; a call it cannot settle, and a read of a result the callee never sets, that
+        # portable/calls-known.tsv does not give a verdict stop the generator (before 2026-12-05 nothing stopped them:
+        # fn_1_85F90 sent Story's start speeds through `f()` and fn_1_23500 read 0, research/unprototyped-calls.md)
+        ckn = set()
+        for ln in (HERE / "calls-known.tsv").read_text().splitlines()[1:]:
+            f = ln.split("\t")
+            if len(f) >= 3 and f[0] == "call":
+                ckn.add((f[1], f[2]))
+        tree.put("tables/calltypes.tsv", tsv(["callee", "caller", "unit", "kinds", "verdict", "cast", "why"],
+                                             ast.calltype_rows))
+        tree.put("tables/results.tsv", tsv(["callee", "caller", "unit", "the callee", "verdict"], ast.result_rows))
+        res = {}
+        for r in ast.calltype_rows:
+            res[r[4]] = res.get(r[4], 0) + 1
+        rres = {}
+        for r in ast.result_rows:
+            rres[r[4]] = rres.get(r[4], 0) + 1
+        print("portable: call types: %s (tables/calltypes.tsv); unset results read: %s (tables/results.tsv)"
+              % (", ".join("%d %s" % (v, k) for k, v in sorted(res.items())) or "none",
+                 ", ".join("%d %s" % (v, k) for k, v in sorted(rres.items())) or "none"))
+        cnew = [r for r in ast.calltype_rows if r[4] in ("flag", "missing") and (r[0], r[1]) not in ckn]
+        rnew = [r for r in ast.result_rows if r[4] == "flag"]
+        if cnew or rnew:
+            _stop("call types: calls whose types disagree with their callee's definition where the PC reads another "
+                  "value than the Gekko, and no verdict (calltypes.py): read the asm of each, then repair it (a row "
+                  "of site-overrides.tsv) or list it in portable/calls-known.tsv with why:\n  "
+                  + "\n  ".join("call\t" + "\t".join(map(str, r)) for r in cnew)
+                  + ("\n  " if cnew and rnew else "")
+                  + "\n  ".join("result\t" + "\t".join(map(str, r)) for r in rnew))
         mem_rows, glob_rows, prob_rows = [], {}, []
         mclasses = sorted({c for m in ast.mem.values() for c in m["counts"]})
         pclasses = sorted({c for m in ast.mem.values() for c in m["problems"]})

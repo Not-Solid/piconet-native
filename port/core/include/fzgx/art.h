@@ -1,7 +1,9 @@
 // Pictures from the game's own files, for what the host draws in the game's look (fzgx/panel.h): the game's
 // packed files unpacked (.lz), and a texture of one of its texture files (.tpl) as plain pixels. Read from the
 // player's own disc files at run time; nothing of them is in the program.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -1,0 +1,347 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: a device's inputs in the order the old program listed them, and app_input_key_code
+# Recorded by cut-1's harness (2026-12-06) over a fake SDL gamepad "SDL/0/Fake Pad" (SDL's axes -32768..32767,
+# buttons 0/1, SDL's y axes down positive) and the window keyboard "DInput/0/Keyboard Mouse".
+# columns: device, index, input name; then 'key' rows: a keyboard key name and its DirectInput scan code (hex)
+DInput/0/Keyboard Mouse	0	A
+DInput/0/Keyboard Mouse	1	B
+DInput/0/Keyboard Mouse	2	C
+DInput/0/Keyboard Mouse	3	D
+DInput/0/Keyboard Mouse	4	E
+DInput/0/Keyboard Mouse	5	F
+DInput/0/Keyboard Mouse	6	G
+DInput/0/Keyboard Mouse	7	H
+DInput/0/Keyboard Mouse	8	I
+DInput/0/Keyboard Mouse	9	J
+DInput/0/Keyboard Mouse	10	K
+DInput/0/Keyboard Mouse	11	L
+DInput/0/Keyboard Mouse	12	M
+DInput/0/Keyboard Mouse	13	N
+DInput/0/Keyboard Mouse	14	O
+DInput/0/Keyboard Mouse	15	P
+DInput/0/Keyboard Mouse	16	Q
+DInput/0/Keyboard Mouse	17	R
+DInput/0/Keyboard Mouse	18	S
+DInput/0/Keyboard Mouse	19	T
+DInput/0/Keyboard Mouse	20	U
+DInput/0/Keyboard Mouse	21	V
+DInput/0/Keyboard Mouse	22	W
+DInput/0/Keyboard Mouse	23	X
+DInput/0/Keyboard Mouse	24	Y
+DInput/0/Keyboard Mouse	25	Z
+DInput/0/Keyboard Mouse	26	0
+DInput/0/Keyboard Mouse	27	1
+DInput/0/Keyboard Mouse	28	2
+DInput/0/Keyboard Mouse	29	3
+DInput/0/Keyboard Mouse	30	4
+DInput/0/Keyboard Mouse	31	5
+DInput/0/Keyboard Mouse	32	6
+DInput/0/Keyboard Mouse	33	7
+DInput/0/Keyboard Mouse	34	8
+DInput/0/Keyboard Mouse	35	9
+DInput/0/Keyboard Mouse	36	UP
+DInput/0/Keyboard Mouse	37	DOWN
+DInput/0/Keyboard Mouse	38	LEFT
+DInput/0/Keyboard Mouse	39	RIGHT
+DInput/0/Keyboard Mouse	40	ABNT_C1
+DInput/0/Keyboard Mouse	41	ABNT_C2
+DInput/0/Keyboard Mouse	42	ADD
+DInput/0/Keyboard Mouse	43	APOSTROPHE
+DInput/0/Keyboard Mouse	44	APPS
+DInput/0/Keyboard Mouse	45	AT
+DInput/0/Keyboard Mouse	46	AX
+DInput/0/Keyboard Mouse	47	BACK
+DInput/0/Keyboard Mouse	48	BACKSLASH
+DInput/0/Keyboard Mouse	49	CALCULATOR
+DInput/0/Keyboard Mouse	50	CAPITAL
+DInput/0/Keyboard Mouse	51	COLON
+DInput/0/Keyboard Mouse	52	COMMA
+DInput/0/Keyboard Mouse	53	CONVERT
+DInput/0/Keyboard Mouse	54	DECIMAL
+DInput/0/Keyboard Mouse	55	DELETE
+DInput/0/Keyboard Mouse	56	DIVIDE
+DInput/0/Keyboard Mouse	57	EQUALS
+DInput/0/Keyboard Mouse	58	ESCAPE
+DInput/0/Keyboard Mouse	59	F1
+DInput/0/Keyboard Mouse	60	F2
+DInput/0/Keyboard Mouse	61	F3
+DInput/0/Keyboard Mouse	62	F4
+DInput/0/Keyboard Mouse	63	F5
+DInput/0/Keyboard Mouse	64	F6
+DInput/0/Keyboard Mouse	65	F7
+DInput/0/Keyboard Mouse	66	F8
+DInput/0/Keyboard Mouse	67	F9
+DInput/0/Keyboard Mouse	68	F10
+DInput/0/Keyboard Mouse	69	F11
+DInput/0/Keyboard Mouse	70	F12
+DInput/0/Keyboard Mouse	71	F13
+DInput/0/Keyboard Mouse	72	F14
+DInput/0/Keyboard Mouse	73	F15
+DInput/0/Keyboard Mouse	74	GRAVE
+DInput/0/Keyboard Mouse	75	HOME
+DInput/0/Keyboard Mouse	76	END
+DInput/0/Keyboard Mouse	77	INSERT
+DInput/0/Keyboard Mouse	78	KANA
+DInput/0/Keyboard Mouse	79	KANJI
+DInput/0/Keyboard Mouse	80	MAIL
+DInput/0/Keyboard Mouse	81	MEDIASELECT
+DInput/0/Keyboard Mouse	82	MEDIASTOP
+DInput/0/Keyboard Mouse	83	MINUS
+DInput/0/Keyboard Mouse	84	MULTIPLY
+DInput/0/Keyboard Mouse	85	MUTE
+DInput/0/Keyboard Mouse	86	MYCOMPUTER
+DInput/0/Keyboard Mouse	87	NEXTTRACK
+DInput/0/Keyboard Mouse	88	NOCONVERT
+DInput/0/Keyboard Mouse	89	NUMLOCK
+DInput/0/Keyboard Mouse	90	NUMPAD0
+DInput/0/Keyboard Mouse	91	NUMPAD1
+DInput/0/Keyboard Mouse	92	NUMPAD2
+DInput/0/Keyboard Mouse	93	NUMPAD3
+DInput/0/Keyboard Mouse	94	NUMPAD4
+DInput/0/Keyboard Mouse	95	NUMPAD5
+DInput/0/Keyboard Mouse	96	NUMPAD6
+DInput/0/Keyboard Mouse	97	NUMPAD7
+DInput/0/Keyboard Mouse	98	NUMPAD8
+DInput/0/Keyboard Mouse	99	NUMPAD9
+DInput/0/Keyboard Mouse	100	NUMPADCOMMA
+DInput/0/Keyboard Mouse	101	NUMPADENTER
+DInput/0/Keyboard Mouse	102	NUMPADEQUALS
+DInput/0/Keyboard Mouse	103	OEM_102
+DInput/0/Keyboard Mouse	104	PAUSE
+DInput/0/Keyboard Mouse	105	PERIOD
+DInput/0/Keyboard Mouse	106	PLAYPAUSE
+DInput/0/Keyboard Mouse	107	POWER
+DInput/0/Keyboard Mouse	108	PREVTRACK
+DInput/0/Keyboard Mouse	109	PRIOR
+DInput/0/Keyboard Mouse	110	NEXT
+DInput/0/Keyboard Mouse	111	RETURN
+DInput/0/Keyboard Mouse	112	LBRACKET
+DInput/0/Keyboard Mouse	113	RBRACKET
+DInput/0/Keyboard Mouse	114	LCONTROL
+DInput/0/Keyboard Mouse	115	RCONTROL
+DInput/0/Keyboard Mouse	116	LMENU
+DInput/0/Keyboard Mouse	117	RMENU
+DInput/0/Keyboard Mouse	118	LSHIFT
+DInput/0/Keyboard Mouse	119	RSHIFT
+DInput/0/Keyboard Mouse	120	LWIN
+DInput/0/Keyboard Mouse	121	RWIN
+DInput/0/Keyboard Mouse	122	SCROLL
+DInput/0/Keyboard Mouse	123	SEMICOLON
+DInput/0/Keyboard Mouse	124	SLASH
+DInput/0/Keyboard Mouse	125	SLEEP
+DInput/0/Keyboard Mouse	126	SPACE
+DInput/0/Keyboard Mouse	127	STOP
+DInput/0/Keyboard Mouse	128	SUBTRACT
+DInput/0/Keyboard Mouse	129	SYSRQ
+DInput/0/Keyboard Mouse	130	TAB
+DInput/0/Keyboard Mouse	131	UNDERLINE
+DInput/0/Keyboard Mouse	132	UNLABELED
+DInput/0/Keyboard Mouse	133	VOLUMEDOWN
+DInput/0/Keyboard Mouse	134	VOLUMEUP
+DInput/0/Keyboard Mouse	135	WAKE
+DInput/0/Keyboard Mouse	136	WEBBACK
+DInput/0/Keyboard Mouse	137	WEBFAVORITES
+DInput/0/Keyboard Mouse	138	WEBFORWARD
+DInput/0/Keyboard Mouse	139	WEBHOME
+DInput/0/Keyboard Mouse	140	WEBREFRESH
+DInput/0/Keyboard Mouse	141	WEBSEARCH
+DInput/0/Keyboard Mouse	142	WEBSTOP
+DInput/0/Keyboard Mouse	143	YEN
+DInput/0/Keyboard Mouse	144	Alt
+DInput/0/Keyboard Mouse	145	Shift
+DInput/0/Keyboard Mouse	146	Ctrl
+SDL/0/Fake Pad	0	Button S
+SDL/0/Fake Pad	1	Button E
+SDL/0/Fake Pad	2	Button W
+SDL/0/Fake Pad	3	Button N
+SDL/0/Fake Pad	4	Back
+SDL/0/Fake Pad	5	Guide
+SDL/0/Fake Pad	6	Start
+SDL/0/Fake Pad	7	Thumb L
+SDL/0/Fake Pad	8	Thumb R
+SDL/0/Fake Pad	9	Shoulder L
+SDL/0/Fake Pad	10	Shoulder R
+SDL/0/Fake Pad	11	Pad N
+SDL/0/Fake Pad	12	Pad S
+SDL/0/Fake Pad	13	Pad W
+SDL/0/Fake Pad	14	Pad E
+SDL/0/Fake Pad	15	Left X-
+SDL/0/Fake Pad	16	Left X+
+SDL/0/Fake Pad	17	Left Y+
+SDL/0/Fake Pad	18	Left Y-
+SDL/0/Fake Pad	19	Right X-
+SDL/0/Fake Pad	20	Right X+
+SDL/0/Fake Pad	21	Right Y+
+SDL/0/Fake Pad	22	Right Y-
+SDL/0/Fake Pad	23	Trigger L
+SDL/0/Fake Pad	24	Trigger R
+SDL/0/Fake Stick	0	Button 0
+SDL/0/Fake Stick	1	Button 1
+SDL/0/Fake Stick	2	Button 2
+SDL/0/Fake Stick	3	Button 3
+SDL/0/Fake Stick	4	Button 4
+SDL/0/Fake Stick	5	Button 5
+SDL/0/Fake Stick	6	Button 6
+SDL/0/Fake Stick	7	Button 7
+SDL/0/Fake Stick	8	Button 8
+SDL/0/Fake Stick	9	Button 9
+SDL/0/Fake Stick	10	Button 10
+SDL/0/Fake Stick	11	Button 11
+SDL/0/Fake Stick	12	Axis 0-
+SDL/0/Fake Stick	13	Axis 0+
+SDL/0/Fake Stick	14	Axis 1-
+SDL/0/Fake Stick	15	Axis 1+
+SDL/0/Fake Stick	16	Axis 2-
+SDL/0/Fake Stick	17	Axis 2+
+SDL/0/Fake Stick	18	Axis 3-
+SDL/0/Fake Stick	19	Axis 3+
+SDL/0/Fake Stick	20	Hat 0 N
+SDL/0/Fake Stick	21	Hat 0 E
+SDL/0/Fake Stick	22	Hat 0 S
+SDL/0/Fake Stick	23	Hat 0 W
+key	A	1E
+key	B	30
+key	C	2E
+key	D	20
+key	E	12
+key	F	21
+key	G	22
+key	H	23
+key	I	17
+key	J	24
+key	K	25
+key	L	26
+key	M	32
+key	N	31
+key	O	18
+key	P	19
+key	Q	10
+key	R	13
+key	S	1F
+key	T	14
+key	U	16
+key	V	2F
+key	W	11
+key	X	2D
+key	Y	15
+key	Z	2C
+key	0	0B
+key	1	02
+key	2	03
+key	3	04
+key	4	05
+key	5	06
+key	6	07
+key	7	08
+key	8	09
+key	9	0A
+key	UP	C8
+key	DOWN	D0
+key	LEFT	CB
+key	RIGHT	CD
+key	ABNT_C1	73
+key	ABNT_C2	7E
+key	ADD	4E
+key	APOSTROPHE	28
+key	APPS	DD
+key	AT	91
+key	AX	96
+key	BACK	0E
+key	BACKSLASH	2B
+key	CALCULATOR	A1
+key	CAPITAL	3A
+key	COLON	92
+key	COMMA	33
+key	CONVERT	79
+key	DECIMAL	53
+key	DELETE	D3
+key	DIVIDE	B5
+key	EQUALS	0D
+key	ESCAPE	01
+key	F1	3B
+key	F2	3C
+key	F3	3D
+key	F4	3E
+key	F5	3F
+key	F6	40
+key	F7	41
+key	F8	42
+key	F9	43
+key	F10	44
+key	F11	57
+key	F12	58
+key	F13	64
+key	F14	65
+key	F15	66
+key	GRAVE	29
+key	HOME	C7
+key	END	CF
+key	INSERT	D2
+key	KANA	70
+key	KANJI	94
+key	MAIL	EC
+key	MEDIASELECT	ED
+key	MEDIASTOP	A4
+key	MINUS	0C
+key	MULTIPLY	37
+key	MUTE	A0
+key	MYCOMPUTER	EB
+key	NEXTTRACK	99
+key	NOCONVERT	7B
+key	NUMLOCK	45
+key	NUMPAD0	52
+key	NUMPAD1	4F
+key	NUMPAD2	50
+key	NUMPAD3	51
+key	NUMPAD4	4B
+key	NUMPAD5	4C
+key	NUMPAD6	4D
+key	NUMPAD7	47
+key	NUMPAD8	48
+key	NUMPAD9	49
+key	NUMPADCOMMA	B3
+key	NUMPADENTER	9C
+key	NUMPADEQUALS	8D
+key	OEM_102	56
+key	PAUSE	C5
+key	PERIOD	34
+key	PLAYPAUSE	A2
+key	POWER	DE
+key	PREVTRACK	90
+key	PRIOR	C9
+key	NEXT	D1
+key	RETURN	1C
+key	LBRACKET	1A
+key	RBRACKET	1B
+key	LCONTROL	1D
+key	RCONTROL	9D
+key	LMENU	38
+key	RMENU	B8
+key	LSHIFT	2A
+key	RSHIFT	36
+key	LWIN	DB
+key	RWIN	DC
+key	SCROLL	46
+key	SEMICOLON	27
+key	SLASH	35
+key	SLEEP	DF
+key	SPACE	39
+key	STOP	95
+key	SUBTRACT	4A
+key	SYSRQ	B7
+key	TAB	0F
+key	UNDERLINE	93
+key	UNLABELED	97
+key	VOLUMEDOWN	AE
+key	VOLUMEUP	B0
+key	WAKE	E3
+key	WEBBACK	EA
+key	WEBFAVORITES	E6
+key	WEBFORWARD	E9
+key	WEBHOME	B2
+key	WEBREFRESH	E7
+key	WEBSEARCH	E5
+key	WEBSTOP	E8
+key	YEN	7D
+key	Alt	00
+key	Shift	00
+key	Ctrl	00

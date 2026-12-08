@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The fzmode gate's C# oracles, from the protocol's own sources (read only), into OUT (nothing is written here):
 #   tests/oracle/build.sh [dump]
 #   OUT/oracle.sh        compile/: ModeCompiler.Compile, the blocks fzmodec prints (--library FILE, --stdin-list, --list)

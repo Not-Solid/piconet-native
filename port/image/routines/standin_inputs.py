@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seat routines' second part (standin.py assembles the three in order; its docstring, at "Input buffer", says
 what it does): a player seat's controls from the input buffer, from `ps_yes` on: the buffer's index (the session's
 step, or the race clock at `clock_index`), the local seat's capture, the record turned into the game's controls,

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # arity.py SRC: direct calls in the decomp source that pass fewer arguments than the callee's definition takes.
 # On the Gekko the missing ones are the r3..r10 the retail code left; natively they are whatever the x86 registers
 # held, which is often the same value by luck (an argument passed straight through) and sometimes not. One line a

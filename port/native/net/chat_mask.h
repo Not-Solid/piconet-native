@@ -6,7 +6,9 @@
 // recorded by tests/record). The tables (chat_tables.inc: the fold of every code point, the regex classes of every
 // UTF-16 unit, the lists as shipped) are written by `Record chattables` from the launcher's .NET and Online.Protocol;
 // net/README.md "Hide swear words".
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <string>
 #include <string_view>

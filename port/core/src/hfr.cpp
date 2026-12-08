@@ -2,7 +2,9 @@
 // the corrections are made against the step's own view and poses, each guessed forward
 // (hfr_ahead.h).
 // Offsets from main.rel's .bss (B) are the game's; addresses come from the facts table.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/hfr.h"
 

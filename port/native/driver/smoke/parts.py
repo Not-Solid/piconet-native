@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's parts (`drive smoke`, handbook/driver.md "The smoke test"): each a name, its test files (relative
 to port/native/driver; the tree's own walks listed as they are, never copied), a -k word or None, and what it proves.
 Every test is its own game, with the health hooks around it (piconet_driver/health.py). LAND: the set land.sh's gate

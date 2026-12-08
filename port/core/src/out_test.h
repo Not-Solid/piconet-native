@@ -2,7 +2,9 @@
 // the image's port/image/routines/outtest.py (its docstring reads the game's routine). Every place of the core that shows a racer as out asks this, so the scrubber, the replay's camera and the
 // launcher's live feed say what the image's HUD and spectator say. Read only; it changes nothing.
 // The cases both are held to: port/image/tests/out-cases.tsv (TestTheOutTestsCases; the image's test_out_test.py).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

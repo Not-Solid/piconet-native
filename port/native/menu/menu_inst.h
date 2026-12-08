@@ -8,7 +8,9 @@
  * stops with it, app_fail), and the caller does not go on, so a refused free never reaches the game's free.
  * Owner 0 is the process (the menu's own blocks: pres_take, the menu zone): never refused.
  * Without the app (gfxrun: one arena, no races) every handle is the one instance's and always good.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_INST_H
 #define MENU_INST_H
 #include <stdint.h>

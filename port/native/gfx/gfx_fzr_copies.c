@@ -8,7 +8,9 @@
  * Ops (part 8; the host's byte order, read back with memcpy):
  *   op 1 BEGIN: u32 what (1 the portraits, FaceDisp fn_1_D27B8; 3 a machine's silhouette, fn_1_568F8; 4 a select screen's picture, fn_1_8D3F8; 5 the Story boulders' picture, fn_1_8D210; 6 a projector's depth, bg_cas.c fn_1_FC760), i32 x, y, w, h: the EFB rectangle, logical units = 20 bytes
  *   op 2 END:   u8 cleared (the game's last copy cleared its rectangle: Aurora clears the EFB's the same way)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

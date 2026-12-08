@@ -16,7 +16,9 @@
  *   --dump OUT    main memory after the first repetition, to OUT (tools/ramdiff.py compares two forms')
  *   --cold MB     before each step MB MiB of another buffer read and written, outside the timing: the caches as a frame
  *                 of the game leaves them (its drawing and packets: not this step's data)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #define _GNU_SOURCE 1
 #include <stdint.h>
 #include <stdio.h>

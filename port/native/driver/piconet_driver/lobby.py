@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A lobby server of this PC's own for a test's game (never play.piconet.live, never a Fly stack): a piconet-service
 build's Online.Server started here on PORT (control) and PORT+1 (relay), stopped by its own process handle, never by
 name; and for a Windows game the relay's UDP bridged.
@@ -156,12 +159,14 @@ class Bots:
             ...
     """
 
-    def __init__(self, port, build, count=1, seconds=170, voters=1, line='0.7'):
+    def __init__(self, port, build, count=1, seconds=170, voters=1, line='0.7', ai=True):
+        # (ai False: the bots send a player's records, the accelerator held and the stick swaying (Online.Bots InputFor),
+        # never the "AI drives" record: a seat a player drives, as the name tags' rule wants one)
         assert os.path.isfile(BOTS), f'no built Online.Bots at {BOTS} (TREE_SERVICE: a built piconet-service checkout)'
         self.port = port
         self.args = ['timeout', '-k', '5', str(seconds), 'dotnet', BOTS, '--server', address(port), '--no-checksums',
                      '--name-prefix', 'BOT', '--count', str(count), '--build', build, '--line', line,
-                     '--timeout', str(seconds), '--ai-steady', '--frames', str(seconds * 60),
+                     '--timeout', str(seconds), *(['--ai-steady'] if ai else []), '--frames', str(seconds * 60),
                      '--start-voters', str(voters)]
 
     def __enter__(self):

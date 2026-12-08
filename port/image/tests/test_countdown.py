@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The start countdown's movie request (sites_countdown.py): in a race of ours, Starter's `bl ARQPostRequest` posts
 only in a step simulated for the first time (control block +488 clear); in a plain start it is the game's call."""
 import os, sys, unittest

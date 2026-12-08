@@ -2,7 +2,9 @@
 // whether a kept window is put back on made-up monitor layouts: one screen, two side by side with the second to the
 // left (negative numbers) or above, a second screen that is gone, a taskbar that moved, a window dragged off the
 // edge. And of the wait for a console's moment (fzgx/present.h): its three ways and its limit.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

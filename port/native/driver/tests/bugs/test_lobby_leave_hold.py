@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The lobby's Leave hint (B held, 0.6 s: menu_online.c mo_leave_hold) takes the pointer as the pad takes B: the left
 button held down on it fills the same hold (its ring; the tree says it as `busy` while it fills) and leaves the lobby
 once full; a click alone, a press let go early and a press moved off the hint do nothing. On this PC's own test

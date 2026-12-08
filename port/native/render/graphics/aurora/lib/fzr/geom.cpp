@@ -121,6 +121,7 @@ struct File {
   uint64_t lo = 0, hi = 0;  // the host bytes its models and lists were read from (a later file loaded over them replaces it)
   uint64_t vtxAt = 0, vtxBytes = 0, idxAt = 0, idxCount = 0;
   uint32_t models = 0, notConverted = 0, lists = 0;
+  uint32_t stitchedLists = 0, stitchedNoBone = 0;  // (worm-1)
   std::vector<uint32_t> meshes;  // ids
 };
 std::unordered_map<uint64_t, File> g_files;
@@ -224,6 +225,7 @@ void drop(File& f) noexcept {
   g_s.meshes -= f.meshes.size();
   g_s.models -= f.models;
   g_s.notConverted -= f.notConverted;
+  g_s.stitchedLists -= f.stitchedLists, g_s.stitchedNoBone -= f.stitchedNoBone;
   g_s.vertexBytes -= f.vtxBytes;
   g_s.indices -= f.idxCount;
   g_vtxSpans.give(f.vtxAt, f.vtxBytes);
@@ -289,6 +291,12 @@ void load_file(uint64_t bias, uint32_t at, const Copy& cp) noexcept {
     f.lo = std::min<uint64_t>(f.lo, key_of(bias, modelAt));
     const bool wide = (attrs & 1u) != 0;
     uint32_t meshAt = modelAt + head;
+    // (worm-1) the matrix slots as the game's uploads leave them, mesh by mesh (sticky_bones): the model's table first
+    uint8_t held[8];
+    std::memset(held, 0xFF, 8);
+    if (const uint8_t* mb = cp.at(modelAt + 0x28, 8); mb != nullptr && (attrs & 4u) != 0)
+      sticky_bones(held, mb);
+    const uint32_t boneCount = (attrs & 4u) != 0 && model[0x1E] != 0 ? model[0x1E] : 0;
     for (uint32_t k = 0; k < meshes; ++k) {
       const uint8_t* mh = cp.at(meshAt, 0x60);
       if (mh == nullptr) {
@@ -305,7 +313,9 @@ void load_file(uint64_t bias, uint32_t at, const Copy& cp) noexcept {
       m.radius = bef(model + 0x14);
       if (const uint8_t* mb = cp.at(modelAt + 0x28, 8))
         std::memcpy(m.bones[0], mb, 8);
-      std::memcpy(m.bones[1], mh + 0x20, 8), std::memset(m.bones[2], 0xFF, 8);
+      std::memset(m.bones[2], 0xFF, 8);
+      sticky_bones(held, mh + 0x20);  // (worm-1: fn_800789D8's fn_80078BC4, at the mesh's start: what its two lists draw with)
+      std::memcpy(m.bones[1], held, 8);
       const uint8_t which = mh[0x13];
       // the lists, by the game's own walk: (address, size, which)
       struct Src {
@@ -327,7 +337,8 @@ void load_file(uint64_t bias, uint32_t at, const Copy& cp) noexcept {
           break;
         }
         const uint32_t s0 = be32(x + 8), s1 = be32(x + 12);
-        std::memcpy(m.bones[2], x, 8);
+        sticky_bones(held, x);  // (worm-1: the pair's fn_80078BC4 before its lists; the next mesh starts from it)
+        std::memcpy(m.bones[2], held, 8);
         p += 0x20;
         src[n++] = {p, s0, 2};
         p += s0;
@@ -363,6 +374,18 @@ void load_file(uint64_t bias, uint32_t at, const Copy& cp) noexcept {
         }
         if (good && t.lists != 0) {
           t.stride = static_cast<uint8_t>(stride);
+          if (boneCount != 0 && (t.vtxAttrs & 1u) != 0)  // (worm-1) a stitched mesh's lists: the slots their vertices name (PNMTXIDX
+            for (uint32_t d = 0; d < t.lists; ++d) {     // is the vertex's first byte), each checked for a bone of the model
+              List& l = t.list[d];
+              for (uint32_t i = 0; i < l.vtxCount; ++i)
+                l.slots |= static_cast<uint16_t>(1u << std::min<uint32_t>(v[l.vtxAt + size_t{i} * stride] / 3u, 15u));
+              const uint8_t* b = t.bones[l.which >= 2 ? 2 : 1];
+              bool ok = (l.slots & 0xFC00u) == 0;  // (slots 10..: no position matrix the game loads)
+              for (uint32_t sl = 1; sl <= 8; ++sl)
+                if ((l.slots >> sl) & 1u)
+                  ok = ok && b[sl - 1] != 0xFF && b[sl - 1] < boneCount;
+              ++f.stitchedLists, f.stitchedNoBone += ok ? 0u : 1u;
+            }
           made.push_back(t);
           break;
         }
@@ -427,6 +450,9 @@ void load_file(uint64_t bias, uint32_t at, const Copy& cp) noexcept {
   g_s.kitMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tk).count();
   g_s.files += 1, g_s.models += f.models, g_s.meshes += f.meshes.size(), g_s.lists += f.lists;
   g_s.notConverted += f.notConverted, g_s.badLists += bad;
+  g_s.stitchedLists += f.stitchedLists, g_s.stitchedNoBone += f.stitchedNoBone;
+  for (uint32_t i = 0; i < f.stitchedNoBone; ++i)
+    models::held_note(models::Held::StitchedNoBone);  // (worm-1: a stitched list the renderer cannot draw as the game: THE HELD CHECK)
   g_s.vertexBytes += f.vtxBytes, g_s.indices += f.idxCount;
   ++g_s.loads, ++g_version;
   const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -474,7 +500,8 @@ void line(double frames) {
                "[fzr] geom: loaded now: %llu files, %llu models (%llu with indexed vertices, not converted), %llu meshes, %llu lists, %llu "
                "vertex bytes, %llu indices (pools %zu bytes, %zu indices); since the start: %llu loads, %llu frees (%llu of a file not "
                "known), %llu replaced, %llu lists not parsed; the stream thread's load time %.2f ms in all, the longest load %.3f ms; "
-               "(render1-vk133) loads with no copy %llu, reads outside a copy %llu\n",
+               "(render1-vk133) loads with no copy %llu, reads outside a copy %llu; (worm-1) stitched lists %llu, of them naming a matrix slot "
+               "that holds no bone of their model %llu\n",
                static_cast<unsigned long long>(s.files), static_cast<unsigned long long>(s.models),
                static_cast<unsigned long long>(s.notConverted), static_cast<unsigned long long>(s.meshes),
                static_cast<unsigned long long>(s.lists), static_cast<unsigned long long>(s.vertexBytes),
@@ -482,21 +509,20 @@ void line(double frames) {
                static_cast<unsigned long long>(s.frees), static_cast<unsigned long long>(s.freesUnknown),
                static_cast<unsigned long long>(s.replaced),
                static_cast<unsigned long long>(s.badLists), s.loadMs, s.maxLoadMs, static_cast<unsigned long long>(s.noCopy),
-               static_cast<unsigned long long>(s.outside));
+               static_cast<unsigned long long>(s.outside), static_cast<unsigned long long>(s.stitchedLists),
+               static_cast<unsigned long long>(s.stitchedNoBone));
   bake_line();
 }
 // ---- THE BAKED VERTICES (geom.hpp says what and why) ----
-// One step of a vertex's bake: `kind` 0 a float's 4 bytes turned, 1 a 16-bit integer's 2 turned, 2 a byte copied, 3 a 16-bit
-// integer as the f32 of its value, 4 a byte integer as the f32 of its value; `n` components from `src` to `dst` (bytes in the vertex)
+// One step of a vertex's bake: `kind` 0 a float's 4 bytes turned, 1 a 16-bit integer's 2 turned, 2 a byte copied; `n` components
+// from `src` to `dst` (bytes in the vertex)
 struct Step {
   uint8_t kind = 0, n = 0, src = 0, dst = 0;
-  bool sgn = false;
 };
 struct Recipe {
   std::vector<Step> steps;
   uint16_t out = 0;
 };
-bool g_scaled = true;
 std::mutex g_layoutLock;
 std::vector<VertexLayout> g_layoutList;            // (ids 1..: [id - 1]; reserved, never moved: read on any thread by id)
 std::atomic<uint32_t> g_layoutCount{0};            // (the ids given: g_layoutList's size, published after each push)
@@ -513,11 +539,11 @@ bool place(VertexLayout& L, Recipe& R, uint32_t loc, uint32_t comps, uint8_t ct,
   if (ct > 4 || comps == 0 || comps > 3 || src + comps * cs > stride)
     return false;
   const bool sgn = ct == 1 || ct == 3;
-  Step s{0, static_cast<uint8_t>(comps), static_cast<uint8_t>(src), static_cast<uint8_t>(R.out), sgn};
+  Step s{0, static_cast<uint8_t>(comps), static_cast<uint8_t>(src), static_cast<uint8_t>(R.out)};
   uint32_t bytes = 0;
   VFmt f = VFmt::None;
-  if (ct == 4 || !g_scaled) {
-    s.kind = ct == 4 ? 0 : cs == 2 ? 3 : 4;
+  if (ct == 4) {
+    s.kind = 0;
     f = comps == 1 ? VFmt::F32x1 : comps == 2 ? VFmt::F32x2 : VFmt::F32x3;
     bytes = 4 * comps;
   } else if (cs == 2) {
@@ -556,7 +582,7 @@ uint16_t bake_layout(const AttrForm* a, uint32_t stride) noexcept {
     for (uint32_t i = 0; ok && i <= 8; ++i)
       if (a[i].attrType != 0) {
         ok = a[i].offset < stride;
-        R.steps.push_back({2, 1, a[i].offset, static_cast<uint8_t>(R.out + i), false});
+        R.steps.push_back({2, 1, a[i].offset, static_cast<uint8_t>(R.out + i)});
       }
     L.at[14] = {VFmt::U32x3, static_cast<uint8_t>(R.out)};
     R.out = static_cast<uint16_t>(R.out + 12);
@@ -577,7 +603,7 @@ uint16_t bake_layout(const AttrForm* a, uint32_t stride) noexcept {
     ok = x.compType <= 5 && x.offset + kBytes[x.compType] <= stride;
     if (!ok)
       break;
-    R.steps.push_back({2, kBytes[x.compType], x.offset, static_cast<uint8_t>(R.out), false});
+    R.steps.push_back({2, kBytes[x.compType], x.offset, static_cast<uint8_t>(R.out)});
     L.at[4 + c] = {VFmt::U32x1, static_cast<uint8_t>(R.out)};
     R.out = static_cast<uint16_t>(R.out + 4);
   }
@@ -626,21 +652,9 @@ void bake(const uint8_t* src, uint32_t n, uint32_t stride, const AttrForm* attrs
           std::memcpy(d + st.dst + 2 * k, &h, 2);
           break;
         }
-        case 2:
+        default:
           d[st.dst + k] = s[st.src + k];
           break;
-        case 3: {
-          const uint16_t h = be16(s + st.src + 2 * k);
-          const float f = st.sgn ? static_cast<float>(static_cast<int16_t>(h)) : static_cast<float>(h);
-          std::memcpy(d + st.dst + 4 * k, &f, 4);
-          break;
-        }
-        default: {
-          const uint8_t b = s[st.src + k];
-          const float f = st.sgn ? static_cast<float>(static_cast<int8_t>(b)) : static_cast<float>(b);
-          std::memcpy(d + st.dst + 4 * k, &f, 4);
-          break;
-        }
         }
       }
   }
@@ -650,14 +664,24 @@ void bake(const uint8_t* src, uint32_t n, uint32_t stride, const AttrForm* attrs
 const VertexLayout* layout(uint16_t id) noexcept {
   return id != 0 && id <= g_layoutCount.load(std::memory_order_acquire) ? &g_layoutList[id - 1] : nullptr;
 }
-void set_scaled(bool on) noexcept { g_scaled = on; }
+void descriptor(uint16_t id, uint32_t out[kDescriptorWords]) noexcept {
+  std::memset(out, 0, kDescriptorWords * sizeof(uint32_t));
+  const VertexLayout* L = layout(id);
+  if (L == nullptr)
+    return;
+  out[0] = L->stride;
+  for (uint32_t loc = 0; loc < kVertexInputs; ++loc) {
+    const uint32_t e = uint32_t{static_cast<uint8_t>(L->at[loc].f)} << 8 | L->at[loc].off;
+    out[(loc + 1) / 2] |= e << (16 * ((loc + 1) & 1u));
+  }
+}
 void bake_line() noexcept {
   std::fprintf(stderr,
                "[fzr] geom bake (render1-vk61): %u vertex layouts (%llu refused), %llu lists baked, %llu vertices, %llu GX bytes -> %llu baked "
-               "bytes (SCALED inputs %d)\n",
+               "bytes\n",
                g_layoutCount.load(), static_cast<unsigned long long>(g_bk.refused), static_cast<unsigned long long>(g_bk.lists),
                static_cast<unsigned long long>(g_bk.vertices), static_cast<unsigned long long>(g_bk.rawBytes),
-               static_cast<unsigned long long>(g_bk.bakedBytes), g_scaled ? 1 : 0);
+               static_cast<unsigned long long>(g_bk.bakedBytes));
 }
 
 bool on() noexcept { return true; }

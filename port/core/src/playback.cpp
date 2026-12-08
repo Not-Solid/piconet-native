@@ -1,8 +1,11 @@
 // The playback of a replay file, as the race: the session made from it, its steps against the recorded checksums,
 // its camera; and what a race or a playback says of itself when it ends (the summaries).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
+#include "rivals.h"
 #include "out_test.h"
 #include "replay_file.g.h"
 
@@ -196,6 +199,7 @@ void ReportPresentation(Guest& g, Session& s)
          s.rollbacks, s.max_depth, s.resim_steps, g.Read32(CONTROL + 36), g.Read32(CONTROL + 32),
          g.Read32(SMOOTH_GLOBALS + 8), g.Read32(SMOOTH_GLOBALS + 12), g.Read32(SMOOTH_GLOBALS + 20));
   HitsSummary(s);
+  RivalsSummary();
   MinesSummary(g);
   ReportResultsPictures(g, "the race phase ends");
 }

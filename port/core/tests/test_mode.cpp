@@ -1,6 +1,8 @@
 // The game mode's reader and interpreter (mode.h): the protocol's vectors (protocol/tests/vectors/modes/, the
 // compiler's own packages) read as the match start carries them, and Overdrive run on a fake race.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <memory>
 #include <algorithm>
@@ -273,6 +275,28 @@ void TestTheGamesSquareRootIsTheCompilers()
   CHECK(rows > 200);
 }
 
+// The game's square root on the processor's recorded outputs (port/native/ppc/vectors/gamesqrt.tsv: every single
+// whose low 16 bits are zero, and the special values), bit for bit; fzmode's copy is held to the same rows by
+// port/native/ppc/vectors/check.sh.
+void TestTheGamesSquareRootIsTheProcessors()
+{
+  BEGIN_TEST();
+  std::ifstream file("../native/ppc/vectors/gamesqrt.tsv");
+  std::string line;
+  int rows = 0, different = 0;
+  while (std::getline(file, line))
+  {
+    if (line.empty() || line[0] == '#')
+      continue;
+    const u32 in = static_cast<u32>(std::stoul(line.substr(0, 8), nullptr, 16));
+    const u32 out = static_cast<u32>(std::stoul(line.substr(9, 8), nullptr, 16));
+    different += std::bit_cast<u32>(mode::GameSqrt(std::bit_cast<float>(in))) != out;
+    ++rows;
+  }
+  CHECK(rows == 65548);
+  CHECK(different == 0);
+}
+
 // The generator's first state from the match id and the hash, as the protocol's random.json (an independent
 // reference) has it; a mode's draw is its next().
 void TestTheGeneratorIsTheReferences()
@@ -536,6 +560,130 @@ void TestGameStartComesFirst()
   mode::Run(g, *p, BLOCK, MODULE);
   CHECK(g.Read32(BLOCK + mode::RUNS) == 2 && g.Read32(BLOCK + mode::HANDED) != 0);
   CHECK(g.Read8(BLOCK + mode::hud::SEATS_AT + mode::hud::LOOK) == modes::LOOK_INVISIBLE);
+}
+
+// The rolling start on the racing lines (mode.cpp RollLines; files.h RACE_ROLLING_LINES): with the race block's word, a
+// seat's line until GO is its grid place from the front modulo four, the pack is placed once, at the first countdown
+// step, behind its grid spots by the roll's length at that line's place across the road (the record's ROLL_PLACE and
+// the seat's spot, for the native mode point), the drivers hold no grid column and go around nobody until GO, and from
+// GO each has its own line again. Without the word (a recording made before it, a race whose racers' games do not all
+// have it) nothing of it happens, nor under start_gap.
+void TestTheRollingStartOnTheRacingLines()
+{
+  BEGIN_TEST();
+  std::string why;
+  std::optional<mode::Package> p = mode::Read(Vector("race.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  p->players = 0x3;
+  constexpr u32 SEATS = 8, CB = 0x80700000, LINES = 0x80440000, LINES_AT = game::REL_BSS_AT + 0x7AC54,
+                COUNT_AT = game::REL_BSS_AT + 0x26C68, HOLDS = 0x08000000;
+  constexpr signed char ACROSS[4] = {-64, 0, 64, 32};   // the four lines: -0.25, 0, 0.25 and 0.125 of the width
+  const auto own = [](u32 seat) { return static_cast<u8>(3 - (seat & 3)); };
+  // (the second round: no word; the third: the word, and a start gap: the machines are spread round the lap, and roll
+  // from their spots; the fourth: the test-only word 2, the same start placed at the grid spots with no run-up)
+  for (const u32 round : {0, 1, 2, 3})
+  {
+    const bool on = round == 0 || round == 3;
+    p->start_gap_even = round == 2;
+    TestHost host;
+    ModData data;
+    Guest g(host, data);
+    FakeModeRace(g, SEATS, 0);
+    g.Write16(MODULE + game::PHASE, game::PHASE_RACE - 1);  // the countdown
+    g.Write32(layout::RACE_ROLLING_LINES_AT, round == 1 ? 0 : round == 3 ? 2 : 1);
+    g.Write32(LINES_AT, LINES);
+    for (u32 line = 0; line < 4; ++line)
+      for (u32 k = 0; k < 512; ++k)
+        g.Write8(LINES + line * 512 + k, static_cast<u8>(ACROSS[line]));
+    g.Write16(COUNT_AT, 59 + 300);  // 300 steps to GO
+    for (u32 i = 0; i < SEATS; ++i)
+    {
+      g.Write32(MachineAt(i) + 0x8, std::bit_cast<u32>(1080.0f));
+      g.Write32(MachineAt(i) + 0x104, std::bit_cast<u32>(-1.0f));
+      g.Write16(MachineAt(i) + 0x5DA, 100);
+      // seat 1 has no CPU block: it is not placed and no line is written
+      g.Write32(MachineAt(i) + 0x484, i == 1 ? 0 : CB + 0x100 * i);
+      g.Write32(CB + 0x100 * i, HOLDS);
+      g.Write8(CB + 0x100 * i + 0x31, own(i));
+      g.Write8(R + 0xE + i, static_cast<u8>(i));
+      // the grid: seat 0 on pole, 10 m a row behind the line; a lap of 5120 m
+      g.Write32(PROGRESS + i * game::PROGRESS_SIZE + game::PROGRESS_DISTANCE, std::bit_cast<u32>(-10.0f * static_cast<float>(i + 1)));
+      g.Write32(PROGRESS + i * game::PROGRESS_SIZE + game::PROGRESS_LAP_LENGTH, std::bit_cast<u32>(5120.0f));
+    }
+    mode::Run(g, *p, BLOCK, MODULE);
+    CHECK(g.Read32(BLOCK + mode::FAULT) == mode::FAULT_NONE);
+    const float step = static_cast<float>(1000.0 / 216.0);
+    for (u32 i = 0; i < SEATS; ++i)
+    {
+      const u32 record = g.Read32(BLOCK + mode::RECORDS + i * mode::RECORD), spot = BLOCK + mode::ROLL_SPOTS + i * mode::ROLL_SPOT;
+      const bool placed = on && i != 1;
+      CHECK(((record & mode::ROLL_PLACE) != 0) == placed && (record & mode::ROLL));
+      CHECK(g.Read8(CB + 0x100 * i + 0x31) == (placed ? i & 3 : own(i)));
+      CHECK((g.Read32(CB + 0x100 * i) & (HOLDS | 0x4)) == (placed ? 0x4u : HOLDS));   // (race_start's cpu_mode writes other bits)
+      if (placed)
+      {
+        CHECK(RealAt(g, spot + mode::ROLL_SPOT_DISTANCE) == -10.0f * static_cast<float>(i + 1) - (round == 3 ? 0.0f : step * 300.0f));
+        CHECK(RealAt(g, spot + mode::ROLL_SPOT_ACROSS) == static_cast<float>(ACROSS[i & 3]) / 256.0f);
+      }
+      else if (on)   // (seat 1, no CPU block: its grid spot kept and its line given, no place across the road)
+        CHECK(RealAt(g, spot + mode::ROLL_SPOT_DISTANCE) == -20.0f && g.Read32(spot + 4) == 0 && g.Read8(BLOCK + mode::ROLL_GIVEN + i) == 2);
+      else   // (nothing of the start's own words written: the block of a race without it is the block of before)
+        CHECK(g.Read32(spot) == 0 && g.Read32(spot + 4) == 0 && g.Read8(BLOCK + mode::ROLL_GIVEN + i) == 0);
+    }
+    CHECK(((g.Read32(BLOCK + mode::FLAGS) & mode::ROLL_PLACED) != 0) == on);
+    // the next countdown step: no second placing; the lines and the flags are held
+    g.Write16(COUNT_AT, 59 + 299);
+    g.Write32(CB + 0x100 * 2, HOLDS);
+    mode::Run(g, *p, BLOCK, MODULE);
+    CHECK(!(g.Read32(BLOCK + mode::RECORDS + 2 * mode::RECORD) & mode::ROLL_PLACE));
+    CHECK(g.Read32(CB + 0x100 * 2) == (on ? 0x4u : HOLDS) && g.Read8(CB + 0x100 * 2 + 0x31) == (on ? 2 : own(2)));
+    // GO: each driver has its own line again and goes around the others as the game has it
+    g.Write16(COUNT_AT, 59);
+    g.Write16(MODULE + game::PHASE, game::PHASE_RACE);
+    mode::Run(g, *p, BLOCK, MODULE);
+    for (u32 i = 0; i < SEATS; ++i)
+    {
+      CHECK(g.Read8(CB + 0x100 * i + 0x31) == own(i) && g.Read8(BLOCK + mode::ROLL_OWN + i) == 0);
+      CHECK(!(g.Read32(CB + 0x100 * i) & 0x4));
+    }
+    CHECK(g.Read32(BLOCK + mode::FAULT) == mode::FAULT_NONE);
+  }
+}
+
+// The race's word for the rolling start on the racing lines (files.h RACE_ROLLING_LINES): a race over the relay takes
+// its match start's "setup.rollingLines" (the coordinator's word, the same in every game of the race): none or anything
+// but true, 0; a practice is this game's own, 1.
+void TestTheRollingLinesWordOfAMatch()
+{
+  BEGIN_TEST();
+  TestHost host;
+  const std::string dir = Temp();
+  stat_packs::WriteABundle(dir);
+  const auto match = [](const std::string& relay, const std::string& word) {
+    return R"({"matchId": "m7", "seat": 0, )" + relay + R"("setup": {"course": 8, "laps": 3, "seats": [{"seat": 0, "machine": 5, "playerId": "p1", "name": "A"}, {"seat": 1, "machine": 7}], "mode": )" +
+           Vector("overdrive.mode.json").serialize() + word + "}}";
+  };
+  const std::string relayed = R"("token": "1f2e3d4c5b6a7988", "relay": {"host": "127.0.0.1", "port": 47811}, )";
+  const auto word = [](const std::optional<boot::Match>& m) {
+    const u8* w = m ? m->race.data() + boot::RACE_ROLLING_LINES : nullptr;
+    return w ? u32{w[0]} << 24 | u32{w[1]} << 16 | u32{w[2]} << 8 | w[3] : 99u;
+  };
+  Options options;
+  options.bundle_dir = dir;
+  Init(host, options);
+  CHECK(word(boot::ReadMatch(match(relayed, ""), "test")) == 0);
+  CHECK(word(boot::ReadMatch(match(relayed, ", \"rollingLines\": false"), "test")) == 0);
+  CHECK(word(boot::ReadMatch(match(relayed, ", \"rollingLines\": 1"), "test")) == 0);
+  CHECK(word(boot::ReadMatch(match(relayed, ", \"rollingLines\": true"), "test")) == 1);
+  Shutdown();
+  options.practice = true;
+  Init(host, options);
+  CHECK(word(boot::ReadMatch(match("", ""), "test")) == 1);
+  Shutdown();
+  Init(host, Options{});
+  std::filesystem::remove_all(dir);
 }
 
 void TestTheRaceWordsRun()

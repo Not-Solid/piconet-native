@@ -27,7 +27,9 @@
 // frame or longer (the mode and sub-mode the game is in), and writes one word at a time: a request is a single
 // 16-bit store, and the mode machine reads each request word afresh wherever it tests it.
 // The game is stopped as closing its window stops it: the emulator then writes the memory card's files.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

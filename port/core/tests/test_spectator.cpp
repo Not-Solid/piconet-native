@@ -1,7 +1,9 @@
 // The advanced spectator controls (fzgx/spectator.h): the pad's mapping, the knocked-out racer's restriction, the
 // leader, the closest battle, the racer before and after in race order, the follow modes, the camera kinds and the
 // course's rule.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

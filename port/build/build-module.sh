@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-module.sh NAME [--dry-run]: the native module of a game build, the way a release builds it: the recompiler
 # work\dolrecomp-port (port/build/recompiler.sh makes it from the pinned tree), the released switches (pins.tsv
 # REPO_SWITCHES: the closed roots, DOLRECOMP_PS_MADD=guarded, DOLRECOMP_ENTRY_QUERY=off and the rest), the story's

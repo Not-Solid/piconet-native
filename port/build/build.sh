@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh NAME: every build of the game, in order, in the work folder that port/setup/setup.sh made (PORT_WORK; by
 # default work-folder.env's, build/work in this checkout, as setup.sh's; never a PC's shared one unasked). NAME
 # is the build's name, of your choice (letters and digits): every part is kept under it (bundle-NAME, game-NAME,

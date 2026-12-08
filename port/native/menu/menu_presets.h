@@ -13,7 +13,9 @@
  *
  * Space: the picture's 1080ths (menu_2d.h), between the page's m2_frame and the end of its drawing.
  * Pointer ids: 0xB000-0xB1FF (README.md "Pointer item ranges").
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_PRESETS_H
 #define MENU_PRESETS_H
 #include <stddef.h>

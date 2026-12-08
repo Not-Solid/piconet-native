@@ -14,7 +14,9 @@
  *                    server), with the name they had: PROGRAM/hidden-emblems.txt, one "TAG NAME" a line. Read once when
  *                    the link starts, written after each change (on the worker).
  * Host memory only; nothing here touches the game. Used by net_lobby.cpp on the frame thread.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef NET_EMBLEM_FILES_H
 #define NET_EMBLEM_FILES_H
 #include <array>

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """gen_modes.py PROTOCOL OUT.h: the Practice page's built-in modes and stat packs (app_modes.cpp), a C header, from the protocol the
 server and the launcher are built from (PROTOCOL: the protocol repository's folder, the runner's external/protocol):
 Quick Play's set as protocol/quickplay/quickplay.toml names it, its normal mode first, then its spicy ones in the file's

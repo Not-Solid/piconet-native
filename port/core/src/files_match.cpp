@@ -2,7 +2,9 @@
 // coordinator's match start as the launcher wrote it, with this player's seat and relay. Read here into the race the
 // game is set up with, and refused when a number is outside what the game has. A replay's header holds a match start
 // too and goes through FromMatch. Lifted from the Dolphin fork (dolphin-fzgx Core/FzgxBoot.cpp at 5bdc7c640e).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 #include "game_facts.h"
@@ -299,6 +301,24 @@ void WreckSlideIntoRace(Match& m)
   Put32(m.race.data() + RACE_WRECK_SLIDE, m.game_mode && m.game_mode->instant_restore ? 0 : 1);
 }
 
+// A mode's rolling start on the racing lines (files.h RACE_ROLLING_LINES): `on` 1, else 0; its recording says so
+// (replay.cpp StartReplay).
+void RollingLinesIntoRace(Match& m, bool on)
+{
+  Put32(m.race.data() + RACE_ROLLING_LINES, RollingLinesWord(on));
+}
+
+// A race over the relay rolls on the racing lines when its match start's set-up says "rollingLines": true. The
+// coordinator says it only when every racer's game said it has the start (its hello's "rollingLines"), so every game of
+// the race reads the same word; a match start without it (a coordinator from before, a race with a game that lacks the
+// start) is the start every game of 0.7 races. Anything but true is no.
+bool RollingLinesOfSetup(const picojson::object& json)
+{
+  const picojson::object* setup = Object(json, "setup");
+  const auto it = setup ? setup->find("rollingLines") : picojson::object::const_iterator{};
+  return setup && it != setup->end() && it->second.is<bool>() && it->second.get<bool>();
+}
+
 // The start grid of the set-up ("grid", the coordinator's RaceSetup.Grid: the seats in starting order, pole first)
 // into the race block: RACE_GRID_ON 1 and each slot's seat at RACE_GRID. None (absent or null): the word stays 0
 // and the game sorts its own grid, as every race and recording before it. One that is not every seat of the race
@@ -333,6 +353,24 @@ bool GridIntoRace(Match& m, const picojson::object& setup, u32 racers, const std
   return true;
 }
 }  // namespace
+
+const char* RollingLinesSaid(const Match& m)
+{
+  const u8* w = m.race.data() + RACE_ROLLING_LINES;
+  const u32 word = (u32{w[0]} << 24) | (u32{w[1]} << 16) | (u32{w[2]} << 8) | w[3];
+  return word == 0 ? "" : word == 2 ? ", the rolling start on the racing lines with no run-up (a test's)"
+                                    : ", the rolling start on the racing lines";
+}
+
+u32 RollingLinesWord(bool on)
+{
+  return !on ? 0 : TheHost().RollingLinesWithoutRunUp() ? 2 : 1;
+}
+
+bool RollingLinesHere()
+{
+  return TheHost().RollingLines();
+}
 
 bool HasGrid(const Match& m)
 {
@@ -518,13 +556,14 @@ std::optional<Match> ReadPractice(Match& m, const picojson::object& json, const 
   Put32(m.race.data() + RACE_SIM_GENERATOR, 1);    // the race's draws from a generator of their own
   Put32(m.race.data() + RACE_STANDS, TheHost().PracticeStands() ? 1 : 0);  // the pause as stood steps (files.h)
   WreckSlideIntoRace(m);
+  RollingLinesIntoRace(m, RollingLinesHere());   // (a practice is raced alone: this game's own start)
   m.seat = 0;
   m.delay = 0;
   m.practice = true;
   m.other_sounds = OtherSoundsWord(TheOptions().other_sounds);
   if (!Bundle(m))
     return std::nullopt;
-  Notice("fzgx: practice {}: alone, no relay, bundle {}", Text(json, "matchId"), m.bundle_commit);
+  Notice("fzgx: practice {}: alone, no relay, bundle {}{}", Text(json, "matchId"), m.bundle_commit, RollingLinesSaid(m));
   return m;
 }
 
@@ -560,6 +599,10 @@ std::optional<Match> ReadMatch(const std::string& text, const std::string& path)
   Put32(m.race.data() + RACE_RUBBER_BAND_ON, 0);
   Put32(m.race.data() + RACE_SIM_GENERATOR, 1);
   WreckSlideIntoRace(m);
+  // (the race's word, the same in every game of the race. A game told it lacks the start, the test switch, races as a
+  // game of 0.7 before it does, which reads no such word: were it given a set-up that says it, the race would split,
+  // which is what the coordinator's rule keeps from happening)
+  RollingLinesIntoRace(m, RollingLinesOfSetup(json) && RollingLinesHere());
   const std::optional<u32> seat = Whole(json, "seat", 0, 0, MAX_SEATS - 1);
   const std::optional<u32> port = Whole(*relay, "port", 0, 0, 65535);
   if (!seat || !port)
@@ -585,8 +628,8 @@ std::optional<Match> ReadMatch(const std::string& text, const std::string& path)
   m.other_sounds = OtherSoundsWord(TheOptions().other_sounds);
   if (!Bundle(m))
     return std::nullopt;
-  Notice("fzgx: match {}: seat {}, relay {}:{}, bundle {}", Text(json, "matchId"), m.seat,
-                 m.relay.host, m.relay.port, m.bundle_commit);
+  Notice("fzgx: match {}: seat {}, relay {}:{}, bundle {}{}", Text(json, "matchId"), m.seat,
+                 m.relay.host, m.relay.port, m.bundle_commit, RollingLinesSaid(m));
   return m;
 }
 }  // namespace fzgx::boot

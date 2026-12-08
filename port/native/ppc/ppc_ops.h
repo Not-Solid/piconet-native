@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* ppc_ops.h: the Gekko's arithmetic as the native sim needs it (stage 1 of the native runner).
  *
  * The reference for every function here is the recompiled game (DolRecomp's closed bodies, which follow
@@ -32,8 +35,8 @@
  * negate the finished result as an operation of its own, NaN included. The sim is expected never to make a NaN (to be shown on the
  * replay corpus in stage 2).
  *
- * Two forms of ppc_canon and of the fused family, the same bits wherever both are defined (test/t_fpx.c holds both
- * to the reference on the same inputs):
+ * Two forms of ppc_canon and of the fused family, the same bits wherever both are defined (the former ppc/test harness,
+ * removed 2026-12-07, held both to the reference on the same inputs):
  *   - the plain forms (PPC_PLAIN_FORMS 1: x86 with FMA under NI, every build's default there): one host instruction
  *     and no test. The fused family is the single-precision fused instruction written out in the reference's form
  *     and operand order (so the NaN that survives and a NaN addend's sign are the reference's, not the compiler's
@@ -140,7 +143,8 @@ void ppc_mode_bad(void);
 #if PPC_HOST_X86
 /* The plain form: one subtraction of zero. Under the sim's mode a denormal operand counts as a signed zero (and
  * x - (+0) keeps the sign of a zero), a signalling NaN comes out quiet with its payload, anything else is itself:
- * the reference's widening and narrowing on every one of the 2^32 singles (t_fpx canon). The barrier keeps the
+ * the reference's widening and narrowing on every one of the 2^32 singles (proven by the former ppc/test harness).
+ * The barrier keeps the
  * compiler from folding the subtraction away. */
 PPC_INLINE float ppc_canon_plain(float f) {
     float z = 0.0f;
@@ -166,40 +170,17 @@ float ppc_round_single_slow(double d);                     /* the narrowing, wri
 float ppc_fmadds_slow(float a, float b, float c);          /* the reference sequence of a*b+c */
 float ppc_fmadds_d(double a, double c, double b);          /* fmadds, fmsubs on registers that hold doubles */
 float ppc_fmsubs_d(double a, double c, double b);
-double ppc_native_frsqrte(double x);                       /* the chip's estimate tables */
-double ppc_native_fres(double x);
 void ppc_fpenv_enter(void);                                /* MXCSR / FPCR for the sim thread */
 void ppc_fpenv_leave(void);
 int ppc_fpenv_ok(void);                                    /* 1 when the thread's mode is the sim's */
 
 /* frsqrte, fres: the double in the register in, a double out (not a single: see ppc_fmuls_d). Inline names,
- * so that no symbol of this library collides with GXRuntime's interpreter in a program that links both. */
-/* frsqrte's common case, a positive normal double (the matrix library's square roots and normalisations, ~1,100
- * a step of a 30-machine race), inline (render1-vk66): ppc_native_frsqrte's own computation for that case, the same
- * expressions on the same table, so the same bits by construction (and test/t_ops.c holds it to the reference); every
- * other input (zero, a denormal, negative, infinity, NaN) goes to it. A call there cost ~29 instructions and every
- * float the caller kept live across it. */
-typedef struct {
-    int32_t base, dec;
-} ppc_estimate_t;
-extern const ppc_estimate_t ppc_native_frsqrte_table[32];
-PPC_INLINE double ppc_frsqrte(double x) {
-    const uint64_t bits = ppc_f64_bits(x);
-#if !defined(PPC_MTX_V0)   /* (a measuring build only: the call, as before) */
-    if (__builtin_expect(bits - 0x0010000000000000ull < 0x7FE0000000000000ull, 1)) {   /* sign 0, exponent 1..0x7FE */
-        const uint64_t mantissa = bits & 0x000FFFFFFFFFFFFFull;
-        int64_t exponent = (int64_t)(bits & 0x7FF0000000000000ull);
-        const uint64_t exponent_lsb = (uint64_t)exponent & 0x0010000000000000ull;
-        exponent = ((int64_t)0x3FF0000000000000ull - (exponent - (int64_t)0x3FE0000000000000ull) / 2) &
-                   (int64_t)0x7FF0000000000000ull;
-        const uint32_t i = (uint32_t)((exponent_lsb | mantissa) >> 37);
-        const ppc_estimate_t *e = &ppc_native_frsqrte_table[i / 2048u];
-        return ppc_f64_from_bits((uint64_t)exponent | ((uint64_t)(e->base + e->dec * (int32_t)(i % 2048u)) << 26));
-    }
-#endif
-    return ppc_native_frsqrte(x);
-}
-PPC_INLINE double ppc_fres(double x) { return ppc_native_fres(x); }
+ * so that no symbol of this library collides with another runtime's in a program that links both. The values are
+ * gekko_fp.h's (the one copy for the program: a table lookup and a few integer operations, inlined here). frsqrte is
+ * called ~1,100 times a step of a 30-machine race (the matrix library's square roots and normalisations). */
+#include "gekko_fp.h"
+PPC_INLINE double ppc_frsqrte(double x) { return gekko_frsqrte(x); }
+PPC_INLINE double ppc_fres(double x) { return gekko_fres(x); }
 
 /* ---- narrowing and the four single operations ---- */
 
@@ -231,20 +212,16 @@ PPC_INLINE float ppc_fdivs(float a, float b) {
     return r;
 }
 
-/* fmuls with a register that holds a double (only after frsqrte/fres or double code): the chip and Jit64 round
- * the multiplier frC to 25 bits first; the product of that and a 27-bit value is exact in double. */
-PPC_INLINE double ppc_round25(double c) {
-    uint64_t b = ppc_f64_bits(c);
-    b = (b & 0xFFFFFFFFF8000000ull) + (b & 0x0000000008000000ull);
-    return ppc_f64_from_bits(b);
-}
+/* fmuls with a register that holds a double (only after frsqrte/fres or double code): the processor rounds the
+ * multiplier frC to 25 significant bits first (gekko_fp.h gekko_round25). */
+PPC_INLINE double ppc_round25(double c) { return gekko_round25(c); }
 PPC_INLINE float ppc_fmuls_d(double a, double c) { return ppc_frsp(a * ppc_round25(c)); }
 
 /* ---- fused multiply-add: only where retail fuses ----
- * The tested form: fmaf is the single-precision instruction on both hosts. The reference (double FMA, Jit64's tie
- * correction, narrowing) equals it whenever the result is a normal number; a zero or denormal result (and on
- * AArch64 a flushed one) takes the reference sequence. A product with a zero factor cannot be tiny: no detour.
- * (On x86 under the sim's mode the detour never changes a bit: t_fpx. It stays for AArch64.) */
+ * The tested form: fmaf is the single-precision instruction on both hosts. The reference result (ppc_fmadds_slow,
+ * SPEC-float.md) equals it whenever the result is a normal number; a zero or denormal result (and on AArch64 a
+ * flushed one) takes ppc_fmadds_slow. A product with a zero factor cannot be tiny: no detour.
+ * (On x86 under the sim's mode the detour never changed a bit in the former ppc/test harness. It stays for AArch64.) */
 PPC_INLINE float ppc_fmadds_tested(float a, float b, float c) {
     float r = __builtin_fmaf(a, b, c);
     if (PPC_UNLIKELY((ppc_f32_bits(r) & 0x7F800000u) == 0) && a != 0.0f && b != 0.0f)
@@ -259,7 +236,8 @@ PPC_INLINE float ppc_fmsubs_tested(float a, float b, float c) { return ppc_fmadd
 #if PPC_HOST_X86 && defined(__FMA__)
 /* The plain forms: the single-precision fused instruction alone, as the reference's double one is written
  * (vfmadd213 / vfmsub213, frA the destination). Under the sim's mode it is the reference on every input, a zero, a
- * tiny result and a NaN's bits included (t_fpx: every triple of 390 special singles and built sweeps by the billion,
+ * tiny result and a NaN's bits included (the former ppc/test harness: every triple of 390 special singles and built
+ * sweeps by the billion,
  * the four operations; the packed instructions lane by lane). */
 PPC_INLINE float ppc_fmadds_plain(float a, float b, float c) {
     PPC_MODE_CHECKED();

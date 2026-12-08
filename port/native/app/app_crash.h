@@ -1,5 +1,7 @@
 /* app_crash.h: what a player gets when the program crashes (app_crash.c; handbook/app.md "The start")
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_CRASH_H
 #define APP_CRASH_H
 #include <stdint.h>

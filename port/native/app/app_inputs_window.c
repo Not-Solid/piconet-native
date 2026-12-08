@@ -18,7 +18,9 @@
  *   - It belongs to the game's thread, as the game's window: its messages are taken by app_window_pump (all of the
  *     thread's); drawn again only when the pad or its size changed.
  * Windows only (the program's window is); elsewhere the choice shows nothing.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -165,6 +165,7 @@ RACE_RUBBER_BAND_ON	race	100	RACE	u32		memmap.py:54	the rubber band: 1, the CPU 
 RACE_SIM_GENERATOR	race	104	RACE	u32		memmap.py:78	the simulation's own generator: 1, the race's draws take SIM_GENERATOR (every race and practice from this build); 0, the executable's 0x801A63C0, shared with the effects and cameras (every recording made before)
 RACE_WRECK_SLIDE	race	108	RACE	u32		memmap.py:78	wrecks slide before a restore: 1, a seat that gets restores slides as the game's wreck without restore does and is restored when that game would take it out (every race and practice from this build, but a mode's `wreck_slide off`); 0, its restore starts at the breakdown's step (every recording made before)
 RACE_STANDS	race	112	RACE	u32		memmap.py:142	a step's own row may stand it (the practice's pause as steps): 1, a row whose stick byte is STAND_MARK stands its step, its simulation not run (a practice whose host takes the pause as stood steps, a replay of a practice: its header says "practice"); 0, a row stands nothing (every relay race, every recording made before)
+RACE_ROLLING_LINES	race	116	RACE	u32		memmap.py:156	a mode's rolling start runs up to the grid on the racing lines: 1, the pack starts behind its grid spots, each seat on one of the course's four CPU lines by its grid place, and reaches them at GO (every practice from this build, and a race whose match start says it: the coordinator's word when every racer's game has the start); 0, it rolls from the grid spots (every recording made before)
 RACE_CUSTOM	race	320	RACE	u32		memmap.py:48	the seats' custom machines: 30 entries of 32 bytes (a used word, three part entries, the pilot)
 RACE_TRAILS	race	1280	RACE	u32		memmap.py:52	the seats' boost trail colours: 30 entries of TRAIL_ENTRY bytes (sites_trail.py): picture only, no step reads them
 RACE_SIZE	race	1640		u32		memmap.py:52	bytes of the race block
@@ -366,6 +367,8 @@ PACKET_DESYNC	wire	=relay_type_desync		u8		protocol/relay.toml:153	packet type: 
 PACKET_SEAT_LEFT	wire	=relay_type_seat_left		u8		protocol/relay.toml:160	packet type: a seat's player is gone: the CPU drives it
 PACKET_SEAT_BACK	wire	=relay_type_seat_back		u8		protocol/relay.toml:167	packet type: a seat that came back is its player's again from a frame on
 PACKET_OVER	wire	=relay_type_over		u8		protocol/relay.toml:175	packet type: a game's race is over on official steps: no seat comes back from here
+PACKET_TAKES	wire	=relay_type_takes		u8		protocol/relay.toml:187	packet type: the game takes seat rows (late inputs kept for their own frames)
+PACKET_SEAT_ROWS	wire	=relay_type_seat_rows		u8		protocol/relay.toml:196	packet type: seats' official records final before their whole frame
 LEN_PING	wire	=relay_len_ping		int		protocol/relay.toml:45	bytes after the header: a ping
 LEN_PONG	wire	=relay_len_pong		int		protocol/relay.toml:56	bytes after the header and the seat's key: a pong
 LEN_PONG_TIMED	wire	=relay_len_pong_optional		int		protocol/relay.toml:56	bytes after the header and the seat's key: a pong that carries the relay's clock
@@ -380,6 +383,8 @@ LEN_DESYNC	wire	=relay_len_desync		int		protocol/relay.toml:153	bytes after the 
 LEN_SEAT_LEFT	wire	=relay_len_seat_left		int		protocol/relay.toml:160	bytes after the header and the seat's key: a seat left
 LEN_SEAT_BACK	wire	=relay_len_seat_back		int		protocol/relay.toml:167	bytes after the header and the seat's key: a seat back
 LEN_OVER	wire	=relay_len_over		int		protocol/relay.toml:175	bytes after the header: an over
+LEN_TAKES	wire	=relay_len_takes		int		protocol/relay.toml:187	bytes after the header: a takes
+LEN_SEAT_ROWS_HEAD	wire	=relay_len_seat_rows		int		protocol/relay.toml:196	bytes after the header and the seat's key: seat rows before their records
 MAX_FRAMES	wire	=relay_max_frames_per_packet		u32		protocol/relay.toml:34	steps one packet carries at most
 MAX_PAYLOAD	wire	=relay_max_payload		int		protocol/relay.toml:35	bytes of records an official packet carries at most, so it is not split on the way
 AI_STEER	wire	=relay_ai_drives_1		u8		protocol/relay.toml:33	the second byte of the record that means the CPU drives this seat: a steering no stick gives

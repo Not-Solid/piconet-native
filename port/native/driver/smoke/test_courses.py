@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's part c, every course: each course of Course & Music's COURSE tab chosen as a player chooses it (the
 D-pad to its card, A: "Race here"), and the demo behind the menu switched to it and racing there: `scene.course` is
 the card's, not loading, the race's steps advancing for RUN_STEPS steps, and no storm of long frames on it. One line a

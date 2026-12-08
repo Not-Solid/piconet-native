@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The chat's keys (chatkey-1; the owner, 2026-12-03: "Can we just not use enter for anything other than chat?" and "It's
 simple, it's a text box with chat"). One box, the race's, everywhere; the keyboard's Enter opens its line at once,
 sends it, and does nothing else: never a menu's confirm. Games on this PC's own lobby server (chat_walk_lib: never

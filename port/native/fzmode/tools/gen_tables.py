@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The C++ fzmode compiler's tables (src/gen/fzmode_tables.g.h), from the protocol's own sources, as the C# compiler
 has them: protocol/modes.toml through protocol/modes.py (the C# ModeWords, as protocol/modes_cs.py writes it),
 protocol/rules.toml through rules.py (HostRules: a rule's name, setup word and unit), the courses (CourseTable),

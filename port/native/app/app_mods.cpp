@@ -1,7 +1,9 @@
 // app_mods.cpp: the player's mods (app_mods.h): the Mods folder through port/native/mods (the launcher's mod library in
 // C++), the start's overlay, and the Mods page's list with its acts. One worker thread does every read, write, import
 // and picture; the list the menu reads is the main thread's.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "app_mods.h"
 #include "app_report.h"
 

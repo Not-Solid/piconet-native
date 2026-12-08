@@ -1,6 +1,8 @@
 // The time sync of a race's frames (NormalStep, frame.cpp): how far ahead of its schedule the game is, what its
 // host's pacing still owes it, and whether the frame adds a step to catch up or runs no new step to fall back.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 
@@ -173,7 +175,7 @@ FrameSteps CatchUpOrHold(Guest& g, Session& s, u32 step, bool settle, bool check
   {
     catch_up = std::min<u32>(MAX_CATCH_UP, static_cast<u32>(-(ahead + owed)));
     // never into the run-ahead limit: the next frame would only wait for the official frames it ran past
-    const u32 limit = static_cast<u32>(s.official.size()) + MAX_AHEAD;
+    const u32 limit = RunAheadFront(s) + MAX_AHEAD;
     catch_up = std::min(catch_up, limit > step + 1 ? limit - step - 2 : 0);
     s.catch_ups += catch_up;
   }

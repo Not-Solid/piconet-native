@@ -1,5 +1,12 @@
 # Third-party notices
 
+The program no longer contains code derived from the Dolphin emulator (https://github.com/dolphin-emu/dolphin). It reads Dolphin's
+own files and formats where a player has them (Dolphin.ini, GCPadNew.ini and its mapping expressions, `.gci` saves,
+texture packs), and liblzma, Zstandard, xxHash and libusb below were taken from the copies in Dolphin's source tree
+(`Externals`), under their own licences. Earlier versions held code derived from Dolphin (the sound mixer and queue,
+the processor's reciprocal estimates, parts of the controller code); those parts were written anew from the game's own
+code and data, public documentation and recorded behaviour.
+
 ## m-overlay
 
 The controller pictures in `port/native/menu/art/m-overlay` are from m-overlay (https://github.com/bkacjios/m-overlay), its default
@@ -99,6 +106,47 @@ The program's JSON reader and writer (settings, modes, replays: `port/core`) is 
     CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
     ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
     POSSIBILITY OF SUCH DAMAGE.
+
+## SADIE II
+
+The headphones' head-related filters (Options' Spatial audio, Headphones: `port/native/audio/src/render_hrtf.h`, used by
+`port/native/audio/src/render.c`) are made from the SADIE II database's head-related impulse
+responses (the University of York, https://zenodo.org/records/12092466; Armstrong, Thresh, Murphy, Kearney, "A
+Perceptual Evaluation of Individual and Non-Individual HRTFs: A Case Study of the SADIE II Database", Applied Sciences
+8(11) 2029, 2018, doi:10.3390/app8112029): dummy head D1 (Neumann KU100), its 48 kHz responses. Copyright 2018 the
+University of York; licence: Apache License 2.0 (the database's `LICENSE`; its text is under "Apache License 2.0"
+below). Changed from the measurements, in `render_hrtf.h`: 1,082 of the directions taken (15 rings of 72 azimuths and
+the two poles), each ear's onset measured and the between-ears time difference kept apart (made left/right symmetric
+and smoothed along each ring), diffuse-field equalised, made minimum phase, cut to 64 taps, stored as 16-bit integers
+(`port/native/audio/tools/hrtf_grid.py` makes the table from the database's archive and says each change).
+
+## profanity-list
+
+The chat's "Hide swear words" (`port/native/net/chat_mask.cpp`) masks words picked from profanity-list
+(https://github.com/dsojevic/profanity-list, its `en.json` at commit c279243), compiled into the program from
+`port/native/net/chat_tables.inc`. Licence: MIT, from its `LICENSE` (the protocol's `LICENSE-profanity-list.txt`):
+
+    MIT License
+
+    Copyright (c) 2021 David Sojevic
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
 
 ## liblzma
 
@@ -216,6 +264,15 @@ program from its release source; the Windows program uses Schannel and holds non
 Apache-2.0 OR GPL-2.0-or-later, at the user's choice; it is taken here under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0), whose text is in Mbed TLS's `LICENSE` in its source.
 Copyright The Mbed TLS Contributors.
+
+## Embree
+
+The sound's acoustics bake (`port/native/audio/acoustics`) traces its rays with Embree 4.4.1
+(https://github.com/RenderKit/embree), compiled into the program from its release source (triangles only, AVX2 only,
+its own task system; `port/native/audio/third_party/embree/README.md`). Copyright 2009-2021 Intel Corporation.
+Licence: Apache License, Version 2.0 (its text is under "Apache License 2.0" below, and in Embree's `LICENSE.txt`).
+Of the third-party code Embree's `third-party-programs.txt` lists, none is in the units the program compiles: the
+others are its tutorials', its GPU path's or the ARM build's (sse2neon, MIT).
 
 ## Velopack
 
@@ -777,57 +834,115 @@ httparse 1.10.1, indexmap 2.14.2, itoa 1.0.18, lazy_static 1.5.0, log-panics 2.1
 simplelog 0.12.2, smallvec 1.16.1, time 0.3.55, untrusted 0.9.0, ureq 3.4.2, ureq-proto 0.6.4, utf8-zero 0.8.1,
 windows 0.62.2, xml 1.4.0, zip 8.6.0, zlib-rs 0.6.8.
 
-The licence files of these 49 are not yet in this file (the program in brackets holds the package):
+Their notices below are from each crate's own package of that exact version on crates.io, as docs.rs shows its
+files (`https://docs.rs/crate/NAME/VERSION/source/`, read 2026-12-06); the licence named in brackets is the one
+crates.io states for that version. None of these packages has a NOTICE file. The program in the second brackets
+holds the package.
 
-- **aho-corasick** 1.1.5 (Update.exe and Setup.exe)
-- **anstream** 1.0.0 (Update.exe and Setup.exe)
-- **anstyle** 1.0.14 (Update.exe and Setup.exe)
-- **bumpalo** 3.20.3 (Update.exe)
-- **chrono** 0.4.45 (Update.exe and Setup.exe)
-- **clap_builder** 4.6.7 (Update.exe and Setup.exe)
-- **clap_lex** 1.1.1 (Update.exe and Setup.exe)
-- **crossbeam-deque** 0.8.8 (Update.exe and Setup.exe)
-- **crossbeam-epoch** 0.9.21 (Update.exe and Setup.exe)
-- **fast_image_resize** 6.1.0 (Setup.exe)
-- **fdeflate** 0.3.7 (Setup.exe)
-- **fluent-bundle** 0.16.0 (Update.exe and Setup.exe)
-- **fluent-langneg** 0.13.1 (Update.exe and Setup.exe)
-- **fluent-syntax** 0.12.0 (Update.exe and Setup.exe)
-- **fs_at** 0.2.1 (Update.exe and Setup.exe)
-- **gif** 0.14.2 (Setup.exe)
-- **icu_locid** 1.5.0 (Update.exe and Setup.exe)
-- **image** 0.25.10 (Setup.exe)
-- **intl-memoizer** 0.5.3 (Update.exe and Setup.exe)
-- **intl_pluralrules** 7.0.2 (Update.exe and Setup.exe)
-- **memmap2** 0.9.11 (Setup.exe)
-- **normpath** 1.5.2 (Update.exe and Setup.exe)
-- **oneshot** 0.2.1 (Update.exe and Setup.exe)
-- **os_info** 3.15.0 (Setup.exe)
-- **png** 0.18.1 (Setup.exe)
-- **pretty-bytes-rust** 0.3.0 (Setup.exe)
-- **rayon** 1.12.0 (Update.exe and Setup.exe)
-- **rayon-core** 1.13.0 (Update.exe and Setup.exe)
-- **regex** 1.13.1 (Update.exe and Setup.exe)
-- **regex-automata** 0.4.18 (Update.exe and Setup.exe)
-- **regex-syntax** 0.8.11 (Update.exe and Setup.exe)
-- **rustc-hash** 2.1.3 (Update.exe and Setup.exe)
-- **strsim** 0.11.1 (Update.exe and Setup.exe)
-- **termcolor** 1.4.1 (Update.exe and Setup.exe)
-- **time** 0.1.45 (Update.exe and Setup.exe)
-- **tinystr** 0.7.6 (Update.exe and Setup.exe)
-- **type-map** 0.5.1 (Update.exe and Setup.exe)
-- **typed-path** 0.12.3 (Update.exe)
-- **walkdir** 2.5.0 (Update.exe)
-- **weezl** 0.1.12 (Setup.exe)
-- **widestring** 1.2.1 (Update.exe and Setup.exe)
-- **winapi-util** 0.1.11 (Update.exe and Setup.exe)
-- **winreg** 0.56.0 (Update.exe and Setup.exe)
-- **xdialog** 3.1.9 (Update.exe and Setup.exe)
-- **zerovec** 0.10.4 (Update.exe and Setup.exe)
-- **zopfli** 0.8.3 (Update.exe)
-- **zstd-safe** 8.0.0 (Update.exe)
-- **zune-core** 0.5.3 (Setup.exe)
-- **zune-jpeg** 0.5.15 (Setup.exe)
+**Under the MIT licence: 42 packages.** Where a crate is offered under a choice of licences, MIT is the one
+taken here; its text is the MIT text above. Each one's copyright lines, as its MIT licence file has them:
+
+- **aho-corasick** 1.1.5 (Unlicense OR MIT; Update.exe and Setup.exe): Copyright (c) 2015 Andrew Gallant
+- **anstream** 1.0.0 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) Individual contributors
+- **anstyle** 1.0.14 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) Individual contributors
+- **bumpalo** 3.20.3 (MIT OR Apache-2.0; Update.exe): Copyright (c) 2019 Nick Fitzgerald
+- **chrono** 0.4.45 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2014, Kang Seonghoon.
+- **clap_builder** 4.6.7 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) Individual contributors
+- **clap_lex** 1.1.1 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) Individual contributors
+- **crossbeam-deque** 0.8.8 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2019 The Crossbeam Project
+  Developers
+- **crossbeam-epoch** 0.9.21 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2019 The Crossbeam Project
+  Developers
+- **fast_image_resize** 6.1.0 (MIT OR Apache-2.0; Setup.exe): Copyright (c) 2021 Kirill Kuzminykh
+- **fdeflate** 0.3.7 (MIT OR Apache-2.0; Setup.exe): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names
+  the authors The image-rs Developers
+- **fluent-bundle** 0.16.0 (Apache-2.0 OR MIT; Update.exe and Setup.exe): Copyright 2017 Mozilla
+- **fluent-langneg** 0.13.1 (Apache-2.0 OR MIT; Update.exe and Setup.exe): its package holds no licence file; its
+  `Cargo.toml` names the author Zibi Braniecki
+- **fluent-syntax** 0.12.0 (Apache-2.0 OR MIT; Update.exe and Setup.exe): Copyright 2017 Mozilla
+- **gif** 0.14.2 (MIT OR Apache-2.0; Setup.exe): Copyright (c) 2015 nwin
+- **image** 0.25.10 (MIT OR Apache-2.0; Setup.exe): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names
+  the authors The image-rs Developers
+- **intl-memoizer** 0.5.3 (Apache-2.0 OR MIT; Update.exe and Setup.exe): Copyright 2017 Mozilla
+- **intl_pluralrules** 7.0.2 (Apache-2.0/MIT; Update.exe and Setup.exe): its package holds no licence file; its
+  `Cargo.toml` names the authors Kekoa Riggin and Zibi Braniecki
+- **memmap2** 0.9.11 (MIT OR Apache-2.0; Setup.exe): Copyright (c) 2020 Yevhenii Reizner; Copyright (c) 2015 Dan
+  Burkert
+- **normpath** 1.5.2 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2020 dylni
+  (https://github.com/dylni); its `LICENSE-THIRD-PARTY` adds, for code it took from the Rust project and from fruity,
+  their MIT and Apache texts and fruity's line Copyright (c) 2020 Nikolai Vazquez
+- **oneshot** 0.2.1 (MIT OR Apache-2.0; Update.exe and Setup.exe): its `LICENSE-MIT` has no copyright line; its
+  `Cargo.toml` names the author Linus Färnstrand
+- **os_info** 3.15.0 (MIT; Setup.exe): Copyright (c) 2017 Stanislav Tkach
+- **png** 0.18.1 (MIT OR Apache-2.0; Setup.exe): Copyright (c) 2015 nwin
+- **rayon** 1.12.0 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2010 The Rust Project Developers
+- **rayon-core** 1.13.0 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2010 The Rust Project Developers
+- **regex** 1.13.1 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2014 The Rust Project Developers
+- **regex-automata** 0.4.18 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2014 The Rust Project
+  Developers
+- **regex-syntax** 0.8.11 (MIT OR Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2014 The Rust Project
+  Developers
+- **rustc-hash** 2.1.3 (Apache-2.0 OR MIT; Update.exe and Setup.exe): its `LICENSE-MIT` has no copyright line; its
+  `Cargo.toml` names the authors The Rust Project Developers
+- **strsim** 0.11.1 (MIT; Update.exe and Setup.exe): Copyright (c) 2015 Danny Guo; Copyright (c) 2016 Titus Wormer
+  <tituswormer@gmail.com>; Copyright (c) 2018 Akash Kurdekar
+- **termcolor** 1.4.1 (Unlicense OR MIT; Update.exe and Setup.exe): Copyright (c) 2015 Andrew Gallant
+- **time** 0.1.45 (MIT/Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2014 The Rust Project Developers
+- **type-map** 0.5.1 (MIT/Apache-2.0; Update.exe and Setup.exe): Copyright (c) 2022 Jacob Brown; Copyright (c)
+  2017-NOW Actix Team
+- **typed-path** 0.12.3 (MIT OR Apache-2.0; Update.exe): its `LICENSE-MIT` has no copyright line; its `Cargo.toml`
+  names the author Chip Senkbeil
+- **walkdir** 2.5.0 (Unlicense/MIT; Update.exe): Copyright (c) 2015 Andrew Gallant
+- **weezl** 0.1.12 (MIT OR Apache-2.0; Setup.exe): Copyright (c) HeroicKatora 2020
+- **widestring** 1.2.1 (MIT OR Apache-2.0; Update.exe and Setup.exe): its `LICENSE-MIT` has no copyright line and its
+  `Cargo.toml` names no author
+- **winapi-util** 0.1.11 (Unlicense OR MIT; Update.exe and Setup.exe): Copyright (c) 2017 Andrew Gallant
+- **winreg** 0.56.0 (MIT; Update.exe and Setup.exe): Copyright (c) 2015 Igor Shaula
+- **xdialog** 3.1.9 (MIT; Update.exe and Setup.exe): Copyright © 2024 Caelan Sayler, Velopack Ltd.
+- **zune-core** 0.5.3 (MIT OR Apache-2.0 OR Zlib; Setup.exe): Copyright (c) zune-image developers
+- **zune-jpeg** 0.5.15 (MIT OR Apache-2.0 OR Zlib; Setup.exe): Copyright (c) zune-image developers
+
+**Under the Apache License 2.0: 3 packages** (its text under "Apache License 2.0" at the end of this file):
+
+- **fs_at** 0.2.1 (Apache-2.0; Update.exe and Setup.exe): its package holds no licence file; its `Cargo.toml` names
+  the author Robert Collins
+- **pretty-bytes-rust** 0.3.0 (Apache-2.0; Setup.exe): its `LICENSE` is the Apache License 2.0 with no copyright line;
+  its `Cargo.toml` names the author Patrick Desjardins
+- **zopfli** 0.8.3 (Apache-2.0; Update.exe): Copyright 2011 Google Inc. (its `COPYING`)
+
+**Under the Unicode License v3: 3 packages** (its text above, under icu_collections): **icu_locid** 1.5.0, **tinystr**
+0.7.6 and **zerovec** 0.10.4 (Update.exe and Setup.exe); each one's `LICENSE`: Copyright © 2020-2024 Unicode, Inc.
+
+**zstd-safe** 8.0.0 (BSD-3-Clause; Update.exe). Its `LICENSE`:
+
+    BSD 3-Clause License
+
+    Copyright (c) 2026, Alexandre Bury
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice, this
+       list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright notice,
+       this list of conditions and the following disclaimer in the documentation
+       and/or other materials provided with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its
+       contributors may be used to endorse or promote products derived from
+       this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Dear ImGui
 
@@ -862,14 +977,17 @@ The Windows program comes with these libraries beside it (`port/native/app/tools
 notice follows; a text is the library's own licence file (or its source's licence header) as it is on the build
 machine.
 
-### aurora-present.dll: Aurora and GXRuntime
+### aurora-present.dll: the renderer, with lines carried over from Aurora
 
-`aurora-present.dll` is the program's renderer and window, built from this repository's `port/native/render`
-(carried over from the recomp core's `GXRuntime`, GPL-3.0-or-later, the same licence as this program: `LICENSE`;
-its own notices are `port/native/render/LICENSE` and `port/native/render/THIRD_PARTY.md`; of GXRuntime's own code nothing is
-left but its project files: its Aurora glue was folded into this program's `port/native/render/backends/aurora/aurora_present.cpp`). It holds code carried over
-from Aurora (https://github.com/encounter/aurora; `port/native/render/graphics/aurora`; the upstream pin and which files are
-still substantially Aurora's: `port/native/render/THIRD_PARTY.md`), MIT, from its `LICENSE`
+`aurora-present.dll` is the program's renderer and window, built from this repository's `port/native/render`,
+under the Mozilla Public License 2.0 like the program (`LICENSE`; where its code came from:
+`port/native/render/THIRD_PARTY.md`). The
+folder began as the recomp core's GXRuntime; none of GXRuntime's authors' code is left in it, and the presenter that
+came with it
+(`backends/aurora/aurora_present.cpp`, `include/gxruntime/aurora_present.h`) was written by the Piconet authors. It
+holds lines carried over from Aurora (https://github.com/encounter/aurora; `port/native/render/graphics/aurora`; the
+upstream pin and which files are still substantially Aurora's: `port/native/render/THIRD_PARTY.md`), MIT, from its
+`LICENSE`
 (`port/native/render/graphics/aurora/LICENSE`):
 
     The MIT License
@@ -929,9 +1047,7 @@ It is linked with these libraries, compiled into it.
     source code, you may redistribute such embedded portions in such object form
     without including the above copyright and permission notices.
 
-**FreeType** 2.14.3 (https://freetype.org). FreeType is offered under the FreeType License or the GNU General Public
-License version 2 "(any later version can be used also)"; it is taken here under the GNU GPL version 3, as the
-program (`LICENSE.txt`); the FreeType License's text is not repeated here.
+**FreeType** 2.14.3: its notice and licence are the next part, "FreeType (in aurora-present.dll)".
 
 **xxHash** 0.8.3 (https://github.com/Cyan4973/xxHash), from its `LICENSE`:
 
@@ -964,8 +1080,27 @@ program (`LICENSE.txt`); the FreeType License's text is not repeated here.
 
 **glslang** 16.0.0, commit a57276bf558f5cf94d3a9854ebdf5a2236849a5a (https://github.com/KhronosGroup/glslang; the renderer
 compiles its shaders to SPIR-V with it at run time), from its `LICENSE.txt`, whose Apache License 2.0 text is under "Apache
-License 2.0" below and whose GNU GPL version 3 text (with the Bison exception, for parser files the project no longer has) is
-the program's own (`LICENSE`):
+License 2.0" below. Its "GPL 3 with special bison exception" covers the parser Bison generated, which this commit still
+has and the renderer compiles in (`glslang/MachineIndependent/glslang_tab.cpp` and `glslang_tab.cpp.h`: their header
+says "Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2021 Free Software Foundation, Inc.", the GNU General Public
+License version 3 or later, https://www.gnu.org/licenses/gpl-3.0.txt). Those files carry Bison's exception, which
+lets a larger work that holds the parser skeleton be distributed under terms of one's choice, so the renderer that
+holds them is distributed under its own terms (the Mozilla Public License 2.0). The exception, from those files:
+
+    /* As a special exception, you may create a larger work that contains
+       part or all of the Bison parser skeleton and distribute that work
+       under terms of your choice, so long as that work isn't itself a
+       parser generator using the skeleton or a modified version thereof
+       as a parser skeleton.  Alternatively, if you modify or redistribute
+       the parser skeleton itself, you may (at your option) remove this
+       special exception, which will cause the skeleton and the resulting
+       Bison output files to be licensed under the GNU General Public
+       License without this special exception.
+
+       This special exception was added by the Free Software Foundation in
+       version 2.2 of Bison.  */
+
+The rest of `LICENSE.txt`:
 
     Here, glslang proper means core GLSL parsing, HLSL parsing, and SPIR-V code
     generation. Glslang proper requires use of a number of licenses, one that covers
@@ -1060,7 +1195,7 @@ the program's own (`LICENSE`):
 
     --------------------------------------------------------------------------------
 
-    [the Apache License 2.0 and the GPL 3 with the Bison exception, as said above]
+    [the Apache License 2.0 below; the GPL 3 with the Bison exception: its exception is quoted above]
 
     --------------------------------------------------------------------------------
 
@@ -1194,6 +1329,310 @@ and its `LICENSES/MIT.txt`:
 
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+### FreeType (in aurora-present.dll)
+
+`aurora-present.dll` holds FreeType 2.14.3 (https://freetype.org), compiled into it from its release source: the
+renderer draws the program's letters with it.
+
+This software is based in part on the work of the FreeType Team. Portions of this software are copyright © 2026 The
+FreeType Project (https://freetype.org). All rights reserved.
+
+FreeType is offered under the FreeType License or the GNU General Public License version 2 (or later); it is taken
+here under the FreeType License (`docs/FTL.TXT`). Its `LICENSE.TXT`:
+
+    FREETYPE LICENSES
+    -----------------
+
+    The FreeType  2 font  engine is  copyrighted work  and cannot  be used
+    legally without  a software  license.  In order  to make  this project
+    usable to  a vast majority of  developers, we distribute it  under two
+    mutually exclusive open-source licenses.
+
+    This means that *you* must choose  *one* of the two licenses described
+    below, then obey all its terms and conditions when using FreeType 2 in
+    any of your projects or products.
+
+      - The FreeType License,  found in the file  `docs/FTL.TXT`, which is
+        similar to the  original BSD license *with*  an advertising clause
+        that forces  you to explicitly  cite the FreeType project  in your
+        product's  documentation.  All  details are  in the  license file.
+        This license is suited to products which don't use the GNU General
+        Public License.
+
+        Note that  this license  is compatible to  the GNU  General Public
+        License version 3, but not version 2.
+
+      - The   GNU   General   Public   License   version   2,   found   in
+        `docs/GPLv2.TXT`  (any  later  version  can  be  used  also),  for
+        programs  which  already  use  the  GPL.  Note  that  the  FTL  is
+        incompatible with GPLv2 due to its advertisement clause.
+
+    The contributed  BDF and PCF  drivers come  with a license  similar to
+    that  of the  X Window  System.   It is  compatible to  the above  two
+    licenses (see files `src/bdf/README`  and `src/pcf/README`).  The same
+    holds   for   the   source    code   files   `src/base/fthash.c`   and
+    `include/freetype/internal/fthash.h`; they were part of the BDF driver
+    in earlier FreeType versions.
+
+    The gzip  module uses the  zlib license (see  `src/gzip/zlib.h`) which
+    too is compatible to the above two licenses.
+
+    The   files   `src/autofit/ft-hb-ft.c`,   `src/autofit/ft-hb-decls.h`,
+    `src/autofit/ft-hb-types.h`,     and    `src/autofit/hb-script-list.h`
+    contain code taken (almost) verbatim  from the HarfBuzz library, which
+    uses the 'Old MIT' license compatible to the above two licenses.
+
+    The  MD5 checksum  support  (only used  for  debugging in  development
+    builds) is in the public domain.
+
+
+    --- end of LICENSE.TXT ---
+
+The FreeType License, from its `docs/FTL.TXT`:
+
+                        The FreeType Project LICENSE
+                        ----------------------------
+
+                                2006-Jan-27
+
+                        Copyright 1996-2002, 2006 by
+              David Turner, Robert Wilhelm, and Werner Lemberg
+
+
+
+    Introduction
+    ============
+
+      The FreeType  Project is distributed in  several archive packages;
+      some of them may contain, in addition to the FreeType font engine,
+      various tools and  contributions which rely on, or  relate to, the
+      FreeType Project.
+
+      This  license applies  to all  files found  in such  packages, and
+      which do not  fall under their own explicit  license.  The license
+      affects  thus  the  FreeType   font  engine,  the  test  programs,
+      documentation and makefiles, at the very least.
+
+      This  license   was  inspired  by  the  BSD,   Artistic,  and  IJG
+      (Independent JPEG  Group) licenses, which  all encourage inclusion
+      and  use of  free  software in  commercial  and freeware  products
+      alike.  As a consequence, its main points are that:
+
+        o We don't promise that this software works. However, we will be
+          interested in any kind of bug reports. (`as is' distribution)
+
+        o You can  use this software for whatever you  want, in parts or
+          full form, without having to pay us. (`royalty-free' usage)
+
+        o You may not pretend that  you wrote this software.  If you use
+          it, or  only parts of it,  in a program,  you must acknowledge
+          somewhere  in  your  documentation  that  you  have  used  the
+          FreeType code. (`credits')
+
+      We  specifically  permit  and  encourage  the  inclusion  of  this
+      software, with  or without modifications,  in commercial products.
+      We  disclaim  all warranties  covering  The  FreeType Project  and
+      assume no liability related to The FreeType Project.
+
+
+      Finally,  many  people  asked  us  for  a  preferred  form  for  a
+      credit/disclaimer to use in compliance with this license.  We thus
+      encourage you to use the following text:
+
+       """
+        Portions of this software are copyright © <year> The FreeType
+        Project (https://freetype.org).  All rights reserved.
+       """
+
+      Please replace <year> with the value from the FreeType version you
+      actually use.
+
+
+    Legal Terms
+    ===========
+
+    0. Definitions
+    --------------
+
+      Throughout this license,  the terms `package', `FreeType Project',
+      and  `FreeType  archive' refer  to  the  set  of files  originally
+      distributed  by the  authors  (David Turner,  Robert Wilhelm,  and
+      Werner Lemberg) as the `FreeType Project', be they named as alpha,
+      beta or final release.
+
+      `You' refers to  the licensee, or person using  the project, where
+      `using' is a generic term including compiling the project's source
+      code as  well as linking it  to form a  `program' or `executable'.
+      This  program is  referred to  as  `a program  using the  FreeType
+      engine'.
+
+      This  license applies  to all  files distributed  in  the original
+      FreeType  Project,   including  all  source   code,  binaries  and
+      documentation,  unless  otherwise  stated   in  the  file  in  its
+      original, unmodified form as  distributed in the original archive.
+      If you are  unsure whether or not a particular  file is covered by
+      this license, you must contact us to verify this.
+
+      The FreeType  Project is copyright (C) 1996-2000  by David Turner,
+      Robert Wilhelm, and Werner Lemberg.  All rights reserved except as
+      specified below.
+
+    1. No Warranty
+    --------------
+
+      THE FREETYPE PROJECT  IS PROVIDED `AS IS' WITHOUT  WARRANTY OF ANY
+      KIND, EITHER  EXPRESS OR IMPLIED,  INCLUDING, BUT NOT  LIMITED TO,
+      WARRANTIES  OF  MERCHANTABILITY   AND  FITNESS  FOR  A  PARTICULAR
+      PURPOSE.  IN NO EVENT WILL ANY OF THE AUTHORS OR COPYRIGHT HOLDERS
+      BE LIABLE  FOR ANY DAMAGES CAUSED  BY THE USE OR  THE INABILITY TO
+      USE, OF THE FREETYPE PROJECT.
+
+    2. Redistribution
+    -----------------
+
+      This  license  grants  a  worldwide, royalty-free,  perpetual  and
+      irrevocable right  and license to use,  execute, perform, compile,
+      display,  copy,   create  derivative  works   of,  distribute  and
+      sublicense the  FreeType Project (in  both source and  object code
+      forms)  and  derivative works  thereof  for  any  purpose; and  to
+      authorize others  to exercise  some or all  of the  rights granted
+      herein, subject to the following conditions:
+
+        o Redistribution of  source code  must retain this  license file
+          (`FTL.TXT') unaltered; any  additions, deletions or changes to
+          the original  files must be clearly  indicated in accompanying
+          documentation.   The  copyright   notices  of  the  unaltered,
+          original  files must  be  preserved in  all  copies of  source
+          files.
+
+        o Redistribution in binary form must provide a  disclaimer  that
+          states  that  the software is based in part of the work of the
+          FreeType Team,  in  the  distribution  documentation.  We also
+          encourage you to put an URL to the FreeType web page  in  your
+          documentation, though this isn't mandatory.
+
+      These conditions  apply to any  software derived from or  based on
+      the FreeType Project,  not just the unmodified files.   If you use
+      our work, you  must acknowledge us.  However, no  fee need be paid
+      to us.
+
+    3. Advertising
+    --------------
+
+      Neither the  FreeType authors and  contributors nor you  shall use
+      the name of the  other for commercial, advertising, or promotional
+      purposes without specific prior written permission.
+
+      We suggest,  but do not require, that  you use one or  more of the
+      following phrases to refer  to this software in your documentation
+      or advertising  materials: `FreeType Project',  `FreeType Engine',
+      `FreeType library', or `FreeType Distribution'.
+
+      As  you have  not signed  this license,  you are  not  required to
+      accept  it.   However,  as  the FreeType  Project  is  copyrighted
+      material, only  this license, or  another one contracted  with the
+      authors, grants you  the right to use, distribute,  and modify it.
+      Therefore,  by  using,  distributing,  or modifying  the  FreeType
+      Project, you indicate that you understand and accept all the terms
+      of this license.
+
+    4. Contacts
+    -----------
+
+      There are two mailing lists related to FreeType:
+
+        o freetype@nongnu.org
+
+          Discusses general use and applications of FreeType, as well as
+          future and  wanted additions to the  library and distribution.
+          If  you are looking  for support,  start in  this list  if you
+          haven't found anything to help you in the documentation.
+
+        o freetype-devel@nongnu.org
+
+          Discusses bugs,  as well  as engine internals,  design issues,
+          specific licenses, porting, etc.
+
+      Our home page can be found at
+
+        https://freetype.org
+
+
+    --- end of FTL.TXT ---
+
+The build compiles FreeType's BDF and PCF drivers and its hash functions (`src/base/fthash.c`, under the notice of
+the BDF driver's portions below, years 2001-2015), from `src/bdf/README`:
+
+    Copyright (C) 2001-2002 by Francesco Zappa Nardelli
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+    *** Portions of the driver (that is, bdflib.c and bdf.h):
+
+    Copyright 2000 Computing Research Labs, New Mexico State University
+    Copyright 2001-2002, 2011 Francesco Zappa Nardelli
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in
+    all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+    THE COMPUTING RESEARCH LAB OR NEW MEXICO STATE UNIVERSITY BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+    OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+    THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+and `src/pcf/README`:
+
+    Copyright (C) 2000 by Francesco Zappa Nardelli
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+FreeType's HarfBuzz parts are switched off in this build (`FT_DISABLE_HARFBUZZ`); its gzip module is under the zlib
+licence, as its `LICENSE.TXT` above says.
+
 ### SDL3.dll: SDL
 
 SDL 3.4.20 (Simple DirectMedia Layer, https://github.com/libsdl-org/SDL), built for Piconet from its release-3.4.20
@@ -1297,7 +1736,12 @@ It is taken here under the BSD-style licence, from its `LICENSE-bsd.txt`:
 
 `SDL3.dll` holds libusb 1.0.29 (https://libusb.info/), compiled into it from the copy in Dolphin's source
 (`Externals/libusb`): SDL reads the GameCube adapter through it. libusb is under the GNU Lesser General Public
-License, version 2.1 or (at your option) any later version, as its sources say. Its copyright lines, from its
+License, version 2.1 or (at your option) any later version, as its sources say. Only `SDL3.dll` holds libusb: the
+program itself links none of it and loads `SDL3.dll` as a separate library, which a user may replace with one built
+from SDL's and libusb's sources (SDL 3.4.20, commit f00dc919, https://github.com/libsdl-org/SDL; libusb 1.0.29,
+https://github.com/libusb/libusb/releases/tag/v1.0.29). Read plainly, the LGPL's section 6 asks that whoever
+distributes `SDL3.dll` also gives libusb's source (and what is needed to build `SDL3.dll` again with a changed libusb),
+or a written offer of it. Its copyright lines, from its
 `AUTHORS`:
 
     Copyright © 2001 Johannes Erdfelt <johannes@erdfelt.com>
@@ -1994,7 +2438,14 @@ built with it links (Piconet.exe `delayimp.lib`, aurora-present.dll `comsuppw.li
     For the latest version of this Redist.txt file, please visit https://aka.ms/vs/18/redistribution.
 
 and the runtime's own installer (`vc_redist.x64.exe` in that folder) says "The license terms for [WixBundleName] are
-available from https://aka.ms/VCRedistLicense". Those terms are not on this PC; they are not yet in this file.
+available from https://aka.ms/VCRedistLicense". That page, Microsoft's Redist.txt (Microsoft Learn, "Visual Studio
+Redistribution", https://learn.microsoft.com/visualstudio/releases/2026/redistribution, read 2026-12-06), names
+these files: subject to the License Terms of Visual Studio (Enterprise, Professional, Community and Build Tools), a
+licensed user may copy and distribute with a program, unmodified, any of the files in the Visual C++ redistributable
+folder (`VC\redist`); the debug runtimes (`debug_nonredist`) may not be distributed. The runtime's own licence terms
+("Microsoft Visual C++ V14 Redistributable and Runtime 2026",
+https://visualstudio.microsoft.com/license-terms/vs2026-ga-visualcpp-v14-redist-runtime/) could not be read as text
+here; their text is not yet in this file.
 
 ### The fonts
 
@@ -2099,7 +2550,8 @@ under the SIL Open Font License, Version 1.1, from `fonts/OFL.txt` beside them:
 ### Apache License 2.0
 
 The text that Abseil and the parts of the crate ring that came from BoringSSL and
-fiat-crypto (all above) are offered under, from Abseil's `LICENSE`:
+fiat-crypto (all above), the SADIE II responses (section SADIE II) and Embree (section Embree) are offered under, from
+Abseil's `LICENSE`:
 
                                      Apache License
                                Version 2.0, January 2004

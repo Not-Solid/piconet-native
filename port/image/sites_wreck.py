@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A wreck slides before its restore (the owner, 2026-11-09: "the game's physics take over right up until the point
 where the machine would have been KO'd or retired anyways, and when that happens, do a restore"): the words of the
 patch list that make a seat with restores (rule 0x8000, or flag 0x1 from a mode's `respawns`) move as the game without

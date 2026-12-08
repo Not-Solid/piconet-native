@@ -27,7 +27,9 @@ build's objects only (the C runtime's own statics differ). With --functions, a t
 step's closures (step, uncertain) may have no row of any kind: the code every step runs keeps nothing outside the
 arena but the two kinds above. REPORT.tsv lists every writable symbol with its kind.
 Works on ELF and COFF objects (the Linux and the Windows build). Standard library only.
-SPDX-License-Identifier: GPL-3.0-or-later"""
+SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/."""
 import argparse
 import fnmatch
 import re

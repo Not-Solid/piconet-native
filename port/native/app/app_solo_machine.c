@@ -1,6 +1,8 @@
 /* app_solo_machine.c: the player's machine in a Solo mode of the game's own, laid as the game's machine select lays it
  * (app_solo_machine.h; README.md "Custom machines race as themselves").
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 

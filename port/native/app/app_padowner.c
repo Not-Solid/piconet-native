@@ -24,7 +24,9 @@
  * THE OWNER CHECK (always on): a press delivered to two owners in one frame, a press a hint drawn the frame before
  * offered and its owner did not take, or a read of the pad's sources outside this unit, is a "[pad] THE OWNER CHECK
  * FAILURE" line (at most 40), and the count line every 3600 frames and at a change of arrangement's first 200.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,6 +1,8 @@
 // The rollback worker's guards from the thread audit (research/study-rollback-second-core.md section 17), for
 // rollback_worker.cpp: the preconditions of a job's start (U2, U6, U7) and the CPU core's code generation (U1).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

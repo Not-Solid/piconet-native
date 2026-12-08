@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* nax_wavcmp REF.wav OTHER.wav [BLOCK_MS]: two 16-bit stereo streams of the same sound (Dolphin's DSP dump and the
  * native mixer's output). Aligns them (the dump starts at the first audio DMA, a replay at the log's first frame):
  * coarse by the correlation of 5 ms energies, then to the sample by the most equal samples. Then reports, over the

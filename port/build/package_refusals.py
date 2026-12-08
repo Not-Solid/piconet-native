@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """package_refusals.py: what a player copy must never hold, for port/build/package.py: anything of the game or of a
 player. A disc image, a file or a folder of the extracted game, a `data` folder, a save, a replay, a dump, a log, a
 picture (the emulator's own, checked against its source, are the exception: package.py marks them `own`). A file

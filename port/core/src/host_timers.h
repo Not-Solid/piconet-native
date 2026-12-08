@@ -2,7 +2,9 @@
 // FZGX_HOST_TIMERS (port/moderngekko/build.sh with HOST_TIMERS=1) sums each named part's time and calls, and writes a
 // line for each when the session closes ("fzgx: host timer ..."). Every other build compiles FZGX_TIME to nothing:
 // no player's runner reads a clock for them.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

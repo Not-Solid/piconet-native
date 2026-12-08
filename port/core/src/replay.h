@@ -3,7 +3,9 @@
 // and progress records). Nothing here knows the relay session (session.cpp, step.cpp): the session says which steps are final,
 // which seats are players' and which seat is the local one, and no more. Lifted from the Dolphin fork
 // (dolphin-fzgx Core/FzgxNet.cpp at 5bdc7c640e).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -14,7 +16,7 @@
 #include <vector>
 
 #include "fzgx/guest.h"
-#include "util.h"
+#include "helpers.h"
 
 namespace fzgx::net
 {

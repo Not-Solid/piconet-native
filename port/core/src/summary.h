@@ -1,7 +1,9 @@
 // A race's summary: what the session counts while a race runs, and the one line it becomes when the game stops
 // (summary.cpp; the line's format: protocol/formats.md, section 6). Counters in memory only: nothing here
 // opens a file or allocates during a race.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

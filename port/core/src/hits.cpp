@@ -8,7 +8,9 @@
 //   slow glide that hid it.
 // The sparks need nothing: the contact task spawns them in every step, the steps run again included, and the
 // effects advance with every step, so a re-simulated hit's sparks are there, as far on as they would be.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

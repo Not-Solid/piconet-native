@@ -19,7 +19,9 @@
  * Each test is the image's: `test` (the window's MODE word, sim_img_race_on), then the block (MODES +4) where the
  * routine reads it, then the window's word. Without them every site is the game's own call.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #define SEATS_AT 0x6010u          /* mode_hud.h: the display page's seat records, SEAT_DISPLAY bytes each */

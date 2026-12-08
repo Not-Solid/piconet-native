@@ -36,7 +36,9 @@
  *      loop around the block: the pass ahead reads the count one on, then the block as ever); the block writes only
  *      the function's locals. (The time-extension banner, picture 0x9431 and byte 0xA, is the same form of lines; it
  *      has no rows: no race of ours shows it, so its pass ahead could not be proven by a run.)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -192,6 +194,11 @@ static void check_after(const part_t *q)
 }
 
 /* a part of this frame's table (`a`: the rule's part and its word, `b`: its count one count on), NULL when none is taken */
+/* (app_tags.c) the slots this frame's parts hold so far: the name tags take theirs from the top (at the post point, before the
+ * game's 2D), and the parts never take those (slots_room) */
+uint32_t app_flat_slots_now(void) { return app_flat_on() && T.frame == app_frame_number() ? T.slots : 0u; }
+uint32_t app_tags_slots_held(void);   /* app_tags.c */
+static uint32_t slots_room(void) { return APP_FLAT_SLOTS - app_tags_slots_held(); }
 static part_t *part_new(uint32_t a, int32_t b)
 {
     if (!app_flat_on() || gfx_background || gfx_layer || (a & 255u) >= sizeof KINDS / sizeof KINDS[0] || b < 0 || T.open || T.ahead)
@@ -330,7 +337,7 @@ static uint32_t flat_hook(uint32_t op, const void *p, uint32_t a, int32_t b)
                 }
                 if (!q->slot) {
                     T.asked++;
-                    if (T.slots == APP_FLAT_SLOTS) {
+                    if (T.slots >= slots_room()) {
                         T.refused++;
                         q->lo = q->hi = NOT_QUEUED;
                         return 0;
@@ -360,7 +367,7 @@ static uint32_t flat_hook(uint32_t op, const void *p, uint32_t a, int32_t b)
                     return 0;
                 }
                 T.asked++;
-                if (T.slots == APP_FLAT_SLOTS) {
+                if (T.slots >= slots_room()) {
                     T.refused++;
                     return 0;
                 }

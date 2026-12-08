@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The match start and terms sub-gate's comparisons (tests/gate_terms.sh): terms_dump's blocks against the C#
 reference's, live or against the record tests/terms.expected.xz (a line a block: "KIND/NAME<TAB>sha256 of its text",
 the C#'s, for the main record's sources; the machine spread as "spread/machines-spread").

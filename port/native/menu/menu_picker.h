@@ -10,7 +10,9 @@
  * Use (menu.c): mpk_init once at menu_init (the kept choice); mpk_open on Y; each update while mpk_open_now(),
  * mpk_update with the buttons; mpk_draw flat after the main page's hints; the pointer through mpk_pointer_at,
  * mpk_pointer and mpk_click while open.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_PICKER_H
 #define MENU_PICKER_H
 #include <stdint.h>

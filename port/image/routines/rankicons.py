@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The rank icons (1st, 2nd, 3rd above the machines in those places), for follow.py's installer: the helpers of
 fn_1_12999C's (rank_icon_draw) two reads of a machine's port, native form only.
 

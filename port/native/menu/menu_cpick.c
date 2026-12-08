@@ -1,5 +1,7 @@
 /* menu_cpick.c: the colour picker (menu_cpick.h; GARAGE.md "The colour picker").
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -334,12 +336,13 @@ static float draw(cpick *c, float x, float y, float w, double now)
     m2_tree_rect(cx - R, cy - R, cx + R, cy + R);
     if (c->hue_only)                        /* a hue alone: the wheel is all of it */
         return cpick_height(c, w);
-    /* RICHNESS and BRIGHTNESS: from grey or black to the colour */
+    /* SATURATION (the code's "richness") and BRIGHTNESS: from grey or black to the colour; the word shown is the usual one
+     * (the owner, 2026-12-05: "Why do you call it Richness") */
     const float bx0 = x + w * 0.46f, bx1 = x + w - 24;
     for (int j = 0; j < 2; j++) {
         const float by = top + w * (j ? 0.24f : 0.10f);
         const int focus = c->row == (j ? CPICK_BRIGHT : CPICK_RICH);
-        m2_tx(bx0, by - 46, MENU_UI, j ? "BRIGHTNESS" : "RICHNESS", 30, 0, focus ? WHITE : DIM);
+        m2_tx(bx0, by - 46, MENU_UI, j ? "BRIGHTNESS" : "SATURATION", 30, 0, focus ? WHITE : DIM);
         float h0[3] = {c->hsv[0], j ? c->hsv[1] : 0, j ? 0 : c->hsv[2]}, h1[3] = {c->hsv[0], j ? c->hsv[1] : 1, j ? 1 : c->hsv[2]};
         const uint32_t a = hsv_rgb(h0) | 0xFF, z = hsv_rgb(h1) | 0xFF;
         if (!menu_gx_mask_pass) {
@@ -354,7 +357,7 @@ static float draw(cpick *c, float x, float y, float w, double now)
                 m2_disc(kx, by, 13, hsv_rgb(c->hsv) | 0xFF);
         }
         m2_hit(H + (j ? H_BRIGHT : H_RICH), bx0, by - 28, bx1, by + 28);
-        mt_node(j ? "brightness" : "richness", MT_SLIDER, j ? "BRIGHTNESS" : "RICHNESS", H + (j ? H_BRIGHT : H_RICH),
+        mt_node(j ? "brightness" : "richness", MT_SLIDER, j ? "BRIGHTNESS" : "SATURATION", H + (j ? H_BRIGHT : H_RICH),
                 MT_IF(focus, MT_FOCUSED), c->known ? mt_k("%d", (int)lroundf(c->hsv[j ? 2 : 1] * 100.0f)) : NULL);
         c->bar[j][0] = bx0 + 7, c->bar[j][1] = bx1 - 7;
     }

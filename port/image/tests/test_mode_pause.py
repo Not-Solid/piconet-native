@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A mode's pause (frame_replay.py `manager`, frame_entry.py `extra_on` and `done_ret`), run here as the bytes the image
 holds: a step whose mode block says "paused" stands (the mode point's host call in place of the simulation manager,
 STOOD 1), any other runs (STOOD 0, the simulation manager); and the race clock is counted only for a step that ran,

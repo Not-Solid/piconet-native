@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The facts table's checks, run by port/check.sh: the generated files are current, and every generated value equals
 # the constant in today's sources that it will replace (tests/: places.tsv says where each stands). Fast: no game,
 # no build. After a file with places was split or a constant moved: tests/places.py prints what it no longer finds,

@@ -7,7 +7,9 @@
  * again). Every 10 s and at the end: each named thread's user and kernel time over the period, the busiest other
  * threads, all others, the process; the faults the program's handlers heard and the page protection calls, with their
  * time. The game thread's own CPU and kernel time go into the long frame line (app_main.c long_frame).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #pragma once
 #include <stdint.h>
 #if defined(_WIN32)

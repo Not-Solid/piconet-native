@@ -19,7 +19,9 @@
  * 0x78, never 0xFF, and its own start is not reached. Presentation only: the entries and the task's node are no part of
  * the checksum or the traced states (sim.md "Exactness"), and a playback (a step a frame) counts as before.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #define HUD_ENTRIES 0x8FDA8u   /* main.rel .bss: four ports' entries */

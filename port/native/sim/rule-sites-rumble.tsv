@@ -1,6 +1,6 @@
 # The local racer's rumble (README.md, "The rule sites"): the rumble half of routines/seatport.py (sites.py `rumble`,
 # mute.py, is rule-sites-mute.tsv's), as C at the image's places; the C is sim_rules_rumble.c. Format: rule-sites.tsv (stage 0's
-# site-overrides.tsv). seatport.py's player sounds (SOUND_SITES, the +0x475 reads and the masks) are not here.
+# site-overrides.tsv). seatport.py's player sounds (SOUND_SITES, the +0x475 reads and the masks) are rule-sites-playersound.tsv's.
 decomp commit	file	occurrence	find	replace	why
 d81aab3f063650739782177d2049c3b64185da5a	src/rel/main_rel/stcoli/fn_1_239C4.c	*	fn_1_F7338(S(arg0,0x474),	fn_1_F7338(({ extern int sim_rule_rumble_port(const void *); sim_rule_rumble_port(&S(arg0,0x474)); }),	seatport.py p24_3 (0x245E8, 0x24778, 0x247B0 lbz r3, 0x474(r24)): the contact pair's rumble asks for the local racer's port 0, -1 for the others (sim_rules_rumble.c)
 d81aab3f063650739782177d2049c3b64185da5a	src/rel/main_rel/stcoli/fn_1_239C4.c	*	fn_1_F7338(S(arg1,0x474),	fn_1_F7338(({ extern int sim_rule_rumble_port(const void *); sim_rule_rumble_port(&S(arg1,0x474)); }),	seatport.py p25_3 (0x24754, 0x2478C, 0x247C4 lbz r3, 0x474(r25)): the contact pair's other machine

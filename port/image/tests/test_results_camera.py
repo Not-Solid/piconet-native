@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The racer the results' cameras follow (follow.py, the results camera's site 0x3B14C): the helper run here as the
 bytes the image holds, against a made-up game of three machines and their car objects. The local seat is 1. A local
 machine out by the game's own verdict whose body the game no longer draws (car object +0x390 bit 0x01000000, set by

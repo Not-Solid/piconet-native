@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # AuroraCopy.cmake (cmake -DFROM=BUILD -DDEPS=FETCHED -DTO=RUNNER_FOLDER -P): the aurora target's install step. aurora-present.dll
 # and the libraries it loads at run time (SDL3.dll and whatever else of the build's DLLs it links), copied beside the runner,
 # which loads it from there.

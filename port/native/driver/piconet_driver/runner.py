@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The runner (`port/native/driver/drive`): run tests, read traces, print a tree, run the driver's own tests.
 
   drive run PATH... [-k WORD] [--exe X] [--linux] [--size WxH] [--owner-data] [--pictures off|fail|step] [--keep]

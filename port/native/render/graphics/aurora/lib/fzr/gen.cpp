@@ -310,14 +310,6 @@ uint64_t form_id(const gx::PipelineConfig& key, Head kind) noexcept {
   return xxh3_hash(keep(key)) ^ head;  // (THE FORM ID: the hash of what same() compares)
 }
 
-// (GenForm::BlendData: the record head word 3's bits 4-6, the form's colour blend class and whether its fixed alpha is written)
-inline uint32_t blend_word(const Form& f) noexcept {
-  if ((f.ask & gx::GenForm::BlendData) == 0)
-    return 0;
-  const int cls = gx::blend_class(f.config);
-  const bool fixedAlpha = f.config.alphaUpdate && f.config.dstAlpha != UINT32_MAX;
-  return (static_cast<uint32_t>(cls < 0 ? 0 : cls) << 4) | (fixedAlpha ? 64u : 0u);
-}
 
 static void places_of(Form& f) noexcept;
 // A FORM'S SHAPE FROM ITS KEY ALONE (no device, no GX state: learn()'s first half and the unit pass's whole form): the kept
@@ -329,11 +321,8 @@ constexpr uint32_t kEngineAsk = gx::GenForm::ConstBlock;
 static void shape_form(Form& f, const gx::PipelineConfig& kept, Head kind, uint32_t ask) noexcept {
   f.config = kept;
   f.kind = kind;
-  // (GenForm::BlendData: with the fog type as data, a form of a blend class the shared pipeline takes says its class in its record)
-  if ((ask & gx::GenForm::FogData) != 0 && gx::blend_class(kept) >= 0)
-    ask |= gx::GenForm::BlendData;
   // (render1-vk61) THE VERTICES BAKED: every engine form draws a mesh's baked stream (models.cpp route_span, geom.hpp "THE BAKED
-  // VERTICES") through the fixed vertex input, never the GX bytes through `vbuf`
+  // VERTICES"), pulled from `vbuf` by its layout's descriptor (gpu-1 piece 2), never the GX bytes
   ask |= gx::GenForm::VertexIn;
   f.ask = ask;
   f.info = gx::build_shader_info(kept.shaderConfig, true);
@@ -1051,7 +1040,7 @@ bool plan_of(const Form& f, Plan& out) noexcept {
   out.headVec4 = f.shape.headVec4, out.constPlaces = f.constPlaces;
   for (uint32_t q = 0; q < 16; ++q)
     out.tg[q] = f.tgAt[q] != UINT32_MAX ? 1 : 0;
-  out.word3 = (f.ask & gx::GenForm::FogData) != 0 ? blend_word(f) : 0u;
+  out.word3 = 0u;  // (gpu-1: the blend is the record's Data.y, form_key.hpp (6); this word's bits were read by no text)
   out.ok = ok;
   return ok;
 }
@@ -1061,7 +1050,7 @@ uint32_t fill(const Form& f, const Values& v, float* dst, uint32_t vtxAt, const 
               const uint32_t* arrays) noexcept {
   // (word 3: the form's own data in the low 8 bits (BlendData's class; the fog type is the block's Data vec4 now), the caller's
   // spare above them)
-  const uint32_t word3 = (f.ask & gx::GenForm::FogData) != 0 ? (spare << 8) | blend_word(f) : spare;
+  const uint32_t word3 = (f.ask & gx::GenForm::FogData) != 0 ? spare << 8 : spare;
   uint32_t head[24] = {vtxAt, v.currentPnMtx, places, word3};
   if (words != nullptr)
     std::memcpy(head + 4, words, 8 * sizeof(uint32_t));
@@ -1247,7 +1236,7 @@ void run_ops(const Form& f, const Copies& c, const std::vector<Copies::Op>& ops,
 }  // namespace
 uint32_t fill_copies(const Form& f, const Copies& c, const Values& held, const Values& x, float* dst, uint32_t vtxAt,
                      const uint32_t* words, uint32_t places, uint32_t spare) noexcept {
-  const uint32_t word3 = (f.ask & gx::GenForm::FogData) != 0 ? (spare << 8) | blend_word(f) : spare;
+  const uint32_t word3 = (f.ask & gx::GenForm::FogData) != 0 ? spare << 8 : spare;
   uint32_t head[24] = {vtxAt, held.currentPnMtx, places, word3};
   if (words != nullptr)
     std::memcpy(head + 4, words, 8 * sizeof(uint32_t));

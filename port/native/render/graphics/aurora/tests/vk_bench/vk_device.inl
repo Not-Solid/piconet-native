@@ -168,26 +168,15 @@ void draw_cost(const Dev& d, Keys& keys, const std::vector<SpvModule>& mods, VkP
       continue;
     }
     VkShaderModule vsm = module_of(d, vsw.words), fsm = module_of(d, *mods[t.fs].words);
-    double m0 = now_ms();
-    VkPipeline libs[4] = {library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true),
-                          library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vsm, true),
-                          library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fsm, true),
-                          library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true)};
-    const double mLibs = now_ms() - m0;
-    m0 = now_ms();
-    VkPipeline fast = link(d, cache, libs, false);
-    const double mFast = now_ms() - m0;
-    m0 = now_ms();
-    VkPipeline lto = link(d, cache, libs, true);
-    const double mLto = now_ms() - m0;
-    m0 = now_ms();
+    // (gpu-1 piece 3: whole pipelines only, the game's one way; the libraries' fast and LTO links are gone)
+    const double m0 = now_ms();
     VkPipeline mono = monolithic(d, cache, vsm, fsm);
     const double mMono = now_ms() - m0;
-    std::vector<double> per[3];
+    std::vector<double> per;
     for (uint32_t r = 0; r < kRounds; ++r) {
       VkCommandBufferBeginInfo bb{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
       VKCHECK(vkBeginCommandBuffer(cb, &bb));
-      vkCmdResetQueryPool(cb, qp, 0, 6);
+      vkCmdResetQueryPool(cb, qp, 0, 2);
       VkRenderingAttachmentInfo ca{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
       ca.imageView = color.v, ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, ca.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
       ca.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -196,11 +185,10 @@ void draw_cost(const Dev& d, Keys& keys, const std::vector<SpvModule>& mods, VkP
       da.storeOp = VK_ATTACHMENT_STORE_OP_STORE, da.clearValue.depthStencil = {1.0f, 0};
       VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
       ri.renderArea = {{0, 0}, {W, H}}, ri.layerCount = 1, ri.colorAttachmentCount = 1, ri.pColorAttachments = &ca, ri.pDepthAttachment = &da;
-      const VkPipeline order[3] = {fast, lto, mono};
-      for (uint32_t k = 0; k < 3; ++k) {
-        const uint32_t which = (k + r) % 3;  // (interleaved: a b c, b c a, c a b, ...)
+      {
+        const uint32_t which = 0;
         vkCmdBeginRendering(cb, &ri);
-        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, order[which]);
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, mono);
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, d.layout, 0, 3, sets, 0, nullptr);
         set_state(d, cb, W, H);
         vkCmdDraw(cb, 3, 1, 0, 0);  // (a warm draw, not timed)
@@ -212,24 +200,16 @@ void draw_cost(const Dev& d, Keys& keys, const std::vector<SpvModule>& mods, VkP
       }
       VKCHECK(vkEndCommandBuffer(cb));
       submit();
-      uint64_t ts[6];
-      VKCHECK(vkGetQueryPoolResults(d.dev, qp, 0, 6, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
-      for (int k = 0; k < 3; ++k)
-        per[k].push_back(static_cast<double>(ts[2 * k + 1] - ts[2 * k]) * d.props.limits.timestampPeriod / 1e6 / kDraws);
+      uint64_t ts[2];
+      VKCHECK(vkGetQueryPoolResults(d.dev, qp, 0, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
+      per.push_back(static_cast<double>(ts[1] - ts[0]) * d.props.limits.timestampPeriod / 1e6 / kDraws);
     }
-    double med[3];
-    for (int k = 0; k < 3; ++k) {
-      std::sort(per[k].begin(), per[k].end());
-      med[k] = per[k][per[k].size() / 2];
-    }
-    std::printf("vk_bench: DRAW text %zu (%u TEV stages): ms a full-screen draw at 2560x1440 (median of %u rounds of %u): fast-linked %.4f, "
-                "link-time optimised %.4f, monolithic %.4f; made in: 4 libraries %.1f ms, fast link %.2f ms, LTO link %.1f ms, "
-                "monolithic %.1f ms\n",
-                ti, t.key.stages, kRounds, kDraws, med[0], med[1], med[2], mLibs, mFast, mLto, mMono);
+    std::sort(per.begin(), per.end());
+    std::printf("vk_bench: DRAW text %zu (%u TEV stages): ms a full-screen draw at 2560x1440 (median of %u rounds of %u): whole %.4f; "
+                "made in %.1f ms\n", ti, t.key.stages, kRounds, kDraws, per[per.size() / 2], mMono);
     std::fflush(stdout);
     vkDeviceWaitIdle(d.dev);
-    for (VkPipeline p : {fast, lto, mono, libs[0], libs[1], libs[2], libs[3]})
-      vkDestroyPipeline(d.dev, p, nullptr);
+    vkDestroyPipeline(d.dev, mono, nullptr);
     vkDestroyShaderModule(d.dev, vsm, nullptr);
     vkDestroyShaderModule(d.dev, fsm, nullptr);
   }
@@ -529,7 +509,7 @@ void draw_forms(const Dev& d, Keys& keys, VkPipelineCache cache) {
 }
 
 int run_device(Keys& keys, const std::vector<SpvModule>& mods, const std::filesystem::path& cacheDir, unsigned threads, int gpu,
-               bool drawCost, bool perKeyLinks, bool ltoAll, bool monoAll, bool libsOn, bool unitLines, double tStart, bool forms) {
+               bool drawCost, bool unitLines, double tStart, bool forms) {
   if (!open_loader()) {
     std::fprintf(stderr, "vk_bench: no Vulkan loader\n");
     return 3;
@@ -551,11 +531,6 @@ int run_device(Keys& keys, const std::vector<SpvModule>& mods, const std::filesy
   VKCHECK(vkCreatePipelineCache(d.dev, &pci, nullptr, &cache));
   row({"pipeline cache read", 1, 1, now_ms() - t0, now_ms() - t0, 0});
   std::printf("vk_bench: pipeline cache read: %zu bytes\n", pcData.size());
-  // ---- the libraries ----
-  std::vector<size_t> vsMods, fsMods;
-  for (size_t i = 0; i < mods.size(); ++i)
-    (mods[i].vertex ? vsMods : fsMods).push_back(i);
-  std::vector<VkPipeline> lib(mods.size(), VK_NULL_HANDLE);
   // ---- the combinations the game draws (its state is data: one pipeline per text's (VS, FS) pair) ----
   std::vector<std::pair<uint32_t, uint32_t>> combos;
   {
@@ -564,81 +539,22 @@ int run_device(Keys& keys, const std::vector<SpvModule>& mods, const std::filesy
       if (seen.insert({t.vs, t.fs}).second)
         combos.emplace_back(t.vs, t.fs);
   }
+  // ---- (gpu-1 piece 3) every combination made WHOLE, the game's one way (its state dynamic but the blend: no library, no link) ----
   double tReady = 0;
-  VkPipeline vi = VK_NULL_HANDLE, fo = VK_NULL_HANDLE;
-  std::vector<VkPipeline> linked;
-  if (libsOn) {
-  t0 = now_ms(), c0 = cpu_ms();
-  vi = library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, ltoAll);
-  row({"lib vertex input", 1, 1, now_ms() - t0, now_ms() - t0, cpu_ms() - c0});
-  t0 = now_ms(), c0 = cpu_ms();
-  double sum = run_jobs(vsMods.size(), threads, [&](size_t i) {
-    const size_t m = vsMods[i];
-    VkShaderModule sm = module_of(d, *mods[m].words);
-    const double tl = now_ms();
-    lib[m] = library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, sm, ltoAll);
-    vkDestroyShaderModule(d.dev, sm, nullptr);
-    if (unitLines) {  // (--units 1: each vertex library's own time, by its first text: the dump's t<text>)
-      uint32_t first = 0;
-      while (first < keys.texts.size() && keys.texts[first].vs != m)
-        ++first;
-      std::printf("vk_bench: UNIT vs module %zu text %u words %zu: %.1f ms\n", m, first, mods[m].words->size(), now_ms() - tl);
-    }
-  });
-  row({"lib pre-raster (VS)", vsMods.size(), vsMods.size(), now_ms() - t0, sum, cpu_ms() - c0});
-  t0 = now_ms(), c0 = cpu_ms();
-  sum = run_jobs(fsMods.size(), threads, [&](size_t i) {
-    const size_t m = fsMods[i];
-    VkShaderModule sm = module_of(d, *mods[m].words);
-    lib[m] = library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, sm, ltoAll);
-    vkDestroyShaderModule(d.dev, sm, nullptr);
-  });
-  row({"lib fragment (FS)", fsMods.size(), fsMods.size(), now_ms() - t0, sum, cpu_ms() - c0});
-  t0 = now_ms(), c0 = cpu_ms();
-  fo = library(d, cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, ltoAll);
-  row({"lib fragment output", 1, 1, now_ms() - t0, now_ms() - t0, cpu_ms() - c0});
-  // ---- the links ----
-  linked.resize(combos.size());
-  t0 = now_ms(), c0 = cpu_ms();
-  sum = run_jobs(combos.size(), threads, [&](size_t i) {
-    const VkPipeline libs[4] = {vi, lib[combos[i].first], lib[combos[i].second], fo};
-    linked[i] = link(d, cache, libs, false);
-  });
-  row({"link (fast, per combo)", combos.size(), combos.size(), now_ms() - t0, sum, cpu_ms() - c0});
-  tReady = now_ms() - tStart;
-  if (ltoAll) {  // (--lto 1: the libraries keep what an optimised link needs; every combination linked again, link-time optimised)
-    std::vector<VkPipeline> opt(combos.size());
-    t0 = now_ms(), c0 = cpu_ms();
-    sum = run_jobs(combos.size(), threads, [&](size_t i) {
-      const VkPipeline libs[4] = {vi, lib[combos[i].first], lib[combos[i].second], fo};
-      opt[i] = link(d, cache, libs, true);
-    });
-    row({"link (LTO, per combo)", combos.size(), combos.size(), now_ms() - t0, sum, cpu_ms() - c0});
-    for (VkPipeline p : opt)
-      vkDestroyPipeline(d.dev, p, nullptr);
-  }
-  if (perKeyLinks) {  // (an upper bound: one fast link for each of today's pipelines, as if no state were data)
-    std::vector<VkPipeline> per(keys.pipes.size());
-    t0 = now_ms(), c0 = cpu_ms();
-    sum = run_jobs(keys.pipes.size(), threads, [&](size_t i) {
-      const Text& t = keys.texts[keys.pipes[i].text];
-      const VkPipeline libs[4] = {vi, lib[t.vs], lib[t.fs], fo};
-      per[i] = link(d, cache, libs, false);
-    });
-    row({"link (fast, per today's)", keys.pipes.size(), keys.pipes.size(), now_ms() - t0, sum, cpu_ms() - c0});
-    for (VkPipeline p : per)
-      vkDestroyPipeline(d.dev, p, nullptr);
-  }
-  }  // (libsOn)
-  if (monoAll) {  // (--mono 1: every combination made whole, its state all dynamic as the links': no library)
+  {
     std::vector<VkShaderModule> sm(mods.size(), VK_NULL_HANDLE);
     for (size_t m = 0; m < mods.size(); ++m)
       sm[m] = module_of(d, *mods[m].words);
     std::vector<VkPipeline> whole(combos.size());
     t0 = now_ms(), c0 = cpu_ms();
-    double sumM = run_jobs(combos.size(), threads, [&](size_t i) { whole[i] = monolithic(d, cache, sm[combos[i].first], sm[combos[i].second]); });
-    row({"monolithic (per combo)", combos.size(), combos.size(), now_ms() - t0, sumM, cpu_ms() - c0});
-    std::printf("vk_bench: TOTAL every combination monolithic at %.1f ms from the program's start\n", now_ms() - tStart);
+    const double sumM = run_jobs(combos.size(), threads, [&](size_t i) {
+      const double tw = now_ms();
+      whole[i] = monolithic(d, cache, sm[combos[i].first], sm[combos[i].second]);
+      if (unitLines)  // (--units 1: each combination's own time)
+        std::printf("vk_bench: UNIT whole vs %u fs %u: %.1f ms\n", combos[i].first, combos[i].second, now_ms() - tw);
+    });
+    row({"whole (per combo)", combos.size(), combos.size(), now_ms() - t0, sumM, cpu_ms() - c0});
+    tReady = now_ms() - tStart;
     for (VkPipeline p : whole)
       vkDestroyPipeline(d.dev, p, nullptr);
     for (VkShaderModule m : sm)
@@ -652,20 +568,13 @@ int run_device(Keys& keys, const std::vector<SpvModule>& mods, const std::filesy
   write_file(pcPath, out.data(), n);
   row({"pipeline cache store", 1, 1, now_ms() - t0, now_ms() - t0, 0});
   std::printf("vk_bench: pipeline cache stored: %zu bytes\n", n);
-  std::printf("vk_bench: UNITS libraries: vertex input 1, pre-raster %zu, fragment %zu, fragment output 1 (%zu in all); fast links %zu "
-              "(today's pipelines %zu)\n", vsMods.size(), fsMods.size(), vsMods.size() + fsMods.size() + 2, combos.size(), keys.pipes.size());
+  std::printf("vk_bench: UNITS whole pipelines %zu (today's pipelines %zu)\n", combos.size(), keys.pipes.size());
   std::printf("vk_bench: TOTAL every pipeline the seed draws ready at %.1f ms from the program's start (the seed's read included)\n", tReady);
   if (drawCost)
     draw_cost(d, keys, mods, cache);
   if (forms)
     draw_forms(d, keys, cache);
   vkDeviceWaitIdle(d.dev);
-  for (VkPipeline p : linked)
-    vkDestroyPipeline(d.dev, p, nullptr);
-  for (VkPipeline p : lib)
-    vkDestroyPipeline(d.dev, p, nullptr);
-  vkDestroyPipeline(d.dev, vi, nullptr);
-  vkDestroyPipeline(d.dev, fo, nullptr);
   vkDestroyPipelineCache(d.dev, cache, nullptr);
   std::printf("vk_bench: done, %.1f ms in all\n", now_ms() - tStart);
   return 0;

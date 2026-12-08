@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Record practice on: one practice raced and quit, the page after the race left by MAIN MENU once the RETRY race was
 readied behind it (it takes its go there: its recording's first steps are written), leaves ONE recording, the race
 raced: REPLAYS lists one more row than before and the replay folder holds one more file (before the fix the readied

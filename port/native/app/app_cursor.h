@@ -2,7 +2,9 @@
  * hotspots.txt is its table), made into C data at build time by tools/mkcursors.py (app_cursor_data.c in the build's
  * folder): no file is read for them at run time. The kinds are enum app_cursor (app_input.h); the window shows them
  * (app_window.c). Nothing here keeps state: the window keeps what it made.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_CURSOR_H
 #define APP_CURSOR_H
 #include <stdint.h>

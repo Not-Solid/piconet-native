@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // tv_state.cpp's own cases (no vectors): Piconet TV's state file as the overlay reads it (f-zero-tv/overlay README
 // "state.json"): version 1, writtenAt in Unix ms, each phase's name, the fields left out when unknown, a name left out
 // of a row (the names switch off), a text escaped, ISO times; the file written whole (no .tmp left) over an old one.

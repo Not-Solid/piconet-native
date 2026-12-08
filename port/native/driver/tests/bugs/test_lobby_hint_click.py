@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The hint row's one-button hints take a click as the other pages' do: a click is the hint's button pressed (before:
 menu_online.c mo_hint_row drew the lobby's, the chat box's and the watch column's hints with no hit region; a click did
 nothing). On the lobby page: Chat opens the chat's line as Enter does, A is A on the focused row (READY), Y the Garage. The

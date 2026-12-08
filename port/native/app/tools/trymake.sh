@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # trymake.sh BIN RT TRY [gx]: a NEW try folder TRY (/mnt/d/...) in the owner's layout (nogx10, from nogx9's mktry.sh): the program
 # BIN/piconet-native.exe (+ .pdb) with the pipeline seed BESIDE IT (no gate runs seedless again: nogx9's find), the renderer
 # RT/aurora-present.dll (+ .pdb), the DLLs (land-lib.sh's DLLS, VC_DLLS and VELOPACK_DLL: the lists a landing ships), bundle, fonts

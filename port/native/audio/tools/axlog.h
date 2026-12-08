@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* The voice log the recomp writes (FZGX_AXLOG, debug.voiceLog; the Dolphin fork's AX.cpp): before each audio frame
  * is mixed, every PB the list visits, as the DSP reads it:
  *   [u32 frame][u64 ticks][u32 pb address][u32 size = 244][the PB: 122 host-order (little-endian) words]

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # piconet-native's CI: what a hosted runner can check with no game disc and no GPU.
 # Every step's command was run once from the import's tree on the project's machine (d1, 2026-11-22). It runs nowhere
 # until the repository is published.
@@ -23,8 +26,14 @@ jobs:
         run: python3 -I port/native/driver/switches.py --gate
       - name: race-sites gate
         run: python3 -I port/native/sim/check_race_sites.py
+      - name: float vectors (gekko_fp.h, the fused singles, GameSqrt against the processor's recorded outputs)
+        run: port/native/ppc/vectors/check.sh
       - name: fzmode gate (against the recorded C# answers)
         run: |
           sudo apt-get install -y ninja-build   # cmake and a C++ compiler are on the runner
           mkdir -p "$HOME/projects/mode-notes"  # the folder of the project machine's build locks (the gate takes them)
           ORACLE=none port/native/fzmode/tests/gate.sh
+      - name: input vectors (every row of port/native/app/vectors/input against the input code; no SDL is linked)
+        run: |
+          git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+          SDL_INC="$RUNNER_TEMP/SDL/include" port/native/app/vectors/input/check.sh

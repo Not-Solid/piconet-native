@@ -2,7 +2,9 @@
 // compiled with the native program's own .fzmode compiler (port/native/fzmode, the C#'s compiler byte for byte: the
 // server compiles the same text and gets the same hash). The data is custom_rules.h's rules::HostModeFile.
 // Held to the C# by tests/test_rules (the `modefile` cases of make_rules.py, recorded by record/ Record rules).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <optional>

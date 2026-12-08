@@ -23,7 +23,9 @@
  * memory card, black the screen and call OSResetSystem; in this start that starts Piconet again (the player's start
  * without the word) and ends this one. Closing the window waits for a card write of the game's first (bounded).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -288,8 +290,10 @@ void app_original_at_end(void)
 
 /* app_main.c's frame end, the original game's frames: at the first, the player's settings applied (the picture's,
  * Aurora's switches, the texture packs) and the player's save read, as the menu's start does over its demo race
- * (app_menu.c app_menu_settings_start): the game's card then shows the player's save as f_zero.dat (app_card.c), and
- * a save the game makes is the player's progression */
+ * (app_menu.c app_menu_start, its settings start): the game's card then shows the player's save as f_zero.dat (app_card.c),
+ * and a save the game makes is the player's progression. Then, as a start with no menu (classic-1), the start hold and the
+ * cover asked to show: app_main.c's start gate holds the game two frames later (its 10th frame, the boot's logos
+ * already begun under the cover) until every pipeline is made, and the cover lifts at the first frame drawn whole after it (the lift line and its check) */
 void app_original_frame(void)
 {
     static int s_started, s_cpu = -1;
@@ -395,8 +399,8 @@ void app_original_frame(void)
     if (!app_original_on || s_started || app_r32(0x801A6730u) != 0xFFFFFFFFu)
         return;
     s_started = 1;
-    void app_menu_settings_start(void);
-    app_menu_settings_start();
+    void app_menu_start(void);
+    app_menu_start();   /* (no menu in Classic: the settings start, then the start hold and the cover's show) */
 }
 
 /* OSGetResetButtonState: the console's Reset button, the keyboard's Escape (the original game only: Escape is never a

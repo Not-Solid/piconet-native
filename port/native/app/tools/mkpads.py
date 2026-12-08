@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """mkpads.py: the controller pictures of Options > CONTROLLERS (menu/menu_ctl.c), made from Kenney's whole-controller
 shapes (Input Prompts 1.5A, CC0: menu/art/pads-src, copied from the pack's Vector folders). Run by hand when the shapes
 or the table below change; its outputs are kept in the tree and carried by the program like the other menu pictures

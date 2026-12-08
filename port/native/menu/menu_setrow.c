@@ -1,7 +1,9 @@
 /* menu_setrow.c: the setting rows (menu_setrow.h; README.md "Setting rows"): a switch, a choice, a stepper, a slider
  * and a range, drawn in the picture's 1080ths (menu_2d.h) and driven by the menu's buttons and pointer the same way on
  * every page. The look is the one Options had (Direction D: Theme.axaml's ToggleSwitch, ListBox.seg, Stepper, Slider).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +25,7 @@
 static float clamp01(float x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 /* a hit region of the row's (none for a row drawn without them: msr_draw's hit_base < 0) */
 static int s_no_hits;
+static const char *s_tree_key;   /* the row's key in the driver's tree while it is drawn (msr_place key) */
 static void hit(int id, float x0, float y0, float x1, float y1)
 {
     if (!s_no_hits)
@@ -71,12 +74,17 @@ static void draw_segments(float x, float y, const msr_look *lk, int focused, int
         sw[s] = m2_tw(MENU_UI, lk->names[s] ? lk->names[s] : "", VALUE) + 2 * SEG_PAD, w += sw[s];
     m2_rrect(x - 4, y - h / 2 - 4, x + w + 4, y + h / 2 + 4, 10, focused ? HOVER : RAISED);
     for (int s = 0; s < lk->count; s++) {
-        const int on = s == lk->chosen;
-        if (on)
-            m2_rrect(x, y - h / 2, x + sw[s], y + h / 2, 6, TC(MENU_ACCENT));
+        const int on = s == lk->chosen, shut = (lk->shut >> s) & 1u;
+        if (on)   /* (a chosen value that is shut, a saved choice the device no longer plays: its plate greyed) */
+            m2_rrect(x, y - h / 2, x + sw[s], y + h / 2, 6, shut ? MENU_OFF : TC(MENU_ACCENT));
         m2_tx(x + sw[s] / 2, y, MENU_UI, lk->names[s] ? lk->names[s] : "", VALUE, 2,
-              on ? TC(MENU_BLACK) : focused ? TC(MENU_WHITE) : TC(MENU_DIM));
+              on ? TC(MENU_BLACK) : shut ? MENU_OFF : focused ? TC(MENU_WHITE) : TC(MENU_DIM));
         hit(hit_base + MSR_HIT_SEG + s, x, y - h / 2, x + sw[s], y + h / 2);
+        if (MT_ON && lk->shut && s_tree_key) {   /* (a row with shut values: each value a node of its own, its state) */
+            mt_node(mt_k("%s.%d", s_tree_key, s), MT_ITEM, lk->names[s] ? lk->names[s] : "", 0,
+                    MT_IF(shut, MT_DISABLED) | MT_IF(on, MT_SELECTED), NULL);
+            m2_tree_rect(x, y - h / 2, x + sw[s], y + h / 2);
+        }
         x += sw[s];
     }
 }
@@ -160,6 +168,7 @@ void msr_draw(const msr_place *p, const char *label, const msr_look *lk, int foc
 {
     msr_drawn d = {{0, 0}};
     s_no_hits = hit_base < 0;
+    s_tree_key = p->key;
     m2_group(0, 1, a);
     const float y = p->y;
     /* the values from the labels' column, or after a long label; a switch at the right whatever the label */
@@ -248,6 +257,8 @@ int msr_click(const msr_look *lk, int part, int was_focused, int *end, int *drag
     if (drag)
         *drag = 0;
     if (part >= MSR_HIT_SEG && part < MSR_HIT_SEG + 6) {
+        if ((lk->shut >> (part - MSR_HIT_SEG)) & 1u)
+            return 0;   /* (a value that cannot be chosen now: nothing) */
         out->what = MSR_DO_SET, out->value = part - MSR_HIT_SEG;
         return 1;
     }
@@ -330,10 +341,14 @@ void msr_do(const msr_source *s, int row, const msr_act *a)
                     break;
             }
         break;
-    case MSR_DO_SET: {
-        const int d = a->value - lk.chosen;
-        for (int g = 0; g < (d < 0 ? -d : d); g++)
-            s->step(s->user, row, 0, d < 0 ? -1 : 1);
+    case MSR_DO_SET: {   /* (steps toward the value until it is chosen, never back: a step may pass over a shut value) */
+        const int dir = a->value < lk.chosen ? -1 : 1;
+        for (int g = 0; g < 400 && lk.chosen != a->value && (a->value - lk.chosen) * dir > 0; g++) {
+            const int was = lk.chosen;
+            s->step(s->user, row, 0, dir);
+            if (!s->look(s->user, row, &lk) || lk.chosen == was)
+                break;
+        }
         break;
     }
     case MSR_DO_AMOUNT:

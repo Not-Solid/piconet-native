@@ -88,7 +88,13 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   Piconet's own process the guarded set (`app_mods.h`; "Known open"). The CLASSIC row waits for the Mods list's last
   write (`app_mods_settle`) and Classic reads the list at its own start. Every module it loads is generated, the
   Sofdec movies (5 and 12, README "The movies") among them; one with no native code would tell the player and go back
-  to Piconet. Its save is menu_progress's record; garage data and emblems are files beside it.
+  to Piconet. Its save is menu_progress's record; garage data and emblems are files beside it. Its start has the
+  start cover of every start (classic-1; `app_main.c` `start_cover`): held from Aurora's first picture; at the original
+  game's first frame with its heaps (`app_original_frame` -> `app_menu_start`: the settings start, then the no-menu
+  branch's start hold and the cover's show) the start gate holds the game two frames later until every pipeline is made,
+  and the cover lifts at the first frame drawn whole (the lift line and THE LIFT CHECK, as everywhere; the preparing
+  screen's words in `<program dir>/fonts`' font). Before, Classic had no cover and no gate: the lift line said NOT LIFTED
+  YET all run and a pipeline made by a draw counted as under the cover.
 - Every log's first line is the build line; `--version` prints it and the commit: `Piconet 0.7.0 (build 39d8434c6b26,
   Windows x86-64-v3)`. `app_version.h`: `APP_NAME`, `APP_VERSION`, `APP_LINE`, `APP_ENGINE`; the commit stamped by
   `tools/fastbuild.py` `build_stamp` into `gen/app_build.g.h` (`+changes` for an edited tree).
@@ -382,6 +388,17 @@ line; the round trip at the start only (the signal action is the process's).
   gate is its last frame), so the race and its recording are unchanged; `tools/seam-online.sh` checks the cut, that the
   intro ends in the shown race (its cars' emblems are set up there) and that the recording plays equal in a program
   that runs the intro whole. Since native/race-start (2026-11-19) every race of the menu's skips it too, by the game's own skip as a site row (app-sites.tsv fn_1_391F0, `app_intro_skip`; Options' Skip course intro, settings.json `skipCourseIntro`, on) and waits behind the demo at its gate (`app_races_bg_countdown`): the cut shows the countdown (menu/README.md "The race start"). The original game keeps it.
+- **Late inputs kept** (0.7.5, worker keep-1): the game says `Takes` (seat rows) before every Join and Ready; a relay from
+  0.7.5 on whose race heard it from every game keeps a seat's input that comes after its frame's deadline, up to its
+  cap (`--keep-late-frames`, 6), for that frame, while that game says it runs ahead (`Takes` `Ahead`, every 250 ms in its race under rollback:
+  `relay_wire.cpp` `SayAhead`; in lockstep, the countdown and the results, it is not waited for). Each seat's frames become final on their own; a whole official frame waits for every
+  seat, and the other seats' final records come first as `SeatRows` (`relay_wire.cpp` `TakeSeatRows`,
+  `Session::seat_rows`): the prediction takes them (`step.cpp` `RowFor`), the check compares them (`frame.cpp`
+  `CheckPredictions`), and the run-ahead limit counts from the relay's deadline frontier (`RunAheadFront`), so a late
+  seat holds no game. A game is never told a seat's record for a frame its own input is not final for. Everything that
+  needs whole frames (checksums, replays, results, watchers, rejoin) still takes only them. An older relay drops
+  `Takes` and sends no seat rows: the race runs as before. Tests: `debug.upHolds` (upstream spikes),
+  `debug.autopilotSwing` (an autopilot whose input changes) and `debug.poseLog` (each machine drawn against final); the relay's log says kept and dropped per seat.
 - Solo's TIME ATTACK is the game's own Time Attack as a plain game (`app_timeattack.c`; README "Time Attack"): the old
   way (the demo hands back), the boot's state, the window with the image's MODE and session words at 0, the player's
   save loaded by the game's card task at the title request (held by `app_mode_hold`), sel.rel's set-up for type 2,
@@ -418,6 +435,14 @@ line; the round trip at the start only (the signal action is the process's).
 - A race in this process starts as a fresh boot's (`app_fresh.c`; README "A race in this process starts as a fresh
   boot's"). Races from the menu go through `app_direct.c` (the image's direct.py in C, at the mode hook `fn_1_ECC`) and
   the core (`app_core_race_begin`, `app_core_online_begin`, `app_core_replay_begin`).
+- A seat's stock colour (the match's `stockColor` 1-3) is the game's own colour bit (.bss 0x523C, `app_seats_list` at
+  fn_1_3181C via `app_core_seat_stock`): a human seat's `1 << N`, a CPU seat's `0x10 << N`, the group of the set its
+  model loads. The game then loads the colour's machine texture itself (fn_1_818BC), keeps the colour in the car
+  (+0x3B8), and the pilot follows as on the console: `<pilot>_100_cvN.tpl` (fn_1_A744C) and the face boxes'
+  `<pilot>_face_cvN.tpl` (fn_1_D123C; colour 0's face is `chara/face_tpl.arc`'s, so a loose `<pilot>_face.tpl` is never
+  read, on the console either). The core's paint (paint.cpp) then finds the colour's file already loaded; own paint
+  stays its recolour of colour 0. The game's "%s_cv%d.tpl" calls (fn_1_818BC, fn_1_81164, fn_1_81408) get their number
+  from app-sites rows (the decomp drops it). Test: driver tests/bugs/test_face_follows_colour.py.
 - A race's host buffers go at its free (`app_races_free_state`, its state loaded, on the thread that frees it): its ARAM
   (`app_sound.c`), the fresh boot's kept state (`app_fresh.c`), the DVD's read buffer (`app_dvd.c`) and its graphics
   packet queue (`gfx_fzr_race_free`: handbook/gfx.md "A freed race's packet queue"; before mem-1 it stayed, about 15 MiB
@@ -439,11 +464,29 @@ line; the round trip at the start only (the signal action is the process's).
 
 ## Input and the adapter
 
-- One input module, `app_input.c` (`app_input.h` lists what each file ports from the recomp's Dolphin); the game's PAD
-  reads (`app_pad.c`) and the menu both read it. Ports: `Config/Dolphin.ini` `[Core] SIDevice0..3` (0 none, 6 a mapped
-  controller, 12 the adapter; no file gives the launcher's first-start layout). Mapping: `Config/GCPadNew.ini [GCPadN]`, Dolphin's expressions, gate, calibration, dead
-  zone, triggers, motor (`app_input_map.c`); Piconet's analog accelerator: `Piconet/Accelerator`.
-- The adapter (`app_input_adapter.c`, 057e:0337) over SDL's hidapi. Its USB work that can take time is THE ADAPTER'S OWN
+- One input module, `app_input.c`; the game's PAD reads (`app_pad.c`) and the menu both read it. Ports:
+  `Config/Dolphin.ini` `[Core] SIDevice0..3` (0 none, 6 a mapped controller, 12 the adapter; no file gives the
+  launcher's first-start layout). Mapping: `Config/GCPadNew.ini [GCPadN]` (the file's format is kept for players'
+  settings), read by `app_input_map.c`: its expressions (`app_input_expr.c`, the operators SPEC-input.md lists; a text
+  it cannot read is one input's name, logged), the stick maths (`app_input_stick.c`: gate, calibration, dead zone,
+  outer, notches, modifier, curve; triggers; the accelerator), the input names (`app_input_names.c`, also the "press
+  to set" capture of the Controllers page and the helper) and the motors; Piconet's analog accelerator:
+  `Piconet/Accelerator`. The serial words and the origin are `app_pad_words.c` (pure; `app_pad.c` calls it).
+  Written fresh in licence-clean A7 (clean-input-1) from SPEC-input.md and the measured vectors: the check is
+  `port/native/app/vectors/input/check.sh` (every row of the 27 files; CI's "input vectors" step), constants the data
+  pins are commented "from the vectors".
+- The adapter (`app_input_adapter.c`, 057e:0337) over SDL's hidapi; its USB layout (start byte 0x13, the 37-byte 0x21
+  report, 9 bytes a channel, rumble 0x11 + 4 bytes, no rumble to a wireless pad) is SDL's
+  `src/joystick/hidapi/SDL_hidapi_gamecube.c` (zlib; commit c8a9c6d5). Its read is counted (for reports of input
+  delay): while it is open the log says every 10 s `input: the GameCube adapter, the last 10 s: ...`, and the close
+  line the same totals since the open: reports a second, the game's polls (one a field) by the new reports each found
+  (none, exactly one, two, more than two), the longest run of polls with none, reports refused as malformed, and the
+  driver it was opened through (from the device path SDL gives: Windows' own HID driver, the generic USB driver
+  WinUSB/libusb a player installed for other programs, or unknown). How to read it: 125 reports a second is the
+  adapter's normal rate, so most polls find two; a poll with no new report hands the game the previous report again,
+  so the stick position on screen is older than the frame (many such polls, or long runs of them, are real delay; a
+  rate well under 125 points at the adapter, its driver or its USB port). Counted with no clock read, wait or thread
+  of its own (host test: `vectors/input/check.sh`, "the adapter's read counted"). Its USB work that can take time is THE ADAPTER'S OWN
   THREAD's (nogxF, 2026-11-22; log line `input: the GameCube adapter's USB work ... on a thread of its own`): the scan's open
   every 0.5 s while a port wants it and it is closed (two whole HID enumerations when it is not there: 45-57 ms of the game's
   frame twice a second before), the start byte, every rumble write (a transfer that is waited for: a motor changing frame
@@ -696,7 +739,10 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   (`app_sound.c app_sound_fade_hold`: the way back's and the demo's fades asked meanwhile only noted), while the bag's
   next track comes in on a host deck over the same 1.5 s (`app_music.c` "Piconet TV's race's end"). The next race
   shown ends the hold: its sound in over `TV_RACE_IN_S` (0.5 s) as the bag falls (0.25 s, a race alone). The driver's
-  state shows it (`sound.game_out`, `game_level`, `game_held`). A race whose end the game never sees
+  state shows it (`sound.game_out`, `game_level`, `game_held`; a test opens the device at gain 0, `APP_SOUND_OPEN_MUTED`,
+  or the levels are the silent control step's: `driver/PROTOCOL.md`). The fade steps with the game's lists, so it lasts
+  1.5 s of the game's frames: a long frame of the hand-back makes it longer on the clock (1.8 s measured, rel-075). The
+  log's "the game's sound is out (level 0)" line names the frame. A race whose end the game never sees
   (joined too late) still goes back when its relay says over, 8 s later at most. A race the game left while the lobby
   still races it is started again 2, 4, 8 s later (three times a race); one that ended in the game never is.
 - The state file (`net/tv_state.h`): the overlay's `state.json` version 1, `writtenAt` Unix ms, phases `starting`
@@ -717,7 +763,7 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   card, camera label, music chip; `Host::TvPicture`), no course map (`minimap_frame.cpp`), no name or mode tag over the
   machines and no place icons over them (`clean_picture.cpp`). Two words bring parts back for the owner's choice:
   `--tv-map game` our course map, top right (`app_minimap.inc` Place: 300 px at 1080, 24 px from the edges);
-  `--tv-tags on` the tags over the machines. Neither changes a step: the race stays exact.
+  `--tv-tags on` the tags over the machines (the place icons, our name and mode tags: `app/app_tags.h`). Neither changes a step: the race stays exact.
 - 60 pictures a second, always (the owner's 12-02 question, "it's not trying to run spectator at 240 fps right?"): the
   stream is 60, so a TV's settings read high refresh Off whatever `auroraHighRefresh` says (`app_core.cpp`
   SettingsOf, the one place the setting is read) and its window readies no high refresh (`s_hfr_ready`): no run ahead,
@@ -792,6 +838,17 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   itself says nothing (a line under its hero card was removed the same day: the owner found it awkward and
   unnecessary). Test:
   `driver/tests/tree/test_tv_notice.py` (a test server with the test broadcaster key, a second game as the TV).
+- The racers' names (the owner's 12-05 stream: "showing CPUs with player names"): a seat's name is the one its race's
+  start gives it (a seat with a `playerId`), nothing else; a CPU's seat has none in the feed's rows, the state file's
+  `race.live` and `results` rows and the data window (no name tag). Each race's are set at its start
+  (`net_lobby.cpp` TvSeatRow, `tv_feed_begin`/`tv_feed_name`; the core's names from the race's own match,
+  `files_match.cpp`). A seat whose player left mid-race (the relay's "AI drives") keeps the player's name on the rows,
+  today's rule. The fault was the overlay's: its race page (one load for the whole stream with `?auto=1`) kept every
+  id's last name across races, so a seat that was a player's and is a CPU's in a later race showed that player's name;
+  the page now names a racer by the row it draws alone (f-zero-tv `fix/tv-names`). Test:
+  `driver/tests/tree/test_tv_names.py` (two races, four players then two, one leaving mid-race; every name the TV
+  gives a seat against the server's record; with `TV_NAMES_OVERLAY` and `TV_NAMES_CHROME`, the overlay's race page fed
+  the recording in one load: f-zero-tv `overlay/tools/replay.mjs`).
 
 ## Updates and the package
 
@@ -971,6 +1028,369 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   the AppImage) and `releases.CHANNEL.json`; `--from` makes the delta (0.7.0 -> 0.7.1: 10 KB). Throwaway defaults
   `Piconet.Test` / `test-native-linux` (a channel of its own: the feed file is one channel's).
 
+## The sound's queue
+
+**Not used by the program since the cut-over (sound-4, 12-06): the renderer is the one sound path ("The sound
+renderer" below). The library stays in audio/ with its own tests; what follows is how the program used it.**
+
+`audio/src/queue.c`, `nax/queue.h` (our own, written fresh by clean-fifo-1 on 2026-12-06; it replaced a port of
+an emulator's queue). The way from the game's mixer to the speakers: `sound_out` (the game thread) pushes each
+command list's frames (160 stereo frames at the AI's 32028.47 Hz, three or four lists at each field's end) and never
+waits; SDL's stream callback (`app_sound_pull`, the device thread) pulls what the device asks for at the stream's
+32000 Hz (SDL converts that to the device's own rate). One producer, one consumer, no lock. The input rate and the
+push size are parameters of `nax_queue_init` (a 48 kHz mode can push 48 kHz frames).
+
+- **Rate and latency.** The queue converts the pushed rate to the pulled one with our band-limited converter
+  (`nax/resample.h`), its step trimmed by at most 0.3 % (`NAX_QUEUE_TRIM_PPM`) to hold the time from a push to the
+  device's hand-off at `NAX_FIFO_BUFFER_MS` (40 ms, below; the converter's own 1.8 ms counted inside it). The depth
+  is smoothed over 0.25 s; full trim at a quarter of the target off. A clock difference d leaves about d / 0.012 of the
+  target off (300 ppm: 2 ms).
+- **Too short / too long.** A queue under target - 1/4 target (smoothed; or a pull's under target - 1/2 target) gets
+  a piece repeated; over target + 3/8 target (both) a piece cut; over 3 x the target one cut straight to the target. A
+  piece is 20 ms, at most half the target.
+  With the trim past half its range (the clocks may differ by more than it follows: SDL's dummy device on Windows pulls
+  1.3-1.5 % under 32 kHz) the pieces start at three quarters of a piece off the target, so a piece lands a quarter
+  piece short of it and never on the other mark.
+  Every change of place is a 5 ms raised-cosine crossfade at the best-matching point within +-5 ms (normalized
+  cross-correlation), so the two waveforms join in phase.
+- **Gaps.** Within 5 ms of the newest frame while the game runs, the last piece is repeated (a gap counted). New
+  frames since the last repeat: the game is slow, repeats go on at full level (a time stretch). None: it stalled, the
+  later repeats fade out over two pieces, then silence; back from silence once a target's worth is queued, with a
+  5 ms fade in at the newest frames less the target (latency at the target at once, stale sound skipped).
+- **Not running** (`nax_queue_set_running(0)`: a frame that shows nothing, the end): a 5 ms fade out, exact silence,
+  the queue let go. **No room** (the device stopped asking for over a second): the push is dropped and counted, and
+  the break is crossfaded over. The device starts (`s_dev_resumed`) once the target is queued.
+- **In the log.** `APP_SOUND_LOG=1`: a line a second, `sound: queue N ms (least..most), trim +P ppm, gaps G (M ms
+  filled), repeats R, cuts C, seams S, silent M ms, drops D` (counts since the last line). `APP_SOUND_DEVICE_WAV=FILE`:
+  the device's feed, FILE.csv a line a pull (`ms,frames,queue_ms,trim_ppm,gaps,filled,repeats,cuts,seams,silent,
+  dropped,qstate,state`: counts since the start, filled and silent in frames) and FILE.push.csv a line a push.
+- **Test.** `audio/tests/test_queue.c` (CTest `nax_queue`; `--quick`: shorter runs; `--replay`: above), simulated clocks in one thread:
+  two clocks 300 ppm apart for 5 minutes, 1 % apart, stalls of 40, 120 and 300 ms with and without the game
+  catching up, a 30-minute run with 4 ms of jitter, a 2 s stop, an empty start, a 50 fps spell, a device that stops
+  asking for 2 s, 48 kHz in and out. Each checks every output step against what a crossfade can give (1.05 x the
+  input's largest step + pi x peak / 160 + 4) and the mean latency (2026-12-06, at 40 ms: 39.7 to 41.0 ms in steady
+  runs; 49 ms against a device 1.4 % slow, as SDL's dummy driver is; about 20 s in all). `--table [SECONDS]` prints
+  what each target costs (below).
+- **The target per device (sound-2, 2026-12-06): one field + one device period** (`app_sound.c sound_target_ms`;
+  the device's period is SDL's sample frames at its rate, read at the open): 27 ms on a 10 ms WASAPI device (the
+  owner's: 441 frames at 44,100 Hz; WASAPI's shared engine period is 10 ms on most devices), 40 ms on SDL's dummy
+  device (1024 frames at 44,100 Hz: the hidden tests unchanged), `NAX_FIFO_BUFFER_MS` (40) when the period is not
+  known. Why: the game makes a field's 3-4 lists at once at the field's end (16.7 ms of sound in one burst), and the
+  device takes a period at a time; the queue must hold both between two bursts. Checked by replaying a real run's
+  pushes (`nax_test_queue --replay FILE.push.csv [PULL_FRAMES [LATE_MS [PPM]]]`: the game's push times from
+  `APP_SOUND_DEVICE_WAV`'s push CSV against a device on a true clock): on a 10 ms device, steady play (a run with two
+  long stalls only) gives the same gaps, repeats and cuts from 24 ms up as at 40 (2 gaps, the stalls'), 22 ms 7 gaps,
+  20 ms 45; pulls late by up to 3 ms, clocks 200 ppm apart and 15 ms periods hold at 27; a run on a busy PC (30 game
+  hitches over 10 ms in 43 s) fills 17 gaps at 27 ms against 11 at 40. On WASAPI the open asks for the device's
+  shortest shared period (`SDL_AUDIO_DEVICE_SAMPLE_FRAMES` 128 for that open only; SDL rounds it to the engine's
+  fundamental period and clamps it); pulls later than two periods are counted ("late pulls" in the log lines), and a
+  shortened period late 3 times within 10 s is given up once (the stream reopened at the default period).
+- **The delay at the speaker** (`--sound-click-test`, a test word): each D-pad press on port 1 that the game itself
+  reads (in a race: the menu holds the pad at rest for the game) puts a 1 ms click (half a ms up, half down, both
+  channels) into the second list made after that read, the list a sound the game asks for on that step lands in. The
+  log says, per click, the field, the time from the read to the list's push and the queue's depth. With a phone's
+  microphone between the controller and the speaker, the time from the pad's own tap to the click is press to speaker
+  (the wait for the field's pad read included, as on the console).
+- **The default target, `NAX_FIFO_BUFFER_MS` = 40** (a build constant, no player setting): the time from a push to the
+  device's hand-off. Measured black box on 2026-12-06 (clean-fifo-1's out folder, `latency.py`: the game's `--wav`
+  lists against the device's feed `APP_SOUND_DEVICE_WAV`, cross-correlated; each matched 32 ms window's pull time less
+  its list's push time; steady play of the menu's demo on SDL's dummy device): the removed queue, built with 80 here,
+  measured 51.2 ms on average (5-95 %: 34-71 ms); this queue with 80 measured 90.7 ms. Its number is the latency
+  itself, so the default went to 40. SDL's dummy device runs a few ms over the mark (its clock is 1.4 % slow); a
+  device with a true clock about at it (simulated).
+- **What a lower target costs** (`nax_test_queue --table`, 10 simulated minutes each: clocks 200 ppm apart, pulls late
+  by up to 4 ms, a 16 ms and a 33 ms hitch of the game's thread in turn every 3 s, caught up; per minute):
+
+  | target | pulls | gaps | ms filled | repeats | cuts | latency mean |
+  |---|---|---|---|---|---|---|
+  | 20 ms | 10 ms | 149 | 990 | 47 | 193 | 22.9 ms |
+  | 30 ms | 10 ms | 6.0 | 32 | 19 | 25 | 30.5 ms |
+  | 40 ms | 10 ms | 0.1 | 1 | 14 | 14 | 40.8 ms |
+  | 50 ms | 10 ms | 0 | 0 | 11 | 11 | 50.9 ms |
+  | 60 ms | 10 ms | 0 | 0 | 10 | 10 | 61.1 ms |
+  | 80 ms | 10 ms | 0 | 0 | 1.1 | 1.0 | 81.4 ms |
+  | 30 ms | 23 ms (dummy) | 12 | 102 | 12 | 26 | 30.3 ms |
+  | 40 ms | 23 ms (dummy) | 0.8 | 4 | 11 | 12 | 40.7 ms |
+  | 50 ms | 23 ms (dummy) | 0 | 0 | 7.1 | 7.1 | 50.9 ms |
+
+  Every case stays under the step bound (largest 609 against 852). A repeat or a cut is a 5 ms crossfade; a gap is a
+  repeat while dry. Most repeats and cuts at 40-60 ms come from the 33 ms hitches (a repeat as the queue dips, a cut
+  when the game catches up).
+  Real devices other than SDL's dummy driver on Windows are not tested by it; Linux is not tested.
+
+## The control step and the sound's records (sound-3, 2026-12-06)
+
+The way to a sound made on the device's clock (fzgx-docs agent_docs/sound-2/DESIGN.md, built in agent_docs/sound-3):
+the game thread keeps the game's sound library, driver, ticks and CRI servers as they are, and two things let a sound
+be made elsewhere without changing what the game sees.
+
+- **The control step** (`nax_set_control`, audio/src/ax_*.c): the mixer moving each voice exactly as it does in every
+  word the game's AX library reads back (state 7, the envelope's 50, the current address 61-62: the sync fn_800224EC)
+  and in the words that decide them (fraction 85, ADPCM predictor 80, loop counter 103, the volumes by mixerCtrl, the
+  ITD shifts), decoding and mixing nothing. Its depop words are 0 (the game's command 0 then clears the buses) and the
+  decoder's history (81-82, 86-89) stays as the PB had it; the list hands the CPU silence (aux sends, surround and
+  output buffers zero). The address rule is one function for the decoder and the control step (`accel_advance`).
+  Proof (`tools/nax_bench FILE --control`, `--chain`: the step alone over a whole recording, fed only its own write-back
+  and the words the game changed): 192,271 of 192,271 corpus lists exact. Bench time per list: 3-13 us against the
+  exact mixer's 30-74 us. The game's DSP under the renderer (below) and `--sound-check control`; otherwise the exact mixer.
+- **The records** (`app_sound_records.c/.h`, `snd_record`): per command list, each voice's PB words the CPU wrote since
+  the DSP's write-back (the sync's flags, read at the AI tick's start before the AX frame, and changed values for
+  fn_80022BF4's direct writes; a flagged write of an equal value is still a write: a voice started again on the same
+  address), the voices whose depop words the CPU took (fn_80022450), the list's words, the aux effects' callbacks and
+  contexts, the AI tick's time, and the ARAM log's position. The ARAM log is a ring of the main-memory-to-ARAM writes
+  (ARQ) in order, so a reader's ARAM is the game's as each list was sent (a stream buffer's refill never early or
+  late); a write too long for the ring is taken from the race's ARAM when read (counted), a full ring drops the entry
+  (counted: the reader takes the whole ARAM again). Per race (SIM_INST), freed with the race's sound. Off unless
+  `--sound-check` (nothing runs).
+- **`--sound-check records|control`** (a test word): a second exact mixer with its own PBs, depop accumulators,
+  command-0 triples (fn_80022028's rule) and ARAM (from the log alone) runs each list after the game's DSP.
+  `records`: the game's DSP is the exact mixer and the second must equal it in every PB word it reads, the triples,
+  every word written back, the output frame and the buffers for the CPU. `control`: the game's DSP is the control
+  step, the sound heard is the second mixer's, and the control step's words must equal its write-back. Log: `sound:
+  check (MODE): lists N, exact M; inputs differing ...` every 2000 lists and at the end, the first differences each
+  with list, voice, word and both values.
+
+## The sound renderer (sound-4, 2026-12-06)
+
+The program's one sound path since the cut-over (12-06; before it, Options' "Low-delay sound" chose between it and the
+exact mixer's lists through the sound's queue): the game's sound is made at the device's pull, not on the game's
+thread. The exact mixer stays where a mix of the game's own is wanted: a live fade's outgoing race (its lists into the
+fade's ring) and the test tools that compare with it (`--sound-check records`, `--sound-fx-check`, `--ax-record`);
+everywhere else the game's DSP is the control step. Its regression net offline: `audio/tools/nax_render_bench.c
+corpus` against the recordings' output (the exact mixer's own, byte for byte).
+
+- **The game's thread**: the game's DSP is the control step (above: every word read back exact, nothing mixed); the
+  records are made for each list and `app_sound_render.c` turns each into the renderer's record (`nax_rnd_list`: each
+  running or written voice's PB as the DSP reads it, the words the CPU wrote, its gain from `race_sounds_gain`, the aux
+  effects' settings read from the game's AXFX structs). At each AI tick's end the voices' sync flags and their PB
+  images (AXVPB +0x1C, +0x138, as fn_800224EC copies them) join this list's record, so a sound asked on a step is in
+  its field's first list (the console's own one-list wait cut); the next record leaves out what was given early.
+  Records and the ARAM writes go through a lock-free link (`nax_rnd_link`: a 512-record ring, an 8 MB ARAM log, two
+  whole-ARAM copies): the game's thread never waits; no room drops a record (counted) and the next is whole.
+- **The device's thread**: `nax_rnd_pull` (audio/src/render.c, nax/render.h) mixes at a fixed 48 kHz and converts
+  once to the device's rate (nax/resample.h, Kaiser 80 dB): decoding by the exact mixer's `ax_accel_read`, a
+  Kaiser-windowed sinc pitch conversion, levels slew-limited (no clicks), the main and aux buses in float, the four
+  aux effects as host code from the decompilation (render_fx.c: high-quality and standard reverb, delay, chorus), the
+  game's compressor, a soft limiter. A field's first record is applied at the first pull that has it, the rest one
+  list (5 ms) apart.
+- **The level: the game's compressor**. Every list F-Zero GX sends the DSP command 18 (threshold 32768 = full scale,
+  release 10, its ramp table at 0x80124800). The exact mixer (the old path, the one the owner approved) runs it as the
+  console does (audio/src/ax_list.c cmd_compressor): when a main-bus sample reaches full scale the output's gain falls
+  to -4 dB over that list (5 ms), then climbs back +0.4 dB a list (50 ms to unity). Until 12-06 the renderer did not
+  run it: on loud passages it was up to +1.8 dBFS hotter than the old path before its soft limiter (m283 at 192 kHz:
+  1844 limited samples). The renderer now runs the same rule on its 48 kHz mix (it starts the fall at the peak, the
+  console at the list's start: the limiter, linear to 0.9, takes that first peak), so its level is the old path's:
+  in the recordings the compressor acts 7 times in m283's 72 s (0.30 s under it), 2 times in practice-finish's 200 s,
+  never in menus; the level against the recorded output by band (mean, dB): -0.06 / -0.11 / +0.3..+0.5 /
+  +0.4..+1.0 (below 250 Hz / to 2 kHz / to 8 kHz / to 15 kHz); limited samples 93-101 in m283 at every rate.
+- **Music streams**: the game refills a stream's ring (the music's: 4096 samples at 44.1 kHz) a half at a time, 7-25
+  ms after its place entered the other half, so the data ahead of its place is written only 21 ms ahead at the least.
+  The renderer plays a stream 8 ms behind the game's place and holds back a write landing between its place and the
+  game's (the next lap's) until it has passed (render.c stream_hold). Until 12-06 it played 32 ms ahead: half the
+  refills landed where it had read already, a break each time (the owner's crackle under the menus).
+- **The voices' character** (Options' SOUND "Console sound", settings.json `consoleSound`, default
+  `APP_CONSOLE_SOUND_DEFAULT` in app_core.h; the test word `--sound-character console|clean` over it). Console: each
+  voice linearly interpolated onto the console's 32028.47 Hz timeline (render.c c32_make: the triangle's response,
+  sinc^2 of f over the source's rate, and its fold-back near 16 kHz) and mixed there, as the console's DSP mixes,
+  then the mix carried to the 48 kHz mix once by a bank of its own (cutoff 0.985 x 16 kHz, 40 zero crossings a side,
+  82 taps: flat to 15 kHz within 0.1 dB). (Until 12-06 each voice was carried on its own: the same sound, 2.5 times
+  the time; bench m283 322.7 -> 127.7 us a list side by side, quiet: no.) Clean: the voices' sinc straight from the
+  source into the 48 kHz buses. The 32 kHz timeline always runs, so a change is a 10 ms crossfade; the delay, the
+  control step, the records and the race are the same either way. With Console the aux effects run on the 32 kHz
+  timeline too (below). Measured against the exact mixer (black box: its output only) by spectrum on m283: within
+  about 0.2 dB in every 500 Hz bin to 15 kHz (the bench's `sweep` and `corpus --class`; the per-rate biquads of the
+  bench's first band table weigh a 32 kHz and a 48 kHz signal's top band differently, so its 8-15 kHz numbers are not
+  comparable across rates). The bench's spectrum takes blocks of a tenth of a second ending on the seconds at both
+  rates and also says the whole run's level per band ("whole run"); until 12-06 its blocks were 4096 samples at
+  either rate, and where sound starts and stops (the menus) the per-second means leaned 0.3-0.5 dB (2 dB for the menu
+  effects alone) toward the exact side: that was the "menus' level fault", not the renderer.
+- **The aux effects' return** comes two lists (10 ms, 480 frames at 48 kHz) after the send, as on the console (the
+  game's callback works on a list's send while the DSP runs the next; its return is mixed in the list after that).
+  Measured with `--sound-fx-check` (12-06, stage11): the game's delay effect against ours -18.2 dB at two lists,
+  +3.5 / +3.3 dB at none / one. Until 12-06 the renderer returned them at once, 10 ms early.
+- **Where the effects run**: Console sound: on the 32 kHz timeline, as the console's DSP and the game's callbacks do
+  (render.c: each voice's 32 kHz samples are sent into 32 kHz aux buses as they are made, each effect runs there at the
+  game's own line lengths, its return 320 samples (two lists) later, carried to the mix by the carry's bank). Clean:
+  at the mix's 48 kHz, the lines scaled to it. Both run always (a few multiply-adds a sample each); the 32 kHz ones are
+  fed in both characters, the 48 kHz ones only while Clean is heard, so a change to Console keeps the effects' tails
+  and a change to Clean starts the 48 kHz effects from silence (the echo and reverb tails of that moment are cut). The high-quality reverb at 48 kHz with scaled lines differs in
+  waveform from the same reverb at 32 kHz by about -12.5 dB (the same level; out-folder tool fxrate).
+- **The high-quality reverb's lines**: fn_80023D00 runs the struct's lines at 0xB4 as the three combs per channel
+  (their coefficients at 0x16C fed back) and the lines at 0 as the all-passes (the coefficient at 0x168);
+  fn_80023684's decompiled C names them the other way round. Until 12-06 app_sound_render.c read them by those names:
+  the renderer's reverb had the all-passes' short lines as combs and the combs' long lines as all-passes (with the
+  game's all-pass coefficient 0 a plain delay of about 190 ms): the same level, another reverb.
+  The game sets the reverb and the delay up again at each course (the same struct and settings, the lines cleared);
+  app_sound_render.c fx_follow sees the reverb's first comb line's write place (160 samples a list otherwise) or the
+  delay's frame index (one a list) jump and gives the settings a new serial, so ours start from silence with the
+  game's. The fx check drive on stage15 (the reverb followed, 14 courses): the reverb's return against ours at two
+  lists -32.5 dB (-32.6 / -31.6 / -33.7 below 500 Hz / to 4 kHz / above), the same level within 0.1 dB.
+- **Logs**: "sound: the game's sound is made ..." at each open; with `--sound-click-test` "sound: click test (the
+  renderer): ..." per press (read -> hand-over -> hand-off to the device); at the end "sound: the renderer over the run"
+  and "the renderer's time on the device's thread".
+- **Offline**: `audio/tools/nax_render_bench.c` (`corpus FILE`, `synth`: the click bounds and the conversion's purity,
+  `timeline`, `sweep`, `fxsync`: an effect's return in both characters, its lag and level; `corpus --voice N` one
+  voice alone against the exact mixer with it alone; `NAX_RB_MC=1` the voices' routing census).
+- **The live fade** (a cut's outgoing race): mixed by the exact mixer into its ring as before and resampled to the
+  device's rate on the device's thread (app_sound.c lf_mix_dev). When it has fallen to nothing the log says "sound: the
+  live fade: the outgoing race's own sound (... lists, ... frames, their level, peak) fell to nothing; the device's
+  thread ... mixed N frames of it". Not reached while Aurora draws the scene load (it always says it can): the demo's
+  course switch is then a world change, its cut a plain one in the void's middle (app_races.c app_races_want_cut,
+  app_sceneload.c app_world_change), and the old race is freed at the cut; only where no scene load is drawn does a
+  switch fall through to the menu's fade, and that fade is live only with Aurora's layers. A drive of three D-pad
+  course switches on stage16 (12-06) gave three plain cuts and no fade; sound-4's stage10 drive was the same.
+  `--wav` in this mode writes what a renderer of its own
+  makes (its own ARAM view), at 48 kHz.
+- **Tests**: `--sound-device-rate HZ` opens the renderer's stream at HZ (SDL's dummy keeps 44.1 kHz otherwise);
+  `--sound-fx-check` compares the game's own aux effects with the renderer's list by list (the renderer off: the
+  game's callbacks run on its CPU); "sound: the aux effects now" says the sound driver's choice at each change.
+
+## Spatial audio (surround-1, 2026-12-06; the positional sound rebuilt by surround-2, 2026-12-07; the setting's name, group and values spatial-1, 2026-12-08)
+
+- **What it is**: the game's placed sounds put where the game says they are, for their true direction (all the way
+  round and up and down) and distance. Only the race must be console-exact; the placement is ours (the owner, 12-06:
+  "Not for everything is staying identical to the console the correct method"). The game works out each placed sound's
+  direction from its camera and keeps a stereo pan (behind mirrored to the front); site rows keep the direction
+  (`app_sound_dir.c`, rows "surround" in app-sites.tsv: the listener pass fn_1_A3D5C, the slot one-shots fn_1_A3BD8,
+  the positioned one-shots fn_1_A5594, the engine pass fn_1_739C's end, the driver's queues fn_80067344, fn_80067898,
+  fn_80067974 and the note start fn_8005DCEC). They write only that file's state (SIM_INST, per race and thread;
+  nothing on a worker or a lane); the race reads none of it. Each list `snd_dir_fill` joins every AX voice to its
+  source: an engine by its driver track = slot (slot table .bss 0x6F1E4, +1 the machine), a placed one-shot by the
+  effect channel's pan scope it was queued in; every placed voice carries its direction (az, el: + up, the game's
+  pitch in view space), its distance (metres) and a source key (`src`: 1 + the machine, or 0x100 + a serial for a
+  place of fn_1_A5594). A machine's own one-shots follow the machine (its newest direction), where the console keeps
+  the pan they started with. The trace: fzgx-docs agent_docs/sound-surround/STATE.md; the research and the choice:
+  STATE2.md. The owner listened on headphones (12-07, the new way against the first build's and without the
+  air): "It sounds good"; the first build's way (virtual speakers behind) was removed then.
+- **Placeless** (the main pair, the console's pan, dry, as before): music, menus, notes with their own pan, the
+  followed machine's layers and ride loops (tracks 4..7), a one-shot queued outside its sender's pan scope (counted "at
+  another sender's pan"), and every voice while more than one view is drawn (split screen stays plain stereo).
+- **The sources** (`audio/src/render.c`, nax/render.h "surround"): the voices with one key are one source
+  (NAX_RND_SOURCES = 12 at once; a voice beyond them stays plain stereo, counted "left plain"). A placed voice's own
+  stereo leaves the main pair (the compressor still measures the console's stereo, its one gain on every channel) and
+  its power, sqrt(L^2 + R^2) of its main-bus levels (the game's level and distance fade; the game's pan is replaced),
+  goes to its source, on the console's 32 kHz timeline in Console sound (each source's ring carried once) or at the
+  mix's rate in Clean. A source's direction glides to the game's newest (8 ms), and its distance gives the air's
+  loss (a one-pole low-pass losing at 4 kHz the 22.9 dB a km of ISO 9613-1: -6.4 dB at 4 kHz and -12 dB at 8 kHz at
+  300 m, the game's hearing range).
+- **Headphones** (2 channels): each source through the KU100's head-related filters (`render_hrtf.h`, made by
+  `audio/tools/hrtf_grid.py` from SADIE II: 1,082 directions, rings every 10-15 degrees up, 72 azimuths each;
+  diffuse-field equalised; minimum phase; 64 taps), bilinear between the four nearest directions, and each ear's
+  delay (the between-ears time difference measured for those directions, -30 dB onsets below 3 kHz, symmetric,
+  smoothed) as a per-sample fractional delay (12-tap windowed sinc) that glides every sub-block (32 frames,
+  0.67 ms). The filters are made again after a move of 1 degree and crossfaded over one sub-block (switching 4.1
+  degrees was the least heard, Hoffmann and Moller 2008). Added delay: 6 frames (0.125 ms) for the placed sounds only. Bench against the
+  measured head (the same directions, filters and measures): level difference within 0.2-0.4 dB on average, time
+  difference within 11-30 us on average; the front/back measure (the ears' spectral distance between a direction and
+  its mirror across the ears' axis) 2.26 dB against the head's own 2.41 (the plain stereo: 0).
+- **Speakers** (4, 6, 8 channels): each source panned by its true azimuth between the two nearest speakers of the
+  layout (VBAP), centre included, as three directions 15 degrees apart (MDAP spread), toward overhead or below spread
+  to every speaker. Layouts (degrees, + right): 4 FL FR BL BR -45 45 -135 135; 6 FL FR FC LFE BL BR -30 30 0 - -110 110;
+  8 FL FR FC LFE BL BR SL SR -30 30 0 - -145 145 -100 100. The LFE silent; the soft limiter linked (one gain).
+- **The device** (`app_sound.c` device_open, `spatial_choice`): Options' SOUND "Spatial audio", the first row under the
+  heading SPATIAL AUDIO (settings.json `spatialAudio`: "stereo", "headphones", "5.1", "7.1"; the default
+  APP_SPATIAL_AUDIO_DEFAULT in app_core.h, Stereo). Stereo and Headphones: a stereo stream. 5.1 and 7.1: the stream
+  with 6 or 8 channels, the speakers' way. A speaker choice the device cannot play (5.1 needs 6 channels, 7.1 needs 8,
+  from the device's own channels at the opening: `app_sound_device_hw`, `app_sound_spatial_fits`) is shown greyed in
+  Options and cannot be chosen (setting rows' `shut`, handbook menu.md); its help line says "Your sound device has N
+  channels.". A saved choice the device no longer fits is kept and the nearest plays: 7.1 on 6 or 7 channels as 5.1,
+  5.1 or 7.1 on 4 or 5 channels on the four speakers (quad, the renderer's 4-channel layout), on fewer plain stereo.
+  No device opened yet: nothing greyed. One line at each open: "sound: the device: N channels (layout), the game's
+  stream M (layout): spatial audio WAY: why". A change between Stereo and Headphones on stereo is at once (2 ms); one
+  that changes the stream's channels opens the device again. The host's music, a live fade's outgoing race and the
+  end's fade go to the front pair; the capture (APP_SOUND_DEVICE_WAV) holds every channel of the stream it started
+  with. The renderer's own word for the placement stays "surround" (audio/: `nax_rnd_set_surround`, `NAX_SUR_*`,
+  `nax_render_bench surround`; the site rows "surround" in app-sites.tsv, named after the trace sound-surround): a
+  technical name inside the renderer, never a setting's.
+- **Tests**: `--sound-spatial-audio stereo|headphones|5.1|7.1|headphones-noair` over the setting (`headphones-noair`: no air
+  loss; the air's default for every way is one line, `NAX_RND_AIR` in `audio/include/nax/render.h`),
+  `--sound-device-channels N` takes the device as N channels
+  (SDL's dummy device opens with them). APP_SOUND_LOG adds "sound: spatial audio now: ..." once a second. At the end:
+  "sound: spatial audio's directions: ..." and "sound: spatial audio over the run: ..." (sources given a place, the most at
+  once, voices left plain, filter moves).
+- **Offline**: `nax_render_bench surround [--sweep-out FILE]` (a noise source around the head at four elevations: the
+  ears' level and time difference, the front/back measure; a 200 Hz sine turned at 90-1440 degrees a second: the
+  largest step and the power above 2 kHz; the air by distance; the speakers' levels and Gerzon's energy vector against
+  the direction; the way changed live); `nax_render_bench corpus FILE --surround off|speakers|headphones|headphones-noair
+  --channels N --place none|behind|side|around` (a recording's lists with a synthetic direction for every voice, six
+  sources, beside the plain renderer). With Off (or nothing placed) the output is the plain stereo's bytes.
+
+## Acoustics (acoustics-1, combo-1, bake-1, 2026-12-07/08; Options' row spatial-1, 2026-12-08: off by default)
+
+- **What it is**: the place around the listener on the placed sounds: six early reflections (the track's right, left,
+  up, down, ahead, behind), a late tail with the place's decay times, a rival's engine heard through the course duller
+  and quieter. Presentation only: the race reads nothing of it (the exact gate passes with it on). Doppler (doppler-1)
+  is NOT part of it. `--sound-acoustics on|full|off` (SWITCHES.md: also `no-blocking`, `no-game-reverb`,
+  `no-open-tail`) over the setting for the run. The setting: Options' SOUND "Acoustics" (On / Off), the second row under
+  SPATIAL AUDIO (settings.json `acoustics`, default Off: APP_ACOUSTICS_DEFAULT in app_core.h, the one line; On is
+  `on`'s level). With it off nothing below runs and every sample is the release line's (the bench's corpus, byte for
+  byte). It works with any Spatial audio value (on Stereo the reflections are left/right pans); it does not depend on
+  the group's first row.
+- **Live** (`app_sound_set_acoustics`, from Options' row): on, the race heard (the menu's drive, the next race) has its
+  course baked or read from the cache at its next list, the sound plain until it is ready, then the place glides in
+  (about 50 ms); a later load of a course starts its bake at the file's read as always. Off, the reflections' and the
+  tail's levels glide to nothing over about 50 ms (the tail's own decay carries on as its input stops: no click) and
+  nothing runs once it is quiet; a bake under way goes on and is kept. The menu has no row in a race (the pause menu
+  has none): while Options is up the acoustics are off anyway (off while the menu is up), so a change is heard in
+  the next race or drive, with no restart. Log: "sound: acoustics: turned on|off (Options' Acoustics)". Design and sources: fzgx-docs agent_docs/acoustics-1/STATE.md;
+  any course, the camera's frame: combo-1/STATE.md; this line: bake-1/STATE.md.
+- **The bake** (`app_acou.cpp`, `audio/acoustics/acou_scene.cpp`, `acou_bake.cpp`): the course's scene by rule from
+  the files the game reads (its COLI_COURSEnn file, its stNN models, the venue's bg models, race.gma: a mod's file
+  laid over one is the one read, so a custom course bakes by the same rule), a listening point every 10 m of the lap,
+  1024 rays x 8 bounces a point, traced by Embree 4.4.1 (Apache-2.0, THIRD-PARTY-NOTICES.md;
+  `audio/third_party/embree/README.md`). It starts at the course file's first read (`app_dvd.c` -> `snd_acou_opened`):
+  a Practice or RACE page's race prepared before START loads its course there, and a lobby's drawn course moves the
+  menu's race to it, so the bake runs while the player is still on the page. All of it at a background priority
+  (Windows THREAD_PRIORITY_LOWEST, Linux nice): the files and the scene and the tracer's build on its own thread (the
+  build on that thread alone: Embree's own threads would run at the usual priority), the trace on half the
+  processor's threads (2 to 8). A course whose tracer would pass 512 MB is not baked (the log says so).
+- **The cache**: one file a course, `acoustics-courseNN.bin` in the cache folder (APP_PATH_CACHE: a portable copy's
+  own `Cache` beside the program; installed: `%LOCALAPPDATA%\Piconet\Cache`), about 0.5 MB a course (all 37 courses
+  19.0 MB). Its key: FNV-1a 64 over the bake's version (BAKE_VERSION), its settings, Embree's version and every input
+  file's name, length and bytes; a file whose key or points differ is refused and the course baked anew (the file
+  written over). The scene is not kept (the race's tracer needs the triangles: all courses' would be about 296 MB), so
+  a cached load still reads the files and builds the scene and the tracer.
+- **The start**: until the bake is ready the sound is plain and the acoustics come in when it is (their levels glide in
+  over about 50 ms). A race of the lobby's never waits for it (`app_direct.c start_frame`: `app_kind_lobby`). An
+  offline race's start (Practice, Solo, a replay, a retry past the reach) waits for its course's bake under the world
+  change's void, at most 20 s (then it plays without acoustics; the bake goes on and is kept for the next load).
+- **The game's thread** (`app_sound_acou.c snd_acou_fill`, after `snd_dir_fill`): reads the race read-only (the course
+  word, the listener machine's drawn place, up and lap distance, the camera's record, the rivals' engine voices), looks
+  up the two nearest points (within 60 m of the lap distance), turns the reflections into the camera's frame, and casts
+  one ray a rival machine a list (blocked or not). Writes only the list's `acou` record and each voice's `block`.
+- **The renderer** (`audio/src/render_acou.c`, hooks in render.c): a send from each placed voice on the 32 kHz timeline
+  (farther voices send more, 1 to 4 times against 6 m), the reflections a tapped line, each a source of the renderer's
+  own on headphones and speakers (src_render, as a machine) or a pan on plain stereo, the tail an 8-line feedback delay
+  network on the main pair. The direct sound gets no delay. Two levels (nax_rnd_acou.level): `on` as acoustics-1
+  built it (the send at the mean of a voice's two main gains, linear reads), `full` the level the record asks (the
+  send at the voice's power as a source takes it, read through the carry's bank and the ears' fractional delay). The
+  bench (`nax_render_bench acoustics`): the reflection against a voice placed at its direction, the record asking
+  -1.58 dB: Console sound `full` -1.18 to -1.62 dB, `on` -5.30 to -5.67; Clean `full` -3.17 to -3.72 (the send is the
+  32 kHz timeline's, whose linear interpolation the clean direct sound does not have), `on` -7.22 to -8.14.
+- **The speed factor** (`--sound-acoustics-speed N`, 1 to 16, default 4: APP_SOUND_ACOUSTICS_SPEED_DEFAULT in
+  app_sound_acou.h). The acoustics' times are a quarter of the real ones: the owner's choice by ear on 2026-12-08 ("I
+  listened to it at 4x and it sounds excellent"), because the machines travel at about the speed of sound and the real
+  echoes lag behind them. N=1 is the real timing (a test word). Every
+  time the acoustics add is divided by N, as if sound went N times faster: each reflection's delay, the tail's
+  pre-delay (40 ms) and its decay times (each band's T60, and the 50 ms floor under them). Applied in the renderer
+  (`render_acou.c`, from the list's `nax_rnd_acou.speed`, which `app_sound_acou.c` fills); the bake and the kept files
+  are the same at any N, and no level is changed by it. Not divided: the direct sound (untouched), the tail's 8 lines
+  (29.7 to 73.1 ms: the reverberator's own structure, so the tail's first sound comes 10 + 29.7 ms after the dry at
+  N=4, not 40 + 29.7). Bench (`nax_render_bench acoustics-speed`, 48 kHz, one 30 ms burst): N=1 the same bytes as the
+  renderer without the factor; N=4 a reflection asked at 30 ms lands at 7.50 ms (x0.250), the tail's measured decay
+  x0.250 (T60 0.5 s) and x0.249 (2 s); the reflection's power unchanged (-7.45 / -7.46 dB). The tail is quieter at
+  N=4 (-4.75 dB for a baked T60 of 2 s, -14.78 dB for 0.5 s), left as it is: the renderer's tail is quieter for a
+  shorter decay at any N (a T60 of 2 s at N=4 measures the same -9.71 dB as a T60 of 0.5 s at N=1).
+- **Which sounds go in**: the voices the renderer places (`placed`): the engines on driver tracks 0..3 (the engine
+  pass's slots 0..3: the player's own machine's main engine as well as the rivals'), and the placed one-shots queued
+  inside a sender's pan scope (the listener pass fn_1_A3D5C, the slot one-shots fn_1_A3BD8, the positioned one-shots
+  fn_1_A5594: impacts, boosts and the like of a placed machine). Not sent: music, the menus, notes with their own pan,
+  tracks 4..7 (the followed machine's layers and ride loops), one-shots queued outside a scope (e.g. another machine's
+  boost fn_1_A31E4), every voice in split screen. The game's own aux reverb still plays (`no-game-reverb` mutes it).
+- **Logs**: "sound: acoustics: ..." (the bake's start, its times and memory, the kept file, the start's wait, a line a
+  250 m of lap, the totals every 4000 lists and at the end).
+- **Not tested on Linux** (it builds there).
+
 ## Menu and app boundary
 
 The menu is `port/native/menu`; `app_menu.c` joins it to the demo race (`--menu FONTDIR`, `--menu-script`) and sets
@@ -989,7 +1409,11 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 | `app_os.c`, `app_rt.h` | the OS (virtual clock, arena words, threads recorded, the one-shot worker, interrupts, the machine table's mapping, `app_fail`); what the SDK layer shares (guest address arguments, `app_g`) |
 | `app_dvd.c`, `app_disc.c/.h` | DVD over the disc, model re-reads; the disc (reads `_here`/`_aside`, `app_disc_work`, a mod's overlay `app_disc_overlay`, `app_disc_read_stock`) |
 | `app_hw.c`, `app_pad.c`, `app_card.c/.h` | VI (the frame hook), devices; SI and PAD; the memory card (slot A the player's save; replays, the garage data and emblems as .gci beside it in the Saves folder) and the ghost store over it |
-| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads; Music On / Off's gain (`app_sound_set_music`) and the sound path's numbers for the driver's state (`app_sound_said`). The host's music (decks, Feather, the lobby's tones: `host_mix`) is mixed at the device's pull on its own clock (32000 Hz) whenever a device is open and no `--wav` file is written, so it keeps its speed whatever the game's frame rate (decksrc-1); muted and `--wav` runs mix it into the game's lists. A deck's track (44,100 Hz) goes to the mix's rate through a band-limited converter (`audio/src/resample.c`, nax/resample.h: 160-tap Kaiser sinc, flat to 14.5 kHz, aliases 80 dB down; test `audio/tests/test_resample.c`, `nax_test_resample`), not the game's AX linear step, which the game's own voices keep. The game's own sound is made per game frame: under 60 frames a second the fifo runs dry and its gap fill (nax/fifo.h) replays ~36 ms pieces |
+| `app_sound_records.c/.h` | the sound's records per command list (what the CPU wrote in each voice, depop events, the list, the effects' callbacks, the ARAM write log) and `--sound-check` ("The control step and the sound's records" above) |
+| `app_sound_render.c/.h` | the sound renderer's place: the records to the renderer, the device's pull ("The sound renderer" above) |
+| `app_sound_acou.c/.h`, `app_acou.cpp/.h` | the acoustics (a test word): the list's record from the race read-only, the course file's read that starts a bake, the start's wait; the bake, its cache and the lookup over `audio/acoustics` and Embree ("Acoustics" above) |
+| `app_sound.c`, `app_music.c/.h` | ARAM, AR/ARQ, AI DMA, the CRI servers, two music decks; the player's music and its reads; Music On / Off's gain (`app_sound_set_music`) and the sound path's numbers for the driver's state (`app_sound_said`). The host's music (decks, Feather, the lobby's tones: `host_mix`) is mixed at the device's pull on its own clock (32000 Hz) whenever a device is open and no `--wav` file is written, so it keeps its speed whatever the game's frame rate (decksrc-1); muted and `--wav` runs mix it into the game's lists. A deck's track (44,100 Hz) goes to the mix's rate through a band-limited converter (`audio/src/resample.c`, nax/resample.h: 160-tap Kaiser sinc, flat to 14.5 kHz, aliases 80 dB down; test `audio/tests/test_resample.c`, `nax_test_resample`), not the game's AX linear step, which the game's own voices keep. The game's own sound is made per game frame and goes to the device through the sound's queue (`audio/src/queue.c`, nax/queue.h: "The sound's queue" above) |
+| `audio/src/ax_list.c`, `ax_voice.c`, `ax_accel.c`, `ax_src.c`, `ax_mix.c`, `ax_internal.h` (nax/nax.h) | The AX mixer: the DSP's half of the game's sound, one command list (5 ms, 160 stereo samples at 32 kHz) per mail pair that `app_sound.c` forwards (`DSPSendMailToDSP`). One file per stage: the list, buses, aux buses to the CPU's effects and back, compressor and output (`ax_list.c`); one voice's control and write-back, independent of sample format and rate (`ax_voice.c`); ARAM addresses, end, loop and decoding of ADPCM / PCM16 / PCM8 (`ax_accel.c`); the pitch conversion (`ax_src.c`); the envelope and the per-bus volumes, ramps and depop words (`ax_mix.c`). Written 2026-12 in a clean room (licence-clean ax-1, no emulator code read) from a description of the ucode the game uploads (fzgx-docs `agent_docs/licence-clean/ax/SPEC-ax.md`), the game's AX library in the decompilation, the public GameCube DSP manual (GFDL), and recordings of the mixer before it; each function's comment says which ("ucode", "game library", "manual", "recordings"). The rule is that today's sound does not change: every list of the recorded corpus (menus, m283, practice-finish, demo10: 192,271 lists) gives the recorded output, aux sends and every written-back PB word exactly. The recordings decided where the ucode reading alone could not: the linear converter interpolates between the two OLDEST of the four newest inputs (floor), ADPCM rounds by +1024 and saturates symmetrically at ±32767, a frame's header is taken as soon as the address reaches it, a one-shot that ends reads silence for the rest of its millisecond. Check a change: `tools/nax_bench FILE.axr` (a recording from `--ax-record FILE`; `--show N`, `--dump`, `--census`), `tools/nax_corpus.sh BENCH FOLDER` (the corpus, outside the repository), CMake test `nax_synth_mix` (a synthetic recording, made-up samples: the hash of what the mixer makes). Features the game never uses (polyphase conversion, PCM8, the ITD, per-ms updates, commands 1, 6, 8, 9, 16, 17, 19) say `sound: the mixer: unsupported: ...` once in the run log and count in `nax_stats.unsupported`. The game sends no surround: no voice of the corpus feeds an S bus and command 7's input was always zero |
 | `app_module.c`, `app_libc.c`, `app_sha1.c` | the SDK's `.rel` linker; the wrapped sprintf (a `%s` copied by its own `put_text`, never the host's snprintf: the game formats every machine's file names onto themselves, `sprintf(buf, "%s_0%d.gma", buf, i)`, and glibc's snprintf empties the destination first; test `tools/libc-test.sh`, run on Linux); SHA-1 |
 | `app_step.c` | `app_step_site`, extra steps, `app_step_worker`, `--rows`, `--trace`, step timing |
 | `app_direct.c`, `app_fresh.c` | the race block's race instead of the menus (direct.py in C), menu races and replays; a fresh boot's state |
@@ -1077,6 +1501,14 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
   texture set), but its STOCK cell and the stand draw the select's set (`vehicle_sel.arc`, `NAME_e.arc` with the `sv`
   textures), which a skin mod such as AM Tron's Golden Fox leaves stock. A mod that changes only `vehicle_sel.arc`
   names no machine (not on MODS).
+- Colours (face-2): the Garage's stand draws no pilot at all (its car object is loaded as customize.rel's
+  `fn_1_80CC4(id, 1, 0, car)`, which loads none; pictures in agent_docs/face-2). The pilot the Garage's racer shows is
+  the followed seat's in the menu's race, and it wears the stock colour's texture: the live swap (`swap_model`) and
+  the demo's paint of the seat (`seat_paint`) call the game's `fn_1_A75DC(car, N)` (`pilot_texture`, as stcoli.c
+  fn_1_38CF4 does between races) and tell the pilot's texture to Aurora. Own paint and custom machines: colour 0's
+  pilot, as a race gives them. Not seen in a picture: `seat_paint`'s path (a colour change from a machine picker
+  outside the Garage, a new demo race); after a swap in the same race `seat_paint` stays off (`W.on`), machine and
+  pilot alike, until the next race. Test: driver tests/bugs/test_garage_pilot_colour.py.
 - Mods: a texture mod ran slower in hidden lockstep runs on its course (Luminous City's 4 files on Aeropolis, 700
   frames: 8.3 s off, 21.1 s on); not the disc reads (86 ms). Cause not found (guess: textures converted every frame).
 
@@ -1160,9 +1592,10 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   the real file dialog and a real pad on the disc screen were never run by a test (a window on the owner's desktop);
   native/setup's save and name steps over the demo race (`menu_setup.c`, Dolphin's save found and brought over) are
   not ported; the take-over copies the replays at the start, before the window (a large folder takes its time, once).
-- THIRD-PARTY-NOTICES.md names every shipped part, but these texts are not on this PC and are missing from it (no
-  download allowed): the licence files of 49 Rust crates in Velopack's Update.exe and Setup.exe (listed there),
-  SPIRV-Tools' and SPIRV-Headers' (in webgpu_dawn.dll until render1-vk19 removed Dawn; glslang is built into aurora-present now), DXC's own LICENSE.TXT (the SPDX Apache-2.0 WITH
+- THIRD-PARTY-NOTICES.md names every shipped part (and, since notices-1, the code derived from Dolphin and what is left
+  of GXRuntime's, each derived file saying so in its header; the 49 Rust crates of Velopack's Update.exe and Setup.exe
+  with their licences and copyright lines; the Visual C++ files' redistribution list), but these texts are missing
+  from it: SPIRV-Tools' and SPIRV-Headers' (in webgpu_dawn.dll until render1-vk19 removed Dawn; glslang is built into aurora-present now), DXC's own LICENSE.TXT (the SPDX Apache-2.0 WITH
   LLVM-exception text is in), the Visual C++ runtime's terms (aka.ms/VCRedistLicense), Rust's COPYRIGHT-library.html.
   dxil.dll is the Windows SDK's bin copy: whether it is on the SDK's REDIST.TXT list is unverified (owner).
 - The old README's "What is where" lists `app_hfr.c` (does not exist) and misses most units; use the table above.

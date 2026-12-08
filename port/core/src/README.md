@@ -48,6 +48,6 @@ give; `net_internal.h` and `undo_log.h` are the relay session's and the undo log
 | `undo_log.cpp`, `undo_log.h` | The undo log that puts the simulation's memory back: tracking, the scan pool, restore |
 | `strip.cpp` | The game window's title strip as numbers (`fzgx/strip.h`): its layout and what a point of the window is; no window and no drawing |
 | `udp.cpp`, `udp.h` | A UDP socket, not blocking |
-| `util.cpp`, `util.h` | Strings, SHA-1, the log, and the declaration of `File` |
+| `helpers.h`, `helpers.cpp`, `sha.cpp` | Strings, a whole-text number, base64, SHA-1 and SHA-256, a byte swap, the log by level, and the declaration of `File` (its members in `files_os.cpp`) |
 | `internal.h` | What the files above call of each other: `boot`, `net`, `paint` |
 | `game_facts.h` | The facts table's generated header for these files: the game's and the mod's addresses by name (`table::`, `game::`); no game address is typed here as a number |

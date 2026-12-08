@@ -14,7 +14,9 @@
 //             (a hit that KOs is the KO).
 //   The one-second rule: a rail hit of a racer, or a hit of a pair, within REPEAT_STEPS of the last one of it that
 //             was shown is folded into that one (its value counts them); other events in between change nothing.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

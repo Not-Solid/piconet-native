@@ -9,7 +9,9 @@
  *
  * On Windows the program's C functions take SysV's convention (tools/winabi.py); a plain Windows C++ unit outside
  * that rewrite calls these through MENU_GX_API's attribute (as app_core.cpp, 051ce414).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_GX_H
 #define MENU_GX_H
 #include <stdint.h>
@@ -85,6 +87,8 @@ MENU_GX_API unsigned menu_gx_image_frees(void);   /* slots given back so far, + 
 /* the drawing's count (menu_gx_begin's): a cache never gives back an image drawn in the drawing now (that would make it
  * again in the next, and so on: a pool too small for what is drawn fails some, remembered, instead of remaking all) */
 MENU_GX_API unsigned menu_gx_drawing(void);
+/* (passes-1) the menu's GX draws (GXBegin) so far: the overlay's counts by piece (menu.c, APP_OVERLAY_PARTS) */
+MENU_GX_API unsigned long long menu_gx_begins(void);
 typedef struct {
     int pool, in_use;
     int used[MENU_GX_OWNERS], budget[MENU_GX_OWNERS];
@@ -94,6 +98,11 @@ typedef struct {
 MENU_GX_API void menu_gx_image_counts(menu_gx_image_count *out, int take);
 MENU_GX_API const char *menu_gx_owner_word(int owner);
 
+/* The flat draws that follow (2D, no frame of their own) carry flat slot `slot1` - 1's mark (aurora_present.h AURORA_TAG_FLAT; 0:
+ * none, the view mark again): in a picture between they are moved by that slot's correction the program tells (app/app_tags.h:
+ * the name tags, each shifted as its machine's place is). Set back to 0 after */
+MENU_GX_API void menu_gx_flat_slot(uint32_t slot1);
+
 /* ---- the space ---- */
 MENU_GX_API void menu_gx_2d(void);                   /* EFB pixels from here (an orthographic projection, no matrix) */
 MENU_GX_API void menu_gx_3d(void);                   /* the frame's own perspective again (menu_gx_begin's); load a matrix */
@@ -101,6 +110,14 @@ MENU_GX_API void menu_gx_3d(void);                   /* the frame's own perspect
  * the loaded space's units: the Garage's room, garage_draw's, GARAGE_NEAR/FAR over its scale): what the menu draws is
  * hidden where the scene's drawing stands in front of it (tested, never written). menu_gx_2d or menu_gx_3d ends it. */
 MENU_GX_API void menu_gx_3d_scene(float n, float f);
+/* (tags-2) the 2D space with every draw after it at the scene's depth `depth` (0..1, as the depth buffer holds it: 1 the near
+ * plane) and hidden where the scene's drawing stands in front of it (tested, never written): the name tags. menu_gx_2d ends it */
+MENU_GX_API void menu_gx_2d_at(float depth);
+/* (tags-2) a piece of ours between two of the game's draws (gfx.h gfx_set_hud_piece): the game's state put aside and back as
+ * menu_gx_begin/_end, its projection, viewport and scissor too, without the frame's bookkeeping (hit regions, the tree, the
+ * copies' names). 0: not begun (the menu's own drawing open, or no memory): draw nothing */
+MENU_GX_API int menu_gx_piece_begin(void);
+MENU_GX_API void menu_gx_piece_end(void);
 /* a point of the loaded space onto the EFB (pixels); 0 when it is behind the camera */
 MENU_GX_API int menu_gx_to_screen(const float p[3], float out[2]);
 

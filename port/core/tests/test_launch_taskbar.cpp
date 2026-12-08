@@ -1,6 +1,8 @@
 // Tests of the launch file's "taskbar" (files_launch.cpp): the launcher's button on the Windows taskbar, which the
 // game's window joins. Its three members go to Windows as they are, so the reader holds each to what it can be.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

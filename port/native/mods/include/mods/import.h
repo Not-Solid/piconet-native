@@ -4,7 +4,9 @@
 // every file that is the player's own disc's. Each file kept is classed and checked by ModGuard; the manifest says so
 // and which parts are ticked. The import is written as Mods/ID.part and renamed when whole: a stopped or failed import
 // leaves nothing. Nothing is rebuilt and nothing in the mod is run.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <functional>
 #include <optional>

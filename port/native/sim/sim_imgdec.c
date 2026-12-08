@@ -32,7 +32,7 @@
  * Memory: the assembly's own functions (fn_8003AB08, fn_8003B010) work on guest addresses (the decoder's words hold
  * guest pointers) and read and write through the arena (big-endian); the kernels the C calls with pointers
  * (fn_8003B9AC, fn_8003BB30, fn_8003BCE4, fn_8003BD78) take the host addresses the memory rule gives them.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ */
 #include "sim_ps.h"
 
 SIM_INST uint32_t sim_gqr[8];

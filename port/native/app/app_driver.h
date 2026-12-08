@@ -2,7 +2,9 @@
  * started with --driver PORT and a one-time key (PICONET_DRIVER_KEY, latched and removed at the process's entry:
  * entry_cpu.c), the program dials 127.0.0.1:PORT, proves the key, and from then on takes a client's requests at one
  * place in each frame (app_driver_frame). Without the switch none of it exists: no socket, no thread, the tree off.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_DRIVER_H
 #define APP_DRIVER_H
 #include <stddef.h>

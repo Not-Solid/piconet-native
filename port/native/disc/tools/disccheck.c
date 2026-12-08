@@ -12,7 +12,9 @@
  *   disccheck canonical FILE|DIR    the table in its one form: size and SHA-256
  *   disccheck sha256 FILE           a file's SHA-256, read in pieces (the platform's hash on 1.4 GB)
  * Exit: 0 ready / nothing against it, 1 refused, 2 usage or a failure of the tool.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

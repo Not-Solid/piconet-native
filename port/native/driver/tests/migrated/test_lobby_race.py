@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Migrated: a race of the lobby, as a player has it. A test server of this PC's own (a piconet-service build's
 Online.Server, started here, stopped by its own process handle) with CPUs filling the lobby and one voter enough;
 the player's start word --lobby ws://127.0.0.1:PORT/ws; then ONLINE > QUICK PLAY > JOIN, READY, the vote and the

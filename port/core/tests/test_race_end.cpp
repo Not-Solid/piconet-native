@@ -1,7 +1,9 @@
 // The end of a race is held until it is official: a match race against a relay that
 // is the test, on the loopback, whose official frames come late, with the stand-in game that ends a race by what
 // its machines did and holds the end as the image does (FakeRace::holds_end).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <fstream>
 #include "harness.h"
@@ -462,7 +464,7 @@ void TestTheFinishLimitInTheRaceBlock()
       CHECK(Data().Read(layout::RACE_SIM_GENERATOR_AT, 4) == static_cast<u32>(t.word));
     }
     else
-      CHECK(host.log.find(t.word == -1 ? "or its generator or wreck slide is not true or false" : t.word == -2 ? "which only version 9 does"
+      CHECK(host.log.find(t.word == -1 ? "or its generator, wreck slide or rolling lines is not true or false" : t.word == -2 ? "which only version 9 does"
                                                                                                : "and version 9 is a race of one") != std::string::npos);
     Shutdown();
   }
@@ -481,7 +483,25 @@ void TestTheFinishLimitInTheRaceBlock()
       CHECK(Data().Read(layout::RACE_WRECK_SLIDE_AT, 4) == static_cast<u32>(word));
     }
     else
-      CHECK(host.log.find("or its generator or wreck slide is not true or false") != std::string::npos);
+      CHECK(host.log.find("or its generator, wreck slide or rolling lines is not true or false") != std::string::npos);
+    Shutdown();
+  }
+  // a rolling start on the racing lines (files.h RACE_ROLLING_LINES): a recording without the key rolled from the
+  // grid spots (before it) and plays so; a key that is not true or false is refused
+  for (const auto& [lines, word] : {std::pair{"", 0}, std::pair{", \"rollingLines\": true", 1},
+                                    std::pair{", \"rollingLines\": false", 0}, std::pair{", \"rollingLines\": 1", -1}})
+  {
+    WriteReplay(options.play_file, {1, 0}, "", std::string(", \"flow\": 1") + lines);
+    host.log.clear();
+    Init(host, options);
+    CHECK(Active() == (word >= 0));
+    if (word >= 0)
+    {
+      FrameTick();
+      CHECK(Data().Read(layout::RACE_ROLLING_LINES_AT, 4) == static_cast<u32>(word));
+    }
+    else
+      CHECK(host.log.find("or its generator, wreck slide or rolling lines is not true or false") != std::string::npos);
     Shutdown();
   }
   Init(host, Options{});

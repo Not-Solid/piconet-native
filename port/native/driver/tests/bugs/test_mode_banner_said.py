@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A mode's stock_banner is said: Knockout's beep each second under DANGER (`stock_banner seat, TICK` in the rule "Warn
 the last racer", external/protocol quickplay/knockout.fzmode) is the timed race's countdown beep 0xA9092700, played by
 the mode point's mode_banners (sim_rules_modehud.c; the image's sites_modehud.py). Before 0.7.34 the native program

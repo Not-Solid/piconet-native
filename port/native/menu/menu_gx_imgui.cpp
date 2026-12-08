@@ -5,7 +5,9 @@
 // the tuning panel's is left current as it was. ImGui itself is compiled once, in menu_tune_panel.cpp; this unit
 // takes the same switches (menu_imgui_config.h). menu_gx's functions are called with SysV's convention on Windows
 // (MENU_GX_API); the test page calls this unit through a SIM_HOSTCALL pointer, one struct pointer.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "menu_imgui_config.h"
 #include <math.h>
 #include <stdint.h>

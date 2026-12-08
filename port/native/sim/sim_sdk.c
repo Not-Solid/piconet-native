@@ -35,7 +35,9 @@
  * Every function here keeps the tree's own declaration (the units declare them alike). The presentation side's
  * stand-ins (the sound requests, the sound driver's queue, the effects' spark requests) are weak: a build that
  * compiles the real ones (stage 3's app closure compiles sound.c) takes those.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include "sim_mem.h"
 #include "sim_image.h"

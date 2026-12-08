@@ -182,6 +182,8 @@ RACE_WRECK_SLIDE	port/core/src/files.h	cxx	RACE_WRECK_SLIDE
 STAND_MARK	memmap.py	py	STAND_MARK	
 RACE_STANDS	memmap.py	py	RACE_STANDS	
 RACE_STANDS	port/core/src/files.h	cxx	RACE_STANDS	
+RACE_ROLLING_LINES	memmap.py	py	RACE_ROLLING_LINES	
+RACE_ROLLING_LINES	port/core/src/files.h	cxx	RACE_ROLLING_LINES	
 RACE_SETTINGS	memmap.py	py	RACE_SETTINGS	
 RACE_SETTINGS	port/core/src/files.h	cxx	RACE_SETTINGS	
 RACE_CUSTOM	memmap.py	py	RACE_CUSTOM	

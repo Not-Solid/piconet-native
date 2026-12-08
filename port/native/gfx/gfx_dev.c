@@ -17,7 +17,9 @@
  *     a picture;
  *   - the EFB peek window (0xC8000000, 8 MiB: the colour peeks below +0x400000, the Z peeks above, GXPeekZ's 0x400000
  *     bit) is memory too: the CPU's peeks read 0 (handbook/gfx.md, "The GX device"). Course 14's lens flare (fn_1_9E1D0) peeks Z.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <string.h>
 #include <time.h>

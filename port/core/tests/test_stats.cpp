@@ -1,7 +1,9 @@
 // Tests of a race's stat pack as the game reads it (files_stats.cpp): the pack of a match start, every pack that is
 // refused and the sentence that says why, the table of ranges against the page it is written on, every value of the
 // list of cases both programs are held to, and the pack in a recording (version 3). The pack in the game's memory: test_stats_race.cpp.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "parts.h"
 #include "stat_packs.h"

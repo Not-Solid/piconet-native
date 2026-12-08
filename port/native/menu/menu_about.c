@@ -1,5 +1,7 @@
 /* menu_about.c: Options' ABOUT page (menu_about.h).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,11 +32,12 @@ static const char s_licence[] = {
 #define LINE_H 36.0f
 
 /* ---- the rows ---- */
-enum { A_VERSION, A_SOURCE, A_PICONET, A_DECOMP, A_UNLEASHED, A_GAME, A_TEXTURES, A_LAYOUT, A_PART0 };
+enum { A_VERSION, A_SOURCE, A_PICONET, A_DECOMP, A_UNLEASHED, A_GAME, A_TEXTURES, A_LAYOUT, A_GXPLUS, A_PART0 };
 /* the notices' parts by their heading (a word of it): the row's name and its licence in short (the full text is the
  * part's own). A heading not named here keeps its own words and no licence word; "The runtime libraries" is only the
  * line over the libraries that follow it */
 static const struct { const char *match, *name, *licence; } s_known[] = {
+    {"profanity-list", "profanity-list (chat's word lists)", "MIT"},
     {"m-overlay", "m-overlay (input display art)", "MIT"},
     {"Kenney", "Kenney Input Prompts", "CC0"},
     {"stb_image", "stb_image", "MIT or public domain"},
@@ -44,10 +47,12 @@ static const struct { const char *match, *name, *licence; } s_known[] = {
     {"Zstandard", "Zstandard and xxHash", "BSD"},
     {"curl", "curl", "curl licence"},
     {"Mbed TLS", "Mbed TLS", "Apache 2.0"},
-    {"Update.exe", "Velopack's installer: Rust libraries", NULL},   /* (not every text is in the file yet) */
+    {"Embree", "Embree (the sound's ray tracing)", "Apache 2.0"},
+    {"Update.exe", "Velopack's installer: Rust libraries", "MIT and others"},
     {"Rust crates", "Velopack's Rust libraries", "MIT and others"},
     {"Velopack", "Velopack (installer and updates)", "MIT"},
-    {"Aurora", "Aurora and GXRuntime (graphics)", "GPL-3.0, MIT and others"},
+    {"Aurora", "The renderer, with lines from Aurora", "MPL-2.0, MIT and others"},
+    {"FreeType", "FreeType (the renderer's letters)", "FreeType License"},
     {"Dawn", "Dawn (WebGPU)", "BSD-3-Clause"},
     {"libusb", "libusb", "LGPL-2.1"},
     {"SDL", "SDL", "zlib"},
@@ -116,11 +121,12 @@ int mab_rows(mab_row *out, int max)
     ROW(MENU_ABOUT_ITEM0 + A_LAYOUT, "Layout", 0);
     ROW(MENU_ABOUT_ITEM0 + A_PICONET, "Made by", "Piconet: F-Zero GX online, on the PC. piconet.live");
     ROW(MENU_ABOUT_ITEM0 + A_SOURCE, "Source code",
-        "github.com/piconet-live/piconet-native. Free software under the GNU GPL 3.0.");
+        "github.com/piconet-live/piconet-native. Free software under the Mozilla Public License 2.0.");
     ROW(ROW_HEAD, "CREDITS", 0);
     ROW(MENU_ABOUT_ITEM0 + A_DECOMP, "Game code",
         "The game is built from the F-Zero GX decompilation (karamzov123/fzero-gx-decomp), compiled for the PC. Thanks to everyone who works on it.");
     ROW(MENU_ABOUT_ITEM0 + A_UNLEASHED, "GX Unleashed", "The Stats offline races run on by default, by AKC12 and Twilight.");
+    ROW(MENU_ABOUT_ITEM0 + A_GXPLUS, "F-Zero GX+", "Stats a race can run on: a rebalance of every machine and custom part, by Emarcee.");
     ROW(MENU_ABOUT_ITEM0 + A_GAME, "F-Zero GX",
         "F-Zero GX is Nintendo's game, made with Sega's Amusement Vision. Piconet holds none of it: it plays from your own game disc.");
     ROW(MENU_ABOUT_ITEM0 + A_TEXTURES, "Custom textures", "Texture packs made for the Dolphin emulator load as they are.");
@@ -134,7 +140,7 @@ int mab_rows(mab_row *out, int max)
  * heading (s_known's: "sdl", "mbed_tls"), never the words shown */
 const char *mab_key(int item)
 {
-    static const char *const fixed[A_PART0] = {"version", "source", "made_by", "decomp", "unleashed", "game", "textures", "layout"};
+    static const char *const fixed[A_PART0] = {"version", "source", "made_by", "decomp", "unleashed", "game", "textures", "layout", "gx_plus"};
     static char k[MENU_ABOUT_ITEMS][32];
     const int i = item - MENU_ABOUT_ITEM0;
     if (i < 0 || i >= MENU_ABOUT_ITEMS)
@@ -176,9 +182,10 @@ int mab_look(int item, menu_opt_look *o)
         break;
     }
     case A_PICONET: snprintf(o->value, sizeof o->value, "deep40k"); break;
-    case A_SOURCE: snprintf(o->value, sizeof o->value, "GPL-3.0"); break;
+    case A_SOURCE: snprintf(o->value, sizeof o->value, "MPL-2.0"); break;
     case A_DECOMP: snprintf(o->value, sizeof o->value, "F-Zero GX decompilation"); break;
     case A_UNLEASHED: snprintf(o->value, sizeof o->value, "AKC12 and Twilight"); break;
+    case A_GXPLUS: snprintf(o->value, sizeof o->value, "Emarcee"); break;
     case A_GAME: snprintf(o->value, sizeof o->value, "Nintendo, Sega"); break;
     case A_TEXTURES: snprintf(o->value, sizeof o->value, "Dolphin's format"); break;
     default:
@@ -296,7 +303,7 @@ void mab_open(int item)
     const char *src = s_licence;
     int len = (int)strlen(s_licence);
     if (k == A_SOURCE)
-        snprintf(V.title, sizeof V.title, "GNU GENERAL PUBLIC LICENSE 3.0"), V.licence = NULL;
+        snprintf(V.title, sizeof V.title, "MOZILLA PUBLIC LICENSE 2.0"), V.licence = NULL;
     else {
         const part *q = &s_part[k - A_PART0];
         src = s_notices + q->start, len = q->end - q->start;

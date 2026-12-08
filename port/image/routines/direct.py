@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Gecko code booting straight into a Practice race: no title, no select menus, no START YOUR ENGINE screen.
 direct.py [course] [machine] [opponents] [laps] [race type]
 Inserted at the start of main.rel's mode machine (fn_1_ECC, main thread, every frame): in the title's first frame

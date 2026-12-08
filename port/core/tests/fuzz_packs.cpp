@@ -13,7 +13,9 @@
 // custom entry's parts are of their kind and its pilot a machine; every seat's pack is one the race has; every
 // entry of every pack is a word a pack may change, in its range; and after the playback the car data differs from
 // what was laid out only in the words the race's pack names, each holding the pack's value.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fuzz.h"
 

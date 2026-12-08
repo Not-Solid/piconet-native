@@ -1,11 +1,13 @@
 // The classic HUD's moves (hud_move.h).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "hud_move.h"
 
 #include "internal.h"
 #include "mode_hud.h"
-#include "util.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <bit>

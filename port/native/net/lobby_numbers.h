@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // One number for a lobby's life (lobby-flow REPORT B3): the Quick Play page's rows and hero ("Lobby 3") and the lobby
 // page's head ("LOBBY 3") number a lobby by the server's number (LobbyView.number, LobbyState.number: given at the
 // lobby's opening, kept for its life, the same for every player, so players can say "lobby 3" to each other), and

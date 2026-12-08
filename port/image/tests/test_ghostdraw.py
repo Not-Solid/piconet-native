@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """`seat.look = ghost`'s sites (sites_ghostdraw.py, mode_look's ghost path), run here as the bytes the image holds against
 made-up memory: the machine's draw sets the seat aside, a silent seat is out of hearing, a ghost has no shadow's picture,
 the task is made only under the window's flag. The task's own drawing has no test here: it is for rounds by eye. No game data."""

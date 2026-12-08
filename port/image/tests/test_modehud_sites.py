@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game mode's display sites (sites_modehud.py), run here as the bytes the image holds against made-up memory: the
 countdown's tick under clock_limit, the wrong-way sign's start. No game data."""
 import os, sys, unittest

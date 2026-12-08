@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeLibrary.cs: the standard library of the api this build compiles, std.fzmode (the generated StdLibraryText, as the
 // C# build embeds it), written in the language and compiled with every mode file (the language's section 9).
 #include "compiler.h"

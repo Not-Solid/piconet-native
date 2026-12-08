@@ -9,7 +9,9 @@
  * Driven by elapsed time: dt is cut into equal sub-steps of at most 1/960 s, the target moved along from the last raw
  * frame to this one, so 60 and 240 pictures a second give the same camera. What is shown is held near the machine
  * (max_off, max_turn, a soft limit), so the machine never leaves its place in the picture whatever the trackers do.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <string.h>
 #include "menu_follow.h"

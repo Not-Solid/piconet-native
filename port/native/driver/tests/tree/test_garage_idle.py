@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A player left in the GARAGE: the demo race behind it runs its frames (the title's 11040 steps, about 3 min 4 s;
 --demo-frames 1800 here, 30 s) and its own course switch comes due with nobody pressing anything. It is not played under
 the Garage's room (the owner, 2026-12-02, on 0.7.3: "when a player spends too long in the garage, the view goes through

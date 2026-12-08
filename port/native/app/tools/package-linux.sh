@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # package-linux.sh BUILD OUT [options]: the Linux package of the native program, as Velopack packs it: one AppImage
 # (the player's whole program, a single file that runs from anywhere) and its update feed (the full package, which
 # holds that AppImage, and releases.CHANNEL.json), from a built Linux program folder. Standalone; release.sh --linux
@@ -53,7 +56,7 @@ case $NAME in *-full.nupkg|*-delta.nupkg|releases.*|assets.*|RELEASES*) die "--a
 [ -d "$BUILD" ] || die "no folder $BUILD"
 [ ! -e "$OUT" ] || die "$OUT exists (a package goes into a new folder)"
 AUR=$BUILD/libaurora-present.so; [ -f "$AUR" ] || AUR=$BUILD/aurora-present.so
-for f in piconet-native fzr_imm_seed.bin; do [ -f "$BUILD/$f" ] || die "$BUILD has no $f"; done
+for f in piconet-native fzr_imm_seed.bin fzr_imm_told.bin fzr_spirv.bin; do [ -f "$BUILD/$f" ] || die "$BUILD has no $f"; done
 [ -f "$AUR" ] || die "$BUILD has no libaurora-present.so (or aurora-present.so)"
 [ -d "$BUILD/fonts" ] || die "$BUILD has no fonts/"
 head -c 4 "$BUILD/piconet-native" | grep -q $'\x7fELF' || die "$BUILD/piconet-native is not a Linux program"
@@ -73,6 +76,8 @@ mkdir -p "$BIN/fonts" "$ICONDIR" "$AD/usr/share/mime/packages" "$AD/usr/share/do
 cp -p "$BUILD/piconet-native" "$BIN/piconet-native"
 cp -p "$AUR" "$BIN/libaurora-present.so"
 cp -p "$BUILD/fzr_imm_seed.bin" "$BIN/fzr_imm_seed.bin"   # (the renderer's seed, read beside the program: SDL_GetBasePath)
+cp -p "$BUILD/fzr_spirv.bin" "$BIN/fzr_spirv.bin"         # (gpu-1 piece 5: its shipped SPIR-V, read beside the program too)
+cp -p "$BUILD/fzr_imm_told.bin" "$BIN/fzr_imm_told.bin"   # (gpu-2: the seed's told keys, read beside the program at the start)
 cp -p "$VSO" "$BIN/velopack_libc.so"
 cp -p "$BUILD"/fonts/* "$BIN/fonts/"
 cp -p "$repo/LICENSE" "$AD/usr/share/doc/piconet/LICENSE.txt"
@@ -160,7 +165,7 @@ full=$OUT/feed/$PACK_ID-$VERSION-$CHANNEL-full.nupkg; [ -f "$full" ] || full=$OU
 # (the squashfs starts where the runtime's ELF file ends: its section headers are its last part)
 OFF=$(python3 -I -c 'import struct,sys; h=open(sys.argv[1],"rb").read(64); print(struct.unpack_from("<Q",h,40)[0]+struct.unpack_from("<H",h,58)[0]*struct.unpack_from("<H",h,60)[0])' "$IMG")
 (unsquashfs -o "$OFF" -l "$IMG" 2> /dev/null || true) | sed 's|^squashfs-root/\?||' | grep -v '^$' | sort > "$OUT/appimage-files.txt"
-for f in AppRun piconet.desktop usr/bin/piconet-native usr/bin/libaurora-present.so usr/bin/fzr_imm_seed.bin usr/bin/velopack_libc.so usr/bin/UpdateNix usr/bin/sq.version; do
+for f in AppRun piconet.desktop usr/bin/piconet-native usr/bin/libaurora-present.so usr/bin/fzr_imm_seed.bin usr/bin/fzr_imm_told.bin usr/bin/fzr_spirv.bin usr/bin/velopack_libc.so usr/bin/UpdateNix usr/bin/sq.version; do
   grep -qx "$f" "$OUT/appimage-files.txt" || die "the AppImage has no $f (its listing: $OUT/appimage-files.txt)"
 done
 if [ -n "$NAME" ] && [ "$NAME" != "$(basename "$IMG")" ]; then

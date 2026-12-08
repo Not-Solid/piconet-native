@@ -1,4 +1,7 @@
 @echo off
+rem SPDX-License-Identifier: MPL-2.0
+rem This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+rem distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 rem Piconet menu demo (dev): the native program, the start menu over the demo race.
 rem Full screen on the primary monitor, sound on, controllers on. Quit with Alt+F4.
 rem Online pages: the Piconet test server. set PICONET_SERVER=ws://HOST:PORT/ws first for another server,

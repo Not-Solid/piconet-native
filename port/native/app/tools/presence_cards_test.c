@@ -1,7 +1,9 @@
 /* presence_cards_test.c: app_presence.c's cards over recorded state (the lobby's view values a local server's lobby
  * gave, the board's snapshot a race gave), its JSON and its settings reader: the launcher's PresenceWords tests
  * (Launcher.Tests PresenceTests) in C. Built and run by tools/presence-test.sh; prints a line a check, exit 0 all pass.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #define APP_PRESENCE_TEST 1
 #include "../app_presence.c"
 #include "../../menu/menu_lobby_words.c"   /* (the terms the cards take) */

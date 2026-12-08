@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The cameras' own words of the patch list (sites.py calls add() before its entry table): the index of the routines
 that read a camera record for a machine's viewport slot. Native form only: the fork's image does not have it.
 

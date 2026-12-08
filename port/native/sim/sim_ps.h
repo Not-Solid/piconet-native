@@ -2,7 +2,9 @@
  * psq_l / psq_st through a GQR, the paired arithmetic lane by lane over ppc_ops.h, and the guest-address forms of
  * loads and stores. sim_imgdec.c's header says what a lane is, as the recomp computes it. Moved here unchanged from
  * sim_imgdec.c (2026-11-15) so the movie's routines use the same unit, not a second one.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_PS_H
 #define SIM_PS_H
 #include <stdint.h>

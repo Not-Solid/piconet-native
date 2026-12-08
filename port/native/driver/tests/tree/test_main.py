@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The main page: every row and the bottom buttons found by id (never by their words), the focus walked down the rows
 with the pad, the course the D-pad steps, and no hit region left unnamed.
   port/native/driver/drive run port/native/driver/tests/tree/test_main.py [--size 2560x1440] [--owner-data]"""

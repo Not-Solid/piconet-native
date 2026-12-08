@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Rivals drawn smoothly through rollbacks (for the frame routine, netframe.py, which includes this code).
 
 A rollback puts a rival whose inputs were guessed wrong where it really is: the race is right, but the machine is drawn

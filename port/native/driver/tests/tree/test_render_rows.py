@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Options' Resolution and Render scale (render1 step 8: the owner's two rows, "as other PC games"): Render scale set and saved;
 Resolution locked to the screen in Borderless, one of the screen's modes in Windowed.
   port/native/driver/drive run port/native/driver/tests/tree/test_render_rows.py [--size 2560x1440] [--owner-data]"""

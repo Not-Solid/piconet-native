@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """When a race of ours is over: the one test that the race-over test (standin_race.py `over`) and the frame routine's
 look at the machines (frame_replay.py `endtest`) both assemble, so the two cannot answer differently.
 

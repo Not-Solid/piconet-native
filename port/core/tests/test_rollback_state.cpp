@@ -2,7 +2,9 @@
 // memory, the locked cache and the data window is changed after a saved step, the step is restored, and what came
 // back is compared with the list, row by row. A region the list pairs with something a rollback does not put back
 // (the graphics chip, the sound chip, the picture's time) must not come back; a region a step reads must.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

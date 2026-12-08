@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The frame routine's spectating (netframe.py assembles the parts in order; its docstring, at +248 and +56, says
 what a spectator sees and presses). Four routines, by when they run:
 

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """work-folder.env as Python reads it: where the port's work folder and the PC's lock files are by default.
 
 The file beside this one is the one place that says so; shell scripts source it, and a Python program imports this

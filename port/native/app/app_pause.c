@@ -29,7 +29,9 @@
  * here (A on REWIND), row:N (the focus to the row whose id is N: menu_pause.h MPZ_ROW_*), save / load (D-pad right /
  * left on the game's pad: the practice's saved moment). Each action is said in the log ("pause: ..."). Over a race of the lobby F counts the frames a race of
  * the lobby was shown, every one of the process's: start (the menu opens), continue, leave (LEAVE RACE), row:N.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

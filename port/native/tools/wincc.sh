@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # wincc.sh: one C unit for the Windows target with the SysV build's integer argument and result widths
 # (tools/winabi.py says why). Two steps, the table of every definition's SysV signature made between them:
 #   wincc.sh sig SRC OUT.sig FLAGS...            the unit's SysV signatures (its IR for x86-64 Linux at -O0)

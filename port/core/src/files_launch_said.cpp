@@ -1,6 +1,8 @@
 // What a start's launch file says, for the log and the runner (files.h): the file's name alone, the settings of
 // one kind that are on, and the runner's own options a launch file refuses. The reader itself: files_launch.cpp.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 
@@ -73,7 +75,10 @@ std::vector<std::string> DebugSettingsOn(const Debug& d)
   };
   add(d.lag_ms != 0, "testLagMs");
   add(d.jitter_ms != 0, "jitterMs");
+  add(!d.up_holds.empty(), "upHolds");
+  add(!d.pose_log.empty(), "poseLog");
   add(d.autopilot, "autopilot");
+  add(!d.autopilot_swing.empty(), "autopilotSwing");
   add(d.blackout_step != 0, "blackoutStep");
   add(d.force_every != 0, "forceRollback");
   add(!d.rollback_log.empty(), "rollbackLog");

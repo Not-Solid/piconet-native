@@ -1,7 +1,9 @@
 // guard.cpp: mods/guard.h (ModGuard.cs, with StatPackImport.CarDataOf). The .lz unpacking is the core's
 // (fzgx/art.h UnpackWhole: the launcher's AvLz), the car data's blocks the core's (stat_ranges.h), the pinned files
 // the disc checks' (disc_check.h, DiscPins.json).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "mods/guard.h"
 
 #include <algorithm>

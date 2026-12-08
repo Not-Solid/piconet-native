@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """port/build/same_race.py: which released builds' replays an image refuses, on made-up tables; and the
 repository's own table, read as the launcher and package.py read it."""
 import hashlib, json, os, subprocess, sys, tempfile, unittest

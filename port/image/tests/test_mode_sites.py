@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game mode's race-side sites (sites_mode.py), run here as the bytes the image holds against made-up machines:
 the pair gate (a pair the mode keeps apart is not answered and keeps the game's immunity bits; an answered pair goes
 into the touching rows), the timer (the game's countdown skipped under a clock limit) and the explosion that keeps

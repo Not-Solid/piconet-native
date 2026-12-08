@@ -10,12 +10,15 @@
 // modes.toml says. The square root is the game's own (GameSqrt, the compiler's ModeOperators.GameSqrt step for
 // step). Where a value meets the game (the held speed) the game's own routines do the arithmetic (the image's
 // mode_hold, with the game's square root).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "mode.h"
 #include "game_facts.h"
 #include "const_ranges.h"
 #include "mode_gap.h"
+#include "../../native/ppc/gekko_fp.h"   // the processor's estimate and fused single (GameSqrt)
 #include "mode_hud.h"
 
 #include <algorithm>
@@ -44,7 +47,7 @@
 #include "files.h"
 #include "fzgx/replay_front.h"
 #include "fzgx/rollback_worker.h"
-#include "util.h"
+#include "helpers.h"
 
 namespace fzgx::mode
 {
@@ -94,6 +97,16 @@ constexpr u32 CM_BASE = 0x227860, CM_RANK = 0x21C, CM_ORDER = 0x23C;
 constexpr u32 STORY_LEVEL = 0x1BA040 + 0x9D;   // .bss 0x9C + 1: the story's difficulty, which CPU modes read
 constexpr u32 RACE_COURSE_AT = table::RACE + 4;
 constexpr u32 ROLL_ACCEL = 0x3F19999A;          // 0.6f: the game's own pre-GO accelerator (.rodata 0xE24)
+// The rolling start on the racing lines (the owner, 2026-11-11, after the try copies rolling-line-try1 to 5: "Try5 we
+// keep"; mode-notes rolling-rails.md; RollLines below). The CPU block (M_CPU): its flags' 0x08000000, the driver holds
+// its grid column after a start (fn_1_C4ABC; ended by the pre-pass fn_1_C42F4 after 60 to 180 steps) and steers only
+// once 8 m off it; 0x4, the driver's one gate before it goes around or rams a machine near it (states 5 and 6; the
+// game never sets it); +0x31 its line's number, 0 to 3. The course's four lines of 512 samples a lap ([CPU_LINES_AT]:
+// a signed byte each, the place across the road in 1/256 of its width, -128 no sample). The countdown word: GO is
+// asked for below 60.
+constexpr u32 CPU_HOLDS_COLUMN = 0x08000000, CPU_NO_RIVAL = 0x4, CPU_LANE = 0x31;
+constexpr u32 CPU_LINES_AT = game::REL_BSS_AT + 0x7AC54, LINE_SAMPLES = 512;
+constexpr u32 COUNT_AT = game::REL_BSS_AT + 0x26C68, COUNT_GO = 59;
 constexpr u32 OUT_CAUSES[][2] = {{F_TIME_OVER, 5}, {F_DESTROYED, 2}, {F_FALLEN, 3}, {F_BROKEN, 1}, {F_RETIRED, 4}};
 constexpr u32 STACK = 256;
 constexpr u32 MOST_KEYS = 8;
@@ -214,64 +227,12 @@ u32 Word(s32 v)
   return static_cast<u32>(v);
 }
 
+}  // namespace
+
 // The game's square root (main.dol 0x8006D0B4): x times 1/sqrt(x), from the processor's estimate (frsqrte) and two
 // Newton steps y = y (1.5 - 0.5 x y y), in the processor's single-precision operations: fmuls takes its second operand
 // rounded to 25 bits, fnmsubs is fused and rounded once to single. A NaN stays one, infinity itself; zero, a negative
-// number or a denormal give 0. The estimate's table is Dolphin's (Common/FloatUtils.cpp, GPL-2.0-or-later), as the
-// recomp's runtime has it.
-double Force25Bit(double d)
-{
-  const u64 bits = std::bit_cast<u64>(d);
-  return std::bit_cast<double>((bits & 0xFFFFFFFFF8000000ull) + (bits & 0x0000000008000000ull));
-}
-
-double ApproximateRsqrt(double value)
-{
-  struct Entry
-  {
-    s32 base, dec;
-  };
-  static constexpr Entry TABLE[32] = {
-      {0x1a7e800, -0x568}, {0x17cb800, -0x4f3}, {0x1552800, -0x48d}, {0x130c000, -0x435},
-      {0x10f2000, -0x3e7}, {0x0eff000, -0x3a2}, {0x0d2e000, -0x365}, {0x0b7c000, -0x32e},
-      {0x09e5000, -0x2fc}, {0x0867000, -0x2d0}, {0x06ff000, -0x2a8}, {0x05ab800, -0x283},
-      {0x046a000, -0x261}, {0x0339800, -0x243}, {0x0218800, -0x226}, {0x0105800, -0x20b},
-      {0x3ffa000, -0x7a4}, {0x3c29000, -0x700}, {0x38aa000, -0x670}, {0x3572000, -0x5f2},
-      {0x3279000, -0x584}, {0x2fb7000, -0x524}, {0x2d26000, -0x4cc}, {0x2ac0000, -0x47e},
-      {0x2881000, -0x43a}, {0x2665000, -0x3fa}, {0x2468000, -0x3c2}, {0x2287000, -0x38e},
-      {0x20c1000, -0x35e}, {0x1f12000, -0x332}, {0x1d79000, -0x30a}, {0x1bf4000, -0x2e6},
-  };
-  const u64 bits = std::bit_cast<u64>(value);  // (a positive normal number: GameSqrt's)
-  const u64 mantissa = bits & 0x000FFFFFFFFFFFFFull;
-  std::int64_t exponent = static_cast<std::int64_t>(bits & 0x7FF0000000000000ull);
-  const u64 lsb = static_cast<u64>(exponent) & 0x0010000000000000ull;
-  exponent = (0x3FF0000000000000ll - (exponent - 0x3FE0000000000000ll) / 2) & 0x7FF0000000000000ll;
-  const u32 i = static_cast<u32>((lsb | mantissa) >> 37);
-  const Entry& e = TABLE[i / 2048];
-  return std::bit_cast<double>(static_cast<u64>(exponent) |
-                               static_cast<u64>(e.base + e.dec * static_cast<s32>(i % 2048)) << 26);
-}
-
-// a x c + addend, fused and rounded once to single (to nearest): the double fma, its tie at single settled by the
-// exact error
-float SingleFma(double a, double c, double addend)
-{
-  c = Force25Bit(c);
-  double result = std::fma(a, c, addend);
-  const u64 bits = std::bit_cast<u64>(result);
-  if ((bits & 0x1FFFFFFFull) == 0x10000000ull)
-  {
-    const double a_prime = addend - result;
-    const double b_prime = result + a_prime;
-    const double error = std::fma(a, c, a_prime) + (addend - b_prime);
-    if (error != 0.0)
-      result = std::bit_cast<double>((error > 0.0) == (result > 0.0) ? bits + 1 : bits - 1);
-  }
-  return static_cast<float>(result);
-}
-
-}  // namespace
-
+// number or a denormal give 0. The processor's operations are gekko_fp.h's (one copy for the program).
 float GameSqrt(float x)
 {
   if (std::isnan(x) || x == std::numeric_limits<float>::infinity())
@@ -279,11 +240,11 @@ float GameSqrt(float x)
   if (!(x > 0.0f) || !std::isnormal(x))
     return 0.0f;
   const float half = static_cast<float>(0.5 * x);
-  double y = ApproximateRsqrt(x);
+  double y = gekko_frsqrte(x);
   for (int i = 0; i < 2; ++i)
   {
-    const float square = static_cast<float>(y * Force25Bit(y));
-    const float step = -SingleFma(square, half, -1.5);
+    const float square = static_cast<float>(y * gekko_round25(y));
+    const float step = -static_cast<float>(gekko_fma_single_d(square, gekko_round25(half), -1.5));
     y = static_cast<float>(y * step);
   }
   return static_cast<float>(y * x);
@@ -2243,12 +2204,22 @@ void EndClause(Machine& m, Mem& g, u32 block, u32 module, bool ranks_the_out)
   g.Write32(block + END, 2);
 }
 
+// Whether this race's rolling start is on the racing lines (files.h RACE_ROLLING_LINES: every practice from this build
+// on, and a race whose match start says it; 0 in a recording made before, which rolls from the grid spots as it was
+// raced). Not under start_gap: its machines are spread round the lap or stand on one spot, there is no pack to bring to
+// the line, and a spot less the roll's length can lie more than a lap back; such a race rolls from its spots as before.
+bool RollsOnLines(Mem& g, const Package& p)
+{
+  return p.rolling.has_value() && !p.start_gap && !p.start_gap_even && g.Read32(layout::RACE_ROLLING_LINES_AT) != 0;
+}
+
 // After the queue: the seats' own Restore follows the respawns words (never on a finished seat, never cleared in a
 // restore's wreck phase: mode-open-words 1.4), the no-contact rows' OR, the danger zones, the rolling start's hold,
 // the clock limit's timer and its end, and the end clause when the run asked for it.
 void After(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const Now& n, bool end, bool standing = false)
 {
   const u32 count = m.Count(), respawn = g.Read32(block + RESPAWN);
+  const bool lines = RollsOnLines(g, p);
   u32 any = 0;
   // pedals locked under 0.3: at GO what fn_1_23500 does for a start without the accelerator, once (vocabulary 4.2)
   if (p.pedals && Real(p.accel) < 0.3f && n.started && !(g.Read32(block + FLAGS) & 1))
@@ -2310,7 +2281,13 @@ void After(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const No
     {
       g.Write32(machine + M_START_CHARGE, 0);
       g.Write32(machine + game::MACHINE_FLAGS, g.Read32(machine + game::MACHINE_FLAGS) & ~F_FROZEN);
+      // on the racing lines: the driver follows its line from the first step (no hold of its grid column) and stays
+      // on it until GO (it neither goes around nor rams a machine near it)
+      if (const u32 cb = g.Read32(machine + M_CPU); lines && cb != 0)
+        g.Write32(cb, (g.Read32(cb) & ~CPU_HOLDS_COLUMN) | CPU_NO_RIVAL);
     }
+    else if (const u32 cb = g.Read32(machine + M_CPU); lines && cb != 0 && (g.Read32(cb) & CPU_NO_RIVAL))
+      g.Write32(cb, g.Read32(cb) & ~CPU_NO_RIVAL);
     // the rolling start holds the energy full (the owner, 2026-10-31), whatever the walls and other machines do, up to
     // and including GO's run, which undoes the last countdown step's machine task; a broken machine stays broken
     if (p.rolling && (!n.started || !(g.Read32(block + FLAGS) & 1)) && !(flags & (F_BROKEN | F_FINISHED | F_RETIRED)))
@@ -2343,6 +2320,106 @@ void After(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const No
     EndClause(m, g, block, module, p.race_waits);
   else if (p.live_places && m.Faulted() == FAULT_NONE)
     ShowPlaces(m, g, block, module);
+}
+
+// A seat's racing line at a course distance, as the driver reads it (fn_1_C4ABC's LINE): the place across the road, a
+// fraction of its width, between the samples on both sides of the distance; nothing without the table, a CPU block
+// or the lap's length.
+std::optional<float> LineAt(Mem& g, u32 machine, u32 progress, float d)
+{
+  const u32 lines = g.Read32(CPU_LINES_AT), cb = g.Read32(machine + M_CPU);
+  const float lap = Real(g.Read32(progress + game::PROGRESS_LAP_LENGTH));
+  if (lines < 0x80000000u || lines >= 0x81800000u || cb == 0 || !(lap > 0.0f))
+    return std::nullopt;
+  const u32 lane = g.Read8(cb + CPU_LANE) & 3;
+  const s32 count = static_cast<s32>(LINE_SAMPLES);
+  const auto sample = [&](s32 i) {
+    return static_cast<s32>(static_cast<signed char>(g.Read8(lines + lane * LINE_SAMPLES + static_cast<u32>(((i % count) + count) % count))));
+  };
+  const float u = (d - lap * std::floor(d / lap)) * static_cast<float>(LINE_SAMPLES) / lap;
+  s32 before = static_cast<s32>(u), after = before + 1;
+  for (u32 k = 0; sample(before) == -128; --before)
+    if (++k > LINE_SAMPLES)
+      return std::nullopt;
+  while (sample(after) == -128)
+    ++after;
+  const float t = (u - static_cast<float>(before)) / static_cast<float>(after - before);
+  const float a = static_cast<float>(sample(before)), b = static_cast<float>(sample(after));
+  return (a + (b - a) * t) / 256.0f;
+}
+
+// game_start, a rolling start on the racing lines: a seat's grid spot (its course distance, behind the line) as the
+// game placed the grid, and the line it has until GO: its grid place from the front modulo four, so 1st, 5th, 9th are
+// on the first line, 2nd, 6th on the second, and so on.
+void RollLinesBegin(Machine& m, Mem& g, u32 block)
+{
+  const u32 count = m.Count();
+  for (u32 seat = 0; seat < count; ++seat)
+  {
+    const float d = Real(g.Read32(m.Progress(seat) + game::PROGRESS_DISTANCE));
+    u32 ahead = 0;
+    for (u32 other = 0; other < count; ++other)
+      ahead += Real(g.Read32(m.Progress(other) + game::PROGRESS_DISTANCE)) > d ? 1 : 0;
+    g.Write32(block + ROLL_SPOTS + seat * ROLL_SPOT + ROLL_SPOT_DISTANCE, Bits(d));
+    g.Write8(block + ROLL_GIVEN + seat, static_cast<u8>((ahead & 3) + 1));
+    g.Write8(block + ROLL_OWN + seat, 0);
+  }
+}
+
+// The rolling start on the racing lines, every run after the mode's actions (the owner, 2026-11-11: the lines "by the
+// order from the front. 1st is 1, 2nd is 2, 3rd is 3, 4th is 4, 5th is 1", and "the machine in first crosses the start
+// line (more or less) when GO hits"). Through the countdown every driver's line is the one its grid place gives
+// (RollLinesBegin), its own kept for GO. At the first countdown step the pack is placed once: every machine behind its
+// grid spot by the roll's length, v / 216 m a step of the countdown left, at the place across the road its line has
+// there (the native mode point's roll_place, asked for by the record's ROLL_PLACE); nothing is written to a machine
+// after it, and the stand-in and the CPU drive the pack to its grid spots with the game's own physics, the front at the
+// line at GO. From GO each driver has its own line again. A seat broken, fallen, destroyed, retired or restoring is
+// left as it is. After() holds the drivers on their lines until GO (the CPU block's flags).
+void RollLines(Machine& m, Mem& g, const Package& p, u32 block, const Now& n)
+{
+  if (!RollsOnLines(g, p))
+    return;
+  if (n.started)
+  {
+    for (u32 seat = 0; seat < m.Count(); ++seat)
+      if (const u32 own = g.Read8(block + ROLL_OWN + seat); own != 0)
+      {
+        if (const u32 cb = g.Read32(m.MachineOf(seat) + M_CPU); cb != 0)
+          g.Write8(cb + CPU_LANE, static_cast<u8>(own - 1));
+        g.Write8(block + ROLL_OWN + seat, 0);
+      }
+    return;
+  }
+  // (the race word 2, a test's alone: placed at the grid spots, no run-up)
+  const bool run_up = g.Read32(layout::RACE_ROLLING_LINES_AT) != 2;
+  const float step = run_up ? static_cast<float>(static_cast<double>(Real(*p.rolling)) / 216.0) : 0.0f;
+  const u32 word = g.Read16(COUNT_AT), left = word > COUNT_GO ? word - COUNT_GO : 0;
+  const bool placed = (g.Read32(block + FLAGS) & ROLL_PLACED) != 0;
+  for (u32 seat = 0; seat < m.Count(); ++seat)
+  {
+    const u32 machine = m.MachineOf(seat), progress = m.Progress(seat), spot = block + ROLL_SPOTS + seat * ROLL_SPOT;
+    if (!(Real(g.Read32(progress + game::PROGRESS_LAP_LENGTH)) > 0.0f) ||
+        (g.Read32(machine + game::MACHINE_FLAGS) & (F_BROKEN | F_FALLEN | F_DESTROYED | F_RETIRED)) ||
+        g.Read16(machine + M_RESTORING) != 0)
+      continue;
+    if (const u32 cb = g.Read32(machine + M_CPU), given = g.Read8(block + ROLL_GIVEN + seat); cb != 0 && given != 0)
+    {
+      if (g.Read8(block + ROLL_OWN + seat) == 0)
+        g.Write8(block + ROLL_OWN + seat, static_cast<u8>((g.Read8(cb + CPU_LANE) & 3u) + 1));
+      g.Write8(cb + CPU_LANE, static_cast<u8>(given - 1));
+    }
+    if (placed)
+      continue;
+    const float d = Real(g.Read32(spot + ROLL_SPOT_DISTANCE)) - step * static_cast<float>(left);
+    if (const std::optional<float> across = LineAt(g, machine, progress, d))
+    {
+      const u32 record = block + RECORDS + seat * RECORD;
+      g.Write32(spot + ROLL_SPOT_DISTANCE, Bits(d));
+      g.Write32(spot + ROLL_SPOT_ACROSS, Bits(*across));
+      g.Write32(record, g.Read32(record) | ROLL_PLACE);
+    }
+  }
+  g.Write32(block + FLAGS, g.Read32(block + FLAGS) | ROLL_PLACED);
 }
 
 // The setup words that act on the race from its start, in game_start's pass.
@@ -2409,6 +2486,8 @@ void Begin(Machine& m, Mem& g, const Package& p, u32 block, u32 module)
       g.Write32(machine + game::MACHINE_SPEED, *p.rolling);
     }
     g.Write32(block + FLAGS, g.Read32(block + FLAGS) | 2);
+    if (RollsOnLines(g, p))
+      RollLinesBegin(m, g, block);
   }
 }
 }  // namespace
@@ -2607,6 +2686,8 @@ void Run(Guest& guest, const Package& p, u32 block, u32 module)
     Apply(m, g, p, block, module, &end);
   if (m.Faulted() == FAULT_NONE)
     After(m, g, p, block, module, n, end, standing);
+  if (m.Faulted() == FAULT_NONE && !end && !standing)
+    RollLines(m, g, p, block, n);
   CloseRun(m, g, block, module, runs, n.started && !end, n);
 }
 

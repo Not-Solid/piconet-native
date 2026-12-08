@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Do the units agree on each function's type? The decomp's units declare a function each their own way, and
 on the Gekko that rarely matters: integer and float arguments ride in separate register files and a float
 register holds a double. Natively three disagreements change values:

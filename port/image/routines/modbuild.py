@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Builds the mod image and its hooks. The game side has outgrown Dolphin's cheat-code area (0x80001800-0x80003000,
 2,880 bytes of it the code handler), so the routines live in an image in free RAM and the cheat list keeps only small
 hooks that check the image's magic word before using it. The test harness writes the image (modload.py); the Dolphin

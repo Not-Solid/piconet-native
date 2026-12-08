@@ -1,6 +1,8 @@
 // The game's log as a file a player sends (fzgx/loglines.h): the emulator's lines that go into it, a line without
 // the player's folders.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/loglines.h"
 

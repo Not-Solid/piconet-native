@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh OUT [linux|win]: the disc checks' tool (tools/disccheck.c) on its own, for the gate and a look at an image
 # (M2DISC.md). The same units the native program links (DISC_SRC, DISC_CXX below, read by app/build.sh).
 #   linux  OUT/disccheck: SHA-256 from mbed TLS (MBEDTLS_DIR: the lobby link's 3.6.7, third_party-src)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # Writes port/native/net/tests/rules.cases: the cases the launcher's custom lobbies' rules code runs (record/, Record
 # rules: Launcher.App's CustomRules, ModeParamRow, HostRuleRows, LobbyRulesEditor, CustomLobbiesViewModel over the
 # release launcher's assemblies) and the C++ port must answer alike (test_rules, ../custom_rules.cpp). A case a line,

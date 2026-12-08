@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """parts.py: where the other parts' checkouts are, for the runner's Python: port/setup/pins.tsv's rows REPO_SERVICE,
 REPO_LAUNCHER and REPO_PROTOCOL, each relative to this repository's root ("." while every part is in this repository;
 on the split only those rows change). port/setup/app.sh

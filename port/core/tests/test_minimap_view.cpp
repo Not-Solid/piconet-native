@@ -1,7 +1,9 @@
 // The course map's view (fzgx/minimap.h, "Turning and tilting the view"): the tilt about the looked-at point and its
 // range, the limits eased into, and the fit that keeps the whole course inside the square at every turn and tilt
 // within the limits (a ring course made here; every pool course of the disc is checked off-line by the same maths).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

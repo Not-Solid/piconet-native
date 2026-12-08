@@ -220,16 +220,10 @@ RenderTargetLayout scene_render_target_layout() noexcept {
   return scene_render_target_layout_at(screen::g_graphicsConfig.msaaSamples);
 }
 
-RenderTargetLayout scene_render_target_layout_at(uint32_t samples) noexcept {
-  const bool now = samples == screen::g_graphicsConfig.msaaSamples;
-  return scene_render_target_layout_at(
-      samples, now ? screen::g_graphicsConfig.motion && !screen::g_graphicsConfig.gbuffer : screen::scene_motion_at(samples));
-}
-
 // (the attachments' sizes are not in the layout's key: the frame buffer's now stand for the ones a change of MSAA makes)
-// `motion`: with the motion blur's motion attachment (AURORA_MBLUR=1, gx/mblur.hpp), the layout's last: the layout without it
-// is the same but for that one, and the GX shaders write the motion at that place either way (gx/shader.cpp build_shader)
-RenderTargetLayout scene_render_target_layout_at(uint32_t samples, bool motion) noexcept {
+// (gpu-1 piece 4) NO MOTION TARGET HERE: the motion blur's motion (AURORA_MBLUR=1, gx/mblur.hpp) is drawn in a pass of its own
+// after each EFB pass (vk.cpp motion_pass), so the scene's layout is the same with Motion Blur on or off
+RenderTargetLayout scene_render_target_layout_at(uint32_t samples) noexcept {
   const bool now = samples == screen::g_graphicsConfig.msaaSamples;
   RenderTargetLayout layout{
       .colorAttachmentCount = 1,
@@ -255,7 +249,6 @@ RenderTargetLayout scene_render_target_layout_at(uint32_t samples, bool motion) 
         .width = screen::g_frameBuffer.size.width,
         .height = screen::g_frameBuffer.size.height,
     };
-    motion = false;  // (the G-buffer's own)
   }
   if (now ? screen::g_graphicsConfig.normalBuffer : screen::scene_normals_at(samples)) {
     layout.colorAttachments[layout.colorAttachmentCount++] = {
@@ -265,16 +258,7 @@ RenderTargetLayout scene_render_target_layout_at(uint32_t samples, bool motion) 
         .height = screen::g_frameBuffer.size.height,
     };
   }
-  // (the alpha marks' stencil beside the depth, with the motion attachment: webgpu scene_depth_format)
-  layout.depthStencilFormat = screen::scene_depth_format(motion);
-  if (motion) {
-    layout.colorAttachments[layout.colorAttachmentCount++] = {
-        .semantic = ColorAttachmentSemantic::Motion,
-        .format = screen::MotionOnlyFormat,
-        .width = screen::g_frameBuffer.size.width,
-        .height = screen::g_frameBuffer.size.height,
-    };
-  }
+  layout.depthStencilFormat = screen::scene_depth_format();
   finalize_render_target_layout(layout);
   return layout;
 }

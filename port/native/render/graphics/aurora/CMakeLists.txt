@@ -32,6 +32,7 @@ include(cmake/aurora_gx.cmake)
 include(cmake/aurora_vi.cmake)
 
 add_subdirectory(tests/fzr_gen_unit) # the generator's unit pass (fzr_gen_unit; with -DAURORA_VK_BENCH=ON, no game, no device)
+add_subdirectory(tests/fzr_world_unit) # world-s2: the held course's store and per-view port (fzr_world_unit; -DAURORA_VK_BENCH=ON, no game, no device)
 add_subdirectory(tests/vk_gpu_choice) # hotfix-071c: the GPU choice over made-up device lists (vk_gpu_choice; -DAURORA_VK_BENCH=ON, no device)
 add_subdirectory(tests/vk_bench) # render1-vk1: the direct-Vulkan start bench (vk_bench; -DAURORA_VK_BENCH=ON, no game, no window)
 add_subdirectory(tests/vk_present) # render1-vk3: the Vulkan window + present test (vk_present_test; -DAURORA_VK_PRESENT_TEST=ON, a hidden window)

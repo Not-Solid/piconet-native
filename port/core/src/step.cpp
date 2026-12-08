@@ -1,7 +1,9 @@
 // A step of the race: the inputs it runs with (the official ones, or a prediction), the checksum of the one before,
 // what is done before a step run again (ExtraStep), and a frame's line of the rollback log. What a displayed frame
 // does before its own step is frame.cpp's (NormalStep).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 
@@ -23,6 +25,19 @@ u32 Have(const Session& s)
   if (s.playback && TheOptions().debug.late_steps != 0 && !s.all_known)
     return std::min<u32>(s.known_rows, static_cast<u32>(s.official.size()));
   return static_cast<u32>(s.official.size());
+}
+
+u32 RunAheadFront(const Session& s)
+{
+  return std::max(Have(s), s.deadline);
+}
+
+u32 SeatsKnown(const Session& s)
+{
+  u32 known = Have(s);
+  for (const u32 have : s.seat_have)
+    known = std::max(known, have);
+  return known;
 }
 
 Row RowFor(const Session& s, u32 t)
@@ -53,13 +68,28 @@ Row RowFor(const Session& s, u32 t)
     return row;
   }
   Row row = have == 0 ? Row(s.seats.size() * RECORD, 0) : s.official[have - 1];
+  // seats whose official records came before their whole frame (seat rows): the record itself, or the newest known
+  // as the prediction, as the whole frames' newest is for the others
+  if (!s.seat_rows.empty())
+  {
+    for (std::size_t j = 0; j < s.seat_have.size() && j < s.seats.size(); ++j)
+    {
+      const u32 known = s.seat_have[j];
+      if (known <= have)
+        continue;
+      const auto at = s.seat_rows.find(std::min(t, known - 1));
+      if (at != s.seat_rows.end())
+        std::copy_n(at->second.first.begin() + j * RECORD, RECORD, row.begin() + j * RECORD);
+    }
+  }
   std::array<u8, RECORD> mine{};
   if (const auto it = s.my_inputs.find(t); it != s.my_inputs.end())
     mine = it->second;
   // a playback with late rows: the recorder knew its own inputs when it ran the step, as a live game does
   if (s.playback && s.my_index >= 0 && t < s.official.size())
     std::copy_n(s.official[t].begin() + s.my_index * RECORD, RECORD, mine.begin());
-  if (s.my_index >= 0)
+  // (the local seat's own input, unless its official record is known: the relay's word for it)
+  if (s.my_index >= 0 && (static_cast<std::size_t>(s.my_index) >= s.seat_have.size() || t >= s.seat_have[s.my_index]))
     std::copy(mine.begin(), mine.end(), row.begin() + s.my_index * RECORD);
   return row;
 }

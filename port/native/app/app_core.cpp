@@ -2,7 +2,9 @@
 // where). The Host is tools/simmode.cpp's ArenaHost grown by what a start needs: the disc's files (the machines'
 // stock textures for their colours, the course map), the log. Built with the core's sources and the sim's float
 // rules (app/build.sh, build-win.sh, tools/fastbuild.py: CORE_SRC).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
 #include <array>
@@ -123,6 +125,9 @@ ZstdLent<ZSTD_DCtx, ZSTD_createDCtx>& s_unpackers = *new ZstdLent<ZSTD_DCtx, ZST
 #define APP_PROGRAM_ABI
 #endif
 
+// entry_cpu.c's latched test switches (that unit is outside the SysV rewrite: this file's convention)
+extern "C" int app_start_test_no_rolling_lines(void);
+extern "C" int app_start_test_roll_no_runup(void);
 // app_worker.cpp: the rollback worker's contexts (C++, this file's convention)
 void app_worker_start();
 void app_worker_after_hook();
@@ -194,7 +199,9 @@ APP_PROGRAM_ABI void gfx_redraw_objects(const float* corrections, uint32_t pictu
 #include "app_objects.h"   // (after APP_PROGRAM_ABI: its calls are the program's C units')
 #include "app_sceneload.h"
 APP_PROGRAM_ABI void gfx_redraw_flat(const float* corrections, uint32_t pictures, uint32_t slots);
+APP_PROGRAM_ABI int gfx_flat_slots(void);
 #include "app_flat.h"
+#include "app_tags.h"
 struct app_redraw_layer_picture  // gfx.h's gfx_redraw_layer_picture
 {
   float camera[16];
@@ -224,6 +231,12 @@ static_assert(offsetof(app_redraw, picture) == 376 && sizeof(app_redraw) == 1429
 
 namespace
 {
+// the rolling start on the racing lines (core files.h RACE_ROLLING_LINES): this game has it, but under the test switch
+// FZGX_TEST_NO_ROLLING_LINES=1 (a game that acts as one without it: the mixed-version tests, the exact gate's old start)
+bool HasRollingLines()
+{
+  return app_start_test_no_rolling_lines() == 0;   // (latched at the start: entry_cpu.c)
+}
 // app_disc.h's two (declared there for the C units, without the convention)
 // (from the disc's root, never the game's directory: the host's paths are whole, and its threads, the machines'
 // colours', must not read the cwd word the game's thread writes at every open)
@@ -705,6 +718,11 @@ public:
   // relay outside the core instead (app_step.c core_session, fzgx::RelayFrameHere), and keeps no watch pace of the core's
   bool FrameCanStand() override { return !app_race_background; }
   bool PracticeStands() override { return std::getenv("APP_PRACTICE_OLD_PAUSE") == nullptr; }
+  // the rolling start on the racing lines (core files.h RACE_ROLLING_LINES): the game acts as one without it (its hello
+  // says nothing, its practice rolls from the grid spots): the mixed-version tests and the exact gate's old start
+  bool RollingLines() override { return HasRollingLines(); }
+  // test only: that start placed at the grid spots with no run-up (the race word 2: core mode.cpp RollLines)
+  bool RollingLinesWithoutRunUp() override { return app_start_test_roll_no_runup() != 0; }
   // Our course map (fzgx/minimap.h): the road once a course, the dots once a displayed frame of a race, on the game's
   // thread; drawn by the menu's race overlay (app_minimap.inc)
   void MinimapCourseLoaded(const MinimapCourse& course) override { minimap_host::Course(course); }
@@ -1228,13 +1246,16 @@ void Redraw(const runahead::RedrawRequest& r)
       gfx_redraw_objects(packed, out.pictures, slots);
     }
   }
-  // flat parts (app_flat.c): each slot's whole correction at each picture's share, in the space its packets are placed in
-  if (app_flat_on() && !r.held && out.pictures != 0)
+  // flat parts (app_flat.c): each slot's whole correction at each picture's share, in the space its packets are placed in; the
+  // name tags' slots after them (app_tags.h: each tag shifted on the screen as its machine's place is in each picture)
+  if ((app_flat_on() || gfx_flat_slots()) && !r.held && out.pictures != 0)
   {
     static float told[7][APP_FLAT_SLOTS][16];
     u32 slots = 0;
-    for (u32 k = 0; k < out.pictures; ++k)
-      slots = app_flat_at(out.picture[k].fraction, k == 0, told[k]);
+    if (app_flat_on())
+      for (u32 k = 0; k < out.pictures; ++k)
+        slots = app_flat_at(out.picture[k].fraction, k == 0, told[k]);
+    slots = app_tags_between(slots, &out, told);
     if (slots != 0)
     {
       static float packed[7 * APP_FLAT_SLOTS * 16];
@@ -1379,6 +1400,7 @@ constexpr const char* WIDESCREEN[] = {"off", "game", "trueWide"};
 constexpr const char* COLOURBLIND[] = {"off", "deuteranopia", "protanopia", "tritanopia"};
 constexpr const char* RACE_CHAT[] = {"off", "lobby", "all"};   // "raceChat": Options' Chat in races
 constexpr const char* OTHER_SOUNDS[] = {"full", "quieter", "off"};
+constexpr const char* SPATIAL_AUDIO[] = {"stereo", "headphones", "5.1", "7.1"};   // "spatialAudio": Options' Spatial audio (app_core.h)
 constexpr const char* DISPLAY_MODES[] = {"borderless", "windowed"};
 // Options' Render scale (percent of the resolution drawn): 50 to 100 in steps of 5, 100 when left out or out of range
 static int RenderScaleOf(int percent) { return percent < 50 || percent > 100 ? 100 : percent / 5 * 5; }
@@ -1393,7 +1415,9 @@ app_settings Defaults()
 {
   app_settings s{};
   s.widescreen = 1, s.edges = 1, s.textures = 1, s.volume = 100;
-  s.music_volume = 100, s.effects_volume = 100, s.music_on = 1;   // (native's own: Music Volume, Sound Effects Volume)
+  s.music_volume = 100, s.effects_volume = 100, s.music_on = 1, s.console_sound = APP_CONSOLE_SOUND_DEFAULT;   // (native's own: Music Volume, Sound Effects Volume)
+  s.spatial_audio = APP_SPATIAL_AUDIO_DEFAULT;   // (native's own: Spatial audio)
+  s.acoustics = APP_ACOUSTICS_DEFAULT;   // (native's own: Acoustics)
   s.other_sounds = 1, s.record_replays = 1, s.show_other_emblems = 1, s.hide_swear_words = 1, s.race_chat = 1;
   s.motion_blur = GFX_MOTION_BLUR_DEFAULT;   // (native's own: Motion Blur; its default is gfx_motion_blur.h's)
   s.custom_textures = 1;   // (native's own: Load custom textures, on: nothing happens until a pack is in the Textures folder)
@@ -1550,6 +1574,9 @@ app_settings SettingsOf(const picojson::object& o)
   s.music_volume = music >= 0 && music <= 100 ? music : 100;
   s.effects_volume = effects >= 0 && effects <= 100 ? effects : 100;
   s.music_on = MemberFlag(o, "musicOn", true);   // Music On / Off (native's own: app_music.h app_music_set)
+  s.console_sound = MemberFlag(o, "consoleSound", APP_CONSOLE_SOUND_DEFAULT != 0);   // Console sound (app_sound_render.h)
+  s.spatial_audio = MemberWord(o, "spatialAudio", SPATIAL_AUDIO, APP_SPATIAL_VALUES, APP_SPATIAL_AUDIO_DEFAULT);   // Spatial audio (app_sound.c)
+  s.acoustics = MemberFlag(o, "acoustics", APP_ACOUSTICS_DEFAULT != 0);   // Acoustics (app_sound_acou.c)
   // ("inputDelay", the launcher's Input delay: not read. Native has no added delay, rollback covers it: every race's
   // match.delay is 0, NO_ADDED_DELAY. The member stays in the file as read, as every member Options does not write)
   s.follow_progression = MemberFlag(o, "followProgression", false);
@@ -1886,6 +1913,10 @@ extern "C" int app_settings_put(const app_settings* s)
   whole("musicVolume", s->music_volume);
   whole("effectsVolume", s->effects_volume);
   flag("musicOn", s->music_on);
+  flag("consoleSound", s->console_sound);
+  word("spatialAudio", SPATIAL_AUDIO[std::clamp(s->spatial_audio, 0, APP_SPATIAL_VALUES - 1)]);
+  flag("acoustics", s->acoustics);
+  m.erase("surround");   // (0.7.50's unreleased builds' "Surround": not read, not written back)
   m.erase("rumble");   // (the one Rumble switch of before: each port's own since 2026-11-16, app_input.h app_input_tune)
   flag("followProgression", s->follow_progression);
   flag("showOtherEmblems", s->show_other_emblems);
@@ -3007,6 +3038,24 @@ extern "C" int app_core_relay_frame_here(void)
   return here;
 }
 
+// The rivals' smoothing (app_core.h; fzgx/core.h SetRivalsLog): the shown race's core race only, as the hook
+extern "C" void app_core_rivals_set(const char* log)
+{
+  SetRivalsLog(log ? log : "");
+}
+extern "C" void app_core_rivals_draw(void)
+{
+  APP_CORE_ENTRY;
+  if (s_started && Active() && (!app_race_background || app_core_race_mine()))
+    InWindow([] { RivalsDraw(); });
+}
+extern "C" void app_core_rivals_restore(void)
+{
+  APP_CORE_ENTRY;
+  if (s_started && Active() && (!app_race_background || app_core_race_mine()))
+    InWindow([] { RivalsRestore(); });
+}
+
 extern "C" void app_core_net(void)
 {
   APP_CORE_ENTRY;
@@ -3063,6 +3112,30 @@ extern "C" void app_core_drive_controls(int read)
 {
   APP_CORE_ENTRY;
   InShownWindow([&](u8* window) { DriveControllerOptions(window, read != 0); });
+}
+// The controller options port 0's record is made by, as the running race's game holds them (the driver's state
+// `race.controls`, app_driver.c; the drive's line on a change, app_step.c): its button settings (OPTION_BINDINGS, 0x54
+// bytes), stick calibration (OPTION_STICK_GATE, 16) and dead zones (OPTION_DEAD_ZONES, 2), in that order. 0 while
+// main.rel is not at the head of the module list (boot.cpp MainRel). Read only.
+extern "C" int app_core_pad_options(uint8_t out[APP_CORE_PAD_OPTIONS])
+{
+  APP_CORE_ENTRY;
+  ModData shown(ppc_mem_bias + layout::WINDOW);
+  Guest g(s_host, shown);
+  const u32 module = boot::MainRel(g);
+  if (module == 0)
+    return 0;
+  constexpr u32 BINDINGS = 0x54, GATE = 16, DEAD = 2;
+  static_assert(BINDINGS + GATE + DEAD == APP_CORE_PAD_OPTIONS);
+  const u8* b = g.Ram(module + game::OPTION_BINDINGS, BINDINGS);
+  const u8* s = g.Ram(module + game::OPTION_STICK_GATE, GATE);
+  const u8* d = g.Ram(module + game::OPTION_DEAD_ZONES, DEAD);
+  if (!b || !s || !d)
+    return 0;
+  std::memcpy(out, b, BINDINGS);
+  std::memcpy(out + BINDINGS, s, GATE);
+  std::memcpy(out + BINDINGS + GATE, d, DEAD);
+  return 1;
 }
 extern "C" int app_core_drive_view(uint32_t* first, uint32_t* front, uint32_t* shown, int* mode, uint32_t* figure,
                                    uint32_t* save)
@@ -3136,6 +3209,13 @@ extern "C" int app_core_plain_pack(const char* stats_json)
   if (!ok)
     std::fprintf(stderr, "piconet-native: a plain game's stat pack is not laid: %s\n", why.c_str());
   return ok ? 0 : -1;
+}
+
+// Whether this game says the rolling start on the racing lines in its hello (net_lobby.cpp): 1, but under the test
+// switch FZGX_TEST_NO_ROLLING_LINES=1 (the host's RollingLines). Reads no game memory: any thread.
+extern "C" int app_core_rolling_lines(void)
+{
+  return HasRollingLines() ? 1 : 0;
 }
 
 // A stat pack the server sends (a match start's setup.stats, the served pack), judged by the race's own reader
@@ -4415,6 +4495,14 @@ extern "C" const char* app_core_race_pack(void)
   const boot::Match* m = MenuRace() ? boot::Get() : nullptr;
   s_race_pack_now = !m ? std::string() : m->stats && !m->stats->name.empty() ? m->stats->name : std::string("Stock");
   return s_race_pack_now.c_str();
+}
+extern "C" int app_core_seat_stock(int seat)
+{
+  APP_CORE_ENTRY;
+  const boot::Match* m = Active() ? boot::Get() : nullptr;
+  if (!m || seat < 0 || seat >= static_cast<int>(m->stock.size()) || m->stock[seat] < 1 || m->stock[seat] > 3)
+    return 0;
+  return m->stock[seat];
 }
 extern "C" int app_core_menu_race_done(void) { APP_CORE_ENTRY; return MenuRace() && !s_beside && s_race_stop_said ? 1 : 0; }
 // The race stands for the core: its bar told this displayed frame or the one before (a practice tells it every frame)

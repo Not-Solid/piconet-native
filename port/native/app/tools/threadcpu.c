@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* threadcpu.exe PID SECONDS [TICK_MS]: what each thread of a running Windows process costs and how it
  * waits, over SECONDS (handbook/app.md "Threads", "How a thread waits").
  *

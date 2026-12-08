@@ -1,6 +1,8 @@
 // What the fuzzers of the core use (fuzz_replays.cpp, which says what they do, fuzz_relay.cpp, fuzz_launch.cpp): the host, the
 // game as far as a session can tell, a bundle, and the counts a run prints.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -10,7 +10,9 @@
  *   adp_peek_id, adp_decode (a request), every state leaf of a `wait` against a fixed state; adp_hello_parse,
  *   adp_auth_parse; adp_key_parse and adp_is_hex of its first 64 bytes; ao_str/ao_strn of the raw bytes (any bytes in,
  *   valid JSON out: it must parse back to one string).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>

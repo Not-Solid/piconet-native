@@ -2,7 +2,9 @@
 // refuses them, the race block's two words are the pack's or the game's own, the main.rel words are laid over the
 // module before the race runs and only over the game's own bits, and the go refuses a race whose constants are not
 // in the game. The car data's side: test_stats.cpp, test_stats_race.cpp.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <bit>
 #include <cstdlib>

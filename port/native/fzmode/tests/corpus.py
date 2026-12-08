@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The gate's record (tests/corpus.jsonl.xz): mode sources and what the C# compiler gave for each, so that the gate
 holds the C++ to the C# without dotnet too. A line a source: {"kind", "name", "source", "library" (a library entry's
 name, or absent), "csharp" (the oracle's block, its "==" line left out)}; a library is an entry of kind "library".

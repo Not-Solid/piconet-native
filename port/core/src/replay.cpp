@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "replay.h"
 
@@ -259,6 +261,10 @@ bool StartReplay(const std::string& path)
   // the breakdown's step (before it)
   const u8* slide = m->race.data() + RACE_WRECK_SLIDE;
   header[replay::header::WRECK_SLIDE] = picojson::value((slide[0] | slide[1] | slide[2] | slide[3]) != 0);
+  // a rolling start on the racing lines (RACE_ROLLING_LINES): a header without the key is a race whose rolling start,
+  // if it had one, rolled from the grid spots (before it)
+  const u8* lines = m->race.data() + RACE_ROLLING_LINES;
+  header[replay::header::ROLLING_LINES] = picojson::value((lines[0] | lines[1] | lines[2] | lines[3]) != 0);
   header[replay::header::MOD_SHA1] = picojson::value(m->image_sha1);
   header[replay::header::MOD_COMMIT] = picojson::value(m->bundle_commit);
   // the game, and what ran it: a replay is played back only by this game, and its row in the table of images that

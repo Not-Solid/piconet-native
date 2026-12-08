@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # trycheck.sh TRY NAME [AURDATA]: THE CHECK THAT IS EXACTLY THE OWNER'S LAUNCH (nogx10, main 21:3x, step 0). ONE start of the try
 # folder's own .cmd (TRY: a /mnt/d/... try folder holding the program, its renderer and the pipeline seed beside the exe, as the
 # owner starts it), hidden and muted, through SLOT (default render1's game-slot.sh; the caller runs ~/projects/render1-out/tools/owner-once.sh alone before). The menu script

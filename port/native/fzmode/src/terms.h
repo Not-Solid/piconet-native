@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModePackage.cs's match start (Start, ValuesRefusal, LapsFor; ModeStart and its JSON), ModeTerms.cs (a mode's terms
 // for the lobby: ModeTerms, ModeTeams), ModeMachines.cs (Of) and the bits of the protocol they use (SettingRange,
 // CpuFillMode, CourseSelectMode, LobbyRules' keys). Free functions over the compiler's ModePackage (owner: terms.cpp,

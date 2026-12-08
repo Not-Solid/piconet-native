@@ -1,7 +1,9 @@
 // fzgx/runahead.h: what runs at the frame tick, and in what order. Addresses from the game's frame (main.rel's _prolog
 // loop and fn_1_37AA8's draw half: archive/research/plan-frame-interpolation.md 1). Fractions, poses and cameras read
 // and written here; hfr_blend.h does the blending.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/runahead.h"
 

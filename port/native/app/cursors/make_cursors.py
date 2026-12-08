@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Piconet cursor set: design sheet + per-cursor PNGs (Pillow only, supersampled vector drawing).
 
 Every shape is drawn in a 32-unit design grid, rendered at 8x supersampling and box-filtered down, so edges are

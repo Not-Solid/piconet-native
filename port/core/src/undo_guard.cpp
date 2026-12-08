@@ -4,7 +4,9 @@
 // written ones, and the whole memory is no longer compared twice in a rollback frame. The whole comparison stays:
 // in the learning steps, at the step the guard goes on, as the way when the guard cannot be had, and, in Both, as the
 // check of every step.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "undo_log.h"
 

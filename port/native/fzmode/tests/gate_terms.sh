@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The match start and terms sub-gate (gate.sh runs it): terms_dump (the C++ ModePackage Start/ToJson, ValuesRefusal,
 # LapsFor, ModeTerms, ModeMachines.Of) against the C#'s, over every mode of the corpus that compiles and a spread of
 # parameter and team vectors each (see tests/terms_dump.cpp).

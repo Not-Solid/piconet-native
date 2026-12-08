@@ -5,7 +5,9 @@
  *
  * A picture is kept as its box (the part with any coverage) of its whole w x h: one byte a pixel (its coverage, the
  * picture in its one colour `rgb`) or four (straight R G B A). Drawn, a picture is its pixels times a tint.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_ART_H
 #define MENU_ART_H
 #include <stdint.h>

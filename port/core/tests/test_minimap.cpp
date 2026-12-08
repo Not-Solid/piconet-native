@@ -2,7 +2,9 @@
 // game's), the game's map camera and the view through it, the road prepared for the host (far triangles first, the
 // outline), the dots' pick and order, when the map shows, the map's bit of the HUD mask, and the five previews'
 // offsets held equal to the launcher's.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "parts.h"
 #include "harness.h"

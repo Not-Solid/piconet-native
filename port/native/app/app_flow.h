@@ -1,5 +1,7 @@
 /* app_flow.h: where the player is, in one line, and THE FLOW CHECK (app_flow.c; fzgx-docs agent_docs online-flow/flow-map.md)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_FLOW_H
 #define APP_FLOW_H
 /* each frame (app_menu.c app_menu_frame, after the pad's owner): the state put together, a line at each change */

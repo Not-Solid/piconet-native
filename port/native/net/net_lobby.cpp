@@ -3,7 +3,9 @@
 // its Dropped words, then the next link's hello). A match start is held for the game (app_lobby_race_match), which
 // takes it at its next title request (app_direct.c); while it races, its status board's snapshot goes to the
 // coordinator as the launcher sends it (AppState.StartRace: raceReport at most every 100 ms), and its end as RaceOver.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "net_lobby.h"
 // app_launch.c: one of our handlers for the program's end (app_launch.h app_at_end: atexit's and at_quick_exit's; Windows as before).
 // Weak: a tool that links this file without the program's app_launch.c (lobby_probe) registers with atexit alone
@@ -4150,6 +4152,7 @@ using fzgx::net::g_host;
 
 int (*app_lobby_board_reader)(app_lobby_snapshot* out) = nullptr;
 int (*app_lobby_pack_judge)(const char* stats_json, char* why, std::size_t n) = nullptr;
+int (*app_lobby_rolling_lines)(void) = nullptr;
 int (*app_lobby_tv_ready)(void) = nullptr;
 int (*app_lobby_tv_shown)(void) = nullptr;
 const char* (APP_LOBBY_PROGCALL* app_lobby_tv_music)(const char** kind) = nullptr;
@@ -4627,6 +4630,9 @@ extern "C" int app_lobby_start_with(const char* url, const char* name, int menus
   // (the menus' link takes a race of the player's back after the program ended during it: Hello.Rejoins; only with a
   // key, which is what the server knows the seat's player by)
   h->config.rejoins = h->config.idle && h->config.key.has_value();
+  // (the hello says the game races the rolling start on the racing lines: Hello.RollingLines; a seat of Piconet TV too,
+  // which runs every race it is sent)
+  h->config.rollingLines = app_lobby_rolling_lines && app_lobby_rolling_lines() != 0;
   if (!g_emblems.empty())
     h->config.racer.emblems = g_emblems;
   if (g_machine)

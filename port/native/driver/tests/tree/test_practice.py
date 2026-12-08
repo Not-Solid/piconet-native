@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """PRACTICE: the page as a player opens it (its modes, the chosen mode's rows by their own names, the course, the machine,
 START), a mode's own rows, a row stepped and read back; then a practice race started, the drive's C-stick rewind, its
 save, the pause menu walked by the pad and resumed, and the race's parts that are ours (the course map, the frame rate,

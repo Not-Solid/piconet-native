@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game window's palette (port/moderngekko/src/overlay.h) is the launcher's theme, value for value: the header is
 a copy by hand of net/src/Launcher.App/Theme/Theme.axaml (the two programs share no file), and this test holds every colour of the header's palette to the theme's key it copies. The
 launcher's checkout is port/setup/pins.tsv's REPO_LAUNCHER, so the test reads it wherever the launcher is."""

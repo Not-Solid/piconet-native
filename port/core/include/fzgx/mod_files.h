@@ -11,7 +11,9 @@
 // Each refused entry is a sentence for the log, and the start goes on with the rest. An entry whose path is not on
 // the disc is passed over (packs carry previews, read-mes and saves), and so is one whose replacement is not a file.
 // The adapter puts the chosen files over the extracted disc (mod_files.cpp in port/moderngekko).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

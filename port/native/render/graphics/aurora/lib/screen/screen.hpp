@@ -57,7 +57,6 @@ extern GraphicsConfig g_graphicsConfig;
 extern TextureWithSampler g_frameBuffer;
 extern TextureWithSampler g_frameBufferResolved;
 extern TextureWithSampler g_depthBuffer;
-extern gpu::TextureView g_depthOnlyView;  // with a stencil beside the depth (the alpha marks'), else empty
 extern TextureWithSampler g_normalBuffer;
 extern TextureWithSampler g_idBuffer;
 extern TextureWithSampler g_motionBuffer;
@@ -88,8 +87,9 @@ bool motion_wanted() noexcept;   // AURORA_MBLUR=1 at the start
 bool motion_shaders() noexcept;  // the shaders and uniforms carry each draw's motion
 void request_motion(bool on) noexcept;
 bool motion_asked() noexcept;
-bool alpha_marks() noexcept;     // the stencil beside the scene's depth holds the alpha marks
-gpu::TextureFormat scene_depth_format(bool motion) noexcept;
+// (gpu-1 piece 4) the scene's depth: Depth32Float, Motion Blur on or off (its motion has a pass of its own: no motion target in the
+// scene's layout, so no alpha marks' stencil beside the depth: one colour target takes dual-source blending)
+gpu::TextureFormat scene_depth_format() noexcept;
 bool scene_normals_at(uint32_t samples) noexcept;
 bool raw_picture() noexcept;       // AURORA_LOOK_RAW=1
 bool raw_picture_asked() noexcept;

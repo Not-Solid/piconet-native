@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // read_dump: the C++ ModePackage.Read (src/read.cpp) on package files, printed as the C# oracle of tests/gate_read.sh
 // prints it: "== FILE", then "refused TYPE: MESSAGE" or "ok" and every field of the package read, and its Write().
 //   read_dump FILE... | read_dump --stdin-list < paths

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # imports-check.sh DIR: every library the program folder DIR needs at load, and where a player's PC gets it.
 # Reads the import tables (plain and delay-loaded) of each .exe and .dll in DIR with llvm-readobj. Every imported name
 # must be one of two things, or the check fails (exit 1):

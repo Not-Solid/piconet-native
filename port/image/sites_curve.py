@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The machine setting's curve as data (handbook/stat-pack-constants.md): the words of the patch list that make the
 machine setting, fn_1_22B10 (block, s), read every
 number of its curve from the seat's constants (memmap.SEAT_BLOCK, a record a seat, +SEAT_CURVE on) instead of

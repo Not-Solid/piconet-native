@@ -18,7 +18,9 @@
  * presentation memory (one block at the same guest address in every arena) carries that block's range, so Aurora knows it by
  * its guest address whichever instance loaded it and whichever race draws it:
  *   LOAD / FREE  u64 bias, u32 file, u32 shared_lo, u32 shared_hi (the presentation block's guest range)  = 20 bytes
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
@@ -187,6 +189,8 @@ static SIM_INST int s_run_flushing;
 /* (mem-1) a race freed (gfx_fzr.c gfx_fzr_race_free, its state loaded): the run it was building, never put, goes back */
 void gfx_geom_race_free(void)
 {
+    extern void gfx_world_race_free(void);   /* gfx_fzr_world.c (world-s2) */
+    gfx_world_race_free();
     gfx_tl_buffer_free(s_run_buf);
     s_run_buf = s_run = NULL, s_run_n = s_run_cap = 0;
 }
@@ -196,6 +200,7 @@ static SIM_INST uint8_t s_state_ok, s_state_in, s_view_ok, s_view_in, s_pal_in; 
 static SIM_INST uint32_t s_rows_frame, s_state_ver, s_view_ver;   /* (the frame marks the versions count in; the versions in force) */
 static SIM_INST uint64_t s_mat_key;
 static SIM_INST uint32_t *s_pal, s_pal_n;
+unsigned long long gfx_rows_notex[2];   /* (shopfix-1) rows of meshes with layers: every texture object 0 at the draw, some set */
 unsigned long long gfx_rows_counts[8];   /* rows, runs, STATE, VIEW, PALETTE records, bytes, (render1-vk102) IMM rows opened, (render1-vk104) TEX records */
 static void words_be(uint32_t *out, uint32_t at, uint32_t n)
 {
@@ -480,12 +485,18 @@ static void imm_tex(uint32_t gx)
  * perspective one does, and its flat bit is the property that gives it no view motion in a picture between (models_draw.cpp
  * imm_motion_of); only a flat slot's kind (AURORA_TAG_FLAT) moves a flat draw. Before, a flat draw was still whatever its mark said: a race's
  * first frame flushes the ordered draws (the burners, the road decals) under the 2D projection the HUD left, and those rows of machines'
- * marks were classed still: THE MARK CHECK's FAILURE on every start. The render worker adds only the marker's class bases */
+ * marks were classed still: THE MARK CHECK's FAILURE on every start. The render worker adds only the marker's class bases.
+ * (tags-1) The host's own flat drawing may carry a flat slot's mark too: the name tags (app/app_tags.h), each one's draws under the
+ * slot the program gives it after the game's own parts' (app_flat.c), its shift told for each picture between (app_core.cpp Redraw).
+ * Inside the host's scope no game mark is told (sim_rule_mark_host), so a flat slot's mark there is the host's own */
 static uint32_t imm_motion(uint32_t mark, int host, int persp)
 {
     const uint32_t kind = mark >> 8 & 0xFFu, low = mark & 0xFFu;
     uint32_t mo = 0, idx = 0, noblur = 0;
-    if (kind == 3u || host) {
+    if (host && kind == 10u) {
+        if (!persp && low >= 1u && low <= 64u)
+            mo = 4u, idx = low - 1u;
+    } else if (kind == 3u || host) {
         if (kind == 3u && persp && low >= 1u && low <= 8u)
             mo = 5u, idx = low - 1u;
     } else if (kind == 10u) {
@@ -842,6 +853,21 @@ static void dol_mesh(const uint8_t *model, const uint8_t *mesh, uint32_t layers)
     const uint32_t no = row_no(key, s_mat_key, thing);
     memcpy(r + at, &no, 4), at += 4;
     const uint32_t put = rec_put(R_ROW, r, at, 0, 0);   /* (counted there: render1-vk96, a second count here made the line twice the rows) */
+    {   /* (shopfix-1) the game's own layer records at this draw: a mesh with layers whose every texture object is 0 (the DOL layers loop
+         * skips each such layer, so the mesh draws with the no-texture stage, as the renderer's records say: THE HELD CHECK's "every
+         * layer's texture object 0") */
+        const uint32_t nl = mesh[0x12] < 3 ? mesh[0x12] : 3u, mdl = SIM_A(model);
+        uint32_t named = 0, objs = 0;
+        for (uint32_t l = 0; l < nl; l++) {
+            const uint32_t index = (uint32_t)mesh[0x16 + 2u * l] << 8 | mesh[0x17 + 2u * l];
+            if (index == 0xFFFFu)
+                break;
+            named++;
+            objs += be32_at(mdl + 0x40u + 0x20u * index + 8u) != 0;
+        }
+        if (named && !(be32_at(SIM_A(mesh)) & 0x80u))
+            gfx_rows_notex[objs == 0 ? 0 : 1]++;
+    }
     if (s_state[STATE_WORDS] != 0) {   /* (a row under a hooked STATE: its sampler page, once a material and version in the run) */
         const uint64_t mk = s_mat_key ? s_mat_key : key;
         if (mk != s_hk_mat || s_state_ver != s_hk_ver)
@@ -868,6 +894,54 @@ static void dol_record(uint32_t what, const void *model, const void *mesh, uint3
         dol_palette((const uint8_t *)model);
 }
 extern void (*sim_fzr_dol)(uint32_t what, const void *model, const void *mesh, uint32_t arg);   /* sim_rules_geom.c */
+/* ==== (world-s2) THE HELD COURSE's records (gfx_fzr_world.c; Aurora lib/fzr/world.cpp): the run's writer lends them ====
+ * whether rows are written here (the rows' path on, the race drawn, not the rollback worker) */
+int gfx_fzr_rows_here(void) { return sim_fzr_dol != 0 && rows_here(); }
+uint64_t gfx_fzr_mesh_key(uint32_t guest) { return mesh_key(guest); }
+/* a STATE template: the state in force now (the game's setters have just run) written as a STATE record with its version, named in
+ * the run's tail when hooked; the next row writes the state in force again (s_state_in 0) */
+uint32_t gfx_fzr_state_template(uint32_t *hooked)
+{
+    frame_versions();
+    state_take();
+    const uint32_t v = ++s_state_ver;
+    const uint32_t at = rec_put(R_STATE, &v, 4, s_state, s_state_n * 4u);
+    *hooked = s_state[STATE_WORDS] != 0;
+    if (*hooked)
+        hk_put(at);
+    s_state_in = 0;
+    return at == UINT32_MAX ? 0u : v;
+}
+/* the VIEW in force now, written when it changed; its version */
+uint32_t gfx_fzr_view_now(void)
+{
+    frame_versions();
+    view_take();
+    view_put();
+    return s_view_ver;
+}
+/* (world-s3) the viewport in force now (the VIEW's words 7..10: left, top, width, height in logical EFB units) */
+void gfx_fzr_view_rect(float out[4])
+{
+    view_take();
+    memcpy(out, s_view + 7, 16);
+}
+/* a world record (kinds 11..14): always the large form (u16 0, then its u32 size), `tail` names it in the run's tail */
+int gfx_fzr_world_rec(uint8_t kind, const void *a, uint32_t na, int tail)
+{
+    const uint32_t n = 8u + na;
+    uint8_t *p = run_take(n);
+    if (!p)
+        return 0;
+    p[0] = kind, p[1] = 0, p[2] = p[3] = 0;
+    memcpy(p + 4, &n, 4);
+    if (na)
+        memcpy(p + 8, a, na);
+    if (tail)
+        hk_put((uint32_t)(p - s_run));
+    gfx_rows_counts[7]++;
+    return 1;
+}
 /* gfx_aurora.c, when Aurora starts: the hooks set while the module is on (else the rows tell nothing) */
 void gfx_fzr_geom_start(void)
 {

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Our names: every spelling the generated tree uses that the decomp does not.
 
 The decomp's files are never edited; what we call things lives here. `ppc_*` names are stage 1's
@@ -129,6 +132,33 @@ uint64_t portable_str_find(const uint32_t *ranges, const char *s, uint32_t n)
     __builtin_printf("portable: the string \\"%s\\" is not in retail's data (left the host's)\\n", s);
     return PORTABLE_STR_HOST;
 }
+
+/* The host's memory and string functions with a size (portable.h's PORTABLE_LIBC_SIZED): the unit's 32-bit word
+ * taken here and handed on zero-extended, as the host's size_t. */
+#undef memcpy
+#undef memmove
+#undef memset
+#undef memcmp
+#undef memchr
+#undef strncpy
+#undef strncat
+#undef strncmp
+void *memcpy(void *, const void *, __SIZE_TYPE__);
+void *memmove(void *, const void *, __SIZE_TYPE__);
+void *memset(void *, int, __SIZE_TYPE__);
+int memcmp(const void *, const void *, __SIZE_TYPE__);
+void *memchr(const void *, int, __SIZE_TYPE__);
+char *strncpy(char *, const char *, __SIZE_TYPE__);
+char *strncat(char *, const char *, __SIZE_TYPE__);
+int strncmp(const char *, const char *, __SIZE_TYPE__);
+void *portable_memcpy(void *d, const void *s, uint32_t n) { return memcpy(d, s, n); }
+void *portable_memmove(void *d, const void *s, uint32_t n) { return memmove(d, s, n); }
+void *portable_memset(void *d, int c, uint32_t n) { return memset(d, c, n); }
+int portable_memcmp(const void *a, const void *b, uint32_t n) { return memcmp(a, b, n); }
+void *portable_memchr(const void *s, int c, uint32_t n) { return memchr(s, c, n); }
+char *portable_strncpy(char *d, const char *s, uint32_t n) { return strncpy(d, s, n); }
+char *portable_strncat(char *d, const char *s, uint32_t n) { return strncat(d, s, n); }
+int portable_strncmp(const char *a, const char *b, uint32_t n) { return strncmp(a, b, n); }
 """
 # include/portable/portable.h of the generated tree: the memory rule (stage 2's sim_mem.h, on the include path)
 PORTABLE_H = """\
@@ -224,6 +254,28 @@ uint64_t portable_str_find(const uint32_t *ranges, const char *s, uint32_t n);
            __atomic_store_n(&portable_s_, portable_a_ = portable_str_find((ranges), (s), sizeof(s)), __ATOMIC_RELAXED); \\
        portable_a_ == PORTABLE_STR_HOST ? (char *)(s) \\
                                         : (char *)(ppc_mem_bias + (uint32_t)((ranges)[0] + (uint32_t)portable_a_)); })
+
+/* PORTABLE_LIBC_SIZED: the host's memory and string functions with a size (simset.HOST_LIBC) take it as the host's
+ * size_t, 64 bits; the units pass the retail 32-bit word (names.HOST_LIBC_TYPES, the decomp's own prototypes). Both
+ * native conventions leave a 32-bit argument's upper half undefined, and the compiler may leave a host pointer's high
+ * half there: a size made from a pointer difference (`end - (name + len)` over SIM_AT, whose high half the compiler
+ * drops from a 32-bit result) reached strncpy as 0x100000015 for 21 and filled 4 GiB (memcard.c fn_1_B22AC, the
+ * card's file list: Classic's REPLAY with a saved replay on the card stopped on a write past the arena). So every
+ * unit's call names a function of memory_rule.c that takes the 32-bit word and hands it on zero-extended. Its
+ * prototype stays the unit's own (the macro renames the name only). */
+#define PORTABLE_LIBC_SIZED 1
+#ifndef memcpy   /* (a unit the locked cache's record tracks has its own: sim_mem.h's sim_lc_memcpy, a 32-bit size too) */
+#define memcpy portable_memcpy
+#endif
+#ifndef memset   /* (likewise sim_lc_memset) */
+#define memset portable_memset
+#endif
+#define memmove portable_memmove
+#define memcmp portable_memcmp
+#define memchr portable_memchr
+#define strncpy portable_strncpy
+#define strncat portable_strncat
+#define strncmp portable_strncmp
 
 #endif
 """

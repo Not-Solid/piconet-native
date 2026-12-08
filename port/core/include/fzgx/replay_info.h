@@ -1,6 +1,8 @@
 // What a replay file holds, for tools: the runner's `--replay-info FILE` (port/moderngekko/src/switches.cpp) prints it
 // and starts no game. The file is read by the generated reader (protocol/replay.toml, generated/replay_file.g.h).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

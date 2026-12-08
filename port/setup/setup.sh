@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # setup.sh [WORK [DISC]] [--profile FILE] [--no-externals]: a complete work folder for building the game, from this
 # checkout, the player's disc image and the public source trees. WORK is a folder on a Windows drive
 # (/mnt/<drive>/..., no spaces), by default PORT_WORK or work-folder.env's default: build/work in this checkout;

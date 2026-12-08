@@ -6,7 +6,9 @@
  * The game's card sees a view of the store, never the folder: only what the Time Attack asks for (its course's ghosts,
  * the fastest first, at most APP_CARD_VIEW_MAX), and otherwise no ghost file at all, so a save always has room and
  * never offers to overwrite or delete a stored ghost.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_CARD_H
 #define APP_CARD_H
 #include <stddef.h>

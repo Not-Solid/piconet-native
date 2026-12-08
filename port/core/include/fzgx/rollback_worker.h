@@ -43,7 +43,9 @@
 // (Rollback::Forward, O's worker running on); O is adopted first, N once O is closed; O's end without an adoption
 // stops N. Only where the process may use 6 hardware threads (UsableThreads), or forced by the test key's "workers";
 // it backs off first on a slow pace. Its line is "rollback worker S6".
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

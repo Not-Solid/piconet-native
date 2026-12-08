@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModePackage.cs's match start: LapsFor, ValuesRefusal, Start, and ModeStart.ToJson (System.Text.Json, ControlProtocol.Json).
 #include "terms.h"
 

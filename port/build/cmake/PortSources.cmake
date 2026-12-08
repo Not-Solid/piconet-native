@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # cmake -DROOT=CHECKOUT -DDEST=WORK/port/src -DPROTOCOL=GENERATED -DICON=FILE -P PortSources.cmake: the port's
 # sources as the runner's build reads them (ModernGekko's MODERNGEKKO_FZGX_PORT_DIR), mirrored from the checkout:
 #   DEST/core, DEST/moderngekko   port/core and port/moderngekko, without __pycache__, tests and patches

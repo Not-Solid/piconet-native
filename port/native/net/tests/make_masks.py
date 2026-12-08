@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """make_masks.py: the chat texts the mask is held to (tests/run.sh record): the launcher's own ChatMaskTests cases,
 the server's ChatWordsTests texts, every term of the lists written each way WordList finds (and ways it must not),
 and seeded random texts. One text a line, its UTF-8 in hex; Record chatmask writes what ChatMask.Of shows for each."""

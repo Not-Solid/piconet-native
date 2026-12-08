@@ -18,7 +18,9 @@
 //     writes the mask itself after the steps). A live racer whose knock-out a rollback took back races with it again;
 //     at the race's end the kept word is put back for the results.
 // Picture only: what is read changes nothing, and the one word written is drawing's.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 #include "files.h"

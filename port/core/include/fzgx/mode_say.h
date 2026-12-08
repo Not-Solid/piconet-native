@@ -3,7 +3,9 @@
 // word and pause word, the package's texts); the thread that presents reads it and draws the panel
 // (port/moderngekko/src/mode_say.cpp): in the middle of the picture while the race stands, as a line at its foot while
 // it runs, eased in and out. Drawing only: nothing here is in a step, and a rollback's block is simply read again.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

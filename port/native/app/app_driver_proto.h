@@ -14,7 +14,9 @@
  * C program units (winabi's SysV on Windows), picojson is C++ and a host unit's call on every line would cross the ABI
  * rule (handbook/app.md "ABI rules"); and the protocol must refuse what picojson takes silently (a member given twice:
  * picojson keeps the last, so `{"frames":1,"frames":36000}` would pass as a typo's default).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_DRIVER_PROTO_H
 #define APP_DRIVER_PROTO_H
 #include <stddef.h>

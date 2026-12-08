@@ -31,7 +31,9 @@
 //   the host goes on (port/native's menu drive after a race of the menu's).
 // - Nothing here touches the guest's memory, the page guard or the put-back ranges: only entries the log moved out and
 //   bytes it handed over.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "undo_log.h"
 

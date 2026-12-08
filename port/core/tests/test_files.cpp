@@ -1,6 +1,8 @@
 // Tests of what the core reads from files: a launch file's match, a replay's header and lineup, and the set-ups and files
 // it refuses.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 
@@ -74,6 +76,7 @@ void TheRaceInTheWindow(TestHost& host, Guest& g)
   CHECK(d.Read(RACE_FINISH_LIMIT_AT, 4) == 0 && d.Read(RACE + RACE_FLOW, 4) == 1 && d.Read(RACE + RACE_RUBBER_BAND_ON, 4) == 0);
   CHECK(d.Read(RACE + RACE_SIM_GENERATOR, 4) == 1);
   CHECK(d.Read(RACE + RACE_WRECK_SLIDE, 4) == 1);   // a wreck slides before its restore (0.6.5 on)
+  CHECK(d.Read(RACE + RACE_ROLLING_LINES, 4) == 0); // a match start that does not say the rolling start on the lines
   CHECK(d.Read(RACE + RACE_SETTINGS, 1) == 70 && d.Read(RACE + RACE_SETTINGS + 1, 1) == 50);
   // names as the game's font draws them: upper case, & stored as a comma, other marks dropped, 16 at most; none
   // for a CPU seat or a seat without a player

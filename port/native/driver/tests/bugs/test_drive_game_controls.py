@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The drive (X on the main page) races on the player's own controller options (a player's report on 0.7.33: "When
 going from the main menu to pilot the machine by pressing X on the controller, it does not use your calibrated control
 stick and customized button layout").

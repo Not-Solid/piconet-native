@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The spectator's controls and cameras (frame_spectate.py), run here as the bytes the image holds against a
 made-up game. The game's memory is put back by a rollback as the core makes one (main memory: the pad block, the
 cameras, the machines); the control block is not. A frame is, as frame_entry.py has it: `speccontrols` on entry,

@@ -1,10 +1,10 @@
 #pragma once
 // THE IMMEDIATE FORMS' SEED FILE, format 3 (render1-a3r2, decision 37: the compact form; render1 step 10 (3b): each key's CALLER):
-// the encoding alone, shared by the program's reader (imm_seed.cpp) and the offline tools (backends/aurora/tools: pipeline_census
-// --list-out writes it; app/tools/imm-seed-merge.py). A config is ~2.8 KB and nearly all of it is its ShaderConfig; a seed of ~8k
-// keys holds ~1.4k distinct ones. So the file keeps each distinct ShaderConfig once and each key as a small record: the index of its
-// shader, the key's caller (the handlers' table name of the code that drew it, imm_seed::caller; 0: made by a rule, never met) and
-// route (imm_seed::caller's part), and the config's bytes outside the ShaderConfig. Every byte of every config is kept (the keys
+// the encoding alone, shared by the program's reader (imm_seed.cpp) and the build's tools (render/tools/fzr_spirv_pack writes the
+// told keys' file `fzr_imm_told.bin` with it, every record caller 0). A config is ~2.8 KB and nearly all of it is its ShaderConfig;
+// a seed of ~8k keys holds ~1.4k distinct ones. So the file keeps each distinct ShaderConfig once and each key as a small record:
+// the index of its shader, the key's caller (the handlers' table name of the code that drew it when the record was taken; 0: a
+// record of no drawer) and route, and the config's bytes outside the ShaderConfig. Every byte of every config is kept (the keys
 // are hashes of the whole config: xxh3_hash(config)), so a key decodes to the same bytes and hash it was written from.
 //   head (36 bytes): "fzrimms\0", u32 format 3, u32 sizeof(gx::PipelineConfig), u32 gx::GXPipelineConfigVersion, u32 the record
 //                    count, u32 sizeof(gx::ShaderConfig), u32 its offset in the config, u32 the shader count (all little-endian);
@@ -26,7 +26,7 @@ namespace aurora::fzr::imm_seed_file {
 constexpr size_t kShaderAt = offsetof(gx::PipelineConfig, shaderConfig), kShaderEnd = kShaderAt + sizeof(gx::ShaderConfig),
                  kRest = sizeof(gx::PipelineConfig) - sizeof(gx::ShaderConfig), kRecord2 = 4 + kRest,
                  kRecord = 12 + kRest;
-// a key's caller and route (imm_seed::caller's who / part; who 0: a rule's key)
+// a key's caller and route (who 0: a record of no drawer)
 struct Who {
   uint32_t who = 0, part = 0;
 };

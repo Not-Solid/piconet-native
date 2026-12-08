@@ -15,7 +15,9 @@
  * Files are read and pictures decoded on a worker thread of ours; the game's thread only takes the results.
  *
  * Every folder is named by one function, eimp_folder (the program's own through app_paths.h).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_EMBLEM_IMPORT_H
 #define MENU_EMBLEM_IMPORT_H
 #include <stddef.h>

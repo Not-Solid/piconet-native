@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # run-archives.sh [BUILD]: builds and runs test_archives.cpp (the zip and 7z readers) on Linux. BUILD (default
 # ~/projects/native-create-arc-build/linux) is a folder of its own: the test binaries and BUILD/work, the made-up archives
 # (rewritten on every run, never deleted here). The made-up and hostile cases run under AddressSanitizer and UBSan; the

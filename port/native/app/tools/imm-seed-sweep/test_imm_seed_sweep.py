@@ -1,7 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """THE SWEEP for the immediate forms' seed (render1 step 5, decision 19; lib/fzr/imm_seed.hpp): every screen a player reaches on
-start, through the game driver (handbook/driver.md: the pad, the pointer and the tree; never the PC's own input), each game with
-the keys the packet route met written (AURORA_FZR_IMM_SEED_OUT). After each game the key file
-is copied to SWEEP_KEEP/sweep-NAME.bin; imm-seed-merge.py joins them into the seed.
+start, through the game driver (handbook/driver.md: the pad, the pointer and the tree; never the PC's own input). Since gpu-2
+(2026-12-06) the games are THE CHECK, never the seed's source: nothing is collected from them (the seed's keys come from the
+committed records by rule at build time and from the disc walk: lib/fzr/imm_seed.hpp). Each game's log says the zeros: the
+lift line's "the immediate forms NOT IN THE SEED (made in play) 0", the pipelines made in play 0, THE LIFT CHECK PASS.
 
 Games (each from a fresh start, under three minutes):
   pages_*      the every-page walk of test_every_page.py (title, main, Options' tabs, Course & Music, Practice, Online,
@@ -37,26 +41,19 @@ Games (each from a fresh start, under three minutes):
   saying so, and starts no game.
   Each game is one command: the line below with -k NAME (test names: test_NAME...).
 
-  SWEEP_EXE=BUILD SWEEP_RUNTIME=DIR SWEEP_AURDATA='D:\\...' SWEEP_OUT=/mnt/d/... SWEEP_KEEP=DIR DRIVE_GAME_LOCK=FILE \\
+  SWEEP_EXE=BUILD SWEEP_RUNTIME=DIR SWEEP_AURDATA='D:\\...' SWEEP_OUT=/mnt/d/... DRIVE_GAME_LOCK=FILE \\
     port/native/driver/drive run port/native/app/tools/imm-seed-sweep/test_imm_seed_sweep.py [-k venue] --pictures fail
-THE SEED REMADE (every game, then the merge; the seed's own keys are NOT carried, so a key no game meets any more goes):
-  SWEEP_EXE=... SWEEP_AURDATA=... SWEEP_KEEP=K DRIVE_GAME_LOCK=... port/native/driver/drive run \
-    port/native/app/tools/imm-seed-sweep/test_imm_seed_sweep.py          (or one game at a time: -k test_NAME)
-  port/native/app/tools/imm-seed-merge.py port/native/render/backends/aurora/seed/fzr_imm_seed.bin K/sweep-*.bin
-  then a start of the program with that seed beside it says "immediate forms not in the seed: 0 (after the lift: 0)".
-  A key met only beside a CENSUS line ("an immediate draw with no packet") is a symptom, not a form: leave it out.
 ONLINE (render1-b5q): SWEEP_SERVICE (a piconet-service checkout with Online.Server and Online.Bots built; default the
 driver's tests' ~/projects/integ-061/piconet-service), SWEEP_STAT_PACK, SWEEP_SERVER_DIR (a SMALL folder the server starts
 in and logs to), SWEEP_LOBBY_PORT (default 47980; each game its own port above it; a server ends by its own clock,
 SWEEP_SERVER_SECONDS, default 200: a rerun within that time takes another SWEEP_LOBBY_PORT), SWEEP_GAME_BUILD /
 SWEEP_GAME_LINE (the build and line the game names, the server's log says them; the stand-in names the same to share
 its lobby). E.g.:
-  SWEEP_EXE=... SWEEP_AURDATA=... SWEEP_KEEP=K SWEEP_SERVICE=S SWEEP_SERVER_DIR=D DRIVE_GAME_LOCK=... \
+  SWEEP_EXE=... SWEEP_AURDATA=... SWEEP_SERVICE=S SWEEP_SERVER_DIR=D DRIVE_GAME_LOCK=... \
     port/native/driver/drive run port/native/app/tools/imm-seed-sweep/test_imm_seed_sweep.py -k test_lobby_race
 SWEEP_RUNTIME: the renderer's DLLs to stage (the program's own aurora-present.dll and Dawn; the driver stages menu-dev's
 otherwise). SWEEP_AURDATA: the Aurora cache the games use (--aurora-data; a warm one keeps the starts short)."""
 import os
-import shutil
 import subprocess
 import sys
 
@@ -71,9 +68,7 @@ import test_every_page as tep  # noqa: E402  (the walk's areas, as the page test
 EXE = os.environ.get('SWEEP_EXE')
 RUNTIME = os.environ.get('SWEEP_RUNTIME') or EXE
 OUT = os.environ.get('SWEEP_OUT', '/mnt/d/FZero/render1-b5-runs/sweep')
-KEEP = os.environ.get('SWEEP_KEEP', os.path.expanduser('~/projects/render1-b5-out/seed'))
 TRACES = os.environ.get('SWEEP_TRACES', os.path.expanduser('~/projects/render1-b5-out/drive'))
-LIVE = os.path.join(OUT, 'seed-live.bin')
 
 # the run's program with this build's renderer (the driver's staging takes menu-dev's runtime unless told)
 _program_for = st.program_for
@@ -85,7 +80,7 @@ def winpath(p):
 
 
 def env():
-    e = {'AURORA_FZR_IMM_SEED_OUT': winpath(LIVE), 'AURORA_PART_STATS': '1',
+    e = {'AURORA_PART_STATS': '1',
          'AURORA_MBLUR': '0', 'AURORA_TEST_SIZE': '2560x1440'}
     # (render1-b7b) SWEEP_PASS=NAME,NAME: those variables of this shell passed to every game too (a check's own word)
     e.update({k: os.environ[k] for k in os.environ.get('SWEEP_PASS', '').split(',') if k in os.environ})
@@ -93,13 +88,10 @@ def env():
 
 
 def sweep(name, args, body, owner_data=False, env_more=None, settings=None, user_files=None):
-    """one game: started, BODY(game), 60 frames more (the key file is written every 30), the keys kept, the game ended.
+    """one game: started, BODY(game), 60 frames more, the game ended (its log says the zeros).
     OWNER_DATA: a throwaway copy of the owner's data (the driver's, in the game's own sandbox); ENV_MORE: variables added
     to env()'s; SETTINGS: settings.json members as a player who had set them"""
     os.makedirs(OUT, exist_ok=True)
-    os.makedirs(KEEP, exist_ok=True)
-    if os.path.exists(LIVE):
-        os.remove(LIVE)    # (this sweep's own key file, rewritten by every game)
     extra = ['--aurora-data', os.environ['SWEEP_AURDATA']] if os.environ.get('SWEEP_AURDATA') else []
     genv = dict(env(), **(env_more or {}))
     # (render1-b7d, decision 41's count over the walk) SWEEP_PACED=1: the free clock (a player's pace: no held clock) and no
@@ -123,11 +115,6 @@ def sweep(name, args, body, owner_data=False, env_more=None, settings=None, user
         g.advance(60)
         ok = True
     finally:
-        if os.path.exists(LIVE):
-            shutil.copyfile(LIVE, os.path.join(KEEP, f'sweep-{name}.bin'))
-            print(f'sweep {name}: keys kept in {KEEP}/sweep-{name}.bin ({os.path.getsize(LIVE)} bytes)')
-        else:
-            print(f'sweep {name}: NO key file written')
         g.close(passed=ok)
 
 

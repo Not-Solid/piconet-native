@@ -7,7 +7,9 @@
  *
  * The program side (app/app_pause.c) owns the race: it opens and closes this, hands it the practice's moments each
  * frame and acts on what it answers (the core's seek and resume). This unit draws and reads the buttons only.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_PAUSE_H
 #define MENU_PAUSE_H
 #include <stdint.h>

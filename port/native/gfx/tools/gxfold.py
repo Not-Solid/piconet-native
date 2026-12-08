@@ -18,7 +18,9 @@ grammar is the command processor's (gxstream.py's commands and vertex sizes; the
 handle_aurora), the rule is by data.
 
 The calls beside the stream (t.calls) keep their place: before the same frame. The output is one xz-compressed tar of the
-same five files, so `trace.sh replay` reads a folded trace as a recorded one. SPDX-License-Identifier: GPL-3.0-or-later
+same five files, so `trace.sh replay` reads a folded trace as a recorded one. SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 from __future__ import annotations
 

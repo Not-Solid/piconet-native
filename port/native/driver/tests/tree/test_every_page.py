@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's page walk: from a fresh start, every page a player can reach, each by the player's path and back:
 the title, the main page, OPTIONS' nine tabs, Course & Music's three, PRACTICE with its machine sheet, course picker
 and presets, ONLINE (with no server its two rows say so and stay shut), the GARAGE's rooms and

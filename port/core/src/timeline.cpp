@@ -23,7 +23,9 @@
 //   GO        the race clock: racer 0's race time, progress record +0x1E4 (frames, u32), first above 0.
 // Places (a lap's, the rows' order) follow the same order: finished, by place; racing, by distance; out, by the
 // distance they died with.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

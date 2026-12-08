@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Piconet TV over a whole race (handbook/app.md "Piconet TV"; the owner's 12-02 words: the HUD empty, the race's
 numbers the stream overlay's, no result screen: the overlay's results page). On a test server of this PC's own with a
 Quick Play rotation of one test mode (a copy of the service's mode file, shortened: one lap and a 20 s finish limit;
@@ -11,9 +14,11 @@ game started here as Piconet TV (the test server's test broadcaster key):
   result screen (pictures across the end, the log's hand-back); the next race taken;
 - the race's sound at its end (the owner, 12-03: "Piconet TV should mute the game audio when the results screen shows
   up. Crossfade works."): from the end's frame the game's whole sound (the race's voices and its results music) out
-  within TV_END_S, held out, the bag's track in and heard, from the game's own sound numbers (the driver state's
-  `sound`, read every 6 frames across the end) and, in the lap race, its mix written to a WAV (the level over time);
-  nothing of the race back until the next race is shown, then its sound back;
+  within TV_END_S of the game's time, held out, the bag's track in and heard, from the game's own sound numbers (the
+  driver state's `sound`, read every 6 frames across the end, with the device opened at gain 0 on SDL's dummy driver:
+  APP_SOUND_OPEN_MUTED, so they are the renderer's, what the TV plays) and, in the lap race, the mix's level across the
+  end (the device's: the race's sound and the bag together) never silent; nothing of the race back until the next race
+  is shown, then its sound back;
 - a TV joining a race that runs already (Knockout);
 - a player's game: no feed socket, its HUD as before.
 Recordings (the feed's text, every state file seen) go to TV_RACE_RECORD when set, for the overlay's own pages.
@@ -43,7 +48,7 @@ QUICKPLAY = os.path.join(SERVICE, 'external/protocol/protocol/quickplay')
 RACERS = 6
 TV_END_S = 1.5      # app_music.c TV_END_S: the race's sound out and the bag in over this at a watched race's end
 TV_RACE_IN_S = 0.5  # app_music.c TV_RACE_IN_S: the next race's sound in over this
-MIX_RATE = 32028    # the game's sound frames a second (the --wav file's)
+GAME_MUSIC_OUT_S = 0.4   # app_music.c PREVIEW_S: a race's own music voices out over this while the host plays
 # the run's own game (test_player_game's): a player's start on the test server, as test_tv_notice.py's (an invented name)
 START = {'args': ['--lobby', ADDRESS, '--lobby-name', 'PLAYER-ONE']}
 
@@ -107,7 +112,10 @@ def tv_game(words=(), name='tv-race', env_more=None, settings=None):
     opts = json.loads(os.environ.get('DRIVE_START_OPTS') or '{}')
     o = {k: v for k, v in opts.items() if k not in ('args', 'settings', 'pictures', 'name', 'trace', 'frames', 'cap_s',
                                                     'env')}
-    env = dict(opts.get('env') or {}, APP_MUSIC_LOG='1', **(env_more or {}))
+    # (APP_SOUND_OPEN_MUTED: the device opened at gain 0 on SDL's dummy driver, the driver's own, so the sound numbers
+    # are the renderer's, what the TV plays: with --mute and no device the game's DSP is the control step, which mixes
+    # nothing, and its numbers are silent)
+    env = dict(opts.get('env') or {}, APP_MUSIC_LOG='1', APP_SOUND_OPEN_MUTED='1', **(env_more or {}))
     return Game.start(name=name, pictures='off', frames=600, cap_s=170.0, env=env, settings=settings,
                       args=['--tv', ADDRESS, '--tv-key-file', RUN_AS_GAME + '/tv-test-key.txt', '--tv-state',
                             RUN_AS_GAME + '/tv-state.json', '--tv-feed-port', str(FEED_PORT), *words], **o)
@@ -320,14 +328,15 @@ class SoundLog:
 
 def end_frames(text, after=0):
     """the TV's race's end in its log (app_music.c tv_race_end; app_sound.c the hold): the frame, the mix's frame, the mix's
-    frame the game's sound was out at; None when not there"""
+    frame and the game's frame the game's sound was out at; None when not there"""
     m = re.search(r'music: Piconet TV: the watched race (ended by its mode\'s rule|left or lost) \(frame (\d+), the mix\'s '
                   r'frame (\d+)\)', text[after:])
     if not m:
         return None
-    out = re.search(r'sound: Piconet TV: the game\'s sound is out \(level 0\) at the mix\'s frame (\d+)', text[after + m.end():])
+    out = re.search(r'sound: Piconet TV: the game\'s sound is out \(level 0\) at the mix\'s frame (\d+) \(frame (\d+)\)',
+                    text[after + m.end():])
     return {'why': m[1], 'frame': int(m[2]), 'mix': int(m[3]), 'out_mix': int(out[1]) if out else None,
-            'at': after + m.start()}
+            'out_frame': int(out[2]) if out else None, 'at': after + m.start()}
 
 
 def check_sound_end(kind, text, sounds, until_frame=None):
@@ -335,9 +344,12 @@ def check_sound_end(kind, text, sounds, until_frame=None):
     e = end_frames(text, text.find('is over in the game by its mode\'s rule'))
     assert e and e['why'] == 'ended by its mode\'s rule', f'{kind}: no TV race end line in the log'
     assert e['out_mix'] is not None, f'{kind}: the game\'s sound never reached 0 after the end'
-    out_s = (e['out_mix'] - e['mix']) / MIX_RATE
-    # (the level falls a step a sample over TV_END_S: 0 at TV_END_S, a 5 ms list at most later)
-    assert out_s <= TV_END_S + 0.02, f'{kind}: the game\'s sound out after {out_s:.3f} s'
+    # the fade in the game's time: the level falls a step a list over TV_END_S, and the game's lists follow its frames (a
+    # list every 5 ms of the game's clock: 0 at TV_END_S, the end's frame and a frame's lists at most later); the mix's
+    # frames are the device's, which go on through a long frame of the game (the hand-back's), so they say more
+    out_frames = e['out_frame'] - e['frame']
+    out_s = out_frames / 60
+    assert out_frames <= round(TV_END_S * 60) + 2, f'{kind}: the game\'s sound out after {out_frames} frames ({out_s:.3f} s)'
     before = [s for f, _, s in sounds if f < e['frame'] - 6]
     # (the reads after the fade: the game's level is a quarter second's RMS, published each quarter: a read 0.5 s past the
     # fade's end has one wholly after it)
@@ -349,8 +361,12 @@ def check_sound_end(kind, text, sounds, until_frame=None):
     bad = [(f, p, s['game_level'], s['game_out'], s['game_held']) for f, p, s in held
            if s['game_level'] != 0 or s['game_out'] != 0 or not s['game_held']]
     assert not bad, f'{kind}: the race\'s sound heard after its end: {bad[:5]}'
-    bad = [(f, p, s['music_gain']) for f, p, s in held if s['music_gain'] != 0]
-    assert not bad, f'{kind}: the game\'s music voices (its results music) not at 0 after the end: {bad[:5]}'
+    # (the music voices are a race's own: a race cut to after the end, the demo's under the TV's pages, starts with its
+    # own at 1 and takes them out over PREVIEW_S, under the hold: nothing of it heard, the game's level 0 above)
+    cuts = [int(c) for c in re.findall(r'scene load: the cut at [\d.]+ s, frame (\d+)', text[e['at']:])]
+    fresh = lambda f: any(c <= f < c + int(GAME_MUSIC_OUT_S * 60) + 6 for c in cuts)   # noqa: E731
+    bad = [(f, p, s['music_gain']) for f, p, s in held if s['music_gain'] != 0 and not fresh(f)]
+    assert not bad, f'{kind}: the game\'s music voices (its results music) not at 0 after the end: {bad[:5]} (cuts {cuts})'
     bag = [(f, s['host_track'], s['level']) for f, _, s in held]
     bad = [b for b in bag if not b[1] or b[2] <= 0.001]
     assert not bad, f'{kind}: the bag not heard after the end: {bad[:5]}'
@@ -358,29 +374,18 @@ def check_sound_end(kind, text, sounds, until_frame=None):
     across = [(f - e['frame'], round(s['game_out'], 3), round(s['game_level'], 4), round(s['level'], 4), s['host_track'])
               for f, _, s in sounds if e['frame'] - 12 <= f <= e['frame'] + 120]
     return e, (f'{kind}: the end at frame {e["frame"]}; the race heard before it (game level {min(loud, default=0):.4f}..'
-               f'{max(loud, default=0):.4f} over {len(loud)} reads); its sound out after {out_s:.3f} s; {len(held)} reads after '
+               f'{max(loud, default=0):.4f} over {len(loud)} reads); its sound out after {out_frames} frames ({out_s:.3f} s; '
+               f'{(e["out_mix"] - e["mix"]) / mix_rate(text):.3f} s of the device\'s mix); {len(held)} reads after '
                f'the fade: game level 0, output 0, music voices 0, the bag {sorted({b[1] for b in bag})} heard (mix level '
                f'{min(b[2] for b in bag):.4f}..{max(b[2] for b in bag):.4f}); across the end (frames from it, game out, game '
                f'level, mix level, deck track): {across}')
 
 
-def wav_levels(path, start, end, window=0.25):
-    """the --wav file's RMS of full scale in windows of `window` s from mix frame `start` to `end` (its samples read after
-    its 44-byte head: the head's sizes are written only at the program's end)"""
-    import array
-    out = []
-    n = int(window * MIX_RATE)
-    with open(path, 'rb') as f:
-        at = max(0, start)
-        f.seek(44 + 4 * at)
-        while at + n <= end:
-            v = array.array('h')
-            v.frombytes(f.read(4 * n))
-            if len(v) < 2 * n:
-                break
-            out.append((at, (sum(x * x for x in v) / len(v)) ** 0.5 / 32768.0))
-            at += n
-    return out
+def mix_rate(text):
+    """the device's frames a second (app_sound.c: "the stream at N Hz"): the mix's frames are the device's"""
+    m = re.search(r'the stream at (\d+) Hz', text)
+    assert m, 'no sound device opened (APP_SOUND_OPEN_MUTED: the device at gain 0 on SDL\'s dummy driver)'
+    return int(m[1])
 
 
 def race_through(kind, g, feed, states, laps, shots, sounds=None):
@@ -421,16 +426,11 @@ def race_through(kind, g, feed, states, laps, shots, sounds=None):
 def test_lap_race():
     """a lap race (Quick Play's rules, one lap), watched from its start; at its end the race's sound out and the bag in (a
     crossfade), held out until the next race, which is taken (a second bot comes in as the first one's run ends: the
-    server's race ends with its last player) and heard; the mix as a WAV (the level over time across the end)"""
+    server's race ends with its last player) and heard; the mix's level across the end (the device's)"""
     folder = modes_folder('lap')
     rec = record_dir('lap')
-    wav = os.path.join(RUN_DIR, 'tv-race.wav')
-    try:
-        os.unlink(wav)
-    except OSError:
-        pass
     with server('lap', folder) as srv:
-        with tv_game(['--wav', RUN_AS_GAME + '/tv-race.wav']) as g, \
+        with tv_game() as g, \
                 Feed(FEED_PORT, 165, rec and os.path.join(rec, 'feed.txt')) as feed, StateWatch(rec) as states:
             sounds = SoundLog(g, states)
             until(g, 'the TV waiting or between races', lambda: states.last().get('phase') in ('waiting', 'intermission'), 60)
@@ -485,13 +485,17 @@ def test_lap_race():
     print(f'tv race: sound to the next race: {said}', flush=True)
     print(f'tv race: the bag\'s {bag[1]} in after the end; the next race\'s sound back over {back[1]} s; game level after '
           f'it {[round(lv, 4) for _, lv, _, _ in heard[:12]]}', flush=True)
-    # the mix (--wav): the level over time across the end, the game's whole sound and the bag together: no gap (each
-    # quarter second from the end to 10 s after it heard), the race's sound before
-    lv = wav_levels(wav, e['mix'] - 2 * MIX_RATE, e['mix'] + 10 * MIX_RATE)
-    assert len(lv) >= 40, f'the wav holds {len(lv)} quarter seconds across the end'
-    gap = [(round((at - e['mix']) / MIX_RATE, 2), round(r, 5)) for at, r in lv if at >= e['mix'] and r < 0.002]
+    # the mix across the end, the game's whole sound and the bag together: no gap (every read from the end to 10 s after
+    # it heard: the device's level, a quarter second's RMS, sound.level). (Until rel-075 this read a --wav file; the WAV is
+    # the renderer's own voices, before the TV's level and without the bag, so it can no longer show the crossfade.)
+    lv = [(f, s['level']) for f, _, s in sounds.seen if e['frame'] <= f <= e['frame'] + 600]
+    # (the 10 s covered: a read at least every half second, the game running free between them)
+    steps = [b - a for (a, _), (b, _) in zip(lv, lv[1:])]
+    assert lv and lv[0][0] - e['frame'] <= 30 and lv[-1][0] - e['frame'] >= 570 and max(steps, default=999) <= 30, \
+        f'the sound reads do not cover the 10 s after the end: {[f - e["frame"] for f, _ in lv]}'
+    gap = [(round((f - e['frame']) / 60, 2), round(r, 5)) for f, r in lv if r < 0.002]
     assert not gap, f'the mix silent across the end: {gap[:6]}'
-    print(f'tv race: the mix across the end (s from it, RMS): {[(round((at - e["mix"]) / MIX_RATE, 2), round(r, 4)) for at, r in lv]}',
+    print(f'tv race: the mix across the end (s from it, RMS): {[(round((f - e["frame"]) / 60, 2), round(r, 4)) for f, r in lv]}',
           flush=True)
     shutil.rmtree(folder, ignore_errors=True)
 

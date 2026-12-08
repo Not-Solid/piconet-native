@@ -211,7 +211,12 @@ memory by address. `perf` counts since the last `state` request. A member the pr
   `game_level` the game's own part of what is heard (the shown race's sound after the output level, before the host's
   decks: RMS of full scale over the last quarter second), `game_out` that output level then (app_sound_fade, 0..1),
   `game_held` Piconet TV's hold on it (app_sound_fade_hold: from a watched race's end until the next race is shown),
-  `frames_out` the sound frames heard since the start (a `--wav` file's frames).
+  `frames_out` the sound frames heard since the start (a `--wav` file's frames). The renderer makes what is heard, at
+  the device's pull, and the game's own DSP is its control step, which mixes nothing: with `--mute` and no device the
+  levels (`level`, `game_level`) are of silent lists, so a test that listens opens the device at gain 0 on SDL's dummy
+  driver (`APP_SOUND_OPEN_MUTED=1`; the driver's games run on that driver); `frames_out` then counts the device's
+  frames, which go on through a long frame of the game. The shown race's own numbers (`music_gain`, `effects_gain`,
+  the music voice's) are read on the game's thread, list by list.
 - `chat`: the chat box's frames since the start (menu/menu_social.c `ms_frame_said`): `frames` it belonged on the
   screen (online, on one of its pages or over the lobby's race), `drawn` in, `missed` from (a frame it belonged on with
   no drawing of it: a load, a hand-over). Always said.

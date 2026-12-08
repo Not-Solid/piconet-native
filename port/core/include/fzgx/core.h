@@ -2,7 +2,9 @@
 // and rollback, replay recording and playback, the status board, machine colours. Lifted from the Dolphin fork
 // (dolphin-fzgx Core/FzgxBoot, FzgxNet, FzgxPaint at 5bdc7c640e); what the fork took from Dolphin it now takes from
 // fzgx::Host, and the mod's memory is fzgx::ModData. One game per process.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -32,7 +34,18 @@ struct Debug
 {
   u32 lag_ms = 0;            // "testLagMs": a round trip added to every packet between this game and the relay
   u32 jitter_ms = 0;         // "jitterMs": each packet is held up to this much longer
+  // "upHolds" [HOLD, EVERY, CHANCE]: what this game sends the relay is held HOLD ms (an upstream spike: everything sent
+  // meanwhile goes at its end, in order): every EVERY ms of the race, or, EVERY 0, starting with a chance of CHANCE in a
+  // thousand at each displayed frame. Empty: none (instruments.cpp UpHeld)
+  std::vector<u32> up_holds;
+  // "poseLog": a file; for every step made final, each machine's place where this game first showed it at that step and
+  // where it truly was (instruments.cpp NotePoses): the corrections the player saw, machine by machine
+  std::string pose_log;
   bool autopilot = false;    // "autopilot": the game's AI drives this player's seat (the race then ends by itself)
+  // "autopilotSwing" [steps, stick] (tests, with autopilot): from the race's first step the seat is driven by a record
+  // of its own instead, the accelerator held and the stick swung left and right every `steps` steps by `stick`, so
+  // its input changes as a player's does
+  std::vector<u32> autopilot_swing;
   // "blackoutStep", "blackoutSeconds": from that race step on, nothing is sent to or taken from the relay for so many
   // seconds (a network drop with the game still open: it asks for its seat again and rolls forward)
   u32 blackout_step = 0;
@@ -491,6 +504,15 @@ void SetRays(bool on);
 std::optional<bool> GameWidescreen();
 // The mod's network hook: before every simulation step and in every pass of the race-start gate's wait.
 void NetSync();
+// The rivals drawn smoothly through rollbacks (port/core/src/rivals.h, on the image's smooth.py record): always on in
+// a session's race; nothing a step reads changes. `log`: a test file of every displayed race frame's rivals, for the
+// offline measure ("" none).
+void SetRivalsLog(const std::string& log);
+// The host's two places for it: RivalsDraw in a displayed frame's last step, after the race's task lists and before
+// the presentation's (the game's list 10, whose tasks place what follows a body from its drawn matrix); RivalsRestore
+// at the frame routine's entry, before the hook and any step: the race's own drawn places back.
+void RivalsDraw();
+void RivalsRestore();
 // (render1-vk127) Before NetSync in a frame of a race run unseen behind the shown game: true when the relay's official
 // frame for the step is here (NetSync will not wait for it); false: the host gives its thread back and asks again
 // (net_modes.h RelayFrameHere).

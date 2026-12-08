@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The cameras' words of the patch list (sites.py), run here as the bytes the image holds: the slot the chase camera
 indexes its record by, and the index of the three routines that read a camera record for a machine's slot. The
 game's code a routine leaves for is a stand-in. No game data."""

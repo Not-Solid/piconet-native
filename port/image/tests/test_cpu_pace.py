@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Computer drivers at their own pace (sites_cpu.py), run here as the bytes the image holds: in a race the pre-pass
 calls no getter and gives the drivers the references best 0 and worst 0xFF, and the leader's state 0 is state 1;
 with those references the driver's own choice (fn_1_C4ABC 0xC53CC, as the disassembly has it) gives state 1 for

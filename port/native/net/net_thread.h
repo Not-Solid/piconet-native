@@ -6,7 +6,9 @@
 // The thread connects, does the WebSocket handshake, sends a WebSocket ping after 20 s with nothing sent (the
 // launcher's ClientWebSocket KeepAliveInterval, kKeepAliveSeconds), takes frames that come in parts (CURLE_AGAIN,
 // bytesleft, fragments) and sends in parts, and connects again after a drop, waiting longer each time.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <atomic>

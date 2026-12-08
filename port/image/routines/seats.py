@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Gecko code writing every seat's machine directly, from a list we choose, instead of the game's fill and shuffle:
 seats.py LIST   LIST = 30 comma-separated machine ids (seat 0 first), or "same:N" (every seat machine N)
 It inserts code at the start of fn_1_3181C (main.rel .text 0x3181C), which builds the 30 seat entries

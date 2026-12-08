@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # imports-check-linux.sh DIR: every library the Linux program folder DIR (an AppImage's usr/bin) needs at load, and where
 # a player's PC gets it: imports-check.sh's rule for Linux. Reads the dynamic section (NEEDED) of each ELF file in DIR
 # with readelf. Every needed name must be one of two things, or the check fails (exit 1):

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Spectating a lobby's race: L and R follow the racer before and after (the column's hint "L R Racer"), CPUs too.
 
 One bot races a Quick Play lobby of a test server of this PC's own, CPUs filling the field (--cpu-fill always); the game

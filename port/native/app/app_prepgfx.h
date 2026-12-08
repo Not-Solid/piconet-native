@@ -1,5 +1,7 @@
 /* app_prepgfx.h: the graphics cache's stamp, written when the start's cover lifts (app_prepgfx.c)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_PREPGFX_H
 #define APP_PREPGFX_H
 

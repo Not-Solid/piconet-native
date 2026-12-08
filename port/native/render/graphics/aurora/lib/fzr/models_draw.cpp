@@ -30,6 +30,7 @@
 #include "models_entry.hpp"
 #include "rec.hpp"
 #include "tri_emit.hpp"
+#include "world.hpp"
 #include "../gfx/frame_packet.hpp"
 #include "../gfx/hash.hpp"
 #include "../gx/recomp.hpp"  // (render1-vk171: the cuts, THE HELD CHECK)
@@ -43,6 +44,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -99,18 +101,23 @@ struct LayerTab {
   } texc;
 };
 // (render1-vk87) a stitched row's position matrices 0..9 for its lists (`pair`: the stitched pair's): 0 the row's matrix 0, slot i
-// (1..8) the palette's bone the mesh names (the mesh's own list, else the model's: fn_80078BC4 / fn_80078C28's uploads), else the
-// row's matrix 0
-void bones_of(const Row& r, const kit::MeshKit& geo, const LayerTab& tab, bool pair, const float* out[10]) noexcept {
+// (1..8) the palette's bone the slot holds while the list draws (geom Mesh::bones: worm-1, what the game's uploads leave in each slot,
+// mesh after mesh: sticky_bones), else the row's matrix 0. (worm-1) A slot the list's vertices name (`slots`) that holds no bone
+// the palette has is counted (THE HELD CHECK): drawn there with matrix 0, not as the game draws it
+std::atomic<uint64_t> g_stitchedMiss{0};
+void bones_of(const Row& r, const kit::MeshKit& geo, const LayerTab& tab, bool pair, uint16_t slots, const float* out[10]) noexcept {
   for (uint32_t i = 0; i < 10; ++i)
     out[i] = r.m0;
+  bool miss = (slots & 0xFC00u) != 0;
   for (uint32_t i = 0; i < 8; ++i) {
-    uint8_t b = geo.bones[pair ? 2 : 1][i];
-    if (b == 0xFF)
-      b = geo.bones[0][i];
+    const uint8_t b = geo.bones[pair ? 2 : 1][i];
     if (b != 0xFF && b < tab.palCount)
       out[i + 1] = tab.pal + 12u * b;
+    else if ((slots >> (i + 1)) & 1u)
+      miss = true;
   }
+  if (miss)
+    g_stitchedMiss.fetch_add(1, std::memory_order_relaxed);
 }
 std::unordered_map<uint32_t, LayerTab> g_tabs;
 
@@ -136,7 +143,7 @@ struct Number {
   std::vector<Mv> mv;  // (by the row's place and its count among the frame's rows of this number there)
   std::vector<std::pair<uint64_t, uint32_t>> counts;  // (this frame's: the rows of this number so far, by place)
 };
-std::vector<Number> g_no(kNumbers);
+std::vector<Number> g_no(kNumbers + (1u << 14));  // (world-s2: and the held course's rows' numbers after the game thread's)
 void forget_number(Number& n) noexcept { n.known = false, n.geo = n.matKit = nullptr, n.refs.clear(), n.countFrame = 0, n.counts.clear(); }
 
 struct ViewSlot {
@@ -147,11 +154,11 @@ struct ViewSlot {
   uint32_t twinRecord[8] = {};  // (render1-vk110: its HDR HUD twins' camera records by kind, twin_record; 0 none yet)
 };
 std::vector<ViewSlot> g_views;
-// ONE DRAW: the lists of one key (pipeline, vertex layout, z word, fixed alpha, view, sampler page, vertices' set): consecutive
+// ONE DRAW: the lists of one key (pipeline, z word, fixed alpha, view, sampler page, vertices' set; gpu-1 piece 2: no vertex
+// layout, a list's record names its own): consecutive
 // ones, and (render1-vk98) inside a span of opaque lists every one of the key wherever it stands in the span
 struct Key {
   uint32_t pipeline = 0, z = 0, dstAlpha = 0, view = 0;
-  uint16_t vlayout = 0;
   uint64_t samplers = 0, vertices = 0;
   uint32_t anchor = 0;  // (render1-vk121: 1 a row of the scene load's anchor, kept for its late marker: never one draw with another's)
   bool operator==(const Key&) const noexcept = default;
@@ -233,6 +240,43 @@ uint64_t g_drop[4] = {}, g_dropLayer[3] = {};   // (by layer: the shown race 0; 
 uint32_t layer_group(uint32_t layer) noexcept { return layer == 0 ? 0u : layer < 3 ? 1u : 2u; }
 std::atomic<uint64_t> g_held[static_cast<uint32_t>(Held::Count)]{};
 std::mutex g_lock;  // (the counts: the worker writes them, the stream thread's line reads them)
+// (shopfix-1) a row dropped for "no state" says which record it named is missing: its STATE, its VIEW or both (totals since the
+// start), and the first such row since the line before (its layer, the versions it named, the layer's table sizes, its mark), so the
+// line names the record a reader should have kept. An immediate row (IMM or a LIST's draw) whose VIEW is missing is a dropped row too
+// (imm_draw's "no view"): counted here, said by the line (before shopfix-1 only the stats line counted it)
+uint64_t g_missS = 0, g_missV = 0, g_missImmV = 0;
+struct Missing {
+  bool any = false;
+  bool s = false, v = false;
+  bool imm = false;
+  uint32_t layer = 0, sv = 0, vv = 0, states = 0, views = 0, mark = 0;
+} g_miss1;
+// (shopfix-1) the rows drawn by less than their records ask (Entry::plainWhy, hookNotPorted): counted by kind, the first since the
+// line before named (its mesh key, its layers' texture objects as the kit read them, the hook)
+uint64_t g_plain[4] = {}, g_hookNP = 0;
+struct Lesser {
+  bool any = false;
+  uint8_t why = 0;
+  uint32_t hook = 0, layers = 0, flags = 0, tex[3] = {};
+  uint64_t key = 0;
+} g_lesser1;
+void lesser_note(const Entry& e, const Row& r) noexcept {
+  if (e.plainWhy == 0 && e.hookNotPorted == 0)
+    return;
+  ++g_plain[e.plainWhy], g_hookNP += e.hookNotPorted != 0;
+  if (g_lesser1.any || (e.plainWhy != 3 && e.hookNotPorted == 0))
+    return;
+  const material::Records& rec = e.mat->rec;
+  g_lesser1 = Lesser{true, e.plainWhy, e.hookNotPorted, rec.layerCount, rec.renderFlags, {rec.layer[0].texObj, rec.layer[1].texObj, rec.layer[2].texObj}, r.key};
+}
+void held_missing(bool s, bool v, bool imm, uint32_t layer, uint32_t sv, uint32_t vv, uint32_t states, uint32_t views, uint32_t mark) noexcept {
+  if (imm)
+    ++g_missImmV;
+  else
+    g_missS += s, g_missV += v;
+  if (!g_miss1.any)
+    g_miss1 = Missing{true, s, v, imm, layer, sv, vv, states, views, mark};
+}
 
 uint32_t take(std::vector<float>& v, uint32_t& n, uint32_t vec4s) noexcept {
   const uint32_t at = n;
@@ -342,7 +386,7 @@ void another_thing(Number& n) noexcept {
 }
 // the row's number's slot, checked by its three (a first sight: the kits by their keys); null: no kit
 Number* number_of(const Row& r) noexcept {
-  if (r.no == 0 || r.no >= kNumbers)
+  if (r.no == 0 || r.no >= g_no.size())
     return ++g_st.noNumber, nullptr;
   Number& n = g_no[r.no];
   if (!n.known || n.key != r.key || n.mat != r.matKey || n.thing != r.thing) {
@@ -413,7 +457,7 @@ const float* before_of(Number& n, const Row& r, uint64_t place) noexcept {
 }
 uint64_t key_hash(const Key& k) noexcept {
   uint64_t h = (uint64_t{k.pipeline} << 32 | k.z) * 0x9E3779B97F4A7C15ull;
-  h = (h ^ (uint64_t{k.dstAlpha} << 32 | uint64_t{k.view} << 16 | k.vlayout)) * 0xFF51AFD7ED558CCDull;
+  h = (h ^ (uint64_t{k.dstAlpha} << 32 | uint64_t{k.view} << 16)) * 0xFF51AFD7ED558CCDull;
   h = (h ^ k.samplers) * 0xC4CEB9FE1A85EC53ull;
   h = (h ^ k.vertices ^ k.anchor) * 0x9E3779B97F4A7C15ull;
   return h ^ h >> 31;
@@ -450,7 +494,7 @@ void draw_put(const Entry& e, const Entry::List& L, uint32_t view, uint64_t samp
   u.count = L.l->count, u.firstIndex = L.l->first + (L.reversed ? L.l->count : 0u), u.vertexOffset = L.l->vertexOffset;
   u.firstSlot = firstSlot, u.instances = 1;
   Key k;
-  k.pipeline = L.pipeline, k.z = L.z, k.dstAlpha = L.dstAlpha, k.view = view, k.vlayout = L.l->layout, k.samplers = samplers;
+  k.pipeline = L.pipeline, k.z = L.z, k.dstAlpha = L.dstAlpha, k.view = view, k.samplers = samplers;
   k.vertices = vk::gxbuf::vertices_set(), k.anchor = anchor;  // (render1-vk171: the buffer's set now: it moves when the buffer grows)
   put_sub(k, u, L.opaque, &L, nullptr, false, runFirst);
 }
@@ -656,8 +700,11 @@ void imm_draw(const Marker& m, const uint32_t* w, uint32_t cmd, uint32_t count, 
     return out(WNoShape);
   if (valsVer == 0 || valsVer != tab.valsVer)
     return out(WNoValues);
-  if (vv == 0 || vv > tab.views.size() || tab.views[vv - 1] == nullptr)
+  if (vv == 0 || vv > tab.views.size() || tab.views[vv - 1] == nullptr) {
+    ++g_dropLayer[layer_group(m.layer)];  // (shopfix-1: THE HELD CHECK counts it)
+    held_missing(false, true, true, m.layer, 0, vv, static_cast<uint32_t>(tab.states.size()), static_cast<uint32_t>(tab.views.size()), mark);
     return out(WNoView);
+  }
   const imm_state::FormData& fd = tab.form;  // (render1-vk105: the form's data in force: what of the state is not the shape)
   if ((fd.flags & imm_state::kFormCulled) != 0)
     return out(WCulled);
@@ -786,7 +833,7 @@ void imm_draw(const Marker& m, const uint32_t* w, uint32_t cmd, uint32_t count, 
   BatchSub u;
   u.count = cnt, u.instances = slots, u.firstIndex = firstIndex, u.vertexOffset = 0, u.firstSlot = base.slot + firstSlot;
   Key k;
-  k.z = fd.z, k.dstAlpha = fd.dstAlpha, k.view = view, k.vlayout = 0, k.samplers = samplers, k.vertices = vertices;
+  k.z = fd.z, k.dstAlpha = fd.dstAlpha, k.view = view, k.samplers = samplers, k.vertices = vertices;
   if (anchor_row(mark, (flags & 2u) != 0))  // (render1-vk121: the scene load's anchor, kept for its late marker; vk135: by its mark)
     k.anchor = 1, g_parkedNow = true, ++g_lt.rows;
   const size_t subsBefore = g_subs.size(), groupsBefore = g_groups.size();
@@ -881,8 +928,11 @@ void row(const Marker& m, const uint8_t* p, LayerTab& tab, WorkerBase base, uint
     return;
   }
   const uint32_t sv = r.versions & 0xFFFFu, vv = r.versions >> 16;
-  if (sv == 0 || vv == 0 || sv > tab.states.size() || vv > tab.views.size() || tab.states[sv - 1] == nullptr || tab.views[vv - 1] == nullptr) {
+  const bool noS = sv == 0 || sv > tab.states.size() || tab.states[sv - 1] == nullptr;
+  const bool noV = vv == 0 || vv > tab.views.size() || tab.views[vv - 1] == nullptr;
+  if (noS || noV) {
     ++g_st.noState, ++g_drop[2], ++g_dropLayer[layer_group(m.layer)];
+    held_missing(noS, noV, false, m.layer, sv, vv, static_cast<uint32_t>(tab.states.size()), static_cast<uint32_t>(tab.views.size()), r.mark);
     return;
   }
   const uint32_t* state = tab.states[sv - 1];
@@ -926,6 +976,7 @@ void row(const Marker& m, const uint8_t* p, LayerTab& tab, WorkerBase base, uint
     }
   }
   ++g_st.drawn;
+  lesser_note(*e, r);  // (shopfix-1)
   uint32_t cls, flags;
   motion_of(r.mark, m, cls, flags);
   if (m.layer == 0)
@@ -955,7 +1006,7 @@ void row(const Marker& m, const uint8_t* p, LayerTab& tab, WorkerBase base, uint
       const bool stitched = (r.flags & 1u) != 0 && tab.pal != nullptr;
       const double t0 = g_clock ? now_ms() : 0;
       if (stitched)
-        bones_of(r, *n->geo, tab, L.l->which >= 2, bones), ++g_st.stitched;
+        bones_of(r, *n->geo, tab, L.l->which >= 2, L.l->slots, bones), ++g_st.stitched;
       const double t1 = g_clock ? now_ms() : 0;
       record_row(*e, L, r, state, g_prep.data() + size_t{L.prepAt} * 4, stitched ? bones : nullptr, ed + kEngineVec4 * 4);
       if (g_clock)
@@ -968,6 +1019,568 @@ void row(const Marker& m, const uint8_t* p, LayerTab& tab, WorkerBase base, uint
     }
     draw_put(*e, L, view, samplers, base.slot + slot, runFirst, anchor);
   }
+}
+// ==== (world-s2) THE HELD COURSE's rows (world.hpp; gfx_fzr_world.c the game thread's half) ====
+// A HELD view's answer (world::evaluate) becomes rows like the game thread's (row() above takes them as it takes the run's): each
+// mesh of a drawn model a row with the placement's model-view matrix, its STATE the view's template for its route with the
+// per-placement words set by the game's rules (the scroll matrices and switches fn_1_5616C / fn_800749B0, the scene colour
+// fn_80074C74, the scene alpha fn_80077B04), its number from the worker's own range. A queued draw waits with its bucket and its
+// place among the queued nodes, and is drawn at the HELD sort point the game's walk reaches it at (fn_1_547F8's order: the farther
+// bucket first; in a bucket, the later queued first).
+constexpr uint32_t kWorldNumbers = 1u << 14;  // (the held rows' numbers: after the game thread's, kNumbers ..)
+constexpr uint32_t kWorldVer = 0xC000;        // (the held rows' STATE versions: the game thread's stay below)
+struct WorldPend {
+  uint32_t bucket, S, order;
+  uint32_t piece, place, model, meshFirst, meshN, one, ver, vv, mark, flags;
+  float m[12];
+};
+struct WorldLast {  // (world-s3: a piece's last held view in the layer's frame: the other views are taken from it)
+  uint64_t frame = 0;
+  world::HeldView v{};
+  world::Tpl tpl[64]{};
+};
+struct WorldTab {  // (by layer: the patched STATEs of the frame's versions in force, their storage)
+  uint32_t epoch = 0, next = 0, nextView = 0;
+  std::vector<std::unique_ptr<uint32_t[]>> store;
+  std::unordered_map<uint64_t, uint32_t> byKey;
+  std::vector<WorldPend> pend;
+  uint32_t pendAt = 0, order = 0;
+  bool sorted = true;
+  std::unordered_map<uint32_t, WorldLast> last;  // (world-s3: by piece)
+};
+std::unordered_map<uint32_t, WorldTab> g_worldTabs;
+struct WorldNo {
+  uint64_t key, mat;
+  uint32_t thing;
+  bool operator==(const WorldNo& o) const noexcept { return key == o.key && mat == o.mat && thing == o.thing; }
+};
+struct WorldNoHash {
+  size_t operator()(const WorldNo& k) const noexcept { return size_t(k.key * 0x9E3779B97F4A7C15ull ^ k.mat * 0xC2B2AE3D27D4EB4Full ^ k.thing); }
+};
+std::unordered_map<WorldNo, uint32_t, WorldNoHash> g_worldNo;
+std::vector<world::Draw> g_worldDraws;
+std::vector<uint32_t> g_worldSlot;
+struct WorldStats {
+  std::atomic<uint64_t> views{0}, tested{0}, shown{0}, lod{0}, drawn{0}, later{0}, rows{0}, flushed{0}, noPiece{0}, noTpl{0}, noState{0},
+      pieces{0}, drops{0}, frames{0}, maskViews{0}, maskSame{0}, maskCovers{0}, groupSame{0}, badRec{0};
+  // (world-s3) the other views: drawn, their placements tested / drawn and rows; left out for no view of their piece in the frame
+  std::atomic<uint64_t> more{0}, moreTested{0}, moreDrawn{0}, moreRows{0}, moreNoView{0}, moreNoRoom{0};
+};
+WorldStats g_ws;
+// (world-s3) THE REGION MASK CHECK by course (AURORA_PART_STATS: the game's own word against the renderer's from the view's inputs):
+// views, the same, covering it; the placements its mask passes, the game's, and every group's (what a view with no node, covering,
+// costs). By the course number (0..63), since the start
+struct RegionCheck {
+  std::atomic<uint64_t> views{0}, same{0}, covers{0}, minePass{0}, gamePass{0}, allPass{0};
+};
+RegionCheck g_rc[64];
+std::atomic<uint64_t> g_rcMiss{0};  // (views where the inputs' mask missed a group the game's had: said for the first few)
+uint32_t world_number(uint64_t key, uint64_t mat, uint32_t thing) noexcept {
+  const WorldNo k{key, mat, thing};
+  if (const auto it = g_worldNo.find(k); it != g_worldNo.end())
+    return it->second;
+  if (g_worldNo.size() >= kWorldNumbers)
+    g_worldNo.clear();  // (the numbers named again from the start: a number's thing checked at number_of, as the game thread's table)
+  const uint32_t no = kNumbers + static_cast<uint32_t>(g_worldNo.size());
+  g_worldNo.emplace(k, no);
+  return no;
+}
+// the template's STATE with the placement's words, a version of the layer's table in this frame (one per distinct words)
+uint32_t world_state(LayerTab& tab, WorldTab& wt, uint32_t tplVer, const world::PieceHead& h, const world::HeldView& v,
+                     const world::Place& q, float alpha) noexcept {
+  if (tplVer == 0 || tplVer > tab.states.size() || tab.states[tplVer - 1] == nullptr)
+    return 0;
+  const uint32_t* t = tab.states[tplVer - 1];
+  const uint32_t n = kStateWords + 1 + t[kStateWords];
+  const uint32_t colour = (q.flags & 0x1000000u) != 0 ? v.colour : h.colDefault;
+  uint32_t ab;
+  std::memcpy(&ab, &alpha, 4);
+  const bool scroll = (q.smask & 0x10u) != 0;
+  uint64_t key = uint64_t{tplVer} * 0x9E3779B97F4A7C15ull ^ (uint64_t{colour} << 32 | ab) * 0xC2B2AE3D27D4EB4Full;
+  if (scroll) {
+    key ^= q.smask * 0x165667B19E3779F9ull;
+    for (int i = 0; i < 8; ++i) {
+      uint32_t b;
+      std::memcpy(&b, &q.scroll[i], 4);
+      key = (key ^ b) * 0xFF51AFD7ED558CCDull;
+    }
+  }
+  if (const auto it = wt.byKey.find(key); it != wt.byKey.end())
+    return it->second;
+  auto w = std::make_unique<uint32_t[]>(n);
+  std::memcpy(w.get(), t, size_t{n} * 4);
+  // the scroll (fn_1_5616C: identity with u t, v t; fn_800749B0: slot 0 TEXMTX2 and its switch +0x38, slots 1..3 and theirs); a
+  // placement without one: slot 0's switch off (fn_1_56018(0) clears slot 0's only)
+  if (scroll) {
+    const float tt = h.scrollF * v.clock;
+    for (uint32_t i = 0; i < 4; ++i) {
+      if ((q.smask >> i & 1u) == 0)
+        continue;
+      float mm[12] = {1, 0, 0, q.scroll[2 * i] * tt, 0, 1, 0, q.scroll[2 * i + 1] * tt, 0, 0, 1, 0};
+      std::memcpy(w.get() + (i == 0 ? 53 : 65 + 12 * (i - 1)), mm, 48);
+      w[i == 0 ? 14 : 101 + (i - 1)] = 1;
+    }
+  } else
+    w[14] = 0;
+  // the scene colour (fn_80074C74: K3 and its switch) and alpha (fn_80077B04)
+  w[15] = colour, w[17] = colour != 0 ? 1u : 0u, w[26] = ab;
+  if (wt.next >= 0x10000u - kWorldVer)
+    return ++g_ws.noState, 0u;
+  const uint32_t ver = kWorldVer + wt.next++;
+  if (tab.states.size() < ver)
+    tab.states.resize(ver, nullptr), tab.shapes.resize(ver, 0);
+  tab.states[ver - 1] = w.get(), tab.shapes[ver - 1] = state_shape(w.get());
+  wt.store.push_back(std::move(w));
+  wt.byKey.emplace(key, ver);
+  return ver;
+}
+void world_rows(const Marker& m, LayerTab& tab, WorkerBase base, uint32_t runFirst, uint32_t& maxClass, const world::Piece& p,
+                const WorldPend& d) noexcept {
+  const world::Model& md = p.model[d.model];
+  const world::Place& q = p.place[d.place];
+  const world::Mesh& f0 = p.mesh[md.firstMesh];
+  const uint64_t firstKey = uint64_t{f0.keyLo} | uint64_t{f0.keyHi} << 32;
+  float nrm[9] = {d.m[0], d.m[1], d.m[2], d.m[4], d.m[5], d.m[6], d.m[8], d.m[9], d.m[10]};
+  uint8_t r[kRowBytes];
+  for (uint32_t i = 0; i < d.meshN && d.meshFirst + i < p.mesh.size(); ++i) {
+    const world::Mesh& me = p.mesh[d.meshFirst + i];
+    const uint64_t key = uint64_t{me.keyLo} | uint64_t{me.keyHi} << 32, mat = d.one != 0 ? firstKey : key;
+    const uint32_t flags = d.flags | (d.one != 0 ? 2u : 0u) | ((md.attrs & 1u) != 0 ? 8u : 0u);
+    const uint32_t w8[8] = {d.mark, q.rec, flags, 0u, md.w[0], md.w[1], md.w[2], (d.ver & 0xFFFFu) | d.vv << 16};
+    const uint32_t no = world_number(key, mat, q.rec);
+    std::memcpy(r, &key, 8), std::memcpy(r + 8, &mat, 8), std::memcpy(r + 16, w8, 32), std::memcpy(r + 48, me.hdr, 16);
+    std::memcpy(r + 64, d.m, 48), std::memcpy(r + 112, nrm, 36), std::memcpy(r + 148, d.m, 48), std::memcpy(r + 196, &no, 4);
+    row(m, r, tab, base, runFirst, maxClass);
+    ++g_ws.rows;
+  }
+}
+// the queued draws the walk has reached: those farther (a higher bucket), and in the bucket those queued after the node
+void world_flush(const Marker& m, LayerTab& tab, WorldTab& wt, WorkerBase base, uint32_t runFirst, uint32_t& maxClass, bool all,
+                 uint32_t bucket, uint32_t node) noexcept {
+  if (wt.pendAt >= wt.pend.size())
+    return;
+  if (!wt.sorted) {
+    std::sort(wt.pend.begin() + wt.pendAt, wt.pend.end(), [](const WorldPend& a, const WorldPend& b) {
+      return a.bucket != b.bucket ? a.bucket > b.bucket : a.S != b.S ? a.S > b.S : a.order > b.order;
+    });
+    wt.sorted = true;
+  }
+  while (wt.pendAt < wt.pend.size()) {
+    const WorldPend& d = wt.pend[wt.pendAt];
+    if (!all && !(d.bucket > bucket || (d.bucket == bucket && d.S > node)))
+      break;
+    if (const world::Piece* p = world::piece(d.piece); p != nullptr && d.model < p->model.size() && d.place < p->place.size())
+      world_rows(m, tab, base, runFirst, maxClass, *p, d), ++g_ws.flushed;
+    ++wt.pendAt;
+  }
+}
+// (world-s3) ANOTHER VIEW of the held course (world.hpp HeldMore): the piece's last view in this layer's frame with its camera times
+// the view's move, its own region mask (from its inputs), its level of detail as for its picture's height; its own
+// VIEW record (the last view's, the lights carried into its camera, the viewport and scissor its rectangle: so its rows' "before"
+// are its own place's), drawn here whole: the opaque, then the queued meshes far to near (no game node among them)
+constexpr uint32_t kWorldViewVer = 0xC000;  // (its VIEW versions: the game thread's stay below)
+void mx_mul(const float a[12], const float b[12], float o[12]) noexcept {
+  float t[12];
+  for (int r = 0; r < 3; ++r)
+    for (int c = 0; c < 4; ++c)
+      t[4 * r + c] = a[4 * r] * b[c] + a[4 * r + 1] * b[4 + c] + a[4 * r + 2] * b[8 + c] + (c == 3 ? a[4 * r + 3] : 0.f);
+  std::memcpy(o, t, sizeof t);
+}
+void mx_inv_rigid(const float a[12], float o[12]) noexcept {  // (rotation and place: the rotation's transpose)
+  for (int r = 0; r < 3; ++r)
+    for (int c = 0; c < 3; ++c)
+      o[4 * r + c] = a[4 * c + r];
+  for (int r = 0; r < 3; ++r)
+    o[4 * r + 3] = -(o[4 * r] * a[3] + o[4 * r + 1] * a[7] + o[4 * r + 2] * a[11]);
+}
+float fl_of(uint32_t w) noexcept {
+  float f;
+  std::memcpy(&f, &w, 4);
+  return f;
+}
+uint32_t word_of(float f) noexcept {
+  uint32_t w;
+  std::memcpy(&w, &f, 4);
+  return w;
+}
+// (world-s4) the VIEW record vv0 of the game's view as another view sees it: its lights carried into that view's camera, its viewport
+// and scissor the view's rectangle (the held course's view and each machines' view: the machines' light set is its own VIEW)
+uint32_t more_view(LayerTab& tab, WorldTab& wt, const WorldLast& l, const world::HeldMore& mo, uint32_t vv0) noexcept {
+  if (vv0 == 0 || vv0 > tab.views.size() || tab.views[vv0 - 1] == nullptr || wt.nextView >= 0x10000u - kWorldViewVer)
+    return 0;
+  auto w = std::make_unique<uint32_t[]>(kViewWords);
+  std::memcpy(w.get(), tab.views[vv0 - 1], kViewWords * 4);
+  bool moved = false;
+  for (int k = 0; k < 12; ++k)
+    moved = moved || mo.move[k] != (k % 5 == 0 ? 1.f : 0.f);
+  if (moved) {  // the lights (the XF memory in the last view's space) carried into the view's: K = B move B^-1
+    float bi[12], k[12];
+    mx_inv_rigid(l.v.mtxB, bi);
+    mx_mul(l.v.mtxB, mo.move, k), mx_mul(k, bi, k);
+    for (uint32_t i = 0; i < 8; ++i) {
+      uint32_t* L = w.get() + 17 + 16 * i;
+      const float p[3] = {fl_of(L[10]), fl_of(L[11]), fl_of(L[12])}, d[3] = {fl_of(L[13]), fl_of(L[14]), fl_of(L[15])};
+      for (int r = 0; r < 3; ++r) {
+        L[10 + r] = word_of(k[4 * r] * p[0] + k[4 * r + 1] * p[1] + k[4 * r + 2] * p[2] + k[4 * r + 3]);
+        L[13 + r] = word_of(k[4 * r] * d[0] + k[4 * r + 1] * d[1] + k[4 * r + 2] * d[2]);
+      }
+    }
+  }
+  if ((mo.flags & world::kMoreRect) != 0) {  // its rectangle: the viewport (7..10) and the scissor (15, 16: the SU words, 342 in)
+    const float x = std::round(mo.rect[0]), y = std::round(mo.rect[1]), rw = std::round(mo.rect[2]), rh = std::round(mo.rect[3]);
+    w[7] = word_of(x), w[8] = word_of(y), w[9] = word_of(rw), w[10] = word_of(rh);
+    const uint32_t keep = ~(0x7FFu << 12 | 0x7FFu);
+    const auto su = [](float v) { return static_cast<uint32_t>(std::max(0.f, v) + 342.f) & 0x7FFu; };
+    w[15] = (w[15] & keep) | su(x) << 12 | su(y), w[16] = (w[16] & keep) | su(x + rw - 1.f) << 12 | su(y + rh - 1.f);
+  }
+  const uint32_t ver = kWorldViewVer + wt.nextView++;
+  if (tab.views.size() < ver)
+    tab.views.resize(ver, nullptr), tab.viewShapes.resize(ver, 0);
+  if (tab.viewAt.size() < ver)
+    tab.viewAt.resize(ver);
+  tab.views[ver - 1] = w.get(), tab.viewShapes[ver - 1] = view_shape(w.get()), tab.viewAt[ver - 1].frame = 0;
+  wt.store.push_back(std::move(w));
+  return ver;
+}
+// ==== (world-s4) THE MACHINES FOR ANY VIEW: a pose's rows kept (gfx_fzr_world.c "THE MACHINES FOR ANY VIEW") ====
+// The rows between a POSE and its end are machine `seat`'s at a level of detail, in the game's view's space, as the game posed them; a
+// pose the game's view draws too is drawn as it comes (the stream unchanged), one only another view needs is kept and not drawn. Kept
+// for the worker's frame by (layer, seat, detail), with a stitched row's palette; another view that names the machine draws its rows
+// through its own camera (K = B move B^-1 on the matrices, its own VIEW record: world_more).
+struct PoseRows {
+  uint64_t frame = 0;
+  std::vector<uint8_t> rows;      // (kRowBytes each)
+  std::vector<uint32_t> palAt;    // (by row: its palette's place in pal, UINT32_MAX none)
+  std::vector<float> pal;         // (the palettes the stitched rows read, 12 floats a bone)
+  std::vector<uint32_t> palCount;
+};
+struct PoseNow {
+  bool on = false, main = true;
+  uint32_t layer = 0;
+  PoseRows* rows = nullptr;
+  const float* palSeen = nullptr;  // (the palette last kept for this pose)
+  uint32_t palKept = UINT32_MAX;
+};
+std::unordered_map<uint64_t, PoseRows> g_poses;
+PoseNow g_poseNow;
+struct MachineStats {
+  std::atomic<uint64_t> poses{0}, kept{0}, keptOnly{0}, rows{0}, rowsOnly{0}, immOnly{0}, immIn{0}, drawnViews{0}, drawnRows{0}, noRows{0};
+};
+MachineStats g_mach;
+inline uint64_t pose_key(uint32_t layer, uint32_t seat, uint32_t lod) noexcept { return uint64_t{layer} << 32 | uint64_t{seat} << 8 | lod; }
+void pose_open(uint32_t layer, const world::HeldPose& e, bool open) noexcept {
+  g_poseNow.on = false, g_poseNow.rows = nullptr;
+  if (!open || e.seat > 255 || e.lod > 5)
+    return;
+  PoseRows& r = g_poses[pose_key(layer, e.seat, e.lod)];
+  if (r.frame != g_frame)
+    r.frame = g_frame, r.rows.clear(), r.palAt.clear(), r.pal.clear(), r.palCount.clear();
+  g_poseNow.on = true, g_poseNow.main = (e.flags & world::kPoseMain) != 0, g_poseNow.layer = layer, g_poseNow.rows = &r;
+  g_poseNow.palSeen = nullptr, g_poseNow.palKept = UINT32_MAX;
+  ++g_mach.poses;
+  g_poseNow.main ? ++g_mach.kept : ++g_mach.keptOnly;
+}
+// a row inside a pose: kept; false when it is not to be drawn in the game's view
+bool pose_row(const Marker& m, const uint8_t* q, const LayerTab& tab) noexcept {
+  if (!g_poseNow.on || g_poseNow.rows == nullptr || m.layer != g_poseNow.layer)
+    return true;
+  PoseRows& r = *g_poseNow.rows;
+  r.rows.insert(r.rows.end(), q, q + kRowBytes);
+  uint32_t flags;
+  std::memcpy(&flags, q + 24, 4);
+  uint32_t at = UINT32_MAX;
+  if ((flags & 1u) != 0 && tab.pal != nullptr) {  // (a stitched row: the palette in force kept with it, once while it stands)
+    if (g_poseNow.palSeen != tab.pal) {
+      g_poseNow.palSeen = tab.pal, g_poseNow.palKept = static_cast<uint32_t>(r.palCount.size());
+      r.palCount.push_back(static_cast<uint32_t>(r.pal.size())), r.palCount.push_back(tab.palCount);
+      r.pal.insert(r.pal.end(), tab.pal, tab.pal + 12u * tab.palCount);
+    }
+    at = g_poseNow.palKept;
+  }
+  r.palAt.push_back(at);
+  ++g_mach.rows;
+  if (!g_poseNow.main)
+    ++g_mach.rowsOnly;
+  return g_poseNow.main;
+}
+void mx_mul3(const float a[12], const float n[9], float o[9]) noexcept {  // (a's rotation times a 3x3)
+  float t[9];
+  for (int r = 0; r < 3; ++r)
+    for (int c = 0; c < 3; ++c)
+      t[3 * r + c] = a[4 * r] * n[c] + a[4 * r + 1] * n[3 + c] + a[4 * r + 2] * n[6 + c];
+  std::memcpy(o, t, sizeof t);
+}
+// the machines another view sees: each named pose's rows through the view's camera (K on matrix 0, its normal matrix, mtxA and the
+// palette), its VIEW record the game's view's carried (more_view, once a source version), never the scene load's anchor kept aside
+void more_machines(const Marker& m, LayerTab& tab, WorldTab& wt, WorkerBase base, uint32_t runFirst, uint32_t& maxClass, const WorldLast& l,
+                   const world::HeldMore& mo, const uint32_t* mach) noexcept {
+  if (mo.nMach == 0)
+    return;
+  float bi[12], K[12];
+  mx_inv_rigid(l.v.mtxB, bi);
+  mx_mul(l.v.mtxB, mo.move, K), mx_mul(K, bi, K);
+  std::unordered_map<uint32_t, uint32_t> vvs;  // (a source VIEW version -> its version for this view)
+  std::vector<float> pal;
+  const float* palKeep = tab.pal;
+  const uint32_t palCountKeep = tab.palCount;
+  const bool parkKeep = g_layerRun;
+  g_layerRun = false;
+  for (uint32_t k = 0; k < mo.nMach; ++k) {
+    const uint32_t seat = mach[k] & 0xFFu, lod = mach[k] >> 8 & 0xFFu;
+    const auto it = g_poses.find(pose_key(m.layer, seat, lod));
+    if (it == g_poses.end() || it->second.frame != g_frame || it->second.rows.empty()) {
+      ++g_mach.noRows;
+      continue;
+    }
+    const PoseRows& pr = it->second;
+    ++g_mach.drawnViews;
+    uint32_t palDone = UINT32_MAX;
+    for (size_t i = 0; i * kRowBytes < pr.rows.size(); ++i) {
+      uint8_t r[kRowBytes];
+      std::memcpy(r, pr.rows.data() + i * kRowBytes, kRowBytes);
+      uint32_t versions;
+      std::memcpy(&versions, r + 44, 4);
+      const uint32_t vv0 = versions >> 16;
+      uint32_t vv;
+      if (const auto f = vvs.find(vv0); f != vvs.end())
+        vv = f->second;
+      else
+        vv = more_view(tab, wt, l, mo, vv0), vvs.emplace(vv0, vv);
+      if (vv == 0)
+        continue;
+      versions = (versions & 0xFFFFu) | vv << 16;
+      std::memcpy(r + 44, &versions, 4);
+      float m0[12], nrm[9], ma[12];
+      std::memcpy(m0, r + 64, 48), std::memcpy(nrm, r + 112, 36), std::memcpy(ma, r + 148, 48);
+      mx_mul(K, m0, m0), mx_mul3(K, nrm, nrm), mx_mul(K, ma, ma);
+      std::memcpy(r + 64, m0, 48), std::memcpy(r + 112, nrm, 36), std::memcpy(r + 148, ma, 48);
+      const uint32_t at = pr.palAt[i];
+      if (at != UINT32_MAX && at + 1 < pr.palCount.size()) {
+        if (palDone != at) {
+          const uint32_t from = pr.palCount[at], count = pr.palCount[at + 1];
+          pal.assign(pr.pal.begin() + from, pr.pal.begin() + from + 12u * count);
+          for (uint32_t b = 0; b < count; ++b)
+            mx_mul(K, pal.data() + 12u * b, pal.data() + 12u * b);
+          palDone = at;
+        }
+        tab.pal = pal.data(), tab.palCount = static_cast<uint32_t>(pal.size() / 12);
+      }
+      row(m, r, tab, base, runFirst, maxClass);
+      ++g_mach.drawnRows;
+    }
+  }
+  tab.pal = palKeep, tab.palCount = palCountKeep, g_layerRun = parkKeep;
+}
+void world_more(const Marker& m, LayerTab& tab, WorldTab& wt, WorkerBase base, uint32_t runFirst, uint32_t& maxClass,
+                const world::HeldMore& mo, const uint32_t* mach) noexcept {
+  const auto it = wt.last.find(mo.id);
+  world::Piece* p = world::piece(mo.id);
+  if (it == wt.last.end() || it->second.frame != g_frame || p == nullptr)
+    return void(++g_ws.moreNoView);
+  const WorldLast& l = it->second;
+  world::HeldView v = l.v;
+  mx_mul(l.v.mtxB, mo.move, v.mtxB);
+  v.tan = l.v.tan * (mo.lod > 0.f ? mo.lod : 1.f);
+  float eye[3];
+  for (int c = 0; c < 3; ++c)
+    eye[c] = -(v.mtxB[c] * v.mtxB[3] + v.mtxB[4 + c] * v.mtxB[7] + v.mtxB[8 + c] * v.mtxB[11]);
+  v.mask = world::region_mask(*p, mo.region, eye, v.venue, v.course);
+  const uint32_t vv = more_view(tab, wt, l, mo, l.v.viewVer);
+  if (vv == 0)
+    return void(++g_ws.moreNoRoom);
+  world::Counts c;
+  g_worldDraws.clear();
+  world::evaluate(*p, world::ViewIn{&v, l.tpl, v.mask}, g_worldDraws, c);
+  ++g_ws.more, g_ws.moreTested += c.tested, g_ws.moreDrawn += c.drawn;
+  const uint64_t rows0 = g_ws.rows.load();
+  std::vector<WorldPend>& later = wt.pend;  // (the frame's queue is spent: the sorted pass has ended before any other view)
+  const size_t first = later.size();
+  for (const world::Draw& d : g_worldDraws) {
+    WorldPend e{};
+    e.piece = mo.id, e.place = d.place, e.model = d.model, e.meshFirst = d.meshFirst, e.meshN = d.meshN, e.one = d.one;
+    e.ver = world_state(tab, wt, l.tpl[d.tpl].ver, p->h, v, p->place[d.place], d.alpha);
+    e.vv = vv, e.flags = v.rowFlags & 4u, e.mark = v.mark;
+    std::memcpy(e.m, d.m, sizeof e.m);
+    if (e.ver == 0)
+      continue;
+    if (d.later == 0)
+      world_rows(m, tab, base, runFirst, maxClass, *p, e);
+    else
+      e.bucket = d.bucket, e.order = wt.order++, later.push_back(e);
+  }
+  more_machines(m, tab, wt, base, runFirst, maxClass, l, mo, mach);  // (world-s4: after the course's opaque, as CarDisp's before the walk)
+  std::sort(later.begin() + first, later.end(), [](const WorldPend& a, const WorldPend& b) {
+    return a.bucket != b.bucket ? a.bucket > b.bucket : a.order > b.order;
+  });
+  for (size_t k = first; k < later.size(); ++k)
+    world_rows(m, tab, base, runFirst, maxClass, *p, later[k]);
+  later.resize(first);
+  g_ws.moreRows += g_ws.rows.load() - rows0;
+}
+void world_record(const Marker& m, uint8_t kind, const uint8_t* q, uint32_t body, LayerTab& tab, WorkerBase base, uint32_t runFirst,
+                  uint32_t& maxClass) noexcept {
+  WorldTab& wt = g_worldTabs[m.layer];
+  if (kind == world::kPiece) {
+    const bool ok = world::add(q, body);
+    ok ? ++g_ws.pieces : ++g_ws.badRec;
+    uint32_t id = 0;
+    if (body >= 8)
+      std::memcpy(&id, q + 4, 4);
+    if (world::Piece* p = ok ? world::piece(id) : nullptr; p != nullptr && p->seen == 0)
+      p->seen = g_frame;  // (a new piece: its age from now)
+    static uint32_t s_saidId = 0;  // (each piece's first telling said: the layer it came in)
+    if (id != s_saidId || !ok) {
+      s_saidId = id;
+      std::fprintf(stderr, "[fzr] (world-s2) piece %u told in layer %u at worker frame %llu: %s (%u bytes); pieces held %u\n", id, m.layer,
+                   (unsigned long long)g_frame, ok ? "held" : "REFUSED", body, world::count());
+    }
+    return;
+  }
+  if (kind == world::kDrop) {
+    uint32_t id;
+    if (body >= 4)
+      std::memcpy(&id, q, 4), world::drop(id), ++g_ws.drops;
+    return;
+  }
+  if (kind == world::kFrame) {
+    world::frame(q, body) ? ++g_ws.frames : ++g_ws.badRec;
+    return;
+  }
+  uint32_t sub = 0;
+  if (body >= 4)
+    std::memcpy(&sub, q, 4);
+  if (sub == world::kSort && body >= sizeof(world::HeldSort)) {
+    world::HeldSort s;
+    std::memcpy(&s, q, sizeof s);
+    world_flush(m, tab, wt, base, runFirst, maxClass, false, s.bucket, s.node);
+    return;
+  }
+  if (sub == world::kEnd) {
+    world_flush(m, tab, wt, base, runFirst, maxClass, true, 0, 0);
+    return;
+  }
+  if (sub == world::kMore && body >= sizeof(world::HeldMore)) {
+    world::HeldMore mo;
+    std::memcpy(&mo, q, sizeof mo);
+    if (mo.nMach > 64 || body < sizeof mo + 4ull * mo.nMach)
+      return void(++g_ws.badRec);
+    world_more(m, tab, wt, base, runFirst, maxClass, mo, reinterpret_cast<const uint32_t*>(q + sizeof mo));
+    return;
+  }
+  if ((sub == world::kPose || sub == world::kPoseEnd) && body >= sizeof(world::HeldPose)) {  // (world-s4) a machine's pose kept
+    world::HeldPose e;
+    std::memcpy(&e, q, sizeof e);
+    pose_open(m.layer, e, sub == world::kPose);
+    return;
+  }
+  if (sub != world::kView || body < sizeof(world::HeldView))
+    return;
+  world::HeldView v;
+  std::memcpy(&v, q, sizeof v);
+  const size_t need = sizeof v + size_t{v.nTpl} * sizeof(world::Tpl) + size_t{v.nSlot} * sizeof(world::Slot) + size_t{v.nS} * sizeof(world::SRun) +
+                      size_t{v.nHook} * sizeof(world::HookKey);
+  if (need > body || v.nTpl > 64)
+    return void(++g_ws.badRec);
+  world::Piece* p = world::piece(v.id);
+  ++g_ws.views;
+  if (p == nullptr) {
+    static uint32_t s_saidNo = 0;  // (a view naming a piece not held: said once a piece)
+    if (v.id != s_saidNo)
+      s_saidNo = v.id, std::fprintf(stderr, "[fzr] (world-s2) a view in layer %u at worker frame %llu names piece %u, NOT HELD (pieces held %u)\n",
+                                     m.layer, (unsigned long long)g_frame, v.id, world::count());
+    return void(++g_ws.noPiece);
+  }
+  p->seen = g_frame;
+  world::Tpl tpl[64];
+  std::memcpy(tpl, q + sizeof v, v.nTpl * sizeof(world::Tpl));
+  {
+    WorldLast& l = wt.last[v.id];
+    l.frame = g_frame, l.v = v;
+    std::memcpy(l.tpl, tpl, v.nTpl * sizeof(world::Tpl));
+  }
+  const uint8_t* at = q + sizeof v + v.nTpl * sizeof(world::Tpl);
+  g_worldSlot.assign(p->place.size(), 0u);
+  for (uint32_t k = 0; k < v.nSlot; ++k, at += sizeof(world::Slot)) {
+    world::Slot s;
+    std::memcpy(&s, at, sizeof s);
+    if (s.ix < g_worldSlot.size())
+      g_worldSlot[s.ix] = s.slot;
+  }
+  const uint8_t* runs = at;
+  if (g_clock) {  // (world-s3, AURORA_PART_STATS) the region mask worked out from the data on this view's inputs (the game's, as
+     // fn_1_9C724 used them), against the game's word; and what every group (a view with no node: covering) passes against it
+    float eye[3];
+    for (int c = 0; c < 3; ++c)
+      eye[c] = -(v.mtxB[c] * v.mtxB[3] + v.mtxB[4 + c] * v.mtxB[7] + v.mtxB[8 + c] * v.mtxB[11]);
+    const uint32_t mine = world::region_mask(*p, v.region, eye, v.venue, v.course);
+    RegionCheck& rc = g_rc[v.course & 63u];
+    ++rc.views, ++g_ws.maskViews;
+    if (mine == v.mask)
+      ++rc.same, ++g_ws.maskSame;
+    if ((mine & v.mask) == v.mask)
+      ++rc.covers, ++g_ws.maskCovers;
+    else if (g_rcMiss.fetch_add(1) < 8) {
+      std::fprintf(stderr, "[fzr] (world-s3) THE REGION MASK missed: course %u, worker frame %llu: the game's %08x, the inputs' %08x (mode %u, "
+                   "node %d, held %08x)\n", v.course, (unsigned long long)g_frame, v.mask, mine, v.region.mode, v.region.index, v.region.group);
+    }
+    uint64_t pp = 0, gp = 0, ap = 0;
+    for (const world::Place& q : p->place)
+      pp += (q.groups & mine) != 0, gp += (q.groups & v.mask) != 0, ap += (q.groups & 0x7FFFFFFFu) != 0;
+    rc.minePass += pp, rc.gamePass += gp, rc.allPass += ap;
+  }
+  const world::ViewIn in{&v, tpl, v.mask};
+  world::Counts c;
+  g_worldDraws.clear();
+  world::evaluate(*p, in, g_worldDraws, c);
+  g_ws.tested += c.tested, g_ws.shown += c.shown, g_ws.lod += c.lod, g_ws.drawn += c.drawn, g_ws.later += c.later, g_ws.noTpl += c.noTpl;
+  uint32_t runK = 0, S = 0;
+  auto run_at = [&](uint32_t k) {  // (the draws come in the placements' order: the runs walked once)
+    while (runK < v.nS) {
+      world::SRun r;
+      std::memcpy(&r, runs + size_t{runK} * sizeof r, sizeof r);
+      if (r.ix > k)
+        break;
+      S = r.S, ++runK;
+    }
+    return S;
+  };
+  const uint64_t kit0 = g_st.noKit, state0 = g_st.noState, entry0 = g_st.noEntry, rows0 = g_ws.rows.load(), culled0 = g_st.culled;
+  uint32_t noVer = 0;
+  for (const world::Draw& d : g_worldDraws) {
+    const world::Place& q = p->place[d.place];
+    WorldPend e{};
+    e.piece = v.id, e.place = d.place, e.model = d.model, e.meshFirst = d.meshFirst, e.meshN = d.meshN, e.one = d.one;
+    e.ver = world_state(tab, wt, tpl[d.tpl].ver, p->h, v, q, d.alpha);
+    e.vv = v.viewVer, e.flags = v.rowFlags & 4u;
+    e.mark = g_worldSlot[d.place] != 0 ? (9u << 8 | g_worldSlot[d.place]) : v.mark;
+    std::memcpy(e.m, d.m, sizeof e.m);
+    if (e.ver == 0) {
+      ++noVer;
+      continue;
+    }
+    if (d.later == 0) {
+      world_rows(m, tab, base, runFirst, maxClass, *p, e);
+      continue;
+    }
+    e.bucket = d.bucket, e.S = run_at(d.place), e.order = wt.order++;
+    wt.pend.push_back(e), wt.sorted = false;
+  }
+  if (++p->views <= 3)  // (a piece's first views: what a scene load's first pictures drew)
+    std::fprintf(stderr, "[fzr] (world-s2) piece %u's view %u (worker frame %llu): placements %u tested, %u shown, %u with a model, %u draws "
+                 "(%u queued); rows now %llu; left out: no template %u, no STATE %u; the rows' no kit %llu, no state %llu, no entry %llu, "
+                 "culled %llu; templates %u, mask %08x\n", v.id, p->views, (unsigned long long)g_frame, c.tested, c.shown, c.lod, c.drawn,
+                 c.later, (unsigned long long)(g_ws.rows.load() - rows0), c.noTpl, noVer, (unsigned long long)(g_st.noKit - kit0),
+                 (unsigned long long)(g_st.noState - state0), (unsigned long long)(g_st.noEntry - entry0),
+                 (unsigned long long)(g_st.culled - culled0), v.nTpl, v.mask);
+}
+void world_epoch(uint32_t layer) noexcept {  // (a game frame's first STATE: the layer's versions start again)
+  WorldTab& wt = g_worldTabs[layer];
+  wt.store.clear(), wt.byKey.clear(), wt.next = 0, wt.nextView = 0, ++wt.epoch;
+}
+void world_frame() noexcept {  // (the worker's frame: the queued draws no walk reached are left, as the game's queue is)
+  for (auto& [layer, wt] : g_worldTabs)
+    wt.pend.clear(), wt.pendAt = 0, wt.sorted = true;
+  g_poseNow = PoseNow{};  // (world-s4: a pose never ends past its frame)
 }
 void run(const Marker& m, const uint8_t* p, uint32_t size, WorkerBase base, uint32_t& maxClass) noexcept {
   LayerTab& tab = g_tabs[m.layer];
@@ -993,8 +1606,19 @@ void run(const Marker& m, const uint8_t* p, uint32_t size, WorkerBase base, uint
     if ((kind == kState || kind == kView) && body >= 4) {
       uint32_t ver;
       std::memcpy(&ver, q, 4);
-      if (kind == kState && ver == 1)  // (a game frame's first STATE: its versions start again)
-        tab.states.clear(), tab.views.clear(), tab.shapes.clear(), tab.viewShapes.clear(), tab.pal = nullptr, tab.palCount = 0;
+      // (a game frame's first STATE: the STATEs' versions start again; its first VIEW: the VIEWs'. shopfix-1: EACH TABLE AT ITS OWN
+      // FIRST RECORD. Since render1-vk102 an immediate row writes the VIEW in force too, so a frame may open with a VIEW 1 (the 2D
+      // the game draws first) and its first model's STATE 1 follow under the same view, its row naming that VIEW 1: the first STATE
+      // cleared the VIEWs then, and every model row of such a frame was dropped ("no state": the Classic shop's machines, the
+      // Garage's machine page) and every immediate row after it too ("no view"). The held course's own VIEWs (kWorldViewVer and
+      // up) live in its store, which the first STATE lets go (world_epoch): they go with it)
+      if (kind == kState && ver == 1) {
+        tab.states.clear(), tab.shapes.clear(), tab.pal = nullptr, tab.palCount = 0, world_epoch(m.layer);
+        if (tab.views.size() >= kWorldViewVer)
+          tab.views.resize(kWorldViewVer - 1), tab.viewShapes.resize(kWorldViewVer - 1);
+      }
+      if (kind == kView && ver == 1)
+        tab.views.clear(), tab.viewShapes.clear();
       if (ver != 0 && body >= 4 + 4 * (kind == kState ? kStateWords + 1 : kViewWords) &&
           (kind != kState || body >= 4 + 4 * (kStateWords + 1 + reinterpret_cast<const uint32_t*>(q + 4)[kStateWords]))) {
         const uint32_t* w = reinterpret_cast<const uint32_t*>(q + 4);
@@ -1014,13 +1638,22 @@ void run(const Marker& m, const uint8_t* p, uint32_t size, WorkerBase base, uint
       if (body >= 4 + 48ull * count)
         tab.pal = reinterpret_cast<const float*>(q + 4), tab.palCount = count;
     } else if (kind == kRow && body >= kRowBytes) {
-      row(m, q, tab, base, first, maxClass);
+      if (pose_row(m, q, tab))  // (world-s4: a row of a machine's pose kept; one only another view needs is not drawn here)
+        row(m, q, tab, base, first, maxClass);
+    } else if (kind >= world::kHeld && kind <= world::kFrame && n16 == 0 && body >= 4) {  // (world-s2: the held course's records, large)
+      world_record(m, kind, q + 4, body - 4, tab, base, first, maxClass);
+    } else if ((kind == kImm || kind == kList) && g_poseNow.on && m.layer == g_poseNow.layer && !g_poseNow.main) {
+      ++g_mach.immOnly;  // (world-s4: an immediate draw inside a pose only another view needs: not drawn here, not kept: counted)
     } else if (kind == kImm) {
+      if (g_poseNow.on && m.layer == g_poseNow.layer)
+        ++g_mach.immIn;  // (world-s4: an immediate draw inside a pose: drawn in the game's view, not in another: counted)
       const double t0 = g_clock ? now_ms() : 0;
       imm_row(m, p + at, n, tab, base, first, maxClass, m.at + at);
       if (g_clock)
         g_frameCk.imm += now_ms() - t0;
     } else if (kind == kList) {
+      if (g_poseNow.on && m.layer == g_poseNow.layer)
+        ++g_mach.immIn;
       const double t0 = g_clock ? now_ms() : 0;
       list_row(m, p + at, n, tab, base, first, maxClass);
       if (g_clock)
@@ -1193,6 +1826,7 @@ void expand(const gfx::detail::FramePacket& frame, std::shared_ptr<kit::Events>&
   const std::lock_guard lock{g_lock};
   another_thing_told(), places_told();
   ++g_frame, ++g_st.frames;
+  world_frame();  // (world-s2)
   entries_frame(g_frame, g_clock);
   if (g_clock)
     g_frameCk.events = now_ms() - t0;
@@ -1291,7 +1925,6 @@ bool view(uint64_t drawType, const void* payload, size_t size, const gfx::Render
       v.indexed = true, v.index32 = false;
       v.count = u.count, v.firstIndex = u.firstIndex, v.firstSlot = u.firstSlot, v.instances = u.instances;
       v.dstAlpha = g.k.dstAlpha, v.z = g.k.z, v.baseVertex = 0;
-      v.vtxBase = 0, v.vlayout = 0;
       v.subs = g_subs.data() + g.firstSub, v.nSubs = g.nSubs;
       v.sets[0] = 0, v.sets[1] = g.k.samplers, v.sets[2] = g.k.vertices == kStorageVertices ? vk::storage_set() : g.k.vertices;
       const ViewSlot& vs = g_views[g.k.view];
@@ -1321,7 +1954,7 @@ bool view(uint64_t drawType, const void* payload, size_t size, const gfx::Render
     v.count = u.count, v.firstIndex = u.firstIndex, v.firstSlot = u.firstSlot, v.instances = u.instances;
     v.dstAlpha = g.k.dstAlpha, v.z = g.k.z, v.baseVertex = u.vertexOffset;
     v.idxAt = 0, v.idxBytes = 0;
-    v.vtxBase = 0, v.vlayout = g.k.vlayout;  // (render1-vk96: both buffers at 0: the sub-draws name their places)
+    // (render1-vk96: the index buffer at 0; the sub-draws name their places: their vertex offset is gl_VertexIndex's)
     v.subs = g_subs.data() + g.firstSub, v.nSubs = g.nSubs;
     v.sets[0] = 0, v.sets[1] = g.k.samplers, v.sets[2] = g.k.vertices;  // (set 1: the texture table, vk/table.hpp)
     const ViewSlot& vs = g_views[g.k.view];
@@ -1337,21 +1970,24 @@ namespace {
 // (render1-vk171) THE HELD CHECK's line (models.hpp), the render worker's, at each true frame's end: a second after each cut (main memory
 // moved: gx::recomp::ram_moves), every second while anything was dropped or not held since the line before, and every 600 frames
 void held_check() noexcept {
-  static uint64_t frames = 0, said[11] = {}, cutsSeen = 0, cutDue = 0, cutNo = 0;
+  static uint64_t frames = 0, said[16] = {}, cutsSeen = 0, cutDue = 0, cutNo = 0;
   ++frames;
   const uint64_t cuts = gx::recomp::ram_moves();
   if (cuts != cutsSeen)
     cutsSeen = cuts, cutDue = frames + 60, cutNo = cuts;
-  uint64_t now[11];
+  uint64_t now[16];
   for (uint32_t i = 0; i < 4; ++i)
     now[i] = g_held[i].load(std::memory_order_relaxed), now[4 + i] = g_drop[i];
   for (uint32_t i = 0; i < 3; ++i)
     now[8 + i] = g_dropLayer[i];
-  uint64_t d[11], told = 0, rows = 0;
-  for (uint32_t i = 0; i < 11; ++i)
+  now[11] = g_missS, now[12] = g_missV, now[13] = g_missImmV;  // (shopfix-1)
+  now[14] = g_held[static_cast<uint32_t>(Held::StitchedNoBone)].load(std::memory_order_relaxed);  // (worm-1)
+  now[15] = g_stitchedMiss.load(std::memory_order_relaxed);
+  uint64_t d[16], told = 0, rows = 0;
+  for (uint32_t i = 0; i < 16; ++i)
     d[i] = now[i] - said[i];
-  told = d[0] + d[1] + d[2], rows = d[4] + d[5] + d[6] + d[7];
-  const bool atCut = cutDue != 0 && frames >= cutDue, bad = told + rows + d[3] != 0;
+  told = d[0] + d[1] + d[2], rows = d[4] + d[5] + d[6] + d[7] + d[13];
+  const bool atCut = cutDue != 0 && frames >= cutDue, bad = told + rows + d[3] + d[14] + d[15] != 0;
   if (!atCut && !(bad && frames % 60 == 0) && frames % 600 != 0)
     return;
   char at[64];
@@ -1359,15 +1995,47 @@ void held_check() noexcept {
     std::snprintf(at, sizeof at, "a second after the cut %llu", static_cast<unsigned long long>(cutNo)), cutDue = 0;
   else
     std::snprintf(at, sizeof at, "frame %llu", static_cast<unsigned long long>(frames));
+  // (shopfix-1) which record a "no state" row named and the layer's table lacked, and the first such row since the line before
+  char miss[256] = "";
+  if (d[6] + d[13] != 0 && g_miss1.any) {
+    const Missing& f = g_miss1;
+    std::snprintf(miss, sizeof miss,
+                  " (the records missing: a model row's STATE %llu, its VIEW %llu, an immediate row's VIEW %llu; the first: %s row of layer %u "
+                  "naming STATE %u VIEW %u, the layer's tables %u STATEs %u VIEWs, %s missing, mark %08x)",
+                  (unsigned long long)d[11], (unsigned long long)d[12], (unsigned long long)d[13], f.imm ? "an immediate" : "a model", f.layer,
+                  f.sv, f.vv, f.states, f.views, f.s && f.v ? "both" : f.s ? "the STATE" : "the VIEW", f.mark);
+  }
+  g_miss1 = Missing{};
+  // (shopfix-1) the rows drawn by less than their records ask, since the line before (a fact, not a failure: the mesh's flag and the
+  // game's simple switch are the game's own choices)
+  char lesser[320] = "";
+  {
+    static uint64_t saidP[4] = {}, saidH = 0;
+    const uint64_t p1 = g_plain[1] - saidP[1], p2 = g_plain[2] - saidP[2], p3 = g_plain[3] - saidP[3], h = g_hookNP - saidH;
+    if (p1 + p2 + p3 + h != 0) {
+      int k = std::snprintf(lesser, sizeof lesser, "; rows drawn with no texture stage: by the mesh's flag %llu, by the game's simple switch %llu, "
+                            "every layer's texture object 0 %llu; with a material hook not ported %llu", (unsigned long long)p1,
+                            (unsigned long long)p2, (unsigned long long)p3, (unsigned long long)h);
+      if (g_lesser1.any && k > 0 && size_t(k) < sizeof lesser)
+        std::snprintf(lesser + k, sizeof lesser - size_t(k), " (the first: mesh %llx, %u layers, flags %x, texture objects %08x %08x %08x, hook %08x)",
+                      (unsigned long long)g_lesser1.key, g_lesser1.layers, g_lesser1.flags, g_lesser1.tex[0], g_lesser1.tex[1], g_lesser1.tex[2],
+                      g_lesser1.hook);
+    }
+    std::memcpy(saidP, g_plain, sizeof saidP), saidH = g_hookNP, g_lesser1 = Lesser{};
+  }
   std::fprintf(stderr,
                "[fzr] THE HELD CHECK (render1-vk171) %s: %s: since the line before, model files told and not held %llu (no copy %llu, not "
                "read %llu, meshes not baked %llu); rows dropped for a model not held %llu (no kit %llu, no entry %llu, no state %llu, a list row's "
-               "no kit %llu; by the race: the shown %llu, the outgoing or coming %llu, a view's %llu); immediate rows' textures not bound %llu; since the start: told and not held %llu, rows dropped %llu, textures not "
-               "bound %llu; the retained regions grown %u times\n",
+               "no kit %llu, an immediate row's no view %llu%s; by the race: the shown %llu, the outgoing or coming %llu, a view's %llu); immediate rows' "
+               "textures not bound %llu; since the start: told and not held %llu, rows dropped %llu, textures not bound %llu; the retained regions "
+               "grown %u times; (worm-1) stitched lists loaded naming a slot with no bone of their model %llu, stitched rows drawn with a "
+               "slot the palette does not hold %llu (since the start %llu, %llu)%s\n",
                at, bad ? "FAILURE" : "PASS", (unsigned long long)told, (unsigned long long)d[0], (unsigned long long)d[1],
                (unsigned long long)d[2], (unsigned long long)rows, (unsigned long long)d[4], (unsigned long long)d[5], (unsigned long long)d[6],
-               (unsigned long long)d[7], (unsigned long long)d[8], (unsigned long long)d[9], (unsigned long long)d[10], (unsigned long long)d[3], (unsigned long long)(now[0] + now[1] + now[2]),
-               (unsigned long long)(now[4] + now[5] + now[6] + now[7]), (unsigned long long)now[3], vk::gxbuf::grows());
+               (unsigned long long)d[7], (unsigned long long)d[13], miss, (unsigned long long)d[8], (unsigned long long)d[9], (unsigned long long)d[10],
+               (unsigned long long)d[3], (unsigned long long)(now[0] + now[1] + now[2]), (unsigned long long)(now[4] + now[5] + now[6] + now[7] + now[13]),
+               (unsigned long long)now[3], vk::gxbuf::grows(), (unsigned long long)d[14], (unsigned long long)d[15],
+               (unsigned long long)now[14], (unsigned long long)now[15], lesser);
   std::memcpy(said, now, sizeof said);
 }
 }  // namespace
@@ -1457,6 +2125,43 @@ void line(double frames) {
                  g_ck.all / n, g_ck.events / n, g_ck.find / n, g_ck.prepare / n, g_ck.record / n, entries_texmtx_ms() / n, g_ck.palette / n,
                  g_worst.all, g_worst.events, g_worst.find, (unsigned long long)g_worst.made, g_worst.prepare, g_worst.record, g_ck.imm / n);
   g_ck = g_worst = Clock{};
+  {  // (world-s2) THE HELD COURSE
+    auto x = [](std::atomic<uint64_t>& a) { return static_cast<unsigned long long>(a.exchange(0)); };
+    const double views = double(g_ws.views.load());
+    const unsigned long long mv = x(g_ws.maskViews), ms = x(g_ws.maskSame), mc = x(g_ws.maskCovers);
+    std::fprintf(stderr, "[fzr] (world-s2) THE HELD COURSE a frame: %.2f views; placements %.1f tested, %.1f shown (content tests), %.1f with a "
+                 "model (level of detail), %.1f draws (%.1f queued); rows %.1f, of them queued and drawn at the walk %.1f; left out: no piece %llu, "
+                 "no template %llu, no state room %llu, bad records %llu; pieces told %llu, dropped %llu, held %u; frames %llu; THE REGION "
+                 "MASK from the data against the game's (its followed machine's place): %llu views, the same %llu (%.1f%%), covering it %llu (%.1f%%)\n",
+                 views / n, double(x(g_ws.tested)) / n, double(x(g_ws.shown)) / n, double(x(g_ws.lod)) / n, double(x(g_ws.drawn)) / n,
+                 double(x(g_ws.later)) / n, double(x(g_ws.rows)) / n, double(x(g_ws.flushed)) / n, x(g_ws.noPiece), x(g_ws.noTpl), x(g_ws.noState),
+                 x(g_ws.badRec), x(g_ws.pieces), x(g_ws.drops), world::count(), x(g_ws.frames), mv, ms, mv ? 100.0 * double(ms) / double(mv) : 0.0, mc,
+                 mv ? 100.0 * double(mc) / double(mv) : 0.0);
+    g_ws.views = 0;
+    const unsigned long long mo = x(g_ws.more);
+    if (mo != 0 || g_ws.moreNoView.load() != 0)
+      std::fprintf(stderr, "[fzr] (world-s3) THE OTHER VIEWS a frame: %.2f views; placements %.1f tested, %.1f draws; rows %.1f; left out: no view "
+                   "of their piece %llu, no room %llu\n", double(mo) / n, double(x(g_ws.moreTested)) / n, double(x(g_ws.moreDrawn)) / n,
+                   double(x(g_ws.moreRows)) / n, x(g_ws.moreNoView), x(g_ws.moreNoRoom));
+    if (const uint64_t ps = g_mach.poses.load(); ps != 0)
+      std::fprintf(stderr, "[fzr] (world-s4) THE MACHINES FOR OTHER VIEWS a frame: poses kept %.2f (drawn in the game's view too %.2f, only "
+                   "for other views %.2f), their rows %.1f (only for other views %.1f); drawn in other views: %.2f machines, %.1f rows; named "
+                   "with no rows kept %llu; immediate draws in a pose: drawn in the game's view only %llu, left out (only for other views) %llu\n",
+                   double(ps) / n, double(x(g_mach.kept)) / n, double(x(g_mach.keptOnly)) / n, double(x(g_mach.rows)) / n,
+                   double(x(g_mach.rowsOnly)) / n, double(x(g_mach.drawnViews)) / n, double(x(g_mach.drawnRows)) / n, x(g_mach.noRows),
+                   x(g_mach.immIn), x(g_mach.immOnly));
+    g_mach.poses = 0;
+    for (uint32_t k = 0; k < 64; ++k) {  // (world-s3) THE REGION MASK CHECK by course, since the start
+      RegionCheck& r = g_rc[k];
+      const double v = double(r.views.load());
+      if (v == 0)
+        continue;
+      std::fprintf(stderr, "[fzr] (world-s3) THE REGION MASK course %u: %.0f views; from the view's inputs the same %.2f%%, covering %.2f%%; "
+                   "placements a view its mask passes %.1f, the game's %.1f, every group's (a view with no node) %.1f\n", k, v,
+                   100.0 * double(r.same.load()) / v, 100.0 * double(r.covers.load()) / v, double(r.minePass.load()) / v,
+                   double(r.gamePass.load()) / v, double(r.allPass.load()) / v);
+    }
+  }
   entries_line(double(n));
   g_st = Stats{};
 }

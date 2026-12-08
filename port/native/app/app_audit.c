@@ -13,7 +13,9 @@
  * and "check": app_step.c app_step_worker, opened around its hook and its mode point, app_worker.cpp).
  * tools/stepaudit.py names the places and judges them: a step may write nothing there and read only what
  * port/native/sim/step-host-data.tsv calls frozen (sim_inst.h) or step-audit.tsv lists.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #if defined(__linux__)
 #define _GNU_SOURCE
 #include <link.h>

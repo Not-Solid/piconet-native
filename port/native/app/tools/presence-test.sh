@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # presence-test.sh BUILD OUT [CASES]: the Discord status (app_presence.c; handbook/app.md "Discord status") on Linux,
 # headless, against tools/presence_fake.c (a unix socket in OUT's run folders, never Discord's own discord-ipc-N).
 #   BUILD  a fast build's linux/piconet-native (or the folder holding it)

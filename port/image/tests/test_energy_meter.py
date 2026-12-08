@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The energy meter's getter under a mode's max energy (sites_energy.py), run here as the bytes the image holds: at the game's 100
 and in a plain start the game's own bits; otherwise energy x 100 / max, a machine's own; only the return registers change. No game data."""
 import os, struct, sys, unittest

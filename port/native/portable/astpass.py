@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The passes that need types: fused multiply-adds and float -> integer conversions.
 
 clang parses each unit (`-ast-dump=json`) and this module reads the tree. clang is shown the unit with
@@ -82,7 +85,10 @@ void *sim_host(uint32_t a); uint32_t sim_guest(const void *p);
 #define SIM_P(T, a) ((T *)sim_host(a))
 #define SIM_A(p) sim_guest(p)
 """ + "".join(d + "\n" for ds in names.STAGE1_DECLS.values() for d in ds)
-CLANG_FLAGS = ["-std=gnu17", "-fsyntax-only", "-ffreestanding", "-nostdinc", "-w", "-ferror-limit=0",
+# warnings off but the two that say a non-void function can return without a value (calltypes.py: a caller that
+# reads that result reads a register the callee never set); errors as before
+CLANG_FLAGS = ["-std=gnu17", "-fsyntax-only", "-ffreestanding", "-nostdinc", "-Wno-everything", "-Wreturn-type",
+               "-Wreturn-mismatch", "-Wno-error=return-mismatch", "-fno-caret-diagnostics", "-ferror-limit=0",
                "-Wno-error=implicit-function-declaration", "-Wno-error=int-conversion",
                "-Wno-error=incompatible-pointer-types", "-Wno-error=implicit-int",
                "-Wno-error=incompatible-function-pointer-types", "-Wno-error=return-type",
@@ -917,6 +923,41 @@ def function_decls(tree: dict, main: str) -> List[list]:
     return out
 
 
+_NORET = re.compile(r"^(.*?):(\d+):(\d+): warning: non-void function (?:'\w+' should return a value|does not return "
+                    r"a value(?: in all control paths)?) \[-Wreturn-(type|mismatch)\]")
+
+
+def no_return_value(tree: dict, main: str, text: str, stderr: str) -> List[list]:
+    """[function, how] for each of the unit's definitions that can return without a value (clang's -Wreturn-type:
+    it falls off its end; -Wreturn-mismatch: a `return;`). Read after function_decls (locations have files)."""
+    starts = [0]
+    for ln in text.split("\n"):
+        starts.append(starts[-1] + len(ln) + 1)
+    w = Where(main, text, set())
+    bodies = []
+    for d in tree.get("inner", []):
+        if d.get("kind") == "FunctionDecl" and any(isinstance(c, dict) and c.get("kind") == "CompoundStmt"
+                                                   for c in d.get("inner") or []):
+            r = w.range(d, 0)
+            if r:
+                bodies.append((r[0], r[1], d.get("name", "")))
+    out = []
+    for ln in stderr.splitlines():
+        m = _NORET.match(ln)
+        if not m or m.group(1) != main:
+            continue
+        line, col = int(m.group(2)), int(m.group(3))
+        if line >= len(starts):
+            continue
+        at = starts[line - 1] + col - 1
+        name = next((n for b, e, n in bodies if b <= at < e), None)
+        if name:
+            how = "falls off its end" if m.group(4) == "type" else "`return;`"
+            if [name, how] not in out:
+                out.append([name, how])
+    return out
+
+
 def _cache_key(job: dict, tmp: str, extra: str) -> str:
     """The AST pass's result for one file depends on: the file's text, the headers and prelude it is parsed
     against (`extra`, hashed once), the clang and its flags, the job's own settings, the memory rule's globals and
@@ -1003,6 +1044,7 @@ def run_file(job: dict) -> dict:
         text = f.read()
     funclike = set(job["funclike"]) | set(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(", text, re.M))
     decls = function_decls(tree, job["path"])
+    noret = no_return_value(tree, job["path"], text, cp.stderr)
     fns = analyse(tree, job["path"], text, funclike)
     in_body, body_bad = locate_macro_sites(fns, text)
     mp = memrule.MemPass(tree, job["path"], text, Where(job["path"], text, funclike),
@@ -1151,7 +1193,7 @@ def run_file(job: dict) -> dict:
     edits = memrule.merge(mp, edits) + mp.edits
     mem = {"counts": mp.counts, "problems": mp.problems, "sites": mp.problem_sites, "globals": mp.globals,
            "calls": mp.calls, "protos": mp.protos, "tails": mp.tails, "unused": mp.unused_params,
-           "forwards": mp.forwards, "bss": mp.bss_report()}
+           "forwards": mp.forwards, "bss": mp.bss_report(), "noret": noret}
     return {"rel": job["rel"], "decls": decls, "edits": edits, "plain": plain, "mem": mem, "verdict": verdict, "detail": detail, "marked": marked, "left": left,
             "off": offn, "conflict": conflict, "sites": site_ids, "overridden": overridden,
             "macro": macro, "body": in_body, "pred": pred, "fctiwz": nz, "fp2u": nu, "cast_other": nother, "cast_macro": cmacro,
@@ -1408,6 +1450,7 @@ class Runner:
                 ndef[n] = ndef.get(n, 0) + 1
                 defs[n] = ty
         defs = {n: t for n, t in defs.items() if ndef[n] == 1}
+        tree_defined = set(defs)
         for n, t in names.HOST_LIBC_TYPES.items():
             defs.setdefault(n, t)
 
@@ -1536,6 +1579,8 @@ class Runner:
             for n, c in cnt.items():
                 self.width_count[n] = self.width_count.get(n, 0) + c
         self.arity_rows = self.arity(keys, defs, statics, order, summ)
+        self.calltype_rows, self.result_rows = self.calltypes(keys, {n: t for n, t in defs.items() if n in tree_defined},
+                                                              statics, order, summ)
         for rel, ed in self.header_edits.items():
             final_headers[rel] = ed.apply()
             counts["include/" + rel] = dict(ed.counts)
@@ -1596,6 +1641,65 @@ class Runner:
             if rel not in self.summary:
                 rows += (summ(rel).get("arity") or [])
         return sorted(rows, key=lambda r: (r[2], r[1], r[0]))
+
+
+    def calltypes(self, keys, defs, statics, order, summ) -> Tuple[List[list], List[list]]:
+        """Calls whose float or result types disagree with the definition (calltypes.py): the cast where the rule
+        spells it, one row a call for tables/calltypes.tsv; and the reads of results the callee never sets, one row
+        a caller and callee for tables/results.tsv."""
+        import calltypes
+        rows: List[list] = []
+        known_res = set()
+        kp = Path(__file__).resolve().parent / "calls-known.tsv"
+        for ln in kp.read_text().splitlines()[1:]:
+            f = ln.split("\t")
+            if len(f) >= 3 and f[0] == "result":
+                known_res.add((f[1], f[2]))
+        for key in keys:
+            if key.startswith("include/"):
+                continue
+            rel = key.split("/", 1)[1]
+            own = statics.get(key, set()) | statics.get(rel, set())
+            uses = []
+            for c in self.mem[key].get("calls") or []:
+                name = c[0]
+                ctx = c[8] if len(c) > 8 else None
+                info = c[9] if len(c) > 9 else None
+                if name in own or name not in defs or ctx is None or ctx["caller"] in self.forward:
+                    continue
+                if info and info["use"] != "unused" and signatures.cls(c[4]) != "V":
+                    uses.append([name, ctx["caller"], rel, info["use"]])
+                r = calltypes.analyse(c, defs[name])
+                if r is None:
+                    continue
+                sp = signatures.split_params(defs[name])
+                verdict = r["verdict"]
+                if verdict == "missing" and "..." not in sp[1] and len(c[2]) < len(sp[1]):
+                    verdict = "arity"       # fewer arguments than the definition: arity.py's call (tables/arity.tsv)
+                if verdict == "cast":
+                    ed = self.units[rel].edits
+                    e = calltypes.call_edits(ed.src, name, tuple(c[1]), r["cast"],
+                                             implicit=((info or {}).get("decl") or {}).get("where") == "implicit")
+                    if e is None:
+                        verdict, r["why"] = "flag", "the call's text is not `name(...)`, which the cast needs"
+                    else:
+                        for s_, e_, parts, cls, prio in e:
+                            ed.rearrange(s_, e_, parts, cls, prio)
+                rows.append([name, ctx["caller"], rel, " ".join(r["kinds"]), verdict, r["cast"] or "", r["why"]])
+                self.summary.get(rel, {}).setdefault("calltypes", []).append(rows[-1])
+            if rel in self.summary:
+                self.summary[rel]["uses"] = uses
+        uses_all: List[list] = []
+        noret: Dict[str, str] = {}
+        for rel in order:
+            sm = summ(rel)
+            if rel not in self.summary:
+                rows += (sm.get("calltypes") or [])
+            uses_all += sm.get("uses") or []
+            for n, how in (sm.get("mem") or {}).get("noret") or []:
+                noret[n] = how
+        res = calltypes.results(uses_all, defs, noret, known_res)
+        return sorted(rows, key=lambda r: (r[2], r[1], r[0])), res
 
 
 _WIDTH: Dict[str, object] = {}

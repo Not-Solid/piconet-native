@@ -20,7 +20,9 @@
  * unwound: stale return addresses can come between the live ones. APP_WATCH=0 turns the watch off; APP_WATCH_MS=N
  * reports at N ms instead of 1000 (a test). Each wake-up also runs app_hang.c's watch: at 5 s without a frame a dump of
  * every thread, and the bounds that end the process when a close is not taken or the end takes too long.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

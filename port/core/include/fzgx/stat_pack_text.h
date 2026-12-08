@@ -3,7 +3,9 @@
 // program that writes its own practice's match start (the native Practice page: port/native/app/app_modes.cpp).
 // The file's form is the launcher's; what a pack may hold is judged by the reader of a match start's own rules
 // (files_stats.cpp), the one set a race is held to.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

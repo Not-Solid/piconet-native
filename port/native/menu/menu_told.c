@@ -20,7 +20,9 @@
  * game's place number, the laps, the energy, the times, a mode's text: the core's hud_move ClearTop through menu.h
  * menu_hud_clear, so the widescreen HUD and a mode's or the layout's moves are followed), and fade in there. Host
  * memory only; nothing of the game's is written.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

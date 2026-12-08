@@ -20,7 +20,9 @@
  * What it changes: where input comes from (the pads through app_input.c's SDL virtual gamepads, the keyboard, typing
  * and pointer through the window's own queue) and nothing the program decides; what it reads (the tree, the state) is
  * the program's own state, never the game's memory by address.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE   /* (pthread_setname_np) */
 #endif
@@ -63,6 +65,7 @@ typedef int sock_t;
 
 #include "app_core.h"
 #include "app_music.h"   /* the state's "sound" (app_sound_said) */
+#include "app_tags.h"    /* the state's "tags" (app_tags_said) */
 #include "app_driver_proto.h"
 #include "app_input.h"
 #include "app_launch.h"
@@ -627,6 +630,23 @@ static void state_json(adp_out *o, int take_perf)
             snprintf(hex, sizeof hex, "%02x%02x%02x%02x%02x%02x", row[0], row[1], row[2], row[3], row[4], row[5]);
             ao_raw(o, ",\"record\":"), ao_str(o, hex);
         }
+        /* the controller options port 0's record is made by, as the race's game holds them now (app_core.h
+         * app_core_pad_options): its button settings, stick calibration and dead zones, each in hex */
+        uint8_t po[APP_CORE_PAD_OPTIONS];
+        if (app_core_pad_options(po)) {
+            static const int part[3] = {0x54, 16, 2};
+            static const char *const name[3] = {"bindings", "calibration", "dead_zones"};
+            char hex[2 * 0x54 + 1];
+            const uint8_t *p = po;
+            ao_raw(o, ",\"controls\":{");
+            for (int k = 0; k < 3; k++) {
+                for (int i = 0; i < part[k]; i++)
+                    snprintf(hex + 2 * i, 3, "%02x", p[i]);
+                p += part[k];
+                ao_raw(o, k ? ",\"" : "\""), ao_raw(o, name[k]), ao_raw(o, "\":"), ao_str(o, hex);
+            }
+            ao_raw(o, "}");
+        }
     }
     /* a live race watched (a lobby's race spectated; a racer out or finished who watches): the seat the picture follows
      * (the spectator's: app_core_watch), beside `seat`, which stays the player's own */
@@ -642,12 +662,25 @@ static void state_json(adp_out *o, int take_perf)
      * from since the start (its own clock: no page, load or race hides it) */
     {
         void ms_frames_counted(unsigned long long *wanted, unsigned long long *drawn, unsigned long long *missed);
+        void ms_scroll_said(int *kept, int *back, int *drawn, int *latest, int *bar);
         unsigned long long cw, cd, cm;
         ms_frames_counted(&cw, &cd, &cm);
         ao_raw(o, "},\"chat\":{\"frames\":"), ao_int(o, (long long)cw);
         ao_raw(o, ",\"drawn\":"), ao_int(o, (long long)cd);
         ao_raw(o, ",\"missed\":"), ao_int(o, (long long)cm);
+        int kept, back, drawn, latest, bar;   /* (its scroll: menu_social.h ms_scroll_said) */
+        ms_scroll_said(&kept, &back, &drawn, &latest, &bar);
+        ao_raw(o, ",\"kept\":"), ao_int(o, kept);
+        ao_raw(o, ",\"back\":"), ao_int(o, back);
+        ao_raw(o, ",\"lines\":"), ao_int(o, drawn);
+        ao_raw(o, ",\"latest\":"), ao_bool(o, latest);
+        ao_raw(o, ",\"bar\":"), ao_bool(o, bar);
     }
+    /* the name tags (app_tags.h): this frame's (seat, view, name, the mode's text, the anchor in EFB pixels, size, strength,
+     * metres from the followed machine and before the camera), the view's viewport, and the last request's places told for
+     * the pictures between of its copy (each tag's true place and its place at each picture) */
+    ao_raw(o, "},\"tags\":{");
+    app_tags_said(o);
     /* the game's own controller options while a visit is under way (app_gameopts.c): its state, the game's sub-mode, and
      * whether the game's 2D (every item and text of its menus) is drawn this frame: the HUD's one answer (gfx_hud_hidden) */
     const char *app_gameopts_said(int *sub);

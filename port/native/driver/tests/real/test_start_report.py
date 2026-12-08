@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The start report on the real program (PROTOCOL.md "The start report"; app/app_report.h):
   port/native/driver/drive run port/native/driver/tests/real/test_start_report.py [--exe X] [--linux] [--size ..]
 A hidden driver start's report says every unit, each "off" or "none" with the variable, word or rule that said so; the

@@ -669,7 +669,7 @@ bool program_from_gma(const material::Records& rec, const std::array<uint16_t, 3
   } else if (v.matHook == kHookWarp) {
     hook_warp(g, st, out);
     out.hookStages = 0;
-  } else if (v.matHook != 0 && v.matHook != kHookColour) {
+  } else if (v.matHook != 0 && v.matHook != kHookColour && v.matHook != kHookPaint) {  // (shopfix-1: the paint hook adds no stage)
     out.hooked = true;  // (not ported: counted and named by the compare)
   }
   // the post stages: the game's, or the neutral ones (plan section 3)

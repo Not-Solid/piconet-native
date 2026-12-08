@@ -1157,6 +1157,8 @@ std::string lift_line(const char* when) {
                               "route's jobs {}/{}); waiting or being made now {} (forms {}, the route's {})",
                               when, gfx::ms_since_process_start(), made[0] + made[1], asked[0] + asked[1], made[0], asked[0], made[1],
                               asked[1], waiting[0] + waiting[1], waiting[0], waiting[1]);
+  // (gpu-2) the immediate route's forms the complete seed lacks (imm_forms.cpp find: made in play; land-lib.sh seed_rule reads it)
+  t += fmt::format("; the immediate forms NOT IN THE SEED (made in play) {}", imm_forms::not_in_seed());
   t += g_coverHolding.load(std::memory_order_relaxed) ? "; the start's cover still holds (the picture not shown yet)" : "; the start's cover lifted";
   if (!g_lifted.load(std::memory_order_acquire))
     return t + "; NOT LIFTED YET";

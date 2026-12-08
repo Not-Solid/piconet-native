@@ -3,7 +3,9 @@
 // renamed over the file (a reader never sees half a file; a reader holding the file open on Windows only delays the
 // rename: the host tries again at its next frame, never waiting). No secret is ever in it: the broadcast key is the
 // link's alone.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <cstdint>

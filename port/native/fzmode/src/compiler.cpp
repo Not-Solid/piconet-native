@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeCompiler.cs: the one compiler of game modes, a .fzmode file to its package (formats.md section 9). The first
 // error stops the compile; warnings are gathered. Translated method for method; the C# line of each is noted where the
 // order of its checks matters.

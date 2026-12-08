@@ -2,7 +2,9 @@
 // parsed whole (nothing after it, at most 64 deep, a UTF-8 mark dropped, bytes that are no UTF-8 read as U+FFFD as
 // File.ReadAllText reads them), and JsonElement's typed reads, which fail (the whole file then unreadable) where
 // .NET's throw. Writing: the launcher's form (JsonObject.ToJsonString, compact or indented) by hand.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <charconv>
 #include <cmath>

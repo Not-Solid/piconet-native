@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """`drive doctor`: what a new agent runs first. Each check is one line: `ok`, `note` (works, worth knowing) or `FIX`
 (with what to do). Exit status 0 when nothing says FIX. Reads only; starts no game."""
 import glob

@@ -3,7 +3,9 @@
 // each other.
 // The network layer of the F-Zero GX online mod, lifted from the Dolphin fork (dolphin-fzgx Core/FzgxNet.cpp at
 // 5bdc7c640e). Guest memory is read and written through fzgx::Guest; the mod's memory is fzgx::ModData.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -261,14 +263,30 @@ struct Session
   u32 lag_ms = 0;  // test: an added round trip, half on what is sent and half on what is received
   u32 jitter_ms = 0;  // test: each packet, either way, is held up to this much longer (so packets overtake each other)
   u32 jitter_state = 0x9E3779B9;
+  // tests (Debug::up_holds): the upstream spike under way (until then everything sent waits), the next periodic one, the
+  // last displayed-frame roll for a random one, and how many were made
+  Clock::time_point up_hold_until{}, up_next{}, up_rolled{};
+  u32 up_holds_made = 0;
+  std::unique_ptr<File> pose_log;  // tests (Debug::pose_log): NotePoses' file
   // packets held by the test lag, each with the time it is let through
   std::vector<std::pair<Clock::time_point, std::vector<u8>>> lagged;
   std::vector<std::pair<Clock::time_point, std::vector<u8>>> outgoing;
   std::vector<Row> official;  // per step
   std::map<u32, Row> pending;
+  // LATE INPUTS KEPT (relay_wire.cpp TakeSeatRows; a relay from 0.7.5 on, in a race whose every game says Takes): seats'
+  // official records that came before their whole frame did, by step, each with the seats it holds (bit j: seat index
+  // j); the steps each seat index is final for (at least official.size(): SeatsKnown); and the relay's deadline frontier,
+  // the frames whose deadline had passed, waiting at most for seats whose input is late (the run-ahead limit counts
+  // from it: RunAheadFront). Empty and 0 with a relay that sends none: everything is as before.
+  std::map<u32, std::pair<Row, u32>> seat_rows;
+  std::vector<u32> seat_have;
+  u32 deadline = 0;
+  u32 seat_rows_taken = 0;  // seat rows packets taken (the summary line's `seatrows`)
   std::map<u32, std::array<u8, RECORD>> my_inputs;
   Clock::time_point last_join{};
   Clock::time_point last_ready{};
+  Clock::time_point last_takes{};  // the last Takes said in the race (SayAhead), and what it said
+  bool said_ahead = false;
   // the start gate's wait, for the panel (fzgx/panel.h): when it began, and when the host was last told to draw
   Clock::time_point gate_since{}, panel_told{};
   Clock::time_point last_input{};
@@ -532,7 +550,8 @@ extern bool s_config_failed;
 // frames (Late once none did for STALL_AFTER). Else it waits until they come, the relay is heard nothing from
 // for RELAY_LOST_END (RESULTS_LOST once the race is settled), or REJOIN_WAIT.
 enum class Waited { Here, Never, Late };
-Waited WaitFor(Session& s, u32 count, bool hold = false);
+// `front`: the frames counted are RunAheadFront's (the run-ahead limit), not the whole official frames.
+Waited WaitFor(Session& s, u32 count, bool hold = false, bool front = false);
 void Fail(Guest& g, Session& s, u32 step);
 // THE RECORDING's END: every way out of a race comes here (once; `step` the step the game stands at): the recording takes
 // the final steps so far, its results after them, and no more (Recorder::End). session.cpp says who calls it.
@@ -554,10 +573,17 @@ u64 RelayKey(u64 token);
 void Send(Session& s, const std::vector<u8>& packet);  // a packet as relay::Encode writes it
 void Drain(Session& s);
 void SendInputs(Session& s);
+// Tells the relay whether this game runs ahead now (Takes Ahead; relay_wire.cpp).
+void SayAhead(Session& s, bool ahead);
 void Ping(Session& s);
 
 // step.cpp
 u32 Have(const Session& s);
+// The run-ahead limit's frontier (MAX_AHEAD): the whole official frames, or the relay's deadline frontier when its
+// frames wait only for seats whose input is late (relay_wire.cpp TakeSeatRows): such a seat is not waited for.
+u32 RunAheadFront(const Session& s);
+// The newest step any seat's official record is known for (at least Have).
+u32 SeatsKnown(const Session& s);
 Row RowFor(const Session& s, u32 t);
 void WriteRow(Guest& g, const Session& s, u32 t, const Row& row);
 void ChecksumPrevious(Guest& g, Session& s, bool extra);
@@ -637,7 +663,12 @@ struct WorkerTrace
   bool have = false;
   u32 clock = 0;
   std::vector<u8> state;
+  std::string poses;  // (Debug::pose_log: the step's machines' places, PosesNow)
 };
+// Tests (Debug::up_holds): when what is sent now may go (an upstream spike: its end; none: the epoch).
+Clock::time_point UpHeld(Session& s);
+// Tests (Debug::pose_log): the race's machines' places now, as the pose log's line ends them ("x y z;" by seat).
+std::string PosesNow(const Guest& g, const Session& s);
 WorkerTrace TraceOnWorker(Guest& gw, u32 step);
 void TraceAdopted(Session& s, u32 step, u32 value, const WorkerTrace& w);
 void Dump(Guest& g, const std::string& name);

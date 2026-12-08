@@ -38,7 +38,7 @@
  * array named r1, the frame's size, written and read big-endian as the assembly does (stw then lfd: the
  * 0x43300000 trick). fn_80024E6C and fn_80025004 take the host pointer the generated caller passes (&arg1->unk_6c,
  * the memory rule) and turn it into the guest address r3 holds (SIM_A).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ */
 #include <stdint.h>
 #include "sim_mem.h"
 #include "ppc_ops.h"

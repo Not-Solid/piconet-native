@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # piccrop.py OLD.png NEW.png x0,y0,x1,y1 OUT.png [pad] [scale]: old over new (and the difference x4 beneath) of one box (class4, fzr batch 6; PIL only)
 import sys
 from PIL import Image, ImageChops

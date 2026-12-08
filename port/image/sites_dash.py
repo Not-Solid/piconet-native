@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The dash plate's boost as data: one word of
 the patch list, so that the length of a dash plate's boost is int(A + B x D) with A and B the two floats of the
 machine's seat (memmap.SEAT_BLOCK: the seat's constants, +SEAT_DASH_BASE and +SEAT_DASH_SCALE), D the machine's boost

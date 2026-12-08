@@ -25,7 +25,9 @@
  *
  * Windows here; Linux's window is app_window_sdl.c (the same calls, through Aurora's SDL), which shares the screenshot
  * key's part below.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_report.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -1896,7 +1898,7 @@ int app_window_key(int dik)
 
 /* once a frame (app_frame): the window's messages, then the clock's pace (59.94 a second) unless the caller says the
  * frames are not paced; the clock with no window too (sound alone: the recomp's emulator keeps the console's speed by
- * its clock, CoreTiming::Throttle, and the sound follows the frames, nax/fifo.h) */
+ * its clock, CoreTiming::Throttle, and the sound follows the frames, nax/queue.h) */
 /* The clock's schedule starts again from now: the frames after a wait the program chose (app_main.c's start hold) are
  * not run back to back to make that time up, which would queue them at Aurora again. FIELD_PACED: the field ahead was
  * already paced (the start gate's loop: its last turn waited it out), so the next pace's deadline is that field's end, or

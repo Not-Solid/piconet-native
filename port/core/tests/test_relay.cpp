@@ -1,5 +1,7 @@
 // Tests of a match race against a relay that is the test itself, on the loopback.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "net_internal.h"
@@ -162,6 +164,85 @@ void TestARelayGoneMidRaceNeverHoldsTheFrames()
   CHECK(host.notices.find("the race is handed back while it stands for its relay: it leaves here") != std::string::npos);
   Shutdown();
   CHECK(ExitCode() == EXIT_LEFT_RACING);
+  Init(host, Options{});
+}
+
+// LATE INPUTS KEPT (relay_wire.cpp TakeSeatRows): a relay whose whole frames wait for a seat whose input is late
+// (here this game's own: its frames stop at 12) says so with seat rows, whose deadline frontier moves on with its
+// clock. The game is not held at the run-ahead limit of the whole frames (12 + 24): it counts from the relay's deadline
+// frontier, as it counted from the whole frames when they closed at their deadline. The seat rows' records of a seat
+// (this game's own, as final) are taken; a packet whose lengths say more than it holds takes nothing past its end.
+void TestALateSeatHoldsNoGameAtTheRunAheadLimit()
+{
+  Udp relay;
+  CHECK(relay.Open());
+  Options options;
+  options.debug.relay = "127.0.0.1:" + std::to_string(relay.LocalPort()) + ":1f2e3d4c5b6a7988";
+  TestHost host;
+  host.time = std::chrono::steady_clock::now();
+  Init(host, options);
+  FakeRace race(host, 10, 100000, false);
+  std::optional<Endpoint> game;
+  const auto put32 = [](std::string& p, u32 v) {
+    for (int i = 3; i >= 0; --i)
+      p += static_cast<char>(v >> (8 * i));
+  };
+  const auto put64 = [](std::string& p, u64 v) {
+    for (int i = 7; i >= 0; --i)
+      p += static_cast<char>(v >> (8 * i));
+  };
+  constexpr u32 WHOLE = 12;
+  u32 frames = 0;
+  for (; frames < 120; ++frames)
+  {
+    u8 buffer[512];
+    std::size_t n = 0;
+    Endpoint from;
+    while (relay.Receive(buffer, sizeof(buffer), &n, &from))
+      game = from;
+    if (game)
+    {
+      const auto send = [&](const std::string& packet) { relay.Send(packet.data(), packet.size(), *game); };
+      const u32 step = race.g.Read32(net::STEP);
+      std::string joined = FromRelay('\x04');
+      put32(joined, 1);
+      joined += '\0';
+      put32(joined, 3);
+      joined += std::string(13, '\0');
+      send(joined);
+      std::string go = FromRelay('\x06');
+      put32(go, 1);
+      put32(go, 0);
+      send(go);
+      std::string official = FromRelay('\x08');
+      put32(official, 0);
+      official += static_cast<char>(WHOLE);
+      put32(official, 3);
+      official += std::string(WHOLE * 12, '\0');
+      send(official);
+      // seat rows: the deadline frontier at this game's step, seat 0's records (its own, final) from 12 on
+      const u32 known = std::min<u32>(15, step > WHOLE + 2 ? step - WHOLE - 2 : 0);
+      std::string rows = FromRelay('\x0F');
+      put32(rows, step);
+      put32(rows, WHOLE);
+      put32(rows, 3);
+      put64(rows, known);
+      put64(rows, 0);
+      rows += static_cast<char>(known);
+      rows += std::string(6 * known, '\0');
+      send(rows);
+    }
+    if (!race.Frame())
+      break;
+  }
+  const u32 step = race.g.Read32(net::STEP);
+  CHECK(game.has_value() && host.stops == 0);
+  CHECK(step > WHOLE + 24 + 30);   // (held at 12 + 24 before)
+  if (step <= WHOLE + 24 + 30)
+    std::printf("  the game stood at step %u with the relay's deadline frontier moving on\n", step);
+  CHECK(host.log.empty());
+  CHECK(host.notices.find("kept open") == std::string::npos);
+  Shutdown();
   Init(host, Options{});
 }
 

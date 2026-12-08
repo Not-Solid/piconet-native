@@ -10,7 +10,9 @@
  * Only the lines in view are drawn (mui_rows_visible over the lines' tops), and everything is cut to the band on the
  * CPU as well as by the scissor (band_in): the owner once saw a venue's word and a card over Course & Music's tabs.
  * The card's frame is cut at the band's edges, its track laid out on the whole card and shown inside the cut frame.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

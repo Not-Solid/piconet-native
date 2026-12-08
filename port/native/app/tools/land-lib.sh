@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # land-lib.sh: what land.sh, start-check.sh, exact-gate.sh and wincheck.sh share (sourced, never run).
 #   say/die, the house locks, the owner's game (owner.sh + the programs running from one folder), a stop by exact PID,
 #   safe_rmdir: the only way these scripts remove a folder (one of a fixed list of throwaway folders, never a glob),
@@ -32,7 +35,10 @@ DLLS="aurora-present.dll SDL3.dll VCRUNTIME140.dll VCRUNTIME140_1.dll
 # (lib/fzr/imm_seed.cpp; its start tells every key ahead, the cover holds until they are made). The renderer's build puts it
 # beside the library (port/native/render/CMakeLists.txt, from backends/aurora/seed); a landing ships the one of the commit it
 # builds (land.sh 2b), a package or a release the runtime's. Without it every immediate form is made in play.
-FZR_LISTS="fzr_imm_seed.bin"
+# (gpu-1 piece 5) and THE SHIPPED SPIR-V (lib/vk/spirv_pack.hpp: the seed's stages, made by the renderer's build, render/tools/
+# fzr_spirv_pack): without it the first start compiles them (nothing is made later for its lack). (gpu-2) and THE SEED's TOLD KEYS
+# (fzr_imm_told.bin: the rule over the records run by the same build step, lib/fzr/imm_seed.hpp): without it nothing is told ahead
+FZR_LISTS="fzr_imm_seed.bin fzr_imm_told.bin fzr_spirv.bin"
 # The Visual C++ runtime's libraries a shipped DLL imports beyond the four in DLLS (aurora-present.dll: MSVCP140_2.dll).
 # Shipped beside the program like those four (main, 2026-11-17: a 0.6.x launcher that updates itself runs no Setup, so
 # the installer's prerequisite never reaches that player). Their source is Microsoft's redistributable folder of the
@@ -65,47 +71,22 @@ die() { say "$*"; exit 1; }
 
 has_dlls() { local f; for f in $DLLS; do [ -f "$1/$f" ] || return 1; done; }
 
-# (render1-b5m6, decision 20; render1/land-changes.md STEP 2) THE IMMEDIATE FORMS' SEED: a form the packet route met that the
-# shipped fzr_imm_seed.bin lacks is a COUNTED FAILURE, never a warning (the uber stand-in draws it, but making its pipeline in
-# play is the stall the seed closed; nothing learns forms on a player's PC). seed_rule LOG: 0 when LOG has the renderer's
-# "[fzr-imm] immediate forms not in the seed: N" line (lib/fzr/imm_seed.cpp finish) and every one says N = 0; else 1, the
-# line and its named keys said (a log with no such line fails too: a count not said is not a count of 0).
-# (render1-a3s7, main's ruling 2026-11-25 01:5x, UNTIL STEP 10 removes it with the route half) THE LIST SPANS' EXCUSE: forms
-# "from a list call's span" (route 2: rec_read draw_packet, decision 34's backstop) are REPORTED, not failed, when the same
-# run's cover reads 0 pipelines made after the lift and 0 items left out after it (the engine's cover line "AFTER IT LIFTED: ...",
-# the run's totals; without it the told lines counted), i.e. the backstop worked. Only what is known is excused: every named
-# key a list span and none unnamed (the renderer names the first 16 only, so a larger count is not excused). An immediate
-# packet's or a part's form outside the seed fails as before.
+# (render1-b5m6, decision 20; render1/land-changes.md STEP 2) THE IMMEDIATE FORMS' SEED: a form the immediate route meets that the
+# seed lacks is a COUNTED FAILURE, never a warning (its pipeline is made in play: the stall the seed closed). seed_rule LOG: 0 when
+# LOG's run's-end lift line (lib/fzr/batch.cpp lift_line, said at every run's end) counts "the immediate forms NOT IN THE SEED (made
+# in play) 0" (imm_forms.cpp find: the seed complete with the disc walk's part, gpu-2); else 1, the line said (a log with no such
+# line fails too: a count not said is not a count of 0). (gpu-2: the old "immediate forms not in the seed" line was the dead
+# collection's, imm_seed finish, never said since render1-vk104; the list spans' excuse went with it)
 seed_rule() {
-  local log=$1 lines bad named n keys spans made left
-  lines=$(tr -d '\r' < "$log" 2>/dev/null | grep -a '^\[fzr-imm\] immediate forms not in the seed: ' || true)
-  if [ -z "$lines" ]; then
-    say "start check: no \"[fzr-imm] immediate forms not in the seed\" line in $log (the seed's count was not said)"
+  local log=$1 line n
+  line=$(tr -d '\r' < "$log" 2>/dev/null | grep -a "^\[fzr-core\] THE LIFT LINE (the run's end)" | tail -1 || true)
+  n=$(echo "$line" | sed -n 's/.*the immediate forms NOT IN THE SEED (made in play) \([0-9]*\).*/\1/p')
+  if [ -z "$n" ]; then
+    say "start check: no run's-end lift line with the immediate forms' count in $log (the seed's count was not said)"
     return 1
   fi
-  bad=$(echo "$lines" | grep -av '^\[fzr-imm\] immediate forms not in the seed: 0 ' | head -2 || true)
-  [ -n "$bad" ] || return 0
-  named=$(tr -d '\r' < "$log" | grep -a '^\[fzr-imm\]   not in the seed: key ' | awk '!s[$0]++' || true)
-  n=$(echo "$lines" | sed -n 's/^\[fzr-imm\] immediate forms not in the seed: \([0-9]*\) .*/\1/p' | sort -n | tail -1)
-  keys=$(echo "$named" | sed -n 's/^\[fzr-imm\]   not in the seed: key \([0-9a-f]*\) .*/\1/p' | sort -u | wc -l)
-  spans=$(echo "$named" | grep -a " from a list call's span " | sed -n 's/^\[fzr-imm\]   not in the seed: key \([0-9a-f]*\) .*/\1/p' | sort -u | wc -l)
-  # the cover's totals: the engine's last cover line ("AFTER IT LIFTED: items left out N, stand-in draws S, pipelines made M"; the
-  # told lines stop at 48), else the told lines counted
-  local cl; cl=$(tr -d '\r' < "$log" 2>/dev/null | grep -a -o 'AFTER IT LIFTED: items left out [0-9]*, stand-in draws [0-9]*, pipelines made [0-9]*' | tail -1 || true)
-  if [ -n "$cl" ]; then
-    left=$(echo "$cl" | sed 's/.*items left out \([0-9]*\),.*/\1/'); made=$(echo "$cl" | sed 's/.*pipelines made \([0-9]*\)$/\1/')
-  else
-    made=$(grep -ac '^\[fzr-core\] (render1-a3s2) MADE AFTER THE LIFT' "$log" 2>/dev/null || true)
-    left=$(grep -ac '^\[fzr-core\] THE COVER: left out after it lifted' "$log" 2>/dev/null || true)
-  fi
-  if [ "${n:-0}" -gt 0 ] && [ "$spans" = "${n:-0}" ] && [ "$keys" = "$spans" ] && [ "${made:-0}" = 0 ] && [ "${left:-0}" = 0 ]; then
-    say "start check: immediate forms not in the shipped seed: $n, ALL list call spans EXCUSED (decision 34's backstop, until step 10; the cover: 0 made after the lift, 0 left out after it)"
-    return 0
-  fi
-  say "start check: immediate forms NOT IN THE SHIPPED SEED (decision 20: a failure): $(echo "$bad" | cut -c1-200 | tr '\n' '|')"
-  say "start check:   the list spans' excuse (until step 10) NOT taken: $n not in the seed, $keys named ($spans list call spans); the cover: ${made:-0} made after the lift, ${left:-0} left out after it"
-  named=$(echo "$named" | head -8 | cut -c1-200)
-  [ -z "$named" ] || say "start check:   the keys: $(echo "$named" | sed 's/^\[fzr-imm\]   not in the seed: //' | tr '\n' '|')"
+  [ "$n" = 0 ] && return 0
+  say "start check: immediate forms NOT IN THE SEED (decision 20: a failure): $n made in play; $(tr -d '\r' < "$log" | grep -a 'a form NOT IN THE SEED' | head -4 | cut -c1-160 | tr '\n' '|')"
   return 1
 }
 

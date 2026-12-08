@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-win.sh [configure]: aurora-present.dll for Windows x86-64 from THIS tree (port/native/render), cross-built from WSL with
 # clang-cl and lld-link against the installed MSVC 14.44 and Windows SDK 10.0.26100.0, with the 0.6.x release build's options
 # and dependency sources (the one committed copy of the workers' build-win.sh; ONE-REPO.md 3). Into BUILD (default: the
@@ -44,5 +47,5 @@ if [ "${1:-}" = configure ] || [ ! -f "$B/build.ninja" ]; then
     -DFETCHCONTENT_SOURCE_DIR_VMA="$VK/VulkanMemoryAllocator" > "$(dirname "$B")/configure-win.log" 2>&1 \
     || { grep -B2 -A12 "CMake Error" "$(dirname "$B")/configure-win.log" | head -60; exit 1; }
 fi
-"${LOCK[@]}" "$NINJA" -C "$B" -j16 gxruntime_aurora_present gxruntime_aurora_present_seeds > "$LOG" 2>&1 || { grep -E "error|FAILED" "$LOG" | head -40; exit 1; }
+"${LOCK[@]}" "$NINJA" -C "$B" -j16 gxruntime_aurora_present gxruntime_aurora_present_seeds gxruntime_aurora_present_spirv > "$LOG" 2>&1 || { grep -E "error|FAILED" "$LOG" | head -40; exit 1; }
 tail -2 "$LOG"; ls -la "$B/aurora-present.dll"

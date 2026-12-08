@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """tasks.py SNAPSHOT.ram TREE: the simulation manager's tasks in an arena snapshot, with what the native tree has.
 
 The step is the simulation manager [G+0x21F88] walked by fn_1_407C (the race map 2.2-2.3): lists 0..31 at

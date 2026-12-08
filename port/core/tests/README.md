@@ -10,6 +10,7 @@ plain memory, and the game is a stand-in whose steps are a hash of its inputs.
 | `harness.h` | What the tests share: `CHECK`, the host, the stand-in game and race, the temporary folder, a replay made by hand |
 | `parts.h` | The other parts' files the tests read (`ProtocolFile`, `LauncherFile`): the protocol's and the launcher's checkouts, which `run.sh` takes from `port/setup/pins.tsv` |
 | `test_guest.cpp` | The game's memory and the data window; the small helpers (SHA-1, strings, base64, UDP) |
+| `test_helpers.cpp` | The small helpers (`src/helpers.h`) against public examples: SHA-1 and SHA-256 against FIPS 180-4's published examples, base64 against RFC 4648's section 10, the whole-text number, the strings, a folder's files in their order, a file whose flush fails (`/dev/full`), the log by level |
 | `test_rollback.cpp` | The undo log, the locked cache in it, the rollback interface, the checksum, the data window left alone |
 | `test_rollback_state.cpp` | The list of rollback's state (`port/facts/rollback-state.tsv`) against the undo log: every byte changed, restored, and judged by its row |
 | `test_files.cpp` | A launch file's match and a replay read into a race; every set-up and file that is refused |

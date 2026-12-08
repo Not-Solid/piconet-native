@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The finish and the results list, per player: the image's routine that watches the local racer's finish
 (frame_hud.py `finwatch`) and the helpers of the picture's sites (follow.py: the countdown's six readers, the
 results list's row test), run here as the bytes the image holds, against a made-up game: two machines, the race's

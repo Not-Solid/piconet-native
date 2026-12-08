@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """CLASSIC's EVERY SCREEN (render1 step 7, render1-b7r): the original game (--original-game) driven hidden through the
-driver, one game a part, each under three minutes, with the immediate forms' keys kept as the sweep keeps them
-(test_imm_seed_sweep.py's sweep(): AURORA_FZR_IMM_SEED_OUT, AURORA_TEST_SIZE 2560x1440, the key file to
-SWEEP_KEEP/sweep-NAME.bin). Classic has no tree of ours: the pad as a player's, and waits on the original game's own
+driver, one game a part, each under three minutes, as the sweep runs them (test_imm_seed_sweep.py's sweep(): AURORA_TEST_SIZE
+2560x1440; since gpu-2 nothing is collected: each game's log says the zeros, THE CHECK of the seed). Classic has no tree of ours: the pad as a player's, and waits on the original game's own
 mode (the driver's classic.py: state()['classic'] = mode.sub-mode, the race's phase; race.on in Classic). Each screen
 is one full picture in the trace (shot-NNNN-NAME.png): the rows (census, FAILURE AFTER THE COVER, not in the seed)
 are cut from the log at each picture (render1-b7r-out/tools/rows.py).
@@ -10,7 +12,7 @@ The game's modes met (.bss 0x960.0x962): 10.158 the boot logos, 10.154 the title
 1.14 SELECT MODE (a 3x3 grid: GRAND PRIX, VS. BATTLE, TIME ATTACK / PRACTICE, STORY, REPLAY / CUSTOMIZE, OPTIONS,
 PILOT PROFILES), 1.15 SELECT CUP, 1.16 SELECT MACHINE, 1.34 MACHINE SETTINGS, 2.36 a Grand Prix race.
 
-  . ~/projects/render1-b7r-out/env.sh   (SWEEP_EXE SWEEP_RUNTIME SWEEP_AURDATA SWEEP_OUT SWEEP_KEEP SWEEP_TRACES
+  . ~/projects/render1-b7r-out/env.sh   (SWEEP_EXE SWEEP_RUNTIME SWEEP_AURDATA SWEEP_OUT SWEEP_TRACES
                                           DRIVE_GAME_LOCK)
   port/native/driver/drive run port/native/app/tools/imm-seed-sweep/test_classic_walk.py -k test_classic_NAME
 """
@@ -18,7 +20,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import test_imm_seed_sweep as sw  # noqa: E402  (the sweep's one game: started, keys kept, ended)
+import test_imm_seed_sweep as sw  # noqa: E402  (the sweep's one game: started, ended)
 
 CLASSIC = ['--original-game']
 HELD = {'AURORA_TEST_LOCKSTEP': '1'}     # (the held clock: the frames as fast as the PC draws them)
@@ -354,6 +356,53 @@ def test_classic_interview_fresh_max():
 def test_classic_cup_end():
     sw.sweep('classic_cup_end', CLASSIC, cup_end, env_more={'APP_ORIG_CPU': '1', 'AURORA_TEST_LOCKSTEP': '1',
                                                            'APP_ORIG_GP_RACE': '6'})
+
+
+def machine_settings(g):
+    """(worm-1) THE CLOSE-UP PILOT: GRAND PRIX > EXPERT > RUBY CUP > the first machine > the course card > MACHINE SETTINGS, where
+    the pilot stands beside the machine as a STITCHED close-up model (17 bones; PILOT PROFILES, the podium and the interview
+    draw the low-detail pilots): a picture at the card and 4 at the settings, 30 frames apart; then THE HELD CHECK over the
+    run (no FAILURE line; its worm-1 counts: a stitched list naming a matrix slot with no bone of its model, a row drawn
+    with a slot the palette lacks). Before worm-1 this pilot's boots, forearms and belt were drawn on other bones."""
+    import re
+    grand_prix_to_settings(g)
+    for i in range(4):
+        g.shot(f'machine-settings-{i + 1}')
+        g.advance(30)
+    g.advance(620)   # (a HELD CHECK line every 600 frames)
+    with open(g.trace.log_path, 'rb') as f:
+        text = f.read().decode('utf-8', 'replace')
+    lines = re.findall(r'THE HELD CHECK \(render1-vk171\) [^:]*: (PASS|FAILURE): .*?\(worm-1\) stitched lists loaded naming a slot '
+                       r'with no bone of their model (\d+), stitched rows drawn with a slot the palette does not hold (\d+)', text)
+    print(f'machine settings: THE HELD CHECK {len(lines)} lines, {sum(1 for x in lines if x[0] != "PASS")} FAILURE', flush=True)
+    assert lines, 'no HELD CHECK line with the stitched counts (a build before worm-1?)'
+    assert all(x[0] == 'PASS' for x in lines), f'THE HELD CHECK failed: {[x for x in lines if x[0] != "PASS"]}'
+
+
+def grand_prix_to_settings(g):
+    """GRAND PRIX > EXPERT > RUBY CUP > the first machine > the course card (a picture) > MACHINE SETTINGS"""
+    boot_to_select_mode(g, shots=False)
+    to_item(g, 'gp')
+    for _ in range(2):
+        press(g, 'ddown', after=12)
+    press(g, 'a', after=0)
+    at(g, 1, 15, frames=300)
+    g.advance(60)
+    press(g, 'a', after=0)
+    at(g, 1, 16, frames=300)
+    g.advance(60)
+    press(g, 'a', after=0)
+    at(g, 2, frames=600)
+    g.wait(state=('classic.phase', '==', 0x25), frames=300)
+    g.advance(60)
+    g.shot('course-card')
+    press(g, 'a', after=0)
+    g.wait(state=('classic.phase', '==', 0x26), frames=600)
+    g.advance(60)
+
+
+def test_classic_machine_settings():
+    sw.sweep('classic_machine_settings', CLASSIC, machine_settings, env_more=HELD)
 
 
 def test_classic_grand_prix():

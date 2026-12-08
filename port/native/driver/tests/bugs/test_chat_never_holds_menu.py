@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The chat box never takes the menu from a player who is not typing (pick-1; players on 0.7.33: "they select a machine
 and then it doesn't pick the right machine"; the owner: "I think it has to do with the shitty chat window", "It
 prevents players from interacting with the menu", "It should just work like any other chat window like WoW", "It's

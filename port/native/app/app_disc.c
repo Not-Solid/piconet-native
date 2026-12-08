@@ -1,5 +1,7 @@
 /* app_disc.c: the player's disc, a folder or a plain image, and its file system table (app_disc.h).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_disc.h"
 #include "disc_check.h"
 #include "disc_record.h"
@@ -13,6 +15,8 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <sys/stat.h>
 #endif
 
 void app_sha1_hex(const void *data, uint64_t size, char hex[41]);   /* app_sha1.c */
@@ -721,4 +725,49 @@ int64_t app_disc_read_stock(const app_disc *d, uint32_t n, uint64_t offset, void
     read_job j = {d, n, len, offset, buf, -1, 1, 1};
     read_now(&j);
     return j.got;
+}
+
+int64_t app_disc_read_aside(const app_disc *d, uint32_t n, uint64_t offset, void *buf, uint32_t len)
+{
+    read_job j = {d, n, len, offset, buf, -1, 1, 0};
+    read_now(&j);
+    return j.got;
+}
+
+/* a host file's size and time written (100 ns since 1601 on Windows, ns since 1970 elsewhere): 0, or -1 */
+static int file_stamp(const char *path, uint64_t *size, uint64_t *when)
+{
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return -1;
+    *size = (uint64_t)a.nFileSizeHigh << 32 | a.nFileSizeLow;
+    *when = (uint64_t)a.ftLastWriteTime.dwHighDateTime << 32 | a.ftLastWriteTime.dwLowDateTime;
+#else
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+        return -1;
+    *size = (uint64_t)st.st_size;
+    *when = (uint64_t)st.st_mtim.tv_sec * 1000000000ull + (uint64_t)st.st_mtim.tv_nsec;
+#endif
+    return 0;
+}
+
+int app_disc_source(const app_disc *d, uint32_t n, char *out, uint32_t size)
+{
+    if (n == 0 || n >= d->count || d->e[n].dir || !size)
+        return -1;
+    char p[1400];
+    const char *kind;
+    if (app_disc_overlaid(d, n))
+        kind = "mod", snprintf(p, sizeof p, "%s", d->over[n].host);
+    else if (d->image)
+        kind = "image", snprintf(p, sizeof p, "%s", d->root);
+    else if (kind = "file", app_disc_host_path(d, n, p, sizeof p) != 0)
+        return -1;
+    uint64_t bytes = 0, when = 0;
+    if (file_stamp(p, &bytes, &when) != 0)
+        return -1;
+    const int w = snprintf(out, size, "%s %s %llu %llu", kind, p, (unsigned long long)bytes, (unsigned long long)when);
+    return w > 0 && (uint32_t)w < size ? 0 : -1;
 }

@@ -14,7 +14,9 @@
  * lists and the "Preparing graphics" indicator were Dawn's, and went with it.)
  *
  * Switches: APP_PREPGFX_EXIT=1 (above); APP_FRAME_STATS=1 the menu's frame times every 10 s.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

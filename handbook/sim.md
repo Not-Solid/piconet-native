@@ -221,6 +221,32 @@ Deep rollbacks run on a second context while the game goes on.
   goes there only when a watch of every access shows no read before a write in a step; one a step reads is state.
   The differing words are printed as the comparison read them (the cache through Host::Scratch).
 
+## The rivals' smoothing through rollbacks
+
+The image's smooth.py, sites_drawn.py, sites_shadow.py and sites_effects.py, ported (core rivals_smooth.h says how,
+rivals.h when), with a rule of its own for the offset: each rival's offset is made by its OWN corrections only. When a
+rollback moves a rival's place at the step last drawn (the place drawn from, against that step's end as the re-run or
+the worker's adopted run left it), that difference is added; every frame every offset fades by 0.85. An isolated
+correction (none for that rival the frame before) is added whole, so the rival is drawn on from where it was (the
+image's look, kept by the owner 2026-12-08); one in a run of corrections fades from its own frame (whole, frame after
+frame, a sum crossed the snap). A correction over 50 units even faded (a restore) is shown as the race has it, the
+offset before kept; the offset snaps to 0 below 0.01 or not a number; only its part along the road is
+kept for a machine on the road. The image's own rule (held every rival's offset on any frame that corrected any seat, rebuilt from a
+dead-reckoned place) held offsets of 30+ units in a 30-seat race with a rollback nearly every frame; measured and
+replaced (agent_docs/rivals-1/DESIGN.md). The local racer and the followed one are never smoothed. The record is the
+image's, at layout::SMOOTH in the data window (48 bytes a seat), so its other readers work natively: the hit display's
+lunge (hits.cpp), the spectator's places, the pictures between (runahead.cpp) and the race's summary line. Nothing a
+step reads is written:
+- Keep: every machine's place as each step begins (session.cpp's hook `RivalsKeep`, the worker's hook on its memory,
+  copied over at `RivalsAdopted`), a ring of 128 steps on the host.
+- Draw: sim_frame.c's walk at list 10 of the frame's LAST step (`sim_rivals_draw`, app_step.c; smooth_hook's place):
+  each smoothed rival's drawn translation (+0x158/+0x168/+0x178).
+- Shadow and effects follow from the record at their sites (sim_rules_picture.c `sim_rule_rivals_shadow`,
+  `sim_rule_rivals_effect`: rows in rule-sites-picture.tsv).
+- Restore: app_step.c `step_site_body` puts the race's places back first, before the hook and any step (where the
+  drawn place still stands).
+- `--rivals-log FILE` (tests): the binary record the offline measure reads.
+
 ## Lanes: CarCalc's machine jobs on several cores
 
 A batch whose jobs all run (a first run, a run again the rule runs whole) can run on several threads at once, exactly
@@ -364,7 +390,13 @@ A batch whose jobs all run (a first run, a run again the rule runs whole) can ru
   heaps, HUD, sound, the presentation. "0 differed" means the set above only.
 - Floats: `-ffp-contract=off`; fused sites only where retail fused them (portable/tables/fma.tsv, `verify_fma.py`
   against MWCC). The game's own libm and `qsort` are compiled from the game; only stdio/memory/string go to the host
-  libc (simset.py `HOST_LIBC`).
+  libc (simset.py `HOST_LIBC`). The sized memory and string calls (memcpy, memset, memmove, memcmp, memchr, strncpy,
+  strncat, strncmp) pass the unit's 32-bit word where the host reads a 64-bit size_t, and a 32-bit argument's upper
+  half is undefined in both native conventions: every tree unit calls them through memory_rule.c's `portable_*`
+  functions, which take the word and hand it on zero-extended (portable.h `PORTABLE_LIBC_SIZED`, names.py; a unit the
+  locked cache tracks keeps sim_mem.h's `sim_lc_memset`/`sim_lc_memcpy`, also 32-bit). Without it the compiler left a
+  host pointer's high half there: Classic's REPLAY list (memcard.c fn_1_B22AC's strncpy, 21 became 0x100000015)
+  filled 4 GiB and stopped on a write past the arena (0.7.1 to 0.7.34; test bugs/test_classic_replay_card.py).
 - How a change is proven (owner rule): equal results on the same inputs. References are the recordings (replays
   carry a checksum a step) and, for traces, earlier runs of the same file. The recomp is retiring: shared-engine
   changes are judged for native only. Inputs are chosen by code coverage, never by sweeping replays or modes.
@@ -401,7 +433,10 @@ A batch whose jobs all run (a first run, a run again the rule runs whole) can ru
   sim/sim_rules_*.c, written instruction by instruction from the image's routine. sim/gen_tree.sh appends them to
   a copy of site-overrides.tsv; app/gen_tree.sh adds gfx/gfx-sites.tsv and app/app-sites.tsv after.
 - sim/image-sites.tsv: the inventory of the image's 415 sites (89 race, 313 presentation, 9 setup, 2 frame,
-  2 glue) and where each lives natively ("-" for 172). Hand-kept; nothing checks it.
+  2 glue) and where each lives natively ("-" for 10 since 2026-12-07: pin, linked, tags, starter_arq, which have no
+  native place by design, and smooth_hook, shadow_follow and the four effect_draw rows, being ported on
+  native/rivals-1). Hand-kept, and held by sim/check_race_sites.py: every row whose native place names a site table
+  (rule-sites*.tsv, app-sites.tsv, gfx-sites.tsv), race or not, must have a row of it on its function.
 - Asm-only functions are faithful translations of the asm: ppc/, sim_axfx.c, sim_imgdec.c, sim_fastcast.c, and
   gfx/gfx_asm.c.
 
@@ -415,7 +450,7 @@ flush-to-zero, denormals-are-zero). Two operations need more, and each has two f
   form, so a NaN's bits are the reference's too), `ppc_canon` (psq_l, psq_st, float arguments and results) is one
   subtraction of zero. No test, no branch, no move to an integer register.
 - The tested forms (`PPC_PLAIN_FORMS` 0: AArch64, where a fused result that rounds up to FLT_MIN is flushed; x86 only
-  in the tests' guard build and a measuring build's second copies): the integer canon, and the fused builtin with a
+  in a measuring build's second copies): the integer canon, and the fused builtin with a
   test that sends a zero or tiny result to the reference sequence (`ppc_fmadds_slow`). The test fired on 23% of the
   fused operations of a race and never changed a bit on x86.
 - The plain forms are the reference ONLY under the sim's float mode (in the host's default mode a denormal passes
@@ -424,17 +459,31 @@ flush-to-zero, denormals-are-zero). Two operations need more, and each has two f
   `_mm_setcsr`), the lanes' (app_partial.cpp), the races' runners (app_races.c), simrun and gfxrun (`ppc_fpenv_enter`).
   The core's mode engine leaves the mode for its own arithmetic (mode.cpp `FloatControl`) and calls no helper. A fault
   handler that redirects a thread returns through the saved context, which restores the mode. Code that may run in
-  another mode uses `ppc_canon_bits` (the integer form): the per-machine rollback's put-back, the tests' argument
-  building (`test_canon`). A new thread that runs the game's code must take the game's thread's MXCSR first.
+  another mode uses `ppc_canon_bits` (the integer form): the per-machine rollback's put-back. A new thread that runs the game's code must take the game's thread's MXCSR first.
 - The check: a build with `FASTBUILD_SIM_DEFS=-DPPC_MODE_CHECK` reads the mode at every plain form's call; its exit
   line `app: float mode check|N calls|N OUTSIDE the sim's mode` must say 0 outside (2026-11-21, Linux: Emperor's Trial cm7 late with the rollback worker on and 8 lanes on,
   1,628,540,758 calls, 0 outside).
-- Proof (ppc/test/t_fpx.c, built by test/build.sh as OUT/t_fpx, `t_fpx all 2000`): canon on every one of the 2^32
-  singles; the four fused operations on every triple of 390 special singles and on built sweeps (products and sums at
-  the FLT_MIN edge, exact ties, overflow, NaNs of any payload), a NaN's bits included; the packed instructions lane by
-  lane. `FPX_WIN=1` builds the same proofs with the Windows target's compiler (OUT/t_fpx.exe). t_ops, t_mtx, t_rel,
-  t_rt, t_stc and t_skin hold both forms to the recompiled bodies (the plain build the plain forms, the guard build
-  the tested ones; `t_mtx-old` the plain forms under the matrix library's old code, what the tracked copy runs).
+- Proven once (2026-11, a test harness in ppc/test, removed 2026-12-07 by native/mpl-2 because it held rules derived
+  from GPL code and built against GXRuntime; the results stand, the runs cannot be repeated from the tree): canon on
+  every one of the 2^32 singles; the four fused operations on every triple of 390 special singles and on built sweeps
+  (products and sums at the FLT_MIN edge, exact ties, overflow, NaNs of any payload), a NaN's bits included; the
+  packed instructions lane by lane, with both the Linux and the Windows compiler; both forms held to the old
+  recompiled game's bodies for ppc_ops, the matrix library, ppc_rel, ppc_rt, ppc_stcoli and gfx_asm.c's skinning
+  routines. What checks these forms now: the float vectors (`ppc_fmadds_slow`, `ppc_fmadds_d`, `ppc_fmsubs_d`, below),
+  a `-DPPC_MODE_CHECK` build (above), `APP_MTX=check` and the exact gate.
+- The processor's own results (`ppc/gekko_fp.h`, one copy for the program: the sim through ppc_ops.h and ppc_fp.c, the
+  mode interpreters' GameSqrt in port/core and fzmode): the estimates `gekko_frsqrte` / `gekko_fres` (a 32-word table
+  each, `gekko_fp_table.h`, written by `gekko_fp_table.py` from the recorded outputs `vectors/frsqrte_index.tsv` and
+  `fres_index.tsv`: never edit the table by hand), the multiplier's 25 bits `gekko_round25` (its rule in the header) and
+  the once-rounded single fused multiply-add `gekko_fma_single_d` (the host's double FMA; only a result on a midpoint
+  between singles takes the exact integer path). The check: `port/native/ppc/vectors/check.sh [FULL-SET-FOLDER]`
+  (every row of every vectors file, CI's "float vectors"; `--hash` runs GameSqrt over all 2^32 singles), and port/core's
+  `TestTheGamesSquareRootIsTheProcessors`. A change there must keep every row; the exact gate is the race's proof.
+  Cost (clean-float-1, 2026-12-06, one core, gcc -O2 x86-64-v3, quiet: no): gekko_frsqrte 0.8 ns a call over an empty
+  loop (5.2 ns more than a multiply-add when each call waits for the one before), gekko_fres 1.4 ns (4.7 ns),
+  gekko_round25 and the fused single's common path 0.0 to 0.1 ns. The demo race of the exact gate against the release
+  line's program (APP_FRAME_TIMES, two runs each, alternated, hidden, no renderer, quiet: no): the step's median 340 us
+  against 345 us, the sim tasks' 347 us against 354 us, inside the runs' own spread (two runs of one program: 12% apart).
 - Also proven there and not used yet (no game measurement): fctiwz / fctiw / the floor as Jit64's minsd and one
   conversion, slw / srw / sraw as 64-bit shifts, round25 in a vector register. Not exact, never to be used: the double
   fused operation with one narrowing (it differs wherever Jit64's tie correction applies).
@@ -459,8 +508,8 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
 "the fast paths" is the full rule; in short:
 - Each entry that writes mtxA or transforms by it has `X_old` (the code as it was) and, on x86-64 with AVX2 and FMA in
   the plain copy, `X_fast`: the same operations in the same order on a matrix row or column in SSE lanes, 16 bytes a
-  load and a store. The tracked copy (per-machine rollback's record, lanes), AArch64, the lanes' audit and the tests'
-  guard build are `X_old` only.
+  load and a store. The tracked copy (per-machine rollback's record, lanes), AArch64 and the lanes' audit are
+  `X_old` only.
 - A fast path stores only what `X_old` would: a fused lane that `ppc_fmadds` would hand to its slow sequence is made by
   that sequence in place (the transforms and translates) or sends the call to `X_old`; every computed lane must be a
   zero or a normal number (so `ppc_canon` changes nothing and no NaN or infinity took part), else nothing is stored
@@ -473,10 +522,40 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
   same memory and all they wrote is compared; the exit lines `app: mtx check|GROUP|calls|fast path stored|sent to the
   old code|DIFFERING` must say 0 DIFFERING. A build with `-DAPP_MTX_AB` on app_step.c (a measuring build, never the
   players') adds `APP_MTX=ab` (each step on the old code or the fast paths by a coin, `app: mtx ab` lines) and `old`.
-- Tests: ppc/test `t_mtx` (against the recompiled game's bodies: the plain build runs the fast paths, the guard and
-  old builds the old code) and `t_mtx_fast diff N SEED` (the fast paths against the old code, every bit, under the
-  sim's float mode; `t_mtx_fast-tested`, built with the tested forms, under the default mode too; `bench` for ns a
-  call).
+- Tests: `APP_MTX=check` (above) on recorded races, and the exact gate. Until 2026-12-07 a harness in ppc/test also
+  held both ways to the old recompiled game's bodies and the fast paths to the old code on random and edge inputs
+  under both float modes; it was removed with the GPL-derived code (native/mpl-2) and has no replacement yet.
+
+## The rolling start on the racing lines
+
+A mode's `rolling_start` with no `start_gap` runs up to the line on the course's four CPU lines (the old runner's
+feat/rolling-line, 2026-11-13, ported in rollstart-1). Core mode.cpp `RollsOnLines`, `RollLinesBegin`, `RollLines`:
+at the race start each seat's line is chosen by grid order (1st on line 1, 2nd on line 2, ..., 5th on line 1 again,
+`ROLL_GIVEN`; `ROLL_OWN` keeps the seat's own line for GO), and each seat gets one run-up spot (`ROLL_SPOTS`: distance
+back from its grid spot, v/216 x the steps left to GO, and across, the line's sample); the record flag `ROLL_PLACE`
+asks the mode point (sim_rules_mode.c `roll_place`) to put the machine there once. The placing is built from the
+game's own pieces, not its "put racer" fn_1_85F90 (rollstart-2): at-distance and course frame; the line's point on
+the record of the driver's own branch (fn_1_207DC, as fn_1_C3A0C builds the CPU lines); a ray through that point,
+ROLL_REACH either side, then slabs twice as deep each time out to 1000 m, so the nearest surface is the line's road
+(fn_1_892FC's ray kept the lowest deck: Serial Gaps, and missed the line on banks: Meteor Stream; Surface Slide's right
+half runs 20 m under the course's surface); the corners' normal as fn_1_892FC but in the point's own road frame (fn_1_207DC's mtxA, the surface's on a
+pipe's wall: Long Pipe; turned and its normal kept on the road's side for a record drawn from its other side, as
+fn_1_203E4 gives the frame: Cylinder Knot); the start set-up fn_1_23500 called with its
+prototype (fn_1_85F90 calls it unprototyped, so natively it reads speed 0 at 1000 km/h exactly: the Trident hop, and
+garbage otherwise: the NaN guard); the spot's checkpoint the one the machine's position is in (fn_1_21644: at a seam
+the distance's ends a hair short, the seeding's checkpoint list P+0x9C is empty and the machine drops for two steps:
+Intersection, Spiral, Sonic Oval); last, the restore drop's settle (fn_1_2BF8C: the body points' last points 1 m over
+the machine, one fn_1_25A14), so the first step's corner queries have their history (without it the game takes the
+corners for off the road where decks or branches meet and the machine falls through). Through
+the countdown the CPU block's hold of the grid column (0x08000000) is cleared and "no rival" (0x4) held until GO.
+Whether a race rolls this way is one word of the race block, `RACE_ROLLING_LINES` (+116): practice sets it; a match
+takes it from its set-up's `rollingLines` (the coordinator writes it only when every racer's hello said
+`rollingLines`, so a race with a game that lacks the start rolls as before); a replay takes it from its header's
+`rollingLines` (absent: the old start). FZGX_TEST_NO_ROLLING_LINES=1 makes a game act as one without the start (its
+hello says nothing, the word stays 0): the exact gate's old references and the mixed-version tests.
+FZGX_TEST_ROLL_NO_RUNUP=1 (test only, a survey's comparison) makes the word 2: the same start placed at the grid
+spots, with no run-up. Both are latched at the start (app/entry_cpu.c) and reach the core through the host
+(Host::RollingLines, Host::RollingLinesWithoutRunUp).
 
 ## Files in port/native/sim
 
@@ -491,7 +570,7 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
 | sim_trail.h | a boost trail colour held to the trails' one level (`sim_trail_locked`): the picture's sites, the Garage and the settings |
 | sim_state.h/.c | MachineState and StateChecksum over an arena (the comparison's) |
 | sim_seat.c | the image's seat routines (standin*, outtest, raceend) in C |
-| sim_rules_*.c | the rule sites' C: core (CPU, generator, seed), mode (combat, wrecks), mines (mines, grid, gap popup, effects clear), follow, hud (HUD moves), modehud, ghost (a seat drawn as Time Attack's ghost: its task, pilot, shadow, voice), results, picture, ident (Aurora draw identities), mute, othersound, preload, rumble, seat |
+| sim_rules_*.c | the rule sites' C: core (CPU, generator, seed), mode (combat, wrecks), mines (mines, grid, gap popup, effects clear), follow, hud (HUD moves), modehud, ghost (a seat drawn as Time Attack's ghost: its task, pilot, shadow, voice), results, picture, ident (Aurora draw identities), mute, othersound, preload, rumble, playersound (the local racer's player-only sounds: seatport.py's sound half), seat |
 | rule-sites*.tsv | the rule rows (format of site-overrides.tsv) |
 | image-sites.tsv | inventory of the image's sites |
 | lc-tracked.tsv | units built twice, plain and with `SIM_LC_TRACKED` (per-machine rollback's record; fastbuild `lc_copies`) |
@@ -522,7 +601,19 @@ From the 2026-11-16 reviews (review 2/4 and the merged plan:
   scratchpads.
 - The frame routine exists four times: port/image/routines, sim_race_step, app_step.c `extra_steps_run`,
   `app_step_worker`.
-- image-sites.tsv (415 rows) is hand-kept and unchecked.
+- image-sites.tsv (415 rows) is hand-kept; check_race_sites.py holds every row that names a site table (since
+  2026-12-07), not the rows that name a C file or "-".
+- Done (proto-2, 2026-12-05): fn_1_85F90 ("put racer at course distance", car.c) called the start set-up fn_1_23500
+  through `extern void fn_1_23500();`, so natively the speed arrived as a double and the callee read the low half: 0
+  for every integer speed. The generator's class `prototype` (portable/calltypes.py) now makes every such call
+  through the definition's types, and stops on a new one it cannot settle. What it changed: Story's chapters 4, 5 and
+  6 (their machines placed at speed now start moving, as on the console), a Garage-built machine drawn faded, and the
+  original game's select screens. Not start_gap's grid spread (sim_rules_mines.c): its speed is the standing grid's
+  constant zero (fn_1_8616C, `lfs f1` of 0.0), which arrived as 0 before and after, so a start_gap race is the same
+  race (the note here said otherwise; research/unprototyped-calls.md). That holds while no online mode sets the rule
+  word's 0x100 (the game's own 1000 km/h grid, fn_1_35BC4 -> fn_1_86194): with it, a 0.7 build before the repair and
+  one after would place the grid differently. A mode's `rolling_start` sets its speed in the core (mode.cpp), not
+  through the grid.
 - Done (exacthaz): `EXTRA_STEPS` is read as `layout::EXTRA_STEPS_AT` everywhere; the worker's countdown bar is read
   from the race (422 on a rolling start too: 362 is GO, the countdown word reaches 0 at step 421).
 - 37 bare `sim_img_control(N)` offsets in port/native C (the review counted 53 with another pattern).
@@ -563,12 +654,12 @@ House rules first: locks, hidden and muted runs, at most ~3 minutes, own folders
   A menu race with them: write it out with `APP_RACE_LAUNCH_OUT`, add the `debug.dump` keys, race it with `--config`
   (driver/tests/bugs/test_mode_banner_said.py: a mode's `stock_banner`, said by sim_rules_modehud.c `mode_banners`).
 - The sim alone: tools/simrun from a recomp dump (`--body native`, `--rollback N`, `--watch`, `--break` to prove the
-  tool), tools/ramdiff.py, tools/fncheck.sh. Corpus and use: port/native/tools/README.md.
+  tool), tools/ramdiff.py. Corpus and use: port/native/tools/README.md.
 - Choosing inputs: a coverage build (sim/build.sh `SIM_COVERAGE=1`), tools/covered.py with `--base` for what a
   candidate race adds.
-- The matrix library: `APP_MTX=check` on recorded races, ppc/test `t_mtx` and `t_mtx_fast` (above).
-- The float helpers: ppc/test `t_fpx all` (0 differences), the harness in every build (test/run.sh), and a
-  `-DPPC_MODE_CHECK` build's exit line (above).
+- The matrix library: `APP_MTX=check` on recorded races (above).
+- The float helpers: the float vectors (`port/native/ppc/vectors/check.sh`) and a `-DPPC_MODE_CHECK` build's exit
+  line (above).
 - The generator: portable/gate.sh (twice, both targets, diff classes, tests); tools/jtcheck.py for switch tables.
 - Facts: `port/facts/generate.py --check`; port/facts/check.sh.
 - Core tests: port/core/tests/run.sh (needs the protocol checkout). test_pace* fail under PC load either way.

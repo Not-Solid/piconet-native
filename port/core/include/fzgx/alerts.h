@@ -10,7 +10,9 @@
 // continue?" of an ASSERT, "Press Yes to make another attempt" of a NAND file) as the game answered it before, when its
 // panic handlers were off and the emulator said "yes" itself (ShowMessageAlert). Nothing here ends the game: an alert
 // that comes before a failure is followed by the failure's own end (the runner's exit status, which the launcher says).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

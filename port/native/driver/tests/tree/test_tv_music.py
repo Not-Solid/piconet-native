@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Piconet TV's music between races (handbook/app.md "Piconet TV"; app/app_music.c "Piconet TV's music"; the owner,
 2026-12-02): while the TV shows no race, its sound is a shuffle bag of the game's course themes without their final-lap
 parts, the pilots' themes and the story's tracks, never a menu's track; every track once a pass, in a drawn order, the

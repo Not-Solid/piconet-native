@@ -23,7 +23,6 @@ GraphicsConfig g_graphicsConfig;
 TextureWithSampler g_frameBuffer;
 TextureWithSampler g_frameBufferResolved;
 TextureWithSampler g_depthBuffer;
-gpu::TextureView g_depthOnlyView;
 TextureWithSampler g_normalBuffer;
 TextureWithSampler g_idBuffer;
 TextureWithSampler g_motionBuffer;
@@ -84,13 +83,8 @@ void make_targets(uint32_t width, uint32_t height, uint32_t nativeWidth, uint32_
   g_frameBuffer = target(width, height, format, samples, kTargetUsage);
   g_presentOverride = {};
   g_frameBufferResolved = target(width, height, format, 1, kTargetUsage);
-  g_graphicsConfig.depthFormat = scene_depth_format(!(gbuffer_wanted() && samples == 1) && scene_motion_at(samples));
+  g_graphicsConfig.depthFormat = scene_depth_format();
   g_depthBuffer = target(width, height, g_graphicsConfig.depthFormat, samples, gpu::TextureUsage::RenderAttachment | gpu::TextureUsage::TextureBinding);
-  g_depthOnlyView = {};
-  if (g_graphicsConfig.depthFormat == gpu::TextureFormat::Depth32FloatStencil8) {
-    const gpu::TextureViewDescriptor depthOnly{.dimension = gpu::TextureViewDimension::e2D, .aspect = gpu::TextureAspect::DepthOnly};
-    g_depthOnlyView = g_depthBuffer.texture.CreateView(&depthOnly);
-  }
   if (g_graphicsConfig.normalBuffer)
     g_normalBuffer = target(width, height, NormalBufferFormat, 1, gpu::TextureUsage::RenderAttachment | gpu::TextureUsage::CopySrc);
   g_graphicsConfig.gbuffer = gbuffer_wanted() && samples == 1;
@@ -171,13 +165,7 @@ bool scene_gbuffer_at(uint32_t samples) noexcept { return gbuffer_wanted() && sa
 bool scene_motion_at(uint32_t samples, bool asked) noexcept { return motion_wanted() && asked && !scene_gbuffer_at(samples); }
 bool scene_motion_at(uint32_t samples) noexcept { return scene_motion_at(samples, motion_asked()); }
 bool motion_shaders() noexcept { return motion_wanted(); }
-bool alpha_marks() noexcept {
-  static const bool on = motion_shaders();
-  return on;
-}
-gpu::TextureFormat scene_depth_format(bool motion) noexcept {
-  return motion && alpha_marks() ? gpu::TextureFormat::Depth32FloatStencil8 : gpu::TextureFormat::Depth32Float;
-}
+gpu::TextureFormat scene_depth_format() noexcept { return gpu::TextureFormat::Depth32Float; }
 bool scene_normals_at(uint32_t samples) noexcept { return samples == 1 && (g_graphicsConfig.normalBuffer || g_normalBufferKept); }
 bool enable_normal_buffer() {
   if (g_graphicsConfig.normalBuffer)
@@ -197,7 +185,7 @@ bool initialize() {
   g_graphicsConfig.surfaceConfiguration = {.width = size.native_fb_width, .height = size.native_fb_height};
   g_graphicsConfig.msaaSamples = core::config().msaa;
   g_graphicsConfig.textureAnisotropy = core::config().anisotropy;
-  g_graphicsConfig.depthFormat = scene_depth_format(false);
+  g_graphicsConfig.depthFormat = scene_depth_format();
   hdr::choose();
   make_targets(size.fb_width, size.fb_height, size.native_fb_width, size.native_fb_height, true);
   return true;
@@ -207,7 +195,7 @@ void shutdown() {
   gfx::gpu_synchronize();
   vrr::shutdown();
   hdr::shutdown();
-  g_frameBuffer = {}, g_frameBufferResolved = {}, g_depthBuffer = {}, g_depthOnlyView = {}, g_normalBuffer = {}, g_idBuffer = {};
+  g_frameBuffer = {}, g_frameBufferResolved = {}, g_depthBuffer = {}, g_normalBuffer = {}, g_idBuffer = {};
   g_motionBuffer = {}, g_presentOverride = {};
   g_graphicsConfig.normalBuffer = g_graphicsConfig.gbuffer = g_graphicsConfig.motion = false;
 }

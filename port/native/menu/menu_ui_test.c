@@ -6,7 +6,9 @@
  *
  * Pad: the keyboard while it is open (menu_ui.h); B on an empty field closes it. Closed: L and R choose the field or
  * the list, A opens the keyboard on a field (on the list: back to the latest line), up and down scroll the list.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

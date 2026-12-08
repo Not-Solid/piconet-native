@@ -26,7 +26,9 @@
  * a paste from the clipboard: the clipboard itself is never touched), enter (Enter in the field), keys KEYS (u d l r a b held from that frame), shot
  * FILE (the screen as a PNG). PICONET_DOLPHIN_USER=DIR|none: the automatic look's Dolphin folder (a hidden run looks in
  * none unless it is given).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_SETUP_H
 #define APP_SETUP_H
 #include <stddef.h>

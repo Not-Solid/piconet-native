@@ -7,7 +7,9 @@
 # The image is only read. DIR is the scratch folder for the changed copy (one, changed and put back case by case;
 # the cut-short cases last) and the C# preparation's data folders (each removed by DiscGate after its run).
 # Prints one line per case (PASS/FAIL) and the two sides of a FAIL; exit 0 when every case passes.
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import argparse
 import os
 import shutil

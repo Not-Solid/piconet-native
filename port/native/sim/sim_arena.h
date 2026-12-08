@@ -31,7 +31,9 @@
  *                                         state reads; here they land in a page nothing reads (presentation, stage 3's;
  *                                         the app's direct register accesses land here too)
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_ARENA_H
 #define SIM_ARENA_H
 #include <stdint.h>

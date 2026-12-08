@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The start grid (sites_grid.py), run here as the bytes the image holds: with the race block's grid the game's list of
 fn_1_85934 is the grid, slot by slot, and the sort is not called; without one (a practice, a match file, every
 recording made before the grid), in a plain start, with a count above 30 or a grid entry that is no machine of the

@@ -1,5 +1,5 @@
 // The generator's pipelines (fzr9-move1, CUTOUT PART 1's second table: "MOVES out of the decode units into the renderer"):
-// lib/gx/pipeline.cpp's body (gen_options, alpha_mark, the text seam tell_pipeline_text) and gx.cpp's build_pipeline (tell_pipeline) with the helpers only it uses, moved here unchanged
+// lib/gx/pipeline.cpp's body (gen_options, the text seam tell_pipeline_text) and gx.cpp's build_pipeline (tell_pipeline) with the helpers only it uses, moved here unchanged
 // (declared where they were: pipeline.hpp / gx.hpp). They build from the PipelineConfig and layout they are given.
 #include "../gx/gx.hpp"
 #include "../gx/rt_parked.hpp"  // (ray tracing parked: was soft_cards.hpp)
@@ -50,7 +50,8 @@ static bool alpha_coverage(const PipelineConfig& config, const gfx::RenderTarget
   if (!config.shaderConfig.alphaCompare) {
     return false;
   }
-  return layout.sampleCount == 4 && options.dstAlphaMode == DstAlphaMode::None;
+  // (gpu-1 piece 1: on the U state too, its two outputs and the sample mask together: VUID-09239 limits the output LOCATION only)
+  return layout.sampleCount == 4 && (options.dstAlphaMode == DstAlphaMode::None || options.dstAlphaMode == DstAlphaMode::BlendData);
 }
 
 // AURORA_PIPE_STATS=1 (a test): one line a GX pipeline made, "[pipestat] ...": its shader new to this session or met
@@ -63,29 +64,14 @@ bool needs_source_alpha(const PipelineConfig& config) noexcept {
   return config.colorUpdate && config.blendMode == GX_BM_BLEND &&
          (usesSourceAlpha(config.blendFacSrc) || usesSourceAlpha(config.blendFacDst));
 }
-// (a layout whose draws may mark: the scene's with the stencil the alpha marks have beside its depth)
-bool marks_layout(const gfx::RenderTargetLayout& layout) noexcept {
-  return layout.depthStencilFormat == gpu::TextureFormat::Depth32FloatStencil8 && screen::alpha_marks();
-}
 } // namespace
 
-int blend_class(const PipelineConfig& config) noexcept { return fzr::form_key::blend_class(config); }
 bool blend_data(const PipelineConfig& config, const gfx::RenderTargetLayout& layout, uint32_t ask) noexcept {
-  // (lane A item 3: a FAMILY form takes it on every dual-source layout, whatever its class: its blend word is the record's Data.y,
-  // form_key.hpp (6); a class the one pipeline does not take keeps its own factors there, the text the same)
-  const bool family = fzr::form_key::is_family(config.shaderConfig);
-  if ((!family && (ask & GenForm::BlendData) == 0) || !screen::g_dualSourceBlendingSupported || layout.colorAttachmentCount != 1 ||
-      (!family && blend_class(config) < 0))
-    return false;
-  // (an alpha compare by coverage, MSAA's: stays the class's own pipeline, whose text has the coverage output)
-  const PipelineOptions none{.colorUpdate = config.colorUpdate, .alphaUpdate = config.alphaUpdate, .depthUpdate = config.depthUpdate};
-  return !alpha_coverage(config, layout, none);
-}
-PipelineConfig blend_shared(const PipelineConfig& config) noexcept {
-  PipelineConfig c = config;
-  c.blendMode = GX_BM_BLEND, c.blendFacSrc = GX_BL_ONE, c.blendFacDst = GX_BL_ZERO, c.blendOp = GX_LO_CLEAR;
-  c.dstAlpha = config.alphaUpdate && config.dstAlpha != UINT32_MAX ? 255u : UINT32_MAX;
-  return c;
+  // (lane A item 3; gpu-1 piece 1: EVERY family form (every form is one: form_key canon) on every layout of one colour target, every
+  // sample count, an alpha compare by coverage too: its blend word is the record's Data.y, form_key.hpp (6); an equation U does not
+  // take keeps its own factors there, the text the same; dual-source blending is required of the device: requirements.hpp)
+  (void)ask;
+  return fzr::form_key::is_family(config.shaderConfig) && layout.colorAttachmentCount == 1;
 }
 
 // The main pipeline's options for this config and layout, and whether it needs an alpha pass first (its options in `alpha`)
@@ -111,10 +97,6 @@ static bool pipeline_options(const PipelineConfig& config, const gfx::RenderTarg
       options.dstAlphaMode = DstAlphaMode::Replace;
     } else if (screen::g_dualSourceBlendingSupported && layout.colorAttachmentCount == 1) {
       options.dstAlphaMode = DstAlphaMode::DualSource;
-    } else if (marks_layout(layout)) {
-      // (the alpha marks, pipeline.hpp alpha_mark: the colour draw alone, marking; its alpha filled in later)
-      options.alphaUpdate = false;
-      options.alphaMark = true;
     } else {
       // Write alpha before RGB, no depth write
       alpha = options;
@@ -138,6 +120,9 @@ namespace aurora::fzr::text {
 void seam_state(const uber::Program& p, const Class& k, gx::ShaderConfig& c) noexcept;  // (text.cpp: the Program decoded)
 }
 namespace aurora::gx {
+// (gpu-1 piece 4, below tell_pipeline) the form's motion twin told beside it on a scene layout (AURORA_MBLUR=1)
+void tell_motion_twin(const fzr::uber::Program& program, fzr::text::Class cls, const PipelineConfig& config,
+                      const gfx::RenderTargetLayout& layout, std::string_view head, const char* label, const void* vkId) noexcept;
 // THE TEXT BACK END'S ONE SEAM (pipeline.hpp): T's text and its fixed state told to the Vulkan backend (pipeline_options +
 // tell_pipeline), with the target's bits of the class from `layout` exactly as build_shader_source's layout form takes them
 bool tell_pipeline_text(const fzr::uber::Program& program, fzr::text::Class cls, const fzr::text::Fixed& fixed,
@@ -173,15 +158,7 @@ bool tell_pipeline_text(const fzr::uber::Program& program, fzr::text::Class cls,
         layout.colorAttachments[i + 1].semantic == gfx::ColorAttachmentSemantic::Motion)
       gbufferAttachment = i;
   }
-  if (screen::motion_shaders() && gbufferAttachment == UINT32_MAX && options.dstAlphaMode != DstAlphaMode::DualSource &&
-      options.dstAlphaMode != DstAlphaMode::BlendData && layout.colorAttachmentCount != 0) {  // (as build_shader_source's)
-    motionAttachment = layout.colorAttachmentCount;
-    for (uint32_t i = 0; i < layout.colorAttachmentCount; ++i)
-      if (layout.colorAttachments[i].semantic == gfx::ColorAttachmentSemantic::Motion)
-        motionAttachment = i;
-    if (motionAttachment >= gfx::MaxColorAttachments)
-      motionAttachment = UINT32_MAX;
-  }
+  // (gpu-1 piece 4) the motion blur's motion: never the colour text's (its pass's twin writes it: tell_motion_twin below)
   const auto a8 = [](uint32_t a) { return static_cast<uint8_t>(a == UINT32_MAX ? 0xFFu : a); };
   cls.normalAttachment = a8(normalAttachment), cls.gbufferAttachment = a8(gbufferAttachment), cls.motionAttachment = a8(motionAttachment);
   const std::string source = fzr::text::text_from_program(program, cls, head);
@@ -189,28 +166,11 @@ bool tell_pipeline_text(const fzr::uber::Program& program, fzr::text::Class cls,
     *sourceOut = source;
   if (source.empty())
     return false;
-  if (vkId != nullptr)
+  if (vkId != nullptr) {
     tell_pipeline(config, layout, options, label, source, vkId);
-  return true;
-}
-
-uint8_t alpha_mark(const PipelineConfig& config, const gfx::RenderTargetLayout& layout) noexcept {
-  using namespace alpha_mark_bits;
-  if (!marks_layout(layout))
-    return 0;  // (no draw marks on this layout: nothing is ever pending)
-  const auto readsDestAlpha = [](GXBlendFactor factor) { return factor == GX_BL_DSTALPHA || factor == GX_BL_INVDSTALPHA; };
-  // (the colour reading the destination's alpha: asked of the factors whatever the blend mode, a fill too many costs a draw)
-  const uint8_t reads = readsDestAlpha(config.blendFacSrc) || readsDestAlpha(config.blendFacDst) ? Fills : 0;
-  if (config.alphaUpdate && config.dstAlpha != UINT32_MAX && config.dstAlpha != 0) {
-    // (the same branches as create_pipeline's)
-    if (!needs_source_alpha(config))
-      return Fixed | reads;
-    if (screen::g_dualSourceBlendingSupported && layout.colorAttachmentCount == 1)
-      return Fixed | reads;  // (dual-source: the fixed alpha written by the draw itself too)
-    return Marks | reads;
+    tell_motion_twin(program, cls, config, layout, head, label, vkId);
   }
-  // alpha written any other way (the blender's own, which reads the destination's; a fixed alpha of 0), or read by the colour
-  return config.alphaUpdate ? Fills : reads;
+  return true;
 }
 
 // ---- tell_pipeline (build_pipeline, moved from lib/gx/gx.cpp with its helpers; fzr9-move1) ----
@@ -551,35 +511,19 @@ void tell_pipeline(const PipelineConfig& config, const gfx::RenderTargetLayout& 
       .depthBiasSlopeScale = depthBiasSlopeScale,
       .depthBiasClamp = depthBiasClamp,
   };
-  if (options.alphaMark) {
-    // the alpha marks (pipeline.hpp alpha_mark): one more where the draw lands (255 at most: a mark is any value but 0)
-    depthStencil.stencilFront = {.compare = gpu::CompareFunction::Always, .passOp = gpu::StencilOperation::IncrementClamp};
-    depthStencil.stencilBack = depthStencil.stencilFront;
-    depthStencil.stencilWriteMask = 0xFF;
-  }  // (the warp's stencil pins: deleted at STEP F, nogx3b)
-  auto blendState = to_blend_state(config.blendMode, config.blendFacSrc, config.blendFacDst, config.blendOp,
-                                   config.dstAlpha, options.dstAlphaMode == DstAlphaMode::DualSource);
-  const bool familyData = options.dstAlphaMode == DstAlphaMode::BlendData && fzr::form_key::is_family(config.shaderConfig);
-  if (familyData && blend_class(config) < 0) {
-    // (lane A item 3) a family form of another class: its own factors, its source alpha the second output's (as DualSource)
-    blendState = to_blend_state(config.blendMode, config.blendFacSrc, config.blendFacDst, config.blendOp, config.dstAlpha, true);
-  } else if (familyData) {
-    // (lane A item 3) the one pipeline of every class, the fixed alpha too: colour = src0 + dst x (1 - src1); alpha = src0.a + dA x
-    // (1 - src1.a), where the fixed alpha written is src0.a = its value with src1.a = 1 (the record's Data.y, gen_source.cpp)
+  // (gpu-1 piece 1) THE BLEND IS THE PIPELINE's, FIXED: on the BlendData text (one colour target) an equation U takes is the ONE U
+  // state with every channel written (the word folds the fixed alpha and the masks: form_key.hpp (6)); another keeps its own factors,
+  // its source alpha the second output's (as DualSource), its write mask its own. Elsewhere (the motion layout's two targets) the
+  // game's equation as it is
+  const bool dataBlend = options.dstAlphaMode == DstAlphaMode::BlendData;
+  const bool u = dataBlend && fzr::form_key::u_covers(config);
+  auto blendState = to_blend_state(config.blendMode, config.blendFacSrc, config.blendFacDst, config.blendOp, config.dstAlpha,
+                                   options.dstAlphaMode == DstAlphaMode::DualSource || dataBlend);
+  if (u) {
     blendState.color = {.operation = gpu::BlendOperation::Add, .srcFactor = gpu::BlendFactor::One,
                         .dstFactor = gpu::BlendFactor::OneMinusSrc1};
     blendState.alpha = {.operation = gpu::BlendOperation::Add, .srcFactor = gpu::BlendFactor::One,
                         .dstFactor = gpu::BlendFactor::OneMinusSrc1Alpha};
-  } else if (options.dstAlphaMode == DstAlphaMode::BlendData) {
-    // THE BLEND MODE AS DATA (gx.hpp DstAlphaMode::BlendData; the shader's two outputs by the record's class, gen_source.cpp):
-    // colour = src0 + dst x (1 - src1); alpha = the fixed alpha (src0.a = 1 x the blend constant) or src0.a + dA x (1 - src1.a)
-    blendState.color = {.operation = gpu::BlendOperation::Add, .srcFactor = gpu::BlendFactor::One,
-                        .dstFactor = gpu::BlendFactor::OneMinusSrc1};
-    blendState.alpha = config.alphaUpdate && config.dstAlpha != UINT32_MAX
-                           ? gpu::BlendComponent{.operation = gpu::BlendOperation::Add, .srcFactor = gpu::BlendFactor::Constant,
-                                                  .dstFactor = gpu::BlendFactor::Zero}
-                           : gpu::BlendComponent{.operation = gpu::BlendOperation::Add, .srcFactor = gpu::BlendFactor::One,
-                                                  .dstFactor = gpu::BlendFactor::OneMinusSrc1Alpha};
   }
   // (render1-vk52, form_key.hpp (7)) THE TARGETS BOTH WAYS: the depth write is the draw's (its z word), and the normal, object id and
   // motion targets' masks (and the motion-only target's blend) follow it: `noZ` is the targets of a draw that writes no depth, told
@@ -603,21 +547,13 @@ void tell_pipeline(const PipelineConfig& config, const gfx::RenderTargetLayout& 
         colorTargets[i].writeMask = (writesDepth ? gpu::ColorWriteMask::Red | gpu::ColorWriteMask::Blue | gpu::ColorWriteMask::Alpha
                                                  : gpu::ColorWriteMask::None) |
                                     (top ? gpu::ColorWriteMask::Green : gpu::ColorWriteMask::None);
-      } else if (semantic == gfx::ColorAttachmentSemantic::Motion && layout.colorAttachments[i].format == screen::MotionOnlyFormat) {
-        // AURORA_MBLUR (mblur.hpp): the surface's motion alone, from a draw that writes colour and either depth or, unblended, its
-        // whole colour (a sky drawn without depth); blended in by the shader's share (0 for a flat draw: what is under it keeps its own)
-        const bool surface = top && (writesDepth || config.blendMode == GX_BM_NONE);
-        colorTargets[i].writeMask = surface ? gpu::ColorWriteMask::Red | gpu::ColorWriteMask::Green : gpu::ColorWriteMask::None;
-        if (surface) {
-          colorTargets[i].blend = &kMotionBlend;
-        }
       } else if (semantic == gfx::ColorAttachmentSemantic::Motion) {
         colorTargets[i].writeMask = (writesDepth ? gpu::ColorWriteMask::Red | gpu::ColorWriteMask::Green : gpu::ColorWriteMask::None) |
                                     (top ? gpu::ColorWriteMask::Blue | gpu::ColorWriteMask::Alpha : gpu::ColorWriteMask::None);
       }
     }
     colorTargets[gfx::SceneColorAttachmentIndex].blend = &blendState;
-    colorTargets[gfx::SceneColorAttachmentIndex].writeMask = to_write_mask(options.colorUpdate, options.alphaUpdate);
+    colorTargets[gfx::SceneColorAttachmentIndex].writeMask = u ? gpu::ColorWriteMask::All : to_write_mask(options.colorUpdate, options.alphaUpdate);
   };
   std::array<gpu::ColorTargetState, gfx::MaxColorAttachments> colorTargets{}, noZTargets{};
   targets_of(writesDepth, colorTargets);
@@ -641,5 +577,53 @@ void tell_pipeline(const PipelineConfig& config, const gfx::RenderTargetLayout& 
       .targets = noZTargets.data(),
   };
   vk::tell_pipeline(vkId, text, descriptor, descriptor.fragment != nullptr ? &noZ : nullptr);
+}
+
+// (gpu-1 piece 4) THE MOTION TWIN: while the shaders carry each draw's motion (AURORA_MBLUR=1: the host's Motion Blur may be turned on
+// at any time, so its pipelines are made ahead with the scene's), every form told on a scene layout (one colour target and a depth)
+// is told a second time as the motion pass's pipeline (vk.cpp motion pass): the same Program, class and head (so the same record and
+// the same vertex stage's work) with a fragment that writes the motion alone (gx.hpp GenForm::MotionOnly), on the motion target
+// (screen::MotionOnlyFormat at the scene's samples) over the scene's depth, never written; blended in by the shader's share
+// (kMotionBlend: 1 a draw in perspective, 0 a flat one: what is under it keeps its own). Which draws the pass draws is each draw's
+// (its z word's motion class, fzr form_key.hpp (7)): the twin's state holds no choice. One twin a form
+void tell_motion_twin(const fzr::uber::Program& program, fzr::text::Class cls, const PipelineConfig& config,
+                      const gfx::RenderTargetLayout& layout, std::string_view head, const char* label, const void* vkId) noexcept {
+  if (!screen::motion_shaders() || vkId == nullptr || layout.colorAttachmentCount != 1 ||
+      layout.colorAttachments[0].semantic != gfx::ColorAttachmentSemantic::SceneColor ||
+      layout.depthStencilFormat == gpu::TextureFormat::Undefined)
+    return;
+  cls.dstAlpha = 0, cls.normalAttachment = 0xFF, cls.gbufferAttachment = 0xFF, cls.motionAttachment = 0;
+  cls.ask |= GenForm::MotionOnly;
+  const std::string text = fzr::text::text_from_program(program, cls, head);
+  if (text.empty())
+    return;
+  const float depthBias = (UseReversedZ ? -1.0f : 1.0f) * std::bit_cast<float>(config.polygonOffsetBits);
+  const float depthBiasSlopeScale = (UseReversedZ ? -1.0f : 1.0f) * std::bit_cast<float>(config.polygonOffsetScaleBits);
+  const float depthBiasClamp = screen::g_hasCoreFeatures ? std::bit_cast<float>(config.polygonOffsetClampBits) : 0.0f;
+  const gpu::DepthStencilState depthStencil{
+      .format = layout.depthStencilFormat,
+      .depthWriteEnabled = gpu::OptionalBool::False,
+      .depthCompare = config.depthCompare ? to_compare_function(config.depthFunc) : gpu::CompareFunction::Always,
+      .depthBias = round_away_from_zero<int32_t>(depthBias),
+      .depthBiasSlopeScale = depthBiasSlopeScale,
+      .depthBiasClamp = depthBiasClamp,
+  };
+  gpu::ColorTargetState target{};
+  target.format = screen::MotionOnlyFormat;
+  target.blend = &kMotionBlend;
+  target.writeMask = gpu::ColorWriteMask::Red | gpu::ColorWriteMask::Green;
+  const gpu::FragmentState fragment{.targetCount = 1, .targets = &target};
+  const std::string twinLabel = std::string(label != nullptr ? label : "") + " (motion)";
+  const gpu::RenderPipelineDescriptor descriptor{
+      .label = twinLabel.c_str(),
+      .vertex = {},
+      .primitive = to_primitive_state(config.cullMode),
+      .depthStencil = &depthStencil,
+      .multisample = gpu::MultisampleState{.count = layout.sampleCount},
+      .fragment = &fragment,
+  };
+  const void* twin = vk::motion_twin_id(vkId);
+  vk::tell_pipeline(twin, text, descriptor, nullptr);
+  vk::tell_motion(vkId, twin);
 }
 } // namespace aurora::gx

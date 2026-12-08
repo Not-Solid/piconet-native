@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # wincc-lib.sh: sim/build.sh's compile of the library for the Windows target (x86-64-v3-win), in wincc.sh's two
 # steps: every unit's SysV signatures (the tree, stage 1, sim/, and the program's SDK layer in app/ and gfx/, whose
 # definitions the tree calls), the table of definitions, then every unit's Windows object with its calls rewritten

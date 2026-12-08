@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Calls that pass fewer arguments than the callee's definition takes (the decomp's prototype names fewer).
 
 On the Gekko the callee reads the missing ones from r3..r10 as the caller's code left them. Natively a missing

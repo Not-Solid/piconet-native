@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The native form of the mod: what the generators change when FZGX_NATIVE=1.
 
 On the recompiled game the mod image is compiled into the native module together with every patch of the game's code,

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh TREE PPC OUT: the native renderer with the sim, x86-64-v3 (Linux), and its test tool gfxrun.
 #   TREE  a tree with the presentation closure (gen_tree.sh)
 #   PPC   stage 1's folder (port/native/ppc)
@@ -29,7 +32,7 @@ TREE_FLAGS="-fno-builtin -ffreestanding -nostdlibinc -w -Wno-error=implicit-func
 T="--target=x86_64-unknown-linux-gnu -march=x86-64-v3"
 PPC_SRC="ppc_fp.c ppc_mem.c ppc_mtx.c ppc_rel.c ppc_stcoli.c ppc_rt.c"
 SIM_SRC="sim_arena.c sim_state.c sim_step.c sim_image.c sim_seat.c sim_frame.c sim_sdk.c $(cd "$SIM" && ls sim_rules*.c | tr '\n' ' ') sim_os_posix.c"
-GFX_SRC="gfx.c gfx_dev.c gfx_frame.c gfx_stream.c gfx_aurora.c gfx_sdk.c gfx_asm.c gfx_fzr.c gfx_fzr_copies.c gfx_fzr_hud.c gfx_fzr_geom.c gfx_fzr_imm.c gfx_fzr_lists.c gfx_fzr_given.c"
+GFX_SRC="gfx.c gfx_dev.c gfx_frame.c gfx_stream.c gfx_aurora.c gfx_sdk.c gfx_asm.c gfx_fzr.c gfx_fzr_copies.c gfx_fzr_hud.c gfx_fzr_geom.c gfx_fzr_imm.c gfx_fzr_lists.c gfx_fzr_given.c gfx_fzr_world.c"
 # the start menu (../menu, README.md there): drawn through the gfx hooks; its input is the program's (app_input.c)
 MENU_SRC="menu.c menu_font.c menu_gx.c menu_gx_test.c menu_tune.c menu_follow.c menu_pres.c menu_inst.c menu_garage.c menu_garage_rows.c menu_garage_ui.c menu_options.c menu_progress.c menu_titleart.c menu_ui.c menu_ui_list.c menu_ui_test.c menu_online.c"
 

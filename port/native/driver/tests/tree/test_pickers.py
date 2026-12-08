@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The pickers a player opens from the main page and from PRACTICE: Course & Music (its COURSE cards, the MUSIC list, the
 COURSE MUSIC rows) and the presets sheet. Every node found by id (a course by its number, a music choice by its kind
 or its file, a preset by the store's name for it), one real action each read back from the tree and from what the

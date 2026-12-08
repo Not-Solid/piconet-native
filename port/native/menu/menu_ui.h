@@ -7,7 +7,9 @@
  * Garage's stations draw. Every drawing call is between menu_gx_begin and menu_gx_end (menu.c's overlay), after
  * mui_frame. Words draw in both of the menu's passes (the backing's mask, then the picture); shapes in the picture's
  * only. Times are the menu's clock (seconds). Text is UTF-8 throughout.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_UI_H
 #define MENU_UI_H
 #include <stdint.h>
@@ -106,16 +108,19 @@ enum {
     MUI_FIELD_NAME,       /* a racer name: PlayerNames (A-Z 0-9 space . - &, shown in capitals, 16 at most) */
     MUI_FIELD_PASSWORD,   /* masked with dots; never copied */
 };
-/* the limits (the server's, piconet-service ServerOptions.ChatMaxLength, Online.Protocol PlayerNames.MaxLength and
- * CustomLobbies.MaxName / MaxPassword); counted as the server counts, in UTF-16 units */
-#define MUI_CHAT_MAX 200
+/* the limits (Online.Protocol PlayerNames.MaxLength and CustomLobbies.MaxName / MaxPassword: counted as the server
+ * counts, in UTF-16 units). A chat line: WoW's, 255 bytes of UTF-8 (its chat edit box, ChatFrameEditBox.xml
+ * visibleBytes="255"; SendChatMessage's limit), counted in bytes, a character never split (chatscroll-1; the owner,
+ * 2026-12-05: "there should be a character limit but not short, what's wow's?"). The service's own check (ServerOptions
+ * .ChatMaxLength, 200 UTF-16 units) refuses a longer line whole: the box shows its words back and its reason */
+#define MUI_CHAT_MAX 255
 #define MUI_NAME_MAX 16
 #define MUI_LOBBY_NAME_MAX 32
 #define MUI_PASSWORD_MAX 64
 #define MUI_FIELD_BYTES 1024
 /* a field's events (mui_field_take): Enter or SEND; Esc; and the keys that pass through to the screen while it types:
- * Tab (Shift+Tab), PgUp and PgDn */
-enum { MUI_NONE, MUI_SENT, MUI_CANCEL, MUI_TAB, MUI_TAB_BACK, MUI_PAGE_UP, MUI_PAGE_DOWN };
+ * Tab (Shift+Tab), PgUp and PgDn; a chat line's Shift+PgDn (WoW's Chat Bottom) MUI_PAGE_BOTTOM */
+enum { MUI_NONE, MUI_SENT, MUI_CANCEL, MUI_TAB, MUI_TAB_BACK, MUI_PAGE_UP, MUI_PAGE_DOWN, MUI_PAGE_BOTTOM };
 typedef struct mui_field {
     int kind, max_units;
     char text[MUI_FIELD_BYTES];
@@ -128,6 +133,8 @@ typedef struct mui_field {
     double edited_at, refused_at;     /* the caret's blink restarts on an edit; a refused key flashes the box */
     float scroll;                     /* 1080ths the text is moved left so the caret shows */
     float box[4], size;               /* the last drawing's box and text size (pointer, IME place) */
+    float row_h;                      /* the last drawing wrapped its words: a row's step (mui_field_draw_wrapped); 0 one
+                                         line moved sideways */
     int dragging;
 } mui_field;
 void mui_field_init(mui_field *f, int kind, int max_units, const char *placeholder);
@@ -135,7 +142,7 @@ void mui_field_set(mui_field *f, const char *utf8);
 const char *mui_field_text(const mui_field *f);
 /* the text as it is sent: the chat's rule applied, spaces trimmed at both ends (out holds MUI_FIELD_BYTES) */
 void mui_field_trimmed(const mui_field *f, char *out);
-int mui_field_units(const mui_field *f);      /* UTF-16 units, as the limit counts */
+int mui_field_units(const mui_field *f);      /* what the limit counts: UTF-16 units; a chat line's bytes */
 /* typed text (the keyboard's characters, an IME's result, the on-screen keyboard's key, a paste): filtered by the
  * field's kind, cut at its limit, replacing the selection; returns the characters taken */
 int mui_field_insert(mui_field *f, const char *utf8);
@@ -150,6 +157,12 @@ void mui_field_compose(mui_field *f, const char *utf8, int caret_bytes);
 int mui_field_take(mui_field *f);             /* an event once (MUI_SENT ...), then MUI_NONE */
 /* drawn in the box (1080ths), the text `size` high, the caret blinking while focused */
 void mui_field_draw(mui_field *f, float x0, float y0, float x1, float y1, float size, int focused, double now);
+/* the words wrapped at the box's width, never moved sideways (a chat line: the whole message in view): its height for
+ * one row `one_h`, `row_h` more for each further row, the rows at most `most`. _height: the height the words take at
+ * that width (the caller grows the box upward); _draw: drawn with its foot at y1 */
+float mui_field_wrapped_height(const mui_field *f, float x0, float x1, float size, float one_h, float row_h, int most);
+void mui_field_draw_wrapped(mui_field *f, float x0, float x1, float y1, float size, float one_h, float row_h, int most,
+                            int focused, double now);
 /* the pointer (1080ths): a press places the caret (and focuses the field), a drag selects; returns 1 over the box */
 int mui_field_pointer(mui_field *f, float x, float y, int pressed, int held, double now);
 /* the clipboard (the program's: Windows' CF_UNICODETEXT; a test's script). get: malloc'd UTF-8 or NULL */

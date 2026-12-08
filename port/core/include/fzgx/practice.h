@@ -10,7 +10,9 @@
 //
 // Steps are the session's (0 at the relay's go, or the practice's own go). "The moment before step t" is the memory
 // after step t - 1 has run: what a key of step t holds, and what the picture at position t shows.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -1,10 +1,12 @@
 /* menu_online.c: the online screens (README.md "Online: Join, the lobby and chat"), the owner's design A "Trackside"
  * (lobbydesign/out DESIGN.md, 2026-11-15): the Online page's and Quick Play page's words (menu.c draws them as its
  * other pages, with their camera, anchor and motion), the lobby's page (the roster turned in the world on the left, the
- * title group turned the other way on the right, the actions, the name tag over the followed machine, the hints) and
+ * title group turned the other way on the right, the actions, the hints) and
  * the chat's lines for Social (menu_social.c, the one flat piece), over the program's lobby link (menu_online.h). The behaviour is the launcher's (Launcher.Core's QuickPlaySession, the Play page's lobby
  * rows, StatusText's words; LobbyViewModel.Chat): this file only shows it and passes the player's acts on.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

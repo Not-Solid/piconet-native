@@ -53,9 +53,7 @@ bool sort_test() noexcept;  // (render1-vk61) AURORA_VK_TINY=2: also every draw 
 // (render1-vk56) `why` (out): a Barrier's reason (Why), for the count
 enum class Why : uint8_t { None, Stencil, BlendWrite, Compare, Settled };
 // (render1-vk56) `z`: the draw's z word (render1-vk52: its depth test / write / compare travel with it; pipes::draw_z)
-// (render1-vk61) `blendOff`: the draw's first target drawn with blending off (vk.cpp identity_blend: its blend an identity)
-Cls classify(const pipes::Recipe& r, uint32_t z, uint32_t count, bool depthTarget, bool stencilTarget, uint16_t& written, Why& why,
-             bool blendOff = false) noexcept;
+Cls classify(const pipes::Recipe& r, uint32_t z, uint32_t count, bool depthTarget, bool stencilTarget, uint16_t& written, Why& why) noexcept;
 
 // THE GROUPS of a pass's draws (`cls` and `written` per draw, in the game's order; clears are Barrier): a First / AlphaWrite /
 // LessWrite draw that does not write every channel its group writes becomes a Barrier (its group cut there), until none is left

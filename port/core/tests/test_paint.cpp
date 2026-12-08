@@ -1,7 +1,9 @@
 // One car's paint (paint.cpp FindCarCopy, PaintCarCopy: the native Garage's stand and its live swap): a copy found
 // where it is loaded, painted from its own stock file, and a stock file put back in its place, by the rule the
 // race's PaintMachines paints each racer's copy with.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

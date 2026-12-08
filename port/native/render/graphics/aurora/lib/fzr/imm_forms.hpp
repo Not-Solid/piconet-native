@@ -1,6 +1,6 @@
 #pragma once
 // fzr::imm_forms: THE IMMEDIATE FORMS' PIPELINES (render1-vk31: the table the immediate route kept, moved out whole when the route
-// was deleted). A form is a draw's state (its interned key, rec::intern_form) drawn by the generated text with the immediate head
+// was deleted). A form is a draw's state (rec::state_of's key) drawn by the generated text with the immediate head
 // (head_text: the frame's own vertex bytes, the values block in place, the GX texture group); one pipeline a form and target
 // layout, made by forms::make on the core's makers. The sets told ahead (the shipped seed: decision 19; the sink's sets) are made
 // for the scene's layout before the cover lifts; a layout asked ahead gets them too. CORE: GameCube-generic. Stream thread unless said.
@@ -45,6 +45,17 @@ void ahead_pump_frame_end() noexcept;
 // layout_ahead: the new scene layout and its copies' layout); pending: an ask not taken yet, or its told makes not all queued
 void layout_ahead(const gfx::RenderTargetLayout& next) noexcept;
 bool layout_ahead_pending() noexcept;
+// (gpu-1 piece 5) ONE IMMEDIATE FORM TOLD, NOT MADE: the seed's path for one key on `target` (the told make's make_gx) up to the
+// Vulkan backend's tell (its text and state, vk::tell_pipeline, and its motion twin's), without the making; 1 told (`vk` its id),
+// < 0 no form. The start makes after it; the build's SPIR-V pack (render/tools/fzr_spirv_pack) tells the seed through it alone
+int tell_form(const gx::PipelineConfig& key, const gfx::RenderTargetLayout& target, uint64_t id, const void*& vk,
+              uint32_t* shape = nullptr) noexcept;
+// (gpu-2, stream thread) told sets not all queued to the makers yet (the disc walk's hand-over waits for its seed part)
+bool told_waiting() noexcept;
+// (gpu-2, any thread; imm_seed::add) the seed is complete: the forms asked before it judged (NOT IN THE SEED where it lacks them)
+void seed_complete() noexcept;
+// (any thread) the forms the complete seed lacks, made in play so far (the lift line says it)
+uint64_t not_in_seed() noexcept;
 // AURORA_PART_STATS: `[fzr] imm forms:`
 void line(double frames);
 }  // namespace aurora::fzr::imm_forms

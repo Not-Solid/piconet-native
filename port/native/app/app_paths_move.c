@@ -4,7 +4,9 @@
  * counted and left out. Unlike DataMove (which copies an older copy's data and leaves it), a move removes the old files,
  * and only once every file of every pair is in and checked; a link is never removed or entered (the owner, 2026-11-16: a
  * robocopy /MOVE once followed a link and emptied a folder).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_paths.h"
 
 #include <stdio.h>

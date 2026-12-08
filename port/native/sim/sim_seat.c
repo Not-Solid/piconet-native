@@ -4,7 +4,9 @@
  * references around the post-contact hook ([CM+0x150] = fn_1_32A40), the race-over test (R+0xCC), the game's out
  * verdict and "the race is over". Every word is read where the routine reads it: the slot 'FZSI' and the control
  * block in the arena's data window, the race block, the mode block, main.rel's .bss.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 #include "sim_arena.h"
 #include "sim_lanes.h"

@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 // THE RENDERER's CORE (render1-vk43, step 2d of the Aurora removal: ours, in place of Aurora's aurora.cpp start-up design, its
 // AuroraConfig / AuroraInfo and the aurora_* C calls). Aurora's thread (aurora_present.cpp run) and nothing else calls it:

@@ -5,7 +5,9 @@
  * Prix (menu_grandprix_start), its value the cup's five courses in order, by the game's own table (archive.c
  * fn_1_12EF24). With the progression followed (menu_progress.h) a cup or class the save has not opened says Locked and
  * START waits; the game's own tests decide it (progress_cup_locked, progress_class_locked).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 

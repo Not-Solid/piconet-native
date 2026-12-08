@@ -154,11 +154,12 @@ struct GxMake {
   const gx::PipelineConfig* config;
   gfx::RenderTargetLayout target;
 };
-// (lane A item 4) THE ROUTE's SLOT BY THE FOLDED STATE: on a layout where a family form's blend is data (dual source, one colour
-// target, one sample: gx::blend_data holds for every family form there, forms.cpp make folds the same way), the forms of the
-// classes 0-3 and any fixed alpha are ONE pipeline, so one slot (form_key::fold_blend); elsewhere the form's own
+// (lane A item 4) THE ROUTE's SLOT BY THE FOLDED STATE: on a layout where a family form's blend is data (gx::blend_data holds for
+// every family form there, forms.cpp make folds the same way), the forms of every equation U takes, any fixed alpha and any write
+// mask are ONE pipeline, so one slot (form_key::fold_blend); elsewhere the form's own
+// (gpu-1 piece 1: one colour target, every sample count: form_key.hpp (6))
 bool foldable(const gfx::RenderTargetLayout& t) noexcept {
-  return screen::g_dualSourceBlendingSupported && t.colorAttachmentCount == 1 && t.sampleCount == 1;
+  return t.colorAttachmentCount == 1;
 }
 uint64_t slot_form(const gx::PipelineConfig& key, const gfx::RenderTargetLayout& target) noexcept {
   gx::PipelineConfig c = form_key::canonical(key);
@@ -166,11 +167,14 @@ uint64_t slot_form(const gx::PipelineConfig& key, const gfx::RenderTargetLayout&
     form_key::fold_blend(c);
   return xxh3_hash(c);
 }
-int make_gx(const void* user, uint64_t key, void* out, uint32_t* shapeOut) {
-  const auto& m = *static_cast<const GxMake*>(user);
+}  // namespace
+// (gpu-1 piece 5) ONE FORM TOLD, NOT MADE (imm_forms.hpp tell_form): make_gx's whole path but the making
+int tell_form(const gx::PipelineConfig& told, const gfx::RenderTargetLayout& target, uint64_t key, const void*& vkOut,
+              uint32_t* shapeOut) noexcept {
+  vkOut = nullptr;
   // (lane A item 2, THE FAMILY: the head's maps and block place are the family's, as the record's are: packet_draw.cpp row_of; a caller
   // may hand the draw's own key)
-  const gx::PipelineConfig config = form_key::canonical(*m.config);
+  const gx::PipelineConfig config = form_key::canonical(told);
   // (LineHead: a line / point config gets a form. render1-vk104: no OwnArrays: an indexed attribute's array is not the row's)
   // (render1-vk110: TwinWord, every immediate form's: the HDR HUD's twin is the draw's word, gx.hpp GenForm::TwinWord)
   const uint32_t ask = gx::GenForm::OwnClip | gx::GenForm::Whole | gx::GenForm::LineHead | gx::GenForm::TwinWord;
@@ -190,14 +194,13 @@ int make_gx(const void* user, uint64_t key, void* out, uint32_t* shapeOut) {
     return refused(Indexed);
   (void)arrays;  // (the canonical form is the family's: its head holds the array starts (6 vec4) whatever the draw's; an immediate row
                  // with an indexed attribute is left out by the worker, so those starts are never read: 0)
-  *shapeOut = lines ? 2u : 0u;
+  if (shapeOut != nullptr)
+    *shapeOut = lines ? 2u : 0u;
   const std::string head = head_text(shape.headVec4);
   std::string source;
   // (render1 step 10 (b) row 1: the one maker, T; its text is G's for the same state. render1-vk104: drawn with the core's layout,
   // the engine's own bindings: layout kind 1)
-  const void* vkId = forms::make(config, m.target, head, ask, 1u, "fzr imm", key, &source);
-  if (vkId != nullptr)
-    vk::make_ahead(vkId, true);  // (render1-vk13: made on the backend's makers now, under the cover; render1-vk104: its own bindings)
+  const void* vkId = forms::make(config, target, head, ask, 1u, "fzr imm", key, &source);
   if (g_dump != 0 && (vkId == nullptr || g_dumped++ < static_cast<uint32_t>(g_dump)) && !source.empty())
     std::fprintf(stderr, "[fzr-imm] form %016llx text (%s):\n%s\n[fzr-imm] end of %016llx\n", (unsigned long long)key,
                  vkId != nullptr ? "told" : "none", source.c_str(), (unsigned long long)key);
@@ -207,8 +210,18 @@ int make_gx(const void* user, uint64_t key, void* out, uint32_t* shapeOut) {
                  kWhyName[-state], shape.flags, shape.maps);
     return state;
   }
-  auto& o = *static_cast<FormPipe*>(out);
-  o.vk = vkId;
+  vkOut = vkId;
+  return 1;
+}
+namespace {
+int make_gx(const void* user, uint64_t key, void* out, uint32_t* shapeOut) {
+  const auto& m = *static_cast<const GxMake*>(user);
+  const void* vkId = nullptr;
+  const int state = tell_form(*m.config, m.target, key, vkId, shapeOut);
+  if (state != 1)
+    return state;
+  vk::make_ahead(vkId, true);  // (render1-vk13: made on the backend's makers now, under the cover; render1-vk104: its own bindings)
+  static_cast<FormPipe*>(out)->vk = vkId;
   return 1;
 }
 
@@ -415,12 +428,44 @@ void layout_ahead(const gfx::RenderTargetLayout& next) noexcept {
   g_layoutAsks.push_back(next);
   g_layoutAsk.store(true, std::memory_order_release);
 }
+bool told_waiting() noexcept { return g_aheadAny.load(std::memory_order_acquire) || !g_pump.empty(); }
 bool layout_ahead_pending() noexcept {
   return g_layoutAsk.load(std::memory_order_acquire) || g_layoutPumping.load(std::memory_order_acquire) != 0;
 }
 // (render1-vk104, STAGE 2 rule 6) THE WORKER's ASK (imm_forms.hpp find)
 namespace {
-std::atomic<uint64_t> g_found{0}, g_inPlay{0}, g_afterLift{0}, g_early{0};
+std::atomic<uint64_t> g_found{0}, g_inPlay{0}, g_afterLift{0}, g_early{0}, g_beforeComplete{0};
+// (gpu-2) THE FORMS ASKED BEFORE THE SEED WAS COMPLETE (imm_seed.hpp: the walk's part told when the walk is ready): made in front at
+// once, judged at seed_complete (a form the complete seed lacks is NOT IN THE SEED then, as if counted at its ask)
+struct Pending {
+  gx::PipelineConfig key;
+  uint64_t slot;
+};
+std::mutex g_pendingLock;
+std::vector<Pending> g_pending;
+void not_in_seed(uint64_t slot, uint64_t target, bool after) noexcept {
+  ++g_inPlay;
+  static std::atomic<uint32_t> s_told{0};
+  if (s_told.fetch_add(1) < 16)
+    std::fprintf(stderr, "[fzr-imm] (render1-vk104) a form NOT IN THE SEED, made in play: key %016llx, target %016llx%s\n",
+                 static_cast<unsigned long long>(slot), static_cast<unsigned long long>(target), after ? ", after the lift" : "");
+}
+}  // namespace
+uint64_t not_in_seed() noexcept { return g_inPlay.load(std::memory_order_relaxed); }
+void seed_complete() noexcept {
+  std::vector<Pending> p;
+  {
+    const std::lock_guard lock{g_pendingLock};
+    p.swap(g_pending);
+  }
+  size_t missed = 0;
+  for (const Pending& x : p)
+    if (!imm_seed::has(x.key))
+      not_in_seed(x.slot, 0, false), ++missed;
+  static std::atomic<bool> s_said{false};
+  if (!s_said.exchange(true) || !p.empty())
+    std::fprintf(stderr, "[fzr-imm] (gpu-2) the seed complete: %zu forms were asked before it (made in front), %zu of them not in it\n",
+                 p.size(), missed);
 }
 int find(const gx::PipelineConfig& key, const gfx::RenderTargetLayout& target, const void*& vk) noexcept {
   vk = nullptr;
@@ -442,14 +487,23 @@ int find(const gx::PipelineConfig& key, const gfx::RenderTargetLayout& target, c
     start_make(key, target, k, f, true, false);
     return 0;
   }
-  if (fresh) {  // (NOT IN THE SEED: made now, in play, in front of the makers' queue; counted, said once in the log)
-    ++g_inPlay;
+  if (fresh && !imm_seed::complete()) {  // (gpu-2: the walk's part not told yet: made in front now, judged when the seed completes)
+    ++g_beforeComplete;
     if (fzr::lifted())
       ++g_afterLift;
-    static std::atomic<uint32_t> s_told{0};
-    if (s_told.fetch_add(1) < 16)
-      std::fprintf(stderr, "[fzr-imm] (render1-vk104) a form NOT IN THE SEED, made in play: key %016llx, target %016llx%s\n",
-                   static_cast<unsigned long long>(k), static_cast<unsigned long long>(target.key), fzr::lifted() ? ", after the lift" : "");
+    {
+      const std::lock_guard lock{g_pendingLock};
+      g_pending.push_back({key, k});
+    }
+    if (imm_seed::complete())  // (it completed meanwhile: judged at once)
+      seed_complete();
+    start_make(key, target, k, f, true, false);
+    return 0;
+  }
+  if (fresh) {  // (NOT IN THE SEED: made now, in play, in front of the makers' queue; counted, said once in the log)
+    if (fzr::lifted())
+      ++g_afterLift;
+    not_in_seed(k, target.key, fzr::lifted());
     start_make(key, target, k, f, true, false);
     return 0;
   }
@@ -467,8 +521,9 @@ void line(double frames) {
     return;
   std::fprintf(stderr, "[fzr] imm forms: told ahead %llu started; made on the core's makers %u, with none %u; (render1-vk104) the "
                "worker's asks found made %llu; NOT IN THE SEED (made in play) %llu; (render1-vk105) told, asked before the pump queued them "
-               "(made in front) %llu; of them all after the lift %llu\n", (unsigned long long)g_aheadStarted,
-               g_madeOff.load(std::memory_order_relaxed), g_noneOff.load(std::memory_order_relaxed), (unsigned long long)g_found.exchange(0),
-               (unsigned long long)g_inPlay.load(), (unsigned long long)g_early.load(), (unsigned long long)g_afterLift.load());
+               "(made in front) %llu; (gpu-2) asked before the seed was complete %llu; of them all after the lift %llu\n",
+               (unsigned long long)g_aheadStarted, g_madeOff.load(std::memory_order_relaxed), g_noneOff.load(std::memory_order_relaxed),
+               (unsigned long long)g_found.exchange(0), (unsigned long long)g_inPlay.load(), (unsigned long long)g_early.load(),
+               (unsigned long long)g_beforeComplete.load(), (unsigned long long)g_afterLift.load());
 }
 }  // namespace aurora::fzr::imm_forms

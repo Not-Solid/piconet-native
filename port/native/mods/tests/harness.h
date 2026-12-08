@@ -1,6 +1,8 @@
 // harness.h: the mod library's tests' own small harness (tests/run.sh): TEST(name) { CHECK(...); }, a temporary
 // folder per test, a disc in memory, and the helpers the launcher's tests shared (MadeUpCarData, the listings).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <cstdint>
 #include <cstdio>

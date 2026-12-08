@@ -13,7 +13,9 @@ SAME (all equal), CLOSE (within 2/255 for 99% and over 16/255 for under 0.5% of 
 --side writes REF | NATIVE | the difference (bright: larger), scaled by 1/K (default 2) for a small file;
 --diff writes the difference alone at full size. Exact pixels are not expected across renderers; the same renderer
 (Aurora) draws both here, so a difference is the stream's (the drawing's), not a renderer's.
-SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 from __future__ import annotations
 

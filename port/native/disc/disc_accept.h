@@ -5,7 +5,9 @@
  * A file: Refusal (its kind, the game, disc and revision), then the whole check (disc_check: every file read and hashed
  * against the pins, the content digest), nothing written: the image is then read in place by app_disc.c. A folder: a
  * launcher's prepared game (its record's Status) or a hand-extracted game folder (its header's ids).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef DISC_ACCEPT_H
 #define DISC_ACCEPT_H
 #include "disc_check.h"

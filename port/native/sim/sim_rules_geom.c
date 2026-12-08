@@ -15,7 +15,9 @@
  * the same file whichever instance loaded or frees it (the Garage's instance loads the menu's and the Garage's machines
  * there, the race shown draws them), so there a file is known by its guest address alone.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <time.h>
 #include <stdlib.h>
@@ -63,6 +65,24 @@ static geom_file *files;
 static uint32_t files_n, files_cap;
 static int files_lock;
 static int files_untold;   /* 1: the table holds a load or a free not told yet (read without the lock: sim_geom_untold) */
+/* (shopfix-1) THE COPY AT THE FIRST DRAW: 1 on this thread while a model's entry (sim_rule_geom_model) or a race's frame going in
+ * (sim_geom_race_drawn) tells what is pending: a file of this thread's race (or the presentation part) whose copy is still due is told
+ * (its copy taken) only then, not at a load's or a free's telling. The game binds a file's layers to their textures after its set-up,
+ * in the same frame (a race's start: its machines' parts to their paint and common files, the select screens' parts), so a copy taken
+ * at the load's telling was taken before them and the file was set up again at its first draw (a race start: 46+ files, 6-24 ms of
+ * the frame). Taken at the first draw (or at a frame start, sim_geom_checked), it is the file as drawn */
+static __thread int s_tell_due;
+int sim_geom_untold(void);
+/* (shopfix-1) what is pending told now, the copies still due taken: a draw is coming on this thread (a model's entry, a race's frame
+ * going in, the held course's frame: gfx_fzr_world.c) */
+void sim_geom_tell_drawn(void)
+{
+    if (sim_fzr_geom_files && sim_geom_untold()) {
+        s_tell_due = 1;
+        sim_fzr_geom_files();
+        s_tell_due = 0;
+    }
+}
 static void lock(void) { while (__atomic_exchange_n(&files_lock, 1, __ATOMIC_ACQUIRE)) { } }
 static void unlock(void) { __atomic_store_n(&files_lock, 0, __ATOMIC_RELEASE); }
 /* (render1-vk167, what-made-it-run.md 15) A RACE NOT SHOWN IS TOLD A SHARE A FRAME: the renderer decodes a model file whole in the stream
@@ -147,6 +167,9 @@ void sim_geom_pending(void (*told)(uint64_t bias, uint32_t gma, void *copy), voi
             /* (render1-vk171: the presentation part is every race's, the shown one's too, and a race drawn is not behind: neither is
              * told a share) */
             __atomic_store_n(&files_untold, 1, __ATOMIC_RELEASE);   /* (render1-vk167: the frame's share told: the rest at the next) */
+        } else if (files[i].state == 0u && files[i].due && !s_tell_due && sim_fzr_geom_copy &&
+                   (files[i].bias == here || sim_geom_shared(files[i].gma))) {
+            __atomic_store_n(&files_untold, 1, __ATOMIC_RELEASE);   /* (shopfix-1: its copy at its first draw or its frame start) */
         } else if (files[i].state == 0u) {
             files[i].state = 1u;
             if (files[i].due && sim_fzr_geom_copy && (files[i].bias == here || sim_geom_shared(files[i].gma))) {
@@ -297,8 +320,7 @@ int sim_geom_race_drawn(uint64_t bias, uint32_t out[5])
     }
     behind.r[k].drawn = behind.frame ? behind.frame : 1u;
     unlock();
-    if (sim_fzr_geom_files && sim_geom_untold())
-        sim_fzr_geom_files();
+    sim_geom_tell_drawn();   /* (shopfix-1: its frame goes in: every file of it told, copies due taken) */
     memset(out, 0, 5 * sizeof out[0]);
     lock();
     for (uint32_t i = 0; i < files_n; i++)   /* (what its frame waits for: files not told, of them copies due, checked, the presentation
@@ -633,8 +655,7 @@ void sim_rule_geom_model(const void *model, uint32_t entry)
     s_dol_attrs = sim_g32(SIM_A(model) + 4u);
     if (sim_fzr_geom_drawn)
         sim_fzr_geom_drawn(SIM_A(model));
-    if (sim_fzr_geom_files && sim_geom_untold())   /* (R's RG5: files of background instances told before any row of theirs) */
-        sim_fzr_geom_files();
+    sim_geom_tell_drawn();   /* (R's RG5: files of background instances told before any row of theirs; shopfix-1: copies due taken) */
 }
 int sim_rule_dol_state(const void *model, const void *mesh)
 {

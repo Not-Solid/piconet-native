@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The combat values (piconet-docs research/game-modes/vocabulary.md section 1, design 5): each site reads the live word
 in the mode's block (port/core/src/mode.h COMBAT, memmap.MODE_COMBAT), which a setup word sets at the mode's first run and
 race.X changes from the next step. A word of 0 is the game's own: a race with no mode, a mode that does not name the value,

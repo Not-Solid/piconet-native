@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeLexer.cs: a mode file cut into tokens (the language's section 3): comments dropped, numbers worked out with their
 // units, strings unescaped. A time that is not a whole number of steps is rounded (a half up) and warned of. The text
 // is read as the C# reads it, a UTF-16 unit at a time.

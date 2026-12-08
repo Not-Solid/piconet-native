@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "ppc_mem.h"
 #include "ppc_ops.h"
 __thread uint8_t *ppc_mem_bias;   /* per thread: the rollback worker's thread has its own arena (app/app_worker.cpp) */

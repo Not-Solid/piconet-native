@@ -12,7 +12,9 @@
 // function (the decomp's main.rel assembly, every load of 0x6D844 through any symbol of that block); the calc task
 // writes bit 0x4 again every frame before the drawing reads it, and the state checksum covers only the machines.
 // Rays off: nothing is written.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

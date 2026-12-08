@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """port/build/package.py on made-up parts: what a copy holds, that the same parts give the same zip, and every
 refusal with its offending path. No real part, no work folder, no Windows tool: the "published launcher" is a folder
 of small files, the copy's program a small file that names the launcher's place as a host file does, the emulator's

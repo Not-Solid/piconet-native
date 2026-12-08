@@ -27,7 +27,9 @@
  * DEATHS: a race's memory closed (and a file's objects at its free) are told as their ids (op 6 GONE, from the shown race's frame
  * start): the renderer lets them go.
  * Only the committed parts are ever read (sim_arena.h: main memory, the presentation part): words naming texels anywhere else are
- * never given (counted). Host memory only; nothing a step or a picture reads is written. SPDX-License-Identifier: GPL-3.0-or-later */
+ * never given (counted). Host memory only; nothing a step or a picture reads is written. SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
@@ -169,6 +171,9 @@ static gv_race *race_of(uint64_t bias, int make)
         if (s_gv[i].bias == 0) {
             memset(&s_gv[i], 0, sizeof s_gv[i]);
             s_gv[i].bias = bias;
+            s_gv[i].frame = 1u;   /* (shopfix-1: from 1, as its files' `drawn` 0 is "never": a table made by its files' copies inside a
+                                   * frame, before any frame start of its own, drew at frame 0 = "drawn 0", and its first draw compared
+                                   * nothing: a race's first frame drew the files the game bound after their copy with no texture) */
             return &s_gv[i];
         }
     return NULL;
@@ -1131,7 +1136,27 @@ static void ix_sort(const gv_file *f, uint32_t *x, uint32_t n)
             x[j] = v;
         }
 }
-/* (locked) the file whose header is the nearest at or below `guest` (a model lies after its file's header, before the next file's) */
+/* (locked; shopfix-1) whether file f holds `guest`: in the range that holds its header, or in one of its read set's ranges (a model's
+ * words are in it: walk's RS_MODEL); the ranges are sorted by their start */
+static int file_holds(const gv_file *f, uint32_t guest)
+{
+    if (guest >= f->flo && guest < f->fhi)
+        return 1;
+    uint32_t lo = 0, hi = f->n;   /* (the first range starting past `guest`) */
+    while (lo < hi) {
+        const uint32_t mid = (lo + hi) / 2u;
+        if (f->r[3 * mid] <= guest)
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    return lo && guest - f->r[3 * (lo - 1u)] < f->r[3 * (lo - 1u) + 1];
+}
+/* (locked) the file that holds a model: the one whose header is the nearest at or below `guest` when it holds it (a model lies after
+ * its file's header, before the next file's: the disc's files as the loader lays them), else (shopfix-1) the file whose read set
+ * holds it: the loader of the select screens and the Customize's parts lays a file's header AFTER its models, so the nearest header
+ * below was another file's, the drawn file was never stamped drawn, and its read set was never compared again once told: the texture
+ * objects the game writes into its layer records after the copy were never seen (the shop's parts drawn with no texture) */
 static gv_file *file_of(gv_race *r, uint32_t guest)
 {
     if (r->ixver != s_fver || r->ixn != r->fn) {
@@ -1154,10 +1179,27 @@ static gv_file *file_of(gv_race *r, uint32_t guest)
         else
             hi = mid;
     }
-    if (!lo)
-        return NULL;
-    gv_file *f = &r->f[r->ix[lo - 1u]];
-    return guest - f->gma < 0x01000000u ? f : NULL;
+    if (lo) {
+        gv_file *f = &r->f[r->ix[lo - 1u]];
+        if (guest - f->gma < 0x01000000u && file_holds(f, guest))
+            return f;
+    }
+    for (uint32_t i = 0; i < r->fn; i++)
+        if (file_holds(&r->f[i], guest))
+            return &r->f[i];
+    return NULL;
+}
+/* (world-s2, gfx_fzr_world.c) the file a model is in (its header's guest address; 0: none known): the held course names one model
+ * of each file to gfx_given_drawn a frame, as the DOL renderer's entries named every model they drew */
+uint32_t gfx_given_file_at(uint32_t model)
+{
+    const uint64_t bias = race_bias();
+    lock();
+    gv_race *r = race_of(in_pres(model) ? SHARED_KEY : bias, 0);
+    gv_file *f = r ? file_of(r, model) : NULL;
+    const uint32_t g = f ? f->gma : 0u;
+    unlock();
+    return g;
 }
 void gfx_given_drawn(uint32_t model)
 {

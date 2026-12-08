@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The rejoin hand-back's 3, 2, 1 on the start's own floating countdown monitors, for the mod image (nametags.py's
 part: `wrap` puts a call to it before the name tags, at the HUD's call in fn_1_37AA8's per-viewport loop, which runs
 before the draw manager's tasks with the viewport's camera and projection set by fn_1_5948). Picture only: it

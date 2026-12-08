@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # release-stage.sh: THE ONE WAY a release's files are made, and the check that a folder holds them (release.sh's rule:
 # the program, the renderer and the seed of a release are the released commit's; a runtime folder gives only the
 # third-party libraries). release.sh --build and --linux build run it; handbook/app.md "Updates and the package".
@@ -7,7 +10,8 @@
 #       From THIS tree, clean, at its HEAD (refused otherwise): the program (build-fast.sh win|linux --to DIR, under the
 #       house locks) AND the renderer (render/build-win.sh, or tools/build-aurora-linux.sh, in a build folder of this
 #       worktree's own, below), the seed beside it (the tree's port/native/render/backends/aurora/seed/fzr_imm_seed.bin,
-#       copied by the renderer's build: checked equal), then, Windows: the third-party libraries alone from RT (land-lib.sh
+#       copied by the renderer's build: checked equal) and the shipped SPIR-V (fzr_spirv.bin, made by the renderer's build
+#       after the library: render/tools/fzr_spirv_pack; a "built" line like the rest), then, Windows: the third-party libraries alone from RT (land-lib.sh
 #       DLLS without aurora-present.dll: SDL, libpng, zlib, the Visual C++ ones; VC_DLLS by vc_dll; Velopack's library
 #       from VELOPACK_DLL_FROM) [RT: menu-dev's newest build, read only]; both: the fonts (LAND_INPUTS). Last, DIR/STAGED_FROM:
 #       the commit, and every file's MD5 with where it came from ("built" from the commit, "runtime" from RT).
@@ -35,14 +39,16 @@ die() { echo "release-stage: $*" >&2; exit 1; }
 refuse() { echo "release-stage: REFUSED: $*" >&2; exit 3; }
 SEED_PATH=port/native/render/backends/aurora/seed/fzr_imm_seed.bin
 SEED=fzr_imm_seed.bin
+SPV=fzr_spirv.bin   # (gpu-1 piece 5: the shipped SPIR-V, made by the renderer's build beside the library: render/tools/fzr_spirv_pack)
+TOLD=fzr_imm_told.bin   # (gpu-2: the seed's told keys, made by the same step: the rule over the records, lib/fzr/imm_seed.hpp)
 md5() { md5sum "$1" | cut -d' ' -f1; }
 stamp_of() { strings -n 8 "$1" | grep -m1 -oE '\(build [0-9a-f]{12}(\+changes)?, ' | sed 's/^(build //;s/, $//'; }
 # the system's files: BUILT (from the commit; the first three are required), THIRD (the runtime's, Windows)
 files_of() {   # SYSTEM: sets PROG REND BUILT THIRD
   case $1 in
-    win) PROG=piconet-native.exe; REND=aurora-present.dll; BUILT="$PROG $REND $SEED piconet-native.pdb aurora-present.pdb"
+    win) PROG=piconet-native.exe; REND=aurora-present.dll; BUILT="$PROG $REND $SEED $TOLD $SPV piconet-native.pdb aurora-present.pdb"
          THIRD="$(for f in $DLLS; do [ "$f" = "$REND" ] || echo "$f"; done) $VC_DLLS $VELOPACK_DLL";;
-    linux) PROG=piconet-native; REND=libaurora-present.so; BUILT="$PROG $REND $SEED"; THIRD=;;
+    linux) PROG=piconet-native; REND=libaurora-present.so; BUILT="$PROG $REND $SEED $TOLD $SPV"; THIRD=;;
     *) die "win or linux, not $1";;
   esac
 }
@@ -95,9 +101,11 @@ build)
     "$here/build-aurora-linux.sh" "$RB" > "$RB/../build-linux.log" 2>&1 || { tail -20 "$RB/../build-linux.log" >&2; die "the renderer's build failed (build-aurora-linux.sh)"; }
     out=$RB/aurora-present.so
   fi
-  [ -f "$out" ] && [ -f "$RB/$SEED" ] || die "the renderer's build made no $out or $RB/$SEED"
+  [ -f "$out" ] && [ -f "$RB/$SEED" ] && [ -f "$RB/$TOLD" ] && [ -f "$RB/$SPV" ] || die "the renderer's build made no $out, $RB/$SEED, $RB/$TOLD or $RB/$SPV"
   cmp -s "$RB/$SEED" "$repo/$SEED_PATH" || die "$RB/$SEED is not the tree's $SEED_PATH"
-  cp -p "$out" "$D/$REND" && cp -p "$RB/$SEED" "$D/$SEED" || die "copy the renderer"
+  [ "$RB/$SPV" -nt "$out" ] || die "$RB/$SPV is older than $out: not made from this build's renderer"
+  [ "$RB/$TOLD" -nt "$out" ] || die "$RB/$TOLD is older than $out: not made from this build's renderer"
+  cp -p "$out" "$D/$REND" && cp -p "$RB/$SEED" "$D/$SEED" && cp -p "$RB/$TOLD" "$D/$TOLD" && cp -p "$RB/$SPV" "$D/$SPV" || die "copy the renderer"
   [ "$SYS" != win ] || [ ! -f "$RB/aurora-present.pdb" ] || cp -p "$RB/aurora-present.pdb" "$D/" || die "copy the renderer's pdb"
   if [ "$SYS" = win ]; then
     for f in $DLLS; do [ "$f" = "$REND" ] || cp -p "$RT/$f" "$D/" || die "copy $f"; done

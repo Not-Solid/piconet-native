@@ -8,13 +8,13 @@
  *                 would write: the adapter when one is plugged in, else the first gamepad SDL knows with the standard
  *                 layout, else the keyboard with its own; it follows the devices as they come and go. A [GCPadN]
  *                 the file lacks is Dolphin's default, the keyboard.
- *   the devices   every SDL joystick (an SDL gamepad where SDL knows its layout), by Dolphin's names
- *                 (SDL/INDEX/NAME, the index counting devices of one name), and the keyboard of the program's window
+ *   the devices   every SDL joystick (an SDL gamepad where SDL knows its layout), by the names the launcher writes
+ *                 (SDL/INDEX/NAME: SPEC-input.md "Device names"), and the keyboard of the program's window
  *                 (DInput/0/Keyboard Mouse, there always, as DirectInput's is; its keys count while the window has
  *                 the focus). Controllers are read in the background, as the runner sets Dolphin's BackgroundInput.
- *   the bus       SI_DeviceGCController.cpp: a pad newly connected gives its origin (SetOrigin), X+Y+Start held three
- *                 seconds takes the origin again; CMD_WRITE's motor command reaches CSIDevice_GCController::Rumble,
- *                 held still while the core's RumbleAllowed says no (port/moderngekko rumble.cpp: the launch file's
+ *   the bus       each port's status every field (SPEC-input.md "The ports' status"); the game's motor command
+ *                 reaches the port's motor, held still while the core's RumbleAllowed says no (port/moderngekko
+ *                 rumble.cpp: the launch file's
  *                 "rumble", the player drives, not spectating, not a replay), every motor stopped once when it turns
  *                 to no (RumbleField), the counts said at the end (ReportRumble)
  *   tests         FZGX_PAD (the recomp's FzgxProbe OverridePad, the same text): "FIELD:BUTTONS_HEX[:SX:SY[:CX:CY]],..."
@@ -30,7 +30,9 @@
  *                 (options_test_start; README.md "The Controller page's ports")
  *   the page      the Controller page's side (app_input.h "Options' CONTROLLER page"): the four ports read and written
  *                 as the launcher's Controller page does (Launcher.Core ControllerFiles, IniLines, StandardLayouts)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_report.h"
 #include <errno.h>
 #include <math.h>
@@ -340,6 +342,7 @@ static int bind_sdl(void)
     BIND(hid_close, "SDL_hid_close");
     BIND(hid_read_timeout, "SDL_hid_read_timeout");
     BIND(hid_write, "SDL_hid_write");
+    *(void **)&f->hid_get_device_info = sym(lib, "SDL_hid_get_device_info");   /* (optional: the adapter's driver word) */
     BIND(GetKeyboardState, "SDL_GetKeyboardState");
     BIND(GetJoystickProperties, "SDL_GetJoystickProperties");
     BIND(GetBooleanProperty, "SDL_GetBooleanProperty");
@@ -395,14 +398,15 @@ static void keyboard_device(void)
     app_input_device_count = 1;
 }
 
-/* Dolphin's index: the lowest one no device of that backend and name has */
+/* the index N of a new device's "SDL/N/Name" (SPEC-input.md "Device names"): the lowest from 0 that no device in the list
+ * has with that same Name, as the launcher's controller helper (this program in --controllers mode) numbers them */
 static int free_index(const char *name)
 {
-    for (int k = 0;; k++) {
-        char id[160];
-        snprintf(id, sizeof id, "SDL/%d/%s", k, name);
+    for (int n = 0;; n++) {
+        char id[sizeof app_input_devices[0].id];
+        snprintf(id, sizeof id, "SDL/%d/%s", n, name);
         if (!app_input_device_find(id))
-            return k;
+            return n;
     }
 }
 
@@ -579,8 +583,8 @@ static void read_settings(void)
             char name[16];
             snprintf(name, sizeof name, "GCPad%d", p + 1);
             char *sec = section(pads, name);
-            /* GCPad::LoadDefaults when the file has no section of the port: Dolphin's own default mapping on the default
-             * device (the keyboard), as the recomp reads it */
+            /* the file has no section of the port: the default mapping on the default device (the keyboard), as the
+             * recomp reads it (SPEC-input.md "A port with no section") */
             s_ports[p].map = sec ? app_input_map_load(sec, NULL) : app_input_map_load(app_input_layout_dolphin, app_input_devices[0].id);
             s_ports[p].sec = sec;   /* (the standard buttons are made from it: std_frame) */
             s_ports[p].kind = APP_PORT_CONTROLLER;
@@ -928,7 +932,7 @@ static void port_status(int p, app_gcpad *out)
         app_input_map_status(s_ports[p].map, out);
     else if (s_ports[p].kind == APP_PORT_ADAPTER) {
         app_input_adapter_input(s_ports[p].chan, out);
-        /* SI_DeviceGCAdapter::RunBuffer: no controller in that channel of the adapter: no device on the port */
+        /* no controller in that channel of the adapter: no device on the port (SPEC-input.md "Adapter ports") */
         out->connected = app_input_adapter_connected(s_ports[p].chan);
     }
     /* FzgxProbe::OverridePad: port 1, by field (FZGX_PAD2..4: ports 2..4) */
@@ -974,17 +978,20 @@ static void start_sdl(void)
     if (ours || hidden_run())
         app_input_sdl_fns.SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE, "0", SDL_HINT_OVERRIDE);
     s_gc_hint = ours;
-    /* SDL.cpp InputBackend's defaults (the devices SDL makes, so the SDL/N/Name the launcher wrote is the same one), and
-     * the runner's BackgroundInput: controllers count while the window is not in front (SDL drops a joystick's presses
-     * while one of its windows exists and none has focus, unless told otherwise; Dolphin's window is not SDL's) */
-    static const char *const hints[][2] = {
-        {SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "1"}, {SDL_HINT_JOYSTICK_WGI, "0"},
-        {SDL_HINT_JOYSTICK_HIDAPI_PS5_PLAYER_LED, "0"}, {SDL_HINT_JOYSTICK_DIRECTINPUT, "1"},
-        {SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS, "1"}, {SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, "0"},
-        {SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"},
-    };
+    /* SDL's hints before its gamepads start (SPEC-input.md "SDL's settings"; SDL3's SDL_hints.h): SDL makes the devices,
+     * and so the names, the launcher's helper sees (DirectInput's devices in, Windows Gaming Input out, a pair of Joy-Cons
+     * one pad held upright, extended reports where SDL offers them, a PS5 pad's player light left alone), and
+     * controllers keep counting while the window is not in front */
+    static const struct { const char *name, *value; } hints[] = {
+        {SDL_HINT_JOYSTICK_DIRECTINPUT, "1"},
+        {SDL_HINT_JOYSTICK_WGI, "0"},
+        {SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS, "1"},
+        {SDL_HINT_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS, "1"},
+        {SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "1"},
+        {SDL_HINT_JOYSTICK_HIDAPI_PS5_PLAYER_LED, "0"},
+        {SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"}};
     for (size_t i = 0; i < sizeof hints / sizeof hints[0]; i++)
-        app_input_sdl_fns.SetHintWithPriority(hints[i][0], hints[i][1], SDL_HINT_NORMAL);
+        app_input_sdl_fns.SetHintWithPriority(hints[i].name, hints[i].value, SDL_HINT_NORMAL);
     if (!app_input_sdl_fns.WasInit(SDL_INIT_GAMEPAD) && !app_input_sdl_fns.InitSubSystem(SDL_INIT_GAMEPAD)) {
         app_say("input: SDL's gamepads do not start (%s): the keyboard and the tests' pads only", app_input_sdl_fns.GetError());
         app_input_sdl_on = 0;
@@ -1127,6 +1134,7 @@ void app_input_poll(void)
     if (s > s_poll_most)
         s_poll_most = s, s_poll_most_field = frame;
 }
+#define COMBO_FIELDS 180   /* three seconds of fields, 59.94 a second (179.8: the 180th field held) */
 static void poll_frame(uint64_t frame)
 {
     input_first();
@@ -1173,9 +1181,11 @@ static void poll_frame(uint64_t frame)
     for (int p = 0; p < 4; p++) {
         app_gcpad *pad = &s_ports[p].pad;
         port_status(p, pad);
-        /* SI_DeviceGCController::HandleButtonCombos: X+Y+Start held three seconds takes the origin again */
-        if (pad->connected && (pad->button & 0xFF00u & ~APP_PAD_GET_ORIGIN) == (APP_PAD_X | APP_PAD_Y | APP_PAD_START)) {
-            if (++s_ports[p].combo == 180) {   /* three seconds of fields (59.94 a second) */
+        /* X+Y+Start held three seconds: the controller's own reset of its rest position (Nintendo's controller
+         * documentation; SPEC-input.md "X+Y+Start"): on the field the three seconds are reached the status asks for the
+         * origin, once a hold; letting go of one of the three, or another button joining, starts over */
+        if (pad->connected && (pad->button & (uint16_t)~APP_PAD_GET_ORIGIN) == (APP_PAD_X | APP_PAD_Y | APP_PAD_START)) {
+            if (++s_ports[p].combo == COMBO_FIELDS) {
                 pad->button |= APP_PAD_GET_ORIGIN;
                 app_say("input: port %d: X+Y+Start held three seconds: its rest position taken again", p + 1);
             }
@@ -3268,21 +3278,9 @@ void app_input_rumble_test(int port)
                                      : app_input_map_device(s_ports[p].map));
 }
 
-/* ---- the capture: a control of a port set by the next input of its device (the page's "press to set") ----
- * Dolphin's InputDetector (CoreDevice.cpp) on the port's device, as the controller helper's (app_input_helper.c
- * capture): the first input to rise 0.55 above its state at the start; an input held at the start (either way: an
- * axis' half reads -1 while its other half is held) counts only once let go: the press that chose the row, the control
- * captured just before. An axis resting at -1 is never taken here. The expression is GetExpressionForControl's. */
-#define CAPTURE_DETECT 0.55
-#define CAPTURE_MOST 512
+/* ---- the capture: a control of a port set by the next input of its device (the page's "press to set";
+ * SPEC-input.md "The capture"): the device's inputs watched (app_input_names.c app_input_watch_*) for 300 fields ---- */
 #define CAPTURE_FIELDS 300   /* 5 s (the helper's default wait): then the control stays as it was */
-static struct {
-    int on, n, port;
-    uint64_t t0;
-    char device[160];
-    unsigned char ready[CAPTURE_MOST];
-    double initial[CAPTURE_MOST];
-} s_cap;
 
 const char *app_input_capture_device_of(int port)
 {
@@ -3292,29 +3290,6 @@ const char *app_input_capture_device_of(int port)
     if (ps->number != APP_PORT_CONTROLLER)
         return NULL;
     return ps->device[0] ? ps->device : app_input_devices[0].id;   /* no Device: Dolphin's default device (the keyboard) */
-}
-
-int app_input_capture_start_port(int port)
-{
-    s_cap.on = 0;
-    const char *id = app_input_capture_device_of(port);
-    const app_input_device *d = id ? app_input_device_find(id) : NULL;
-    if (!d || !s_user[0])
-        return -1;
-    snprintf(s_cap.device, sizeof s_cap.device, "%s", id);
-    s_cap.port = port & 3;
-    s_cap.n = app_input_device_inputs(d);
-    if (s_cap.n > CAPTURE_MOST)
-        s_cap.n = CAPTURE_MOST;
-    for (int i = 0; i < s_cap.n; i++) {
-        char name[64];
-        double v = 0;
-        app_input_device_input(d, i, name, sizeof name, &v);
-        s_cap.ready[i] = fabs(v) <= CAPTURE_DETECT;   /* (an axis' half reads signed: the other half held reads -1) */
-        s_cap.initial[i] = s_cap.ready[i] ? fabs(v) : 0;
-    }
-    s_cap.on = 1, s_cap.t0 = frame_now();
-    return 0;
 }
 
 const char *app_input_capture_device(void) { return app_input_capture_device_of(0); }
@@ -3331,48 +3306,47 @@ static int capture_choice(const char *input)
     return strncmp(input, "Click ", 6) && strncmp(input, "Cursor ", 7);
 }
 
-/* 1: an input found, its expression in `expr`; -1: the wait is over with none (or the device went, or the input is no
- * choice: Esc, Alt, the Windows key); 0: still waiting */
+static struct {
+    int on, port;
+    char device[160];          /* (options_test_frame names it) */
+    uint64_t start;            /* the field it started on */
+    app_input_watch watch;
+} s_cap;
+
+int app_input_capture_start_port(int port)
+{
+    const int p = port & 3;
+    s_cap.on = 0;
+    const char *dev = app_input_capture_device_of(p);
+    if (!dev || !s_user[0] || app_input_watch_start(&s_cap.watch, dev) != 0)
+        return -1;
+    snprintf(s_cap.device, sizeof s_cap.device, "%s", dev);
+    s_cap.on = 1, s_cap.port = p, s_cap.start = frame_now();
+    return 0;
+}
+
 int app_input_capture_poll(char *expr, size_t size)
 {
     if (!s_cap.on)
         return -1;
-    app_input_poll();
-    const app_input_device *d = app_input_device_find(s_cap.device);
-    if (!d || frame_now() - s_cap.t0 >= CAPTURE_FIELDS) {
+    if (frame_now() - s_cap.start >= CAPTURE_FIELDS) {
         s_cap.on = 0;
         return -1;
     }
-    for (int i = 0; i < s_cap.n; i++) {
-        char name[64];
-        double v = 0;
-        if (!app_input_device_input(d, i, name, sizeof name, &v))
-            continue;
-        if (!s_cap.ready[i]) {
-            if (fabs(v) < 1 - CAPTURE_DETECT)
-                s_cap.ready[i] = 1;
-            continue;
-        }
-        if (v - s_cap.initial[i] <= CAPTURE_DETECT)
-            continue;
-        /* the parent-most input (DInputKeyboardMouse's combined Alt, Shift, Ctrl) and GetExpressionForControl's quoting */
-        static const char *const combined[][3] = {{"Alt", "LMENU", "RMENU"}, {"Shift", "LSHIFT", "RSHIFT"}, {"Ctrl", "LCONTROL", "RCONTROL"}};
-        const char *n = name;
-        for (int k = 0; d->keyboard && k < 3; k++)
-            if (!strcmp(name, combined[k][1]) || !strcmp(name, combined[k][2]))
-                n = combined[k][0];
-        s_cap.on = 0;
-        if (!capture_choice(n)) {
-            app_say("input: port %d's capture: %s is no choice (Esc cancels; Alt and the Windows key leave): nothing set", s_cap.port + 1, n);
-            return -1;
-        }
-        int alpha = 1;
-        for (const char *c = n; *c; c++)
-            alpha &= (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z');
-        snprintf(expr, size, alpha ? "%s" : "`%s`", n);
-        return 1;
+    char name[64];
+    const int r = app_input_watch_step(&s_cap.watch, name, sizeof name);
+    if (r == 0)
+        return 0;
+    s_cap.on = 0;
+    if (r < 0)
+        return -1;   /* the device went */
+    if (!capture_choice(name)) {
+        app_say("input: port %d's capture: %s is no choice (Esc cancels; Alt and the Windows key leave the window; the "
+                "mouse sets nothing)", s_cap.port + 1, name);
+        return -1;
     }
-    return 0;
+    app_input_capture_expr(name, expr, size);
+    return 1;
 }
 
 /* key (a layout key: "Buttons/A" ...) of a controller port set to `expr`, for L and R their -Analog key too (the page's

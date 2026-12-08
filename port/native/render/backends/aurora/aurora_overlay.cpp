@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // aurora_overlay.h: the colour filter of the whole window (its matrix, given to lib/gx/overlay_vk's filter pass, which the frame
 // tail runs). (render1-vk35: where the last present laid the picture, aurora_present_picture_in_window, had no caller: deleted.)
 // (render1-vk25: the host's overlay, its mailbox

@@ -7,7 +7,9 @@
  * page's does (120 ms, EaseOut). The slab opens from its left edge as Options' panel does (200 ms) and shuts the same
  * way (150 ms); none of it moves with reduced motion. The control line (A Choose, B Back) stands where the main page's
  * X Drive stands, in the same style, and its glyphs are the device's (menu_glyph.h).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

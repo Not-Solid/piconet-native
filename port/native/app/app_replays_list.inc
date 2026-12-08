@@ -13,7 +13,9 @@
 // Everything here runs on one worker thread of its own (menu/README.md "Replays": the page opens at once and fills in;
 // no file work on the game's thread): a read of the folder, a delete, a rename. The game's thread asks (app_replays_*)
 // and takes the newest finished list at its next get; the list it holds stays as it is until then.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <condition_variable>
 #include <deque>

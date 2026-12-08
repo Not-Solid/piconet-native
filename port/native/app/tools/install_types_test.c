@@ -5,7 +5,9 @@
  * update-mime-database when it is on PATH.
  *   clang -I port/native/app port/native/app/tools/install_types_test.c port/native/app/app_install.c -o T && T DIR
  * DIR: a new folder the test makes its copies in (it is left there).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

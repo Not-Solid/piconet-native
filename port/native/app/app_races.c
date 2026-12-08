@@ -11,7 +11,9 @@
  * waits at its gate. The cut (app_races_cut) hands Aurora the new main memory in the stream, then the background race
  * goes on as the shown one and frees the old. The menu's presentation memory needs no handing: it is one block shared
  * by every arena (sim_arena.h SIM_ARENA_PRES).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

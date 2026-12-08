@@ -33,7 +33,9 @@
  * THE CHECK (always on, its line at the end): the part mask found changed between the answer's put and the next frame's
  * drawing, a host row drawn inside the HUD's pass outside its own parts (gfx.h gfx_hud_check), a HUD pass never ended: each a
  * FAILURE. Presentation only: no word a race step reads is written (the mask and the faces' word are drawing's alone).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #pragma once
 #include <stdint.h>
 

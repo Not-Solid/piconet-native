@@ -147,12 +147,6 @@ void resolve_pass_into(TextureHandle texture, ClipRect rect, bool clearColor, bo
 // began: a copy of x..x+w maps to its pixels floor(x * tw / lw) .. ceil((x + w) * tw / lw) and its texture is lround(w * tw / lw)
 // wide (all in float). False before a frame.
 bool render_size(uint32_t out[4]) noexcept;
-// The alpha marks (gx/pipeline.hpp alpha_mark). alpha_marks_gx_draw: told before each GX draw is pushed, with what the draw
-// is to the marks (alpha_mark_bits) and its fixed alpha: the fill is pushed first when the draw needs it, and a marking
-// draw's alpha becomes the pass's pending one. Every other draw pushed on a pass with marks pending has them filled first
-// (a clear, a custom draw), and so has the pass's end. alpha_marks_fill: the fill now, if marks are pending in the current
-// pass. alpha_mark_counts: fills pushed and marking draws so far.
-void alpha_marks_gx_draw(uint8_t bits, uint32_t alpha) noexcept;
 // Sorted runs (fzr 1c): the command just pushed is order-free (its picture is the same in any order among its neighbours so
 // marked: a replace with depth tested and written, gx command_processor.cpp sort_kinds); consecutive marked commands of a pass are
 // put in `key` order (stable) before the pass is sealed. sort_unmark_last: the last one is not order-free after all (a draw merged
@@ -160,10 +154,6 @@ void alpha_marks_gx_draw(uint8_t bits, uint32_t alpha) noexcept;
 void sort_mark(uint64_t key) noexcept;
 void sort_unmark_last() noexcept;
 void sort_counts(uint64_t out[3]) noexcept;
-void alpha_marks_fill() noexcept;
-// fzr: the next custom draw was told to the marks already (alpha_marks_gx_draw for each GX draw it stands for, as a GX draw is)
-void alpha_marks_told() noexcept;
-void alpha_mark_counts(uint64_t out[2]) noexcept;
 // A render pass is being recorded (commands go somewhere)
 bool in_render_pass() noexcept;
 uint32_t align_uniform(uint32_t value);

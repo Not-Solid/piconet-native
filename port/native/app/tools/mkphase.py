@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # mkphase.py DUMP...: THE MARK CHECK's tracks ([mkdump] lines, AURORA_REDRAW_MARK_DUMP): each picture between of a machine-marked
 # thing against the straight line between its two true pictures at the picture's fraction, for the glow and for its machine's
 # place; and the fraction its place implies along that step (1.0 = the next true picture's place)

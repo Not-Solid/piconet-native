@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """THE FLOW WALK's lobby server (render1-vk169; from render1-vk127's copy of piconet_driver/lobby.py, which this extends:
 any server build (LOBBY_SERVER_DLL), its extra words (LOBBY_SERVER_EXTRA), no course word (course=None: the vote decides),
 its run folders under FLOW_OUT, and the UDP bridge with a socket per game so a closed game's socket never ends it).

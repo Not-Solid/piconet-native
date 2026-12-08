@@ -27,7 +27,9 @@
  * The teardown (fn_1_85688's start, a row) frees the shells as fn_1_7F658 would (fn_1_150464 / fn_1_810E4, fn_1_46B4)
  * from our heap and clears the car's pointer, so the race frees only its own; the work areas stay, emptied, so a late
  * run of the task finds no car (fn_1_FDB40 refuses it).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

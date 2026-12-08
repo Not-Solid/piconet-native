@@ -284,6 +284,7 @@ struct State {
   // (machine, keepDepth: render1-vk135)
   VkPipeline look = VK_NULL_HANDLE, measure = VK_NULL_HANDLE, lay = VK_NULL_HANDLE, machine = VK_NULL_HANDLE, keepDepth = VK_NULL_HANDLE;
   VkFormat layFormat = VK_FORMAT_UNDEFINED;
+  VkSampleCountFlagBits laySamples = VK_SAMPLE_COUNT_1_BIT;  // (gpu-1 piece 1: the lay's pipeline is made for its target's samples)
   uint32_t made = 0;  // (render1-vk22: pipelines made since the start)
   VkDescriptorPool pool = VK_NULL_HANDLE;  // (the measure's word set alone: the passes' inputs are pushed, post_vk push_set)
   VkDescriptorSet wordSet = VK_NULL_HANDLE;
@@ -357,13 +358,13 @@ bool make_pipelines(const Device& d, VkSampleCountFlagBits samples, VkFormat for
   std::string head = replace_all(kHead, "DEPTH_T", ms ? "sampler2DMS" : "sampler2D");
   head = replace_all(head, "DEPTH_SIZE", ms ? "textureSize(depth)" : "textureSize(depth, 0)");
   const std::string measureText = replace_all(head + kMeasure, "DEPTH_SIZE", ms ? "textureSize(depth)" : "textureSize(depth, 0)");
-  s.look = fullscreen(d, "scene load", head + kLook, s.layout, format);
+  s.look = fullscreen(d, "scene load", head + kLook, s.layout, format, nullptr, samples);
   s.measure = compute(d, "scene load: measure", measureText, s.layout);
   // (render1-vk135) the machine's own load: the look's inputs, the picture and the depth kept before the machine's draws
   constexpr auto SI = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
   s.machineSet = push_layout(d, {CIS, CIS, SB, CIS, SI}, VK_SHADER_STAGE_FRAGMENT_BIT);
   s.machineLayout = pipeline_layout(d, {s.machineSet}, 0, 0);
-  s.machine = fullscreen(d, "scene load: machine", head + kMachine, s.machineLayout, format);
+  s.machine = fullscreen(d, "scene load: machine", head + kMachine, s.machineLayout, format, nullptr, samples);
   s.depthSet = push_layout(d, {CIS, SI}, VK_SHADER_STAGE_COMPUTE_BIT);
   s.depthLayout = pipeline_layout(d, {s.depthSet}, 0, 0);
   std::string depthText = replace_all(kKeepDepth, "DEPTH_T", ms ? "sampler2DMS" : "sampler2D");
@@ -515,18 +516,18 @@ bool keep(const Device& d, VkCommandBuffer cb, const Use& target) noexcept {
 }
 
 namespace {
-bool make_lay(const Device& d, VkFormat format) {
-  if (s.lay && s.layFormat == format)
+bool make_lay(const Device& d, VkFormat format, VkSampleCountFlagBits samples) {
+  if (s.lay && s.layFormat == format && s.laySamples == samples)
     return true;
   if (s.lay)
     vk::retire([dp = &d, p = s.lay] { destroy_pipeline(*dp, p); });  // (a frame in flight may use it)
-  // ((amd-3) safe level 2: lay()'s blend, static: the constant's share of the picture over the target)
+  // ((amd-3; gpu-1 piece 1 on every card) lay()'s blend, static: the constant's share of the picture over the target)
   VkPipelineColorBlendAttachmentState blend{};
   blend.blendEnable = VK_TRUE, blend.colorWriteMask = 0xF, blend.colorBlendOp = blend.alphaBlendOp = VK_BLEND_OP_ADD;
   blend.srcColorBlendFactor = blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_CONSTANT_COLOR;
   blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
-  s.lay = fullscreen(d, "scene load: lay", kLay, s.layLayout, format, &blend);
-  s.layFormat = format;
+  s.lay = fullscreen(d, "scene load: lay", kLay, s.layLayout, format, &blend, samples);
+  s.layFormat = format, s.laySamples = samples;
   s.made += s.lay != VK_NULL_HANDLE;
   return s.lay != VK_NULL_HANDLE;
 }
@@ -536,7 +537,7 @@ int prepare(const Device& d, VkSampleCountFlagBits samples, VkFormat format) noe
   if (s.failed)
     return -1;
   const uint32_t before = s.made;
-  if (!make_common(d) || !make_pipelines(d, samples, format) || !make_lay(d, format)) {
+  if (!make_common(d) || !make_pipelines(d, samples, format) || !make_lay(d, format, samples)) {
     s.failed = true;
     std::fprintf(stderr, "aurora: vk scene load: its pipelines NOT made: off\n");
     return -1;
@@ -546,14 +547,14 @@ int prepare(const Device& d, VkSampleCountFlagBits samples, VkFormat format) noe
 uint32_t pipelines_made() noexcept { return s.made; }
 
 bool lay(const Device& d, VkCommandBuffer cb, const Use& target, float share, const Use* resolve) noexcept {
-  if (s.failed || s.kept.img.i == VK_NULL_HANDLE || !make_common(d) || !make_lay(d, target.format))
+  if (s.failed || s.kept.img.i == VK_NULL_HANDLE || !make_common(d) || !make_lay(d, target.format, target.samples))
     return false;
   if (target.layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
     vk::barrier(cb, target.image, VK_IMAGE_ASPECT_COLOR_BIT, target.layout, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
   begin_draw(d, cb, target, s.lay, resolve);
   const float k = 1.f - std::min(std::max(share, 0.f), 1.f);
   const float constant[4] = {k, k, k, k};
-  set_blend(d, cb, VK_BLEND_FACTOR_CONSTANT_COLOR, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR, constant);
+  set_blend_constant(cb, constant);  // (its blend: the pipeline's own, make_lay)
   if (push_set(d, cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s.layLayout, 0, s.laySet, {sampled(s.kept.img.v, s.nearest)}))
     vk::vkCmdDraw(cb, 3, 1, 0, 0);
   end_draw(cb);

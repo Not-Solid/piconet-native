@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -66,6 +67,25 @@ std::vector<VkSemaphore> g_spareAcquire;
 std::atomic<uint64_t> g_made{0};
 uint64_t g_presentId = 0;
 VkPresentModeKHR g_presentMode = VK_PRESENT_MODE_FIFO_KHR;  // the present's mode now (may differ from g_chain.mode by maintenance 1)
+// (amdlog-1) WITHOUT PRESENT WAIT (AMD's Windows driver on RX 5000 / 6000): what the driver does with our presents, LOGGED ONLY:
+// nothing waits on these and nothing of the acquire, the present, the image count or the mode changes. Each acquire is handed a
+// fence of its own that is only LOOKED AT (vkWaitForFences with a timeout of 0, never a wait): just after the acquire returns
+// (unsignalled = the driver handed back an image the presentation engine had not let go yet: it still shows it or still reads it)
+// and again at each later acquire until it is signalled (still unsignalled one acquire later = held a whole frame: the queue
+// runs deep). Then reset and used again. Eight given out and none come back: the acquire goes without one (counted). One line
+// every 10 s on the render worker (nw_line); none of it on a device with present wait.
+struct NoWaitLog {
+  struct Out {
+    VkFence fence = VK_NULL_HANDLE;
+    bool counted = false;  // (its "still not free at the next acquire" counted once)
+  };
+  std::vector<VkFence> free;
+  std::vector<Out> out;
+  std::vector<double> acquireMs, presentMs;
+  uint64_t acquires = 0, notFree = 0, stillHeld = 0, noFence = 0, failed = 0;
+  std::chrono::steady_clock::time_point since{};
+};
+NoWaitLog g_nw;
 float g_metaPeak = 0.f, g_metaPaper = 0.f;
 bool g_metaGiven = false;
 
@@ -259,6 +279,70 @@ void give_metadata() {
   g_metaGiven = true;
 }
 
+// (amdlog-1) a fence to hand the acquire: the ones given out looked at first (signalled: reset, free again); none: VK_NULL_HANDLE
+VkFence nw_take() {
+  NoWaitLog& n = g_nw;
+  for (size_t i = 0; i < n.out.size();) {
+    if (vkWaitForFences(g_dev.dev, 1, &n.out[i].fence, VK_TRUE, 0) == VK_SUCCESS) {
+      vkResetFences(g_dev.dev, 1, &n.out[i].fence);
+      n.free.push_back(n.out[i].fence);
+      n.out.erase(n.out.begin() + static_cast<std::ptrdiff_t>(i));
+      continue;
+    }
+    if (!n.out[i].counted)
+      n.out[i].counted = true, ++n.stillHeld;
+    ++i;
+  }
+  if (!n.free.empty()) {
+    const VkFence f = n.free.back();
+    n.free.pop_back();
+    return f;
+  }
+  if (n.out.size() >= 8) {
+    ++n.noFence;
+    return VK_NULL_HANDLE;
+  }
+  const VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+  VkFence f = VK_NULL_HANDLE;
+  if (vkCreateFence(g_dev.dev, &fi, nullptr, &f) != VK_SUCCESS)
+    ++n.noFence;
+  return f;
+}
+double nw_ms(std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+  return std::chrono::duration<double, std::milli>(b - a).count();
+}
+// (amdlog-1) the 10 s line
+void nw_line() {
+  NoWaitLog& n = g_nw;
+  const auto now = std::chrono::steady_clock::now();
+  if (n.since == std::chrono::steady_clock::time_point{})
+    n.since = now;
+  if (now - n.since < std::chrono::seconds(10))
+    return;
+  const auto pick = [](std::vector<double>& v, double& p50, double& most) {
+    p50 = most = 0;
+    if (v.empty())
+      return;
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2), v.end());
+    p50 = v[v.size() / 2];
+    most = *std::max_element(v.begin(), v.end());
+  };
+  double a50, aMost, p50, pMost;
+  pick(n.acquireMs, a50, aMost);
+  pick(n.presentMs, p50, pMost);
+  std::fprintf(stderr,
+               "[vk-present] no present wait, the last 10 s: %llu acquires (%s): the acquire call p50 %.3f ms, most %.3f; %llu handed back "
+               "an image not yet free (its fence unsignalled just after), %llu still not free at the next acquire, %llu with no fence "
+               "to look; %llu presents: the present call p50 %.3f ms, most %.3f; %llu acquires found no image\n",
+               static_cast<unsigned long long>(n.acquires), mode_name(g_presentMode), a50, aMost,
+               static_cast<unsigned long long>(n.notFree), static_cast<unsigned long long>(n.stillHeld),
+               static_cast<unsigned long long>(n.noFence), static_cast<unsigned long long>(n.presentMs.size()), p50, pMost,
+               static_cast<unsigned long long>(n.failed));
+  n.acquireMs.clear(), n.presentMs.clear();
+  n.acquires = n.notFree = n.stillHeld = n.noFence = n.failed = 0;
+  n.since = now;
+}
+
 // The swap chain (made again): the device's work done first (a re-creation is a settings change or a resize, never a frame's)
 bool make_chain(const char* why) {
   VkSurfaceCapabilitiesKHR caps{};
@@ -356,6 +440,12 @@ bool make_chain(const char* why) {
                static_cast<unsigned long long>(g_made.load()), why, extent.width, extent.height, format_name(sf.format),
                space_name(sf.colorSpace), n, mode_name(mode), sw.empty() ? "" : ", switchable at a present to ", sw.c_str(),
                static_cast<double>(SDL_GetTicksNS() - t0) / 1e6);
+  if (!g_dev.presentWait)  // (amdlog-1: what a Radeon's driver offers the swap chain, beside the line above)
+    std::fprintf(stderr, "[vk-present] no present wait on this device: the surface's image count least %u, most %u (we made %u, %s); "
+                 "composite alpha offered 0x%x (taken 0x%x); transform now 0x%x (offered 0x%x); usage offered 0x%x\n",
+                 caps.minImageCount, caps.maxImageCount, n, mode_name(mode), static_cast<unsigned>(caps.supportedCompositeAlpha),
+                 static_cast<unsigned>(alpha), static_cast<unsigned>(caps.currentTransform),
+                 static_cast<unsigned>(caps.supportedTransforms), static_cast<unsigned>(caps.supportedUsageFlags));
   if (w.hdr && !hdr)
     std::fprintf(stderr, "[vk-present] HDR asked, the swap chain is SDR: %s\n",
                  !g_colorspaceExt ? "the instance has no VK_EXT_swapchain_colorspace" : "the surface offers no HDR10 (A2B10G10R10 in ST.2084)");
@@ -523,7 +613,30 @@ bool acquire(Frame& f) {
     // (bounded, main 11-25: no present path may hold the render worker; a refresh at FIFO waits at most a few ms here. A window that
     // gives no image in 250 ms (hidden, covered, a compositor that holds them) is a frame not shown, its hooks run all the same)
     constexpr uint64_t AcquireTimeoutNs = 250'000'000;
-    const VkResult r = g_fns.vkAcquireNextImageKHR(g_dev.dev, g_chain.swapchain, AcquireTimeoutNs, sem, VK_NULL_HANDLE, &index);
+    // (amdlog-1) without present wait only: a fence only looked at, the call timed (logged; NoWaitLog above)
+    const bool look = !g_dev.presentWait;
+    const VkFence fence = look ? nw_take() : VK_NULL_HANDLE;
+    const auto a0 = look ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const VkResult r = g_fns.vkAcquireNextImageKHR(g_dev.dev, g_chain.swapchain, AcquireTimeoutNs, sem, fence, &index);
+    if (look) {
+      NoWaitLog& n = g_nw;
+      n.acquireMs.push_back(nw_ms(a0, std::chrono::steady_clock::now()));
+      ++n.acquires;
+      if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) {
+        ++n.failed;
+        if (fence != VK_NULL_HANDLE)
+          n.free.push_back(fence);  // (an acquire that failed or timed out signals nothing)
+      } else if (fence != VK_NULL_HANDLE) {
+        if (vkWaitForFences(g_dev.dev, 1, &fence, VK_TRUE, 0) == VK_SUCCESS) {  // (a look: timeout 0)
+          vkResetFences(g_dev.dev, 1, &fence);
+          n.free.push_back(fence);
+        } else {
+          ++n.notFree;
+          n.out.push_back({fence, false});
+        }
+      }
+      nw_line();
+    }
     if (r == VK_TIMEOUT || r == VK_NOT_READY) {
       static std::atomic<uint64_t> s_timeouts{0};
       if (s_timeouts.fetch_add(1, std::memory_order_relaxed) % 600 == 0)
@@ -583,7 +696,11 @@ VkResult present(Frame& f) {
     *tail = &modeInfo;
     tail = &modeInfo.pNext;
   }
+  const bool look = !g_dev.presentWait;  // (amdlog-1: the present call timed, logged only)
+  const auto p0 = look ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
   const VkResult r = vk::present(g_dev, info);  // (the one queue lock every submit takes)
+  if (look)
+    g_nw.presentMs.push_back(nw_ms(p0, std::chrono::steady_clock::now()));
   if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR)
     g_chain.outOfDate = true;
   return r;
@@ -618,6 +735,9 @@ void stop() {
       g_fns.vkDestroySwapchainKHR(g_dev.dev, g_chain.swapchain, nullptr);
     for (auto s : g_spareAcquire)
       vkDestroySemaphore(g_dev.dev, s, nullptr);
+    for (auto f : g_nw.free)  // (amdlog-1: the free ones; one never signalled is left: the presentation engine may still signal it)
+      g_fns.vkDestroyFence(g_dev.dev, f, nullptr);
+    g_nw.free.clear();
   }
   g_spareAcquire.clear();
   g_chain = {};

@@ -12,7 +12,9 @@
  *                                     hook (the backing and the menu, after the game's drawing)
  *
  * All calls from the drawing's thread; menu_view and menu_overlay run on the arena's stack (gfx calls them there).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_H
 #define MENU_H
 #include <stddef.h>
@@ -282,6 +284,10 @@ enum {
     MENU_OPT_ST_FILE_TYPES,     /* STORAGE: File types (a portable copy's .fzrp and .fzmode: A makes them this copy's) */
     MENU_OPT_RENDER_SCALE,      /* GRAPHICS: Render scale (50-100%: the share of the resolution drawn, scaled up to it) */
     MENU_OPT_MUSIC,             /* SOUND: Music (On / Off: every music silent, Music volume kept; app/app_music.h app_music_set) */
+    MENU_OPT_CONSOLE_SOUND,     /* SOUND: Console sound (On / Off: the voices' character; app/app_sound_render.h) */
+    MENU_OPT_ACOUSTICS,         /* SOUND: Acoustics (On / Off: the course's baked acoustics; app/app_sound_acou.h) */
+    MENU_OPT_SPATIAL_AUDIO,     /* SOUND: Spatial audio (Stereo / Headphones / 5.1 / 7.1: the sounds placed around;
+                                 * app/app_sound.c) */
     MENU_OPTS
 };
 #define MENU_OPT_CONTROLS 20
@@ -302,6 +308,9 @@ typedef struct menu_opt_look {
     int fixed;              /* a PATH row the start names (no Type, Browse or Default) */
     int off;                /* the row cannot be changed now (HDR on a screen not in HDR mode): drawn greyed, its steps do
                              * nothing; `line` says why */
+    unsigned shut;          /* a choice's values that cannot be chosen now (bit k: names[k]; Spatial audio's 5.1 on a stereo
+                             * device): drawn greyed, a click on one does nothing, the program's steps pass over them and
+                             * first/last count only the others; `line` says why */
 } menu_opt_look;
 /* The main page's Stats (owner 2026-11-17: the stat pack every offline race runs on, set on the main page itself; the
  * program's: app_menu.c): its value's words now (NULL hook, NULL or "": no control), and a step to the next (+1) or the
@@ -453,6 +462,9 @@ static inline int menu_look_drag(int kind, int held) { return held ? kind + 1 : 
 int menu_pointer_kind(void);
 /* the wheel over no item: 1 when a list's scroll bar under the pointer took it (menu_ui.h mui_bar; EFB pixels) */
 int menu_pointer_wheel(float x, float y, float turns);
+/* the wheel first to the chat box (menu_social.h ms_wheel): 1 when the pointer is over it and it took the turns (the
+ * page, its rows, its lists and bars then have none of them) */
+int menu_chat_wheel(float x, float y, float turns);
 /* 1 when the item under the pointer (EFB pixels) takes the right button itself (the EMBLEM station's 3D view: a right
  * drag orbits it, a right click there is still Back, at its release); else app_menu.c's rule: a right press is Back */
 int menu_pointer_owns_right(float x, float y);

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Options, every page: each tab opened, its rows found by id (the setting's key, never its words), no hit region left
 unnamed; one switch set with the pad and read back from the tree and from settings.json.
   port/native/driver/drive run port/native/driver/tests/tree/test_options.py [--size 2560x1440] [--owner-data]"""
@@ -7,7 +10,6 @@ from piconet_driver import expect
 ROWS = {
     'display': ['display_mode', 'resolution', 'widescreen', 'vertical_sync', 'high_refresh', 'vrr', 'show_frame_rate'],
     'graphics': ['render_scale', 'anti_aliasing', 'anisotropic', 'motion_blur', 'hdr'],
-    'sound': ['volume', 'music', 'music_volume', 'effects_volume', 'lobby_volume', 'other_sounds'],
     'controllers': [],
     'online': ['name', 'avatar', 'show_emblems', 'hide_swear_words', 'race_chat', 'discord', 'server'],
     'replays': ['record_races', 'record_practice', 'replay_folder'],

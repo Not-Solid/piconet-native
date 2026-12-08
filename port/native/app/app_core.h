@@ -15,7 +15,9 @@
  * The data window (0x81800000..0x81860000, layout::WINDOW..WINDOW_END) is the arena's bytes; the core's own copy (fzgx::ModData) is filled from the
  * arena before each call and written back after it, as tools/simmode.cpp does.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_CORE_H
 #define APP_CORE_H
 #include <stddef.h>
@@ -63,6 +65,18 @@ void app_core_no_ground_fix(void);
  * every other member of the file is kept as it was (Options writes only the members below). Each member is read as
  * Settings.cs and SettingsCheck.cs keep it: a value of another kind, or off the list, is the default. The start's launch
  * text is the one the launcher writes from them (GameLaunchFile, AppState.Window.cs). */
+/* Options' "Console sound" when settings.json does not say: the one place its default is set (sound-4, 12-06: the
+ * console's character until the owner has listened) */
+#define APP_CONSOLE_SOUND_DEFAULT 1
+/* Options' "Spatial audio" when settings.json does not say: the one place its default is set (spatial-1, 12-08: the
+ * owner's group SPATIAL AUDIO on the SOUND page). 0 Stereo: plain stereo everywhere, nothing placed (as
+ * before); 1 Headphones: the sounds placed around, made binaural on a stereo output; 2 5.1 and 3 7.1: placed over those speakers (a device with fewer
+ * channels plays the nearest it can: app_sound.c spatial_choice; audio/include/nax/render.h) */
+enum { APP_SPATIAL_STEREO, APP_SPATIAL_HEADPHONES, APP_SPATIAL_51, APP_SPATIAL_71, APP_SPATIAL_VALUES };
+#define APP_SPATIAL_AUDIO_DEFAULT APP_SPATIAL_STEREO
+/* Options' "Acoustics" (under SPATIAL AUDIO) when settings.json does not say: the one place its default is set
+ * (spatial-1, 12-08: Off until the owner decides; 1 On). The course's baked acoustics: app_sound_acou.h */
+#define APP_ACOUSTICS_DEFAULT 0
 typedef struct app_settings {
     int widescreen;          /* "widescreen": 0 "off", 1 "game" (the default), 2 "trueWide" (a file of before: true, false) */
     uint32_t high_refresh;   /* "auroraHighRefresh": 0 (Off), 120, 240 (a file of before 0.6.0: "refreshRate", the higher) */
@@ -91,6 +105,15 @@ typedef struct app_settings {
     int music_volume;        /* "musicVolume" (native's own): Options' Music Volume, 0 to 100 in fives, 100 by default */
     int effects_volume;      /* "effectsVolume" (native's own): Options' Sound Effects Volume, the same */
     int music_on;            /* "musicOn" (native's own): Music On / Off, true by default (app_music.h app_music_set) */
+    int console_sound;       /* "consoleSound" (native's own): Options' "Console sound": the voices in the console's
+                              * character (on) or the clean conversion (off); APP_CONSOLE_SOUND_DEFAULT
+                              * (app_sound_render.h set_character) */
+    int spatial_audio;       /* "spatialAudio" (native's own): Options' "Spatial audio": APP_SPATIAL_* 0 "stereo", 1
+                              * "headphones", 2 "5.1", 3 "7.1"; APP_SPATIAL_AUDIO_DEFAULT (app_sound.c
+                              * app_sound_set_spatial_audio). A file's "surround" (0.7.50's unreleased builds) is not
+                              * read, and is left out when the file is written */
+    int acoustics;           /* "acoustics" (native's own): Options' "Acoustics" (On / Off): the course's baked acoustics;
+                              * APP_ACOUSTICS_DEFAULT (app_sound_acou.c app_sound_set_acoustics) */
     int follow_progression;  /* "followProgression": Options' "Follow the game's progression" (off by default: everything
                               * unlocked; menu/menu_progress.h) */
     int race_chat;           /* "raceChat": Options' "Chat in races": 0 Off, 1 Lobby (the default), 2 All (menu_social.h) */
@@ -269,6 +292,10 @@ int app_core_plain_pack(const char *stats_json);
  * race's own reader (the launcher's StatPack.FromWire) before a game is asked to race it: 0 taken, 1 not (`why` the
  * reason, its first letter small, cut to `n`). Pure: any thread (net_lobby.cpp's session judge) */
 int app_core_pack_refusal(const char *stats_json, char *why, size_t n);
+/* The lobby's hello says this game races a mode's rolling start on the racing lines (Hello.RollingLines; the core's
+ * boot::RollingLinesHere): 1, but 0 under the core's test switch FZGX_TEST_NO_ROLLING_LINES=1 (a game told it lacks the
+ * start: the mixed race's test). Pure: any thread (net_lobby.cpp's session start) */
+int app_core_rolling_lines(void);
 /* High refresh, the core's run ahead (port/core/src/runahead.cpp, started by app_core_start; the recomp's adapter's
  * run_ahead.cpp): app_core_tick is also its frame tick. The image's sites as the program's rows (app-sites.tsv):
  *   app_core_hfr_site       sites_hfr.py's (fn_1_37AA8 before fn_1_3CC4): the plan, `none` not 0 when nothing may be
@@ -309,6 +336,12 @@ const char *app_core_race_refused(void);
 /* the core's session runs this start's race with no relay: a playback or a practice (1) */
 int app_core_session(void);
 void app_core_net(void);
+/* The rivals' smoothing through rollbacks (fzgx/core.h SetRivalsLog, port/core/src/rivals.h): the program's
+ * --rivals-log word (tests); the walk's place in a displayed frame's last step (app_step.c,
+ * sim_step.h sim_rivals_draw) and the frame routine's entry (the race's own drawn places back). */
+void app_core_rivals_set(const char *log);
+void app_core_rivals_draw(void);
+void app_core_rivals_restore(void);
 int app_core_stop_asked(void);
 /* fzgx::loglines::LogFileToWrite(asked, kept) into out: the file to write (the older ones moved aside); 0, or -1 */
 int app_core_log_file(const char *asked, int kept, char *out, size_t size);
@@ -491,6 +524,10 @@ int app_core_menu_race(void);
 /* the stat pack of the race the core runs, by its name ("Stock": the disc's own stats; "" no race), as its match start
  * carries it: a race of the lobby's is the lobby's (the pause menu's STATS) */
 const char *app_core_race_pack(void);
+/* the stock colour (1-3) the race the core runs gives seat SEAT (its match's "stockColor"), 0 the machine's own colour
+ * (stock 0, an own paint, a custom machine, no such seat, no race): the game's own colour bit (app_direct.c
+ * app_seats_list), so the game loads the colour's machine, pilot and face files itself, as on the console */
+int app_core_seat_stock(int seat);
 /* 1 once the core asked to stop in it (Host::RequestStop: the results left, where the recomp's process ends): the
  * program hands the race back to the title then (app_step.c) */
 int app_core_menu_race_done(void);
@@ -519,6 +556,10 @@ int app_core_drive_view(uint32_t *first, uint32_t *front, uint32_t *shown, int *
  * stick calibration, dead zones, from the saved game) into the shown demo race, as a race of the core's has them;
  * `read` 1 at the drive's start (the save read again), then every frame while it drives (app_step.c) */
 void app_core_drive_controls(int read);
+/* port 0's controller options as the running race's game holds them: button settings (0x54 bytes), stick calibration
+ * (16), dead zones (2), in that order; 0 while main.rel is not linked (app_core.cpp) */
+#define APP_CORE_PAD_OPTIONS (0x54 + 16 + 2)
+int app_core_pad_options(uint8_t out[APP_CORE_PAD_OPTIONS]);
 
 typedef struct app_core_practice_view {
     uint32_t first, front, shown;

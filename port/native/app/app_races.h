@@ -1,7 +1,9 @@
 /* app_races.h: two races at once on the game thread (README.md, "Two races at once"). The shown race runs and draws;
  * a background race (a fresh boot in an arena of its own) sets the next course up and loads it in the shown race's
  * spare time, draws nothing and is never heard, then takes the shown race's place.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_RACES_H
 #define APP_RACES_H
 #include <stdint.h>

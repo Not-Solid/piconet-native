@@ -10,7 +10,9 @@
  *                               socket's path. Only that endpoint is tried, whatever the window; a name with
  *                               "discord-ipc-" in it is refused (a test never reaches the owner's own Discord).
  *   PICONET_DISCORD_GAP_MS=N    (tests) the least time between two cards, 5000 by default (the launcher's LeastGap)
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_PRESENCE_H
 #define APP_PRESENCE_H
 

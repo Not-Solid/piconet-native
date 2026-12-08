@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """mainrel.py LINE__.BIN OUT: main.rel as the game's loader makes it, from the disc's files/enemy_line/line__.bin.
 
 The disc holds main.rel encrypted and packed; the loader stub (fze.sample.rel) decrypts and unpacks it at boot. The

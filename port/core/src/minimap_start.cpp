@@ -10,7 +10,9 @@
 //     it (course 33: 181 for a cylinder 120 across); the preview cut by the start plane gives what the map
 //     shows. Only triangles near the line count (within the road's width of its middle, above and below), so a
 //     road passing over or under the line elsewhere is not taken for it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/minimap.h"
 

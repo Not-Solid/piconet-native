@@ -3,7 +3,9 @@
 // (fzgx/stat_pack_text.h: the launcher's StatPackText) and kept as a match start carries one (setup.stats). The
 // folder's reading runs on a worker thread, as the modes' (app_modes.cpp); the list is swapped in whole at a frame's
 // start (app_balance_frame).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "app_balance.h"
 
 #include <algorithm>

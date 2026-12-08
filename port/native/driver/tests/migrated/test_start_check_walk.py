@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Migrated: the start check's walk (land.sh's gate "start-check"), each row found by what it is. From the main page
 (Skip title screen's default), with the demo behind the menu changing course every 250 of its frames: GARAGE opened
 with its machine on the stand while a course switch comes due behind it (it waits: never played under the Garage's

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """True widescreen's two sites (sites_view.py), run here as the bytes the image holds: the race view's fovy left
 whole, and the aspect getter's Wide Screen value taken from the host's word. The game's code a routine leaves for is
 a stand-in. No game data."""

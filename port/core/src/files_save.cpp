@@ -19,7 +19,9 @@
 //     fn_4_6720: button settings). The stick's corners are a superset by a hair (the game sorts a reading into a
 //     corner by an angle from its own arctangent; here by whole-number ratios just outside 22.5 degrees), and
 //     neighbouring corners must go round counter-clockwise, each strictly past the one before.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

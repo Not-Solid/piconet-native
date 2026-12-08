@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """fastbuild.py: the incremental build of the native program (port/native/build-fast.sh drives it).
 
   fastbuild.py gen GEN                       the generated tree GEN/tree (only when an input changed)
@@ -284,7 +287,7 @@ def common_head(nj: Ninja, out: Path, L: str):
              + sorted(qp.glob("*.fzmode")) + sorted((proto / "protocol/packs").glob("*.fzstats")))
 
 
-APP_CXX = ("app_partial", "app_lanes", "app_worker", "app_dialog", "app_presets", "app_kdiag")   # app/build.sh's APP_CXX
+APP_CXX = ("app_partial", "app_lanes", "app_worker", "app_dialog", "app_presets", "app_kdiag", "app_acou")   # app/build.sh's APP_CXX
 
 
 def core_units(nj: Ninja, out: Path, c: dict, T: str, implicit, facts, extra: str = "", fz: str = ""):
@@ -315,8 +318,11 @@ def core_units(nj: Ninja, out: Path, c: dict, T: str, implicit, facts, extra: st
     # flags, linked with the core's objects
     for name in APP_CXX:
         p = out / "obj" / (name + ".o")
+        # (app_acou: the bake's tracer's header, embree_units; no errno from the C library's math, whose sqrt the Linux
+        # tree defines as the game's: embree_units checks its object too)
+        emb = f" {EMBREE_INC} -fno-math-errno" if name == "app_acou" else ""
         nj.build(p, "cxx", N / "app" / (name + ".cpp"), implicit=implicit, order=facts,
-                 flags=f"{T} -Wall -Wextra {inc} -I {N}/app -I {N}/sim -DAPP_XXHASH -I {XXHASH_DIR}")
+                 flags=f"{T} -Wall -Wextra {inc} -I {N}/app -I {N}/sim -DAPP_XXHASH -I {XXHASH_DIR}{emb}")
         objs.append(p)
     # Practice's modes (app_modes.cpp: the list, its worker, the compiler's calls), as app_core.cpp, with the built-ins
     mo = out / "obj" / "app_modes.o"
@@ -464,6 +470,47 @@ def net_units(nj: Ninja, out: Path, win: bool, cflags: str, cxxflags: str, impli
     stamp = out / "net/libc-check.stamp"
     nj.build(stamp, "netcheck", objs)
     return objs, probe, stamp
+
+
+# Embree 4.4.1 (github.com/RenderKit/embree, Apache-2.0: THIRD-PARTY-NOTICES.md), the acoustics bake's ray tracer
+# (audio/acoustics/acou_bake.cpp, linked through app_acou.cpp): static, from its release source in
+# ~/projects/native-dev/third_party-src (audio/third_party/embree/README.md: the archive's SHA-256), its configure step
+# done once (that folder's config.h, hash.h and include/embree4/rtcore_config.h: triangles only, AVX2 only, its own
+# task system). build-embree.sh's lists and flags (the old scripts' build of the same objects)
+EMBREE_SRC = os.environ.get("EMBREE_SRC", str(NET_SRC_ROOT / "embree-4.4.1/src/embree-4.4.1"))
+EMBREE_CFG = N / "audio/third_party/embree"
+_EMB_SH = (EMBREE_CFG / "build-embree.sh").read_text()
+EMBREE_LOW = shvar(_EMB_SH, "EMBREE_LOW").split()
+EMBREE_ISA = shvar(_EMB_SH, "EMBREE_ISA").split()
+EMBREE_COM = shvar(_EMB_SH, "EMBREE_COM").split()
+EMBREE_DEFS = shvar(_EMB_SH, "EMBREE_DEFS")
+EMBREE_STD_LINUX, EMBREE_STD_WIN = shvar(_EMB_SH, "EMBREE_STD_LINUX"), shvar(_EMB_SH, "EMBREE_STD_WIN")
+# (the bake's own unit: Embree's header, which includes the configured rtcore_config.h)
+EMBREE_INC = f"-I {EMBREE_CFG}/include -I {EMBREE_CFG}/include/embree4 -I {EMBREE_SRC}/include"
+
+
+def embree_units(nj: Ninja, out: Path, cflags: str, implicit):
+    """Embree's objects (out/embree) with `cflags` (the target's C++ flags), as build-embree.sh builds them: the
+    LOWEST_ISA units, the AVX2 units, the common library's; then the check that none of them, nor the bake's own unit
+    (core_units' app_acou.o), calls a C library name the game's tree defines (NET_TREE_LIBC: the stamp holds the
+    offending names, empty when there are none). (the objects, the check's stamp)"""
+    e = Path(EMBREE_SRC)
+    nj.rule("embcxx", "$L/clang++ $flags $pfx -MMD -MF $out.d -c $in -o $out", deps="gcc", depfile="$out.d", restat="1",
+            description="c++ $out", cache={})
+    cfg = [EMBREE_CFG / "config.h", EMBREE_CFG / "hash.h", EMBREE_CFG / "include/embree4/rtcore_config.h"]
+    objs = []
+    for pfx, units, x in (("low", EMBREE_LOW, " -DEMBREE_LOWEST_ISA"), ("avx2", EMBREE_ISA, ""), ("com", EMBREE_COM, "")):
+        for f in units:
+            o = out / "embree" / (pfx + "_" + f[:-4].replace("/", "_") + ".o")
+            nj.build(o, "embcxx", e / f, implicit=implicit + cfg, flags=f"{cflags} {EMBREE_DEFS}{x} {EMBREE_INC}")
+            objs.append(o)
+    names = "|".join(NET_TREE_LIBC)
+    nj.rule("embcheck", f"$L/llvm-nm -A -u $in | grep -E ' U ({names})$$' > $out; "
+            "if [ -s $out ]; then echo 'embree: these call a C library name the game defines:'; cat $out; exit 1; fi",
+            description="embree: no game C library names")
+    stamp = out / "embree/libc-check.txt"
+    nj.build(stamp, "embcheck", objs + [out / "obj" / "app_acou.o"])
+    return objs, stamp
 
 
 def cursor_data(nj: Ninja, out: Path, flags: str, clang: str) -> Path:
@@ -633,6 +680,8 @@ def gen_linux(out: Path, tree: Path, c: dict) -> str:
     core_objs += zstd_units(nj, out, f"{T} -fno-pic", [clang])
     net_objs, probe, net_check = net_units(nj, out, False, f"{T} -fno-pic", f"{T} -O2 -g -fno-pic", [clang])
     core_objs += net_objs
+    emb_objs, emb_check = embree_units(nj, out, f"{T} -fno-pic {EMBREE_STD_LINUX}", [clang])
+    core_objs += emb_objs
     core_objs += disc_units(nj, out, c, f"{T} {A}", f"{T} {c['CORE_CXX']}", [clang], True, own_tls=False)
     # the entry unit (app/build.sh ENTRY_SRC: the processor check before any x86-64-v3 instruction), any x86-64
     for f in c["ENTRY_SRC"]:
@@ -658,7 +707,7 @@ def gen_linux(out: Path, tree: Path, c: dict) -> str:
             + wraps + " 2> $out.link.txt || "
             "{ head -40 $out.link.txt; exit 1; }", description="link $out")
     nj.build(out / "piconet-native", "link", link_objs + core_objs, implicit=[ad / "objs.txt", ad / "app_data.ld",
-             out / "exports.map", clang, net_check, host_data] + lib_objs, coreobjs=" ".join(esc(p) for p in core_objs),
+             out / "exports.map", clang, net_check, emb_check, host_data] + lib_objs, coreobjs=" ".join(esc(p) for p in core_objs),
              objs=esc(ad / "objs.txt"), exports=esc(out / "exports.map"), datald=esc(ad / "app_data.ld"),
              appobjs=" ".join(esc(p) for p in link_objs))
     # the lobby link without the game (net/tests/lobby_probe.cpp): the same objects, for the transport's tests
@@ -891,6 +940,10 @@ def gen_win(out: Path, tree: Path, c: dict) -> str:
                                 f"{WIN_T} -isystem {res}/include {WIN_INC} -O2 -g -gcodeview -DNOMINMAX "
                                 "-DWIN32_LEAN_AND_MEAN -D_CRT_SECURE_NO_WARNINGS", [clang])
     core_objs += net_objs
+    # (plain Windows objects, outside winabi's rewrite, as the lobby link's: they call none of the program's functions)
+    emb_objs, emb_check = embree_units(nj, out, f"{WIN_T} -isystem {res}/include {WIN_INC} -DNOMINMAX -DWIN32_LEAN_AND_MEAN "
+                                       f"{EMBREE_STD_WIN}", [clang])
+    core_objs += emb_objs
     core_objs += disc_units(nj, out, c, f"{WIN_T} {WIN_INC} {c['WIN_COMMON']}", wcxx, [clang], False)
     # the entry unit (app/build.sh ENTRY_SRC: the process's entry point, the processor check before the C library
     # starts): any x86-64, a host unit (no winabi rewrite: Windows' convention for every caller)
@@ -974,7 +1027,7 @@ def gen_win(out: Path, tree: Path, c: dict) -> str:
     nj.rule("wrc", "$L/llvm-rc /no-preprocess /fo $out $in", description="rc $out")
     nj.build(res, "wrc", N / "app/piconet-native.rc", implicit=[N / "app/piconet.ico", f"{L}/llvm-rc"])
     nj.build([exe, out / "piconet-native.pdb"], "wlink", first + lasts + core_objs,
-             implicit=[ad / "objs.txt", f"{L}/lld-link", manifest, net_check, host_data, res, VELOPACK_IMPLIB] + lib_objs,
+             implicit=[ad / "objs.txt", f"{L}/lld-link", manifest, net_check, emb_check, host_data, res, VELOPACK_IMPLIB] + lib_objs,
              manifest=esc(manifest),
              res=esc(res),
              objs=esc(ad / "objs.txt"), coreobjs=" ".join(esc(p) for p in core_objs), exe=esc(exe), pdb=esc(out / "piconet-native.pdb"),

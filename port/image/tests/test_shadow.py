@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A rival's shadow follows its drawn body (sites_shadow.py), run here as the bytes the image holds against a
 made-up machine and shadow record at the place fn_1_56D4C has just written. No game data."""
 import os, struct, sys, unittest

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The chat over every moment of a lobby session (chat-072; the owner, 2026-11-30: "It should just stay above everything
 all the time"; chatkey-1, 2026-12-03: "the chat box should never disappear/fade away even during transitions. It operates
 'on its own clock'"). Two games on this PC's own lobby server (tests/flow/flow_lobby.py: never play.piconet.live or a Fly

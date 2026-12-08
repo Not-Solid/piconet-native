@@ -17,7 +17,9 @@
  *   camera_index_*, camera_view, camera_aa84, camera_ac08       the cameras' record 0 (sites_camera.py, sites.py)
  *   mine_shown, mine_fade                                       a mine that comes back fades in (sites_mines.py)
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stddef.h>
 
 #include "sim_image.h"
@@ -311,6 +313,15 @@ void sim_rule_mark_host(uint32_t tag, int in_host)
     mark_told = tag;
     mark_host = tag;
     mark_in_host = in_host != 0;
+}
+/* (tags-2) gfx_frame.c's HUD piece, the host's drawing between two of the game's draws (the name tags at the post point): the
+ * marks put back as they were before it (the one told, the host's), outside the host's drawing, so the game's next mark is told
+ * as before and a draw of the game's with no mark of its own keeps the one it had */
+void sim_rule_mark_host_back(uint32_t told, uint32_t host)
+{
+    mark_told = told;
+    mark_host = host;
+    mark_in_host = 0;
 }
 /* APP_DRAW_PARTS=1 (a measure, off by default; native-render): the game thread's time in the drawing by the mark's kind
  * (the game's draw code and the GX device's write side together: the time between two mark changes is the kind's that was
@@ -609,6 +620,7 @@ int sim_rule_mark_deferred(const void *node, uint32_t callback)
 #define EFFECT_AT 0x3Cu        /* the record's place in the world (Vec) */
 #define BODY_FRAME 0x14Cu      /* a machine block's drawn body, 3x4 row-major: its place at +12, +28, +44 */
 #define EFFECT_NEAR 60.0f
+static int smoothed(uint32_t index, float o[3]);
 static uint32_t effect_machine(uint32_t record)
 {
     if (record == 0)
@@ -621,9 +633,13 @@ static uint32_t effect_machine(uint32_t record)
         const uint32_t m = first + i * SIM_MACHINE_SIZE;
         if (sim_img_seat_of(m) != seat)
             continue;
-        const float dx = sim_gf(record + EFFECT_AT) - sim_gf(m + BODY_FRAME + 12u);
-        const float dy = sim_gf(record + EFFECT_AT + 4u) - sim_gf(m + BODY_FRAME + 28u);
-        const float dz = sim_gf(record + EFFECT_AT + 8u) - sim_gf(m + BODY_FRAME + 44u);
+        /* the race's place: a rival the smoothing draws with an offset is drawn `o` from it (rivals_smooth.h) */
+        float o[3] = {0.0f, 0.0f, 0.0f};
+        if (!smoothed(i, o))
+            o[0] = o[1] = o[2] = 0.0f;
+        const float dx = sim_gf(record + EFFECT_AT) - (sim_gf(m + BODY_FRAME + 12u) - o[0]);
+        const float dy = sim_gf(record + EFFECT_AT + 4u) - (sim_gf(m + BODY_FRAME + 28u) - o[1]);
+        const float dz = sim_gf(record + EFFECT_AT + 8u) - (sim_gf(m + BODY_FRAME + 44u) - o[2]);
         return dx * dx + dy * dy + dz * dz < EFFECT_NEAR * EFFECT_NEAR ? i + 1u : 0u;
     }
     return 0;
@@ -649,6 +665,118 @@ void sim_rule_mark_effect(const void *record)
 {
     if (sim_draw_mark && !mark_in_host)
         mark_top_machine(effect_machine(SIM_A(record)));
+}
+
+/* ============================================================================================================
+ * The rivals' smoothing's followers (port/core/src/rivals.h, the image's smooth.py; its sites_drawn.py, sites_shadow.py
+ * and sites_effects.py as C). The smoothing draws a rival with an offset after a rollback; its record, one a seat at
+ * SIM_IMG_SMOOTH (48 bytes: +12 the offset from the race's place to the drawn one, +36 not 0 when the machine is drawn
+ * with it in this frame), is the one place every picture that must stay with the body reads it from (`smoothed`,
+ * the image's drawn_entry). Nothing here writes what a step reads:
+ *   - rivals_shadow (fn_1_56D4C, the machine's drop shadow, before its alpha; the image's shadow_follow): the shadow
+ *     record's place (its matrix's fourth column, +0x18/+0x28/+0x38), which both of its ways take from the machine's
+ *     contact point (+0x1D4), moves by the offset less its part along the machine's up vector (+0x1BC): a machine on
+ *     the road has no such part (its shadow moves exactly as its body), one in the air keeps its shadow on the road
+ *     under the drawn body. The record is the drawing's own (rebuilt every frame).
+ *   - rivals_effect (EffectDisp fn_1_58994, around each record's handler; the image's effect_draw, its kinds): every
+ *     draw starts from the view (mtxB, 0xE0000030) or, for a streak, from the view the camera struct holds at its +0
+ *     ([0x801A66CC]); for a record of a machine (its +0x18, the machine's index) drawn with an offset o, both views'
+ *     translations become t + R o for the handler (a point w is drawn at w + o), and are put back after it where the
+ *     handler left them (a word it wrote itself stays).
+ * Outside a race of ours, and for this game's own machine and the followed one, no record is written: nothing moves.
+ * ============================================================================================================ */
+#define SHADOW_TARGET 0x48u    /* the shadow record's machine block */
+#define SHADOW_PLACE 0x18u     /* its matrix (+0x0C) row 0's fourth column; rows 16 bytes apart */
+#define EFFECT_KIND 0x0Cu      /* s16 */
+#define EFFECT_COURSE 0xB2u    /* kind 13 is a machine's only when this is 0 */
+#define EFFECT_VIEW 0xE0000030u
+#define EFFECT_CAMERA 0x801A66CCu
+#define SMOOTH_ENTRY 48u
+#define SMOOTH_OFFSET 12u
+#define SMOOTH_WRITTEN 36u
+static const uint8_t effect_followed[] = {2, 5, 12, 13, 14, 15, 16, 17, 20, 24, 27, 28, 29, 31, 33, 34, 35, 37, 38, 39};
+
+/* the machine at `index` is drawn with an offset in this frame: 1 and the offset (sites_drawn.py drawn_entry) */
+static int smoothed(uint32_t index, float o[3])
+{
+    if (index >= 30u)
+        return 0;
+    const uint32_t entry = SIM_IMG_SMOOTH + index * SMOOTH_ENTRY;
+    if (sim_g8(entry + SMOOTH_WRITTEN) == 0)
+        return 0;
+    for (uint32_t k = 0; k < 3u; k++)
+        o[k] = sim_gf(entry + SMOOTH_OFFSET + 4u * k);
+    return 1;
+}
+/* the index of machine block `block` in the machines' array, else -1 (sites_drawn.py drawn_machine) */
+static int32_t rivals_index(uint32_t block)
+{
+    const uint32_t first = sim_g32(SIM_MACHINE_ARRAY), n = sim_img_machine_n();
+    if (first == 0 || block < first || (block - first) % SIM_MACHINE_SIZE || (block - first) / SIM_MACHINE_SIZE >= n)
+        return -1;
+    return (int32_t)((block - first) / SIM_MACHINE_SIZE);
+}
+void sim_rule_rivals_shadow(void *entry)
+{
+    if (!sim_img_race_on())
+        return;
+    const uint32_t r = SIM_A(entry), m = sim_g32(r + SHADOW_TARGET);
+    const int32_t i = rivals_index(m);
+    float o[3], u[3];
+    if (i < 0 || !smoothed((uint32_t)i, o))
+        return;
+    for (uint32_t k = 0; k < 3u; k++)
+        u[k] = sim_gf(m + SIM_IMG_MACHINE_UP_X + 4u * k);
+    const float along = o[0] * u[0] + o[1] * u[1] + o[2] * u[2];
+    for (uint32_t k = 0; k < 3u; k++)
+        sim_sf(r + SHADOW_PLACE + 16u * k, sim_gf(r + SHADOW_PLACE + 16u * k) + (o[k] - along * u[k]));
+}
+
+static SIM_THREAD uint32_t effect_views[2], effect_old[2][3], effect_set[2][3];
+static SIM_THREAD int effect_moved;
+void sim_rule_rivals_effect(const void *record, int before)
+{
+    if (!before) {
+        if (!effect_moved)
+            return;
+        effect_moved = 0;
+        for (uint32_t v = 0; v < 2u; v++)
+            for (uint32_t k = 0; effect_views[v] && k < 3u; k++)
+                if (sim_g32(effect_views[v] + 16u * k + 12u) == effect_set[v][k])
+                    sim_s32(effect_views[v] + 16u * k + 12u, effect_old[v][k]);
+        return;
+    }
+    effect_moved = 0;
+    if (!sim_img_race_on() || record == NULL)
+        return;
+    const uint32_t r = SIM_A(record);
+    const int32_t kind = (int16_t)sim_g16(r + EFFECT_KIND);
+    int followed = 0;
+    for (size_t k = 0; k < sizeof effect_followed; k++)
+        followed |= kind == effect_followed[k];
+    if (!followed || (kind == 13 && sim_g16(r + EFFECT_COURSE) != 0))
+        return;
+    const int32_t index = (int16_t)sim_g16(r + EFFECT_SEAT);
+    float o[3];
+    if (index < 0 || !smoothed((uint32_t)index, o))
+        return;
+    effect_views[0] = EFFECT_VIEW;
+    effect_views[1] = sim_g32(EFFECT_CAMERA);
+    if (effect_views[1] == EFFECT_VIEW)
+        effect_views[1] = 0;
+    for (uint32_t v = 0; v < 2u; v++) {
+        const uint32_t m = effect_views[v];
+        if (m == 0)
+            continue;
+        for (uint32_t k = 0; k < 3u; k++) {
+            const uint32_t at = m + 16u * k;
+            const float t = sim_gf(at + 12u) + sim_gf(at) * o[0] + sim_gf(at + 4u) * o[1] + sim_gf(at + 8u) * o[2];
+            effect_old[v][k] = sim_g32(at + 12u);
+            effect_set[v][k] = bits_of(t);
+            sim_s32(at + 12u, effect_set[v][k]);
+        }
+    }
+    effect_moved = 1;
 }
 #define LINES 100u      /* avline.c's queue (fn_1_581AC: 0x64) */
 #define PUTS 256u       /* ptclput.c's two lists (0x100 each) */

@@ -1,6 +1,8 @@
 // The game's log as a file a player sends (fzgx/loglines.h): a line without the player's folders, which of the
 // emulator's lines go into the log and how many, and the file a start writes when the one before cannot be moved.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The frame routine's steps (netframe.py assembles the parts in order; its docstring, at +24 and below, says why):
 `replay` and `replay_filter` set the task filter for every step of a frame but its last, `filters` puts back the
 values the frame began with, `net_step` counts the session's step, and `manager` is the step wrapper around the

@@ -1,7 +1,9 @@
 // coli.cpp: coli.h, a port of fzgx-coli's ColiSceneReader and ColiTrackReader (only what WhatDiffers compares; the
 // objects' world matrices are compared by what makes them, the stored matrix or the position, angles and scale,
 // rather than by the matrix the C# composes with the platform's sinf: the same answer but for degenerate objects).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "coli.h"
 
 #include <algorithm>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The lap-time list's scroll counted in the step (sites_lapscroll.py, frame_replay.py `lapscroll`), run here as the
 bytes the image holds. No game data."""
 import os, sys, unittest

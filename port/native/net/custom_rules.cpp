@@ -1,6 +1,8 @@
 // A custom lobby's rules as the launcher says them and as its host sets them (custom_rules.h says what and from where).
 // Each function names the C# it follows; the words are the launcher's, word for word.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "custom_rules.h"
 
 #include <algorithm>

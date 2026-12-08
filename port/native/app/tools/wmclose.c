@@ -4,7 +4,9 @@
  * Build (WSL): . port/native/tools/win-toolchain.sh; B=$HOME/linux-build/tools/LLVM-20.1.8-Linux-X64/bin
  *   $B/clang $WIN_T $WIN_INC -O1 -c wmclose.c -o wmclose.obj
  *   $B/lld-link /nologo /out:wmclose.exe wmclose.obj $WIN_LIBPATH user32.lib kernel32.lib ucrt.lib vcruntime.lib msvcrt.lib /subsystem:console
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

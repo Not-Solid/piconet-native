@@ -18,7 +18,9 @@
  * order), whose base is also the BP image address every host texture and copy is loaded with (no texture of main
  * memory's lies there). With an Aurora that has no host copies (an older runtime) the copies' names are blocks of
  * presentation memory, the way before.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +76,9 @@ extern void GXSetCurrentMtx(u32 id);
 extern void GXSetProjectionv(f32 *v);
 extern void fn_80038EEC(f32 x, f32 y, f32 w, f32 h, f32 n, f32 f);                       /* GXSetViewport */
 extern void GXSetScissor(u32 l, u32 t, u32 w, u32 h);
+extern void GXGetProjectionv(f32 *v);
+extern void fn_80038F10(f32 *v);                                                          /* GXGetViewportv */
+extern void GXGetScissor(u32 *l, u32 *t, u32 *w, u32 *h);
 extern void GXSetTexCopySrc(u16 l, u16 t, u16 w, u16 h);
 extern void fn_80034BB8(u16 w, u16 h, s32 fmt, u8 mip);                                  /* GXSetTexCopyDst */
 extern void fn_8003526C(void *dest, u8 clear);                                            /* GXCopyTex */
@@ -93,6 +98,7 @@ void gfx_host_copy_key(uint32_t physical, const void *key);
 void gfx_host_forget_copy(const void *key);
 int gfx_host_copies(void);
 int gfx_render_size(uint32_t out[4]);              /* gfx.h: Aurora's render target and logical sizes (0: unknown) */
+uint64_t gfx_aurora_settings_serial(void);         /* gfx.h (passes-1): the picture's settings changed so many times */
 void gfx_cover(void);                               /* gfx.h: a full cover (the picture so far never seen again) */
 uint32_t gfx_layer_side(uint32_t side, int scale);  /* gfx.h: a layer's picture's side (the one rectangle drawn, kept, cleared) */
 __attribute__((weak)) int app_races_may_cover(void);   /* app_races.h (none in the menu's own tests: no cover) */
@@ -285,6 +291,8 @@ static int s_outline_frame;                         /* (an outline's pass: the p
 void gfx_draw_mark(uint32_t tag);                   /* gfx.h */
 void gfx_keep_frame(void);                          /* gfx.h */
 void gfx_keep_tile(int begin);                      /* gfx.h */
+static uint32_t s_flat_slot;                        /* menu_gx_flat_slot: the slot + 1 the flat draws are marked with now (0 none) */
+static uint32_t mark_now(int frame) { return frame == 0 && s_flat_slot ? (10u << 8) | s_flat_slot : (3u << 8) | (uint32_t)frame; }
 void menu_gx_load_in(int frame, const mtx34 *m)
 {
     s_mtx = *m, s_frame = frame;
@@ -293,7 +301,12 @@ void menu_gx_load_in(int frame, const mtx34 *m)
             put_f(B.mtx + 4u * (u32)(r * 4 + c), m->m[r][c]);
     GXLoadPosMtxImm(H(B.mtx), 0);
     GXSetCurrentMtx(0);
-    gfx_draw_mark((3u << 8) | (uint32_t)frame);       /* menu.h MENU_MARK(frame) */
+    gfx_draw_mark(mark_now(frame));                   /* menu.h MENU_MARK(frame); a flat slot's while one is set */
+}
+void menu_gx_flat_slot(uint32_t slot1)
+{
+    s_flat_slot = slot1 <= 64u ? slot1 : 0u;
+    gfx_draw_mark(mark_now(s_frame));
 }
 void menu_gx_load_mtx(const mtx34 *m)
 {
@@ -345,6 +358,7 @@ static struct {
     struct { int line, count; u32 w, h; } at[32];
     struct { int ctx, count; } by[8];
     int ctx, masks, none, part, whole;         /* the backing's masks: with no word, in a rectangle, the whole picture */
+    int kept;                                  /* (passes-1) masks kept from an earlier picture (menu_gx_halo_end) */
     u32 rect[4];                               /* the last rectangle */
 } s_cl = {.on = -1};
 static int copy_log_on(void)
@@ -385,10 +399,10 @@ static void copy_log_picture(void)
             s_cl.n ? "" : " none");
     for (i = 0; i < 8 && s_cl.by[i].count; i++)
         fprintf(stderr, " 0x%X x%d", s_cl.by[i].ctx, s_cl.by[i].count);
-    fprintf(stderr, "; the backing's mask: %d masks: no word %d, the whole picture %d, a rectangle %d (the last %u %u %ux%u)\n",
-            s_cl.masks, s_cl.none, s_cl.whole, s_cl.part, s_cl.rect[0], s_cl.rect[1], s_cl.rect[2], s_cl.rect[3]);
+    fprintf(stderr, "; the backing's mask: %d masks: no word %d, the whole picture %d, a rectangle %d (the last %u %u %ux%u), kept %d\n",
+            s_cl.masks, s_cl.none, s_cl.whole, s_cl.part, s_cl.rect[0], s_cl.rect[1], s_cl.rect[2], s_cl.rect[3], s_cl.kept);
     memset(s_cl.at, 0, sizeof s_cl.at), memset(s_cl.by, 0, sizeof s_cl.by);
-    s_cl.n = s_cl.pics = s_cl.masks = s_cl.none = s_cl.part = s_cl.whole = 0;
+    s_cl.n = s_cl.pics = s_cl.masks = s_cl.none = s_cl.part = s_cl.whole = s_cl.kept = 0;
 }
 #define COPY_LINE() (s_cl.line = __LINE__)
 
@@ -638,7 +652,7 @@ void menu_gx_begin(const menu_gx_frame *f)
 {
     s_begun++;
     copy_log_picture();
-    s_frame = 0, gfx_draw_mark(3u << 8);            /* the drawing starts in no frame (a load tells one) */
+    s_frame = 0, s_flat_slot = 0, gfx_draw_mark(3u << 8);   /* the drawing starts in no frame (a load tells one) */
     pres_tick();                                    /* (a frame: blocks given back frames ago are free again) */
     host_tick();
     forget_flush();                                 /* (the copies' names given up since the last frame: let go) */
@@ -693,8 +707,11 @@ static struct {
     int vs, v_room;
     int stray, stray_line, stray_said;
 } s_mask;
+static unsigned long long s_gx_begins;   /* (passes-1) every GXBegin of the menu's (menu_gx_begins: APP_OVERLAY_PARTS's counts) */
+unsigned long long menu_gx_begins(void) { return s_gx_begins; }
 static void mask_stray(int line)
 {
+    s_gx_begins++;
     if (s_mask.on && !s_mask.replay)
         s_mask.stray++, s_mask.stray_line = line;
 }
@@ -804,6 +821,94 @@ static void mask_gauss(int src, int dst, const uint32_t r[4], int vertical)
     copy_at(dst, r[0], r[1], r[2], r[3], 0, 0);
 }
 
+/* (passes-1) THE MASK KEPT WHILE IT IS THE SAME.
+ * The mask and its blur are drawn into the EFB itself, the picture there put aside first (KEY_SHARP) and laid back after:
+ * four copies a picture (the race there, the mask, the blur's two ways), each one ending the EFB's pass (with MSAA a resolve of
+ * the whole EFB), in every picture a word of ours stands with its backing: a Practice race's rewind hint (160x32 EFB pixels:
+ * four of the race's seven passes; amdperf-1's unnamed "HUD element"), the pages' (the whole picture: four of seven).
+ * A mask none of whose words stands in a frame a picture between moves (every word fixed to the view: the rewind hint, the
+ * pause menu, the replay bar, a page at rest whose words are all in frame 0) is a function of its words alone: KEPT (KEY_M1,
+ * by host key) while the words, their places, r and the picture's size are the same: nothing drawn, nothing copied, only the
+ * backing laid over. Made again (the old way) when one changes, and at most HALO_KEEP pictures of ours after it was made.
+ * A change of the picture's settings (gfx_aurora_settings_serial: MSAA, HDR, Render scale...) keeps nothing for HALO_KEEP
+ * pictures (Aurora takes MSAA's once its pipelines are ready). A mask that will be kept is made as a kept tile
+ * (gfx_keep_tile / gfx_keep_frame): in a true frame left out to catch up its making is drawn all the same. The pages' masks
+ * move between pictures with their frames: made every picture, as before. MENU_COPY_LOG's lines count them ("... kept K").
+ * (Tried and dropped, passes-1 12-05: the mask drawn in a copy target of its own, Aurora part 8's `what` 7. Kept masks and a
+ * rectangle's were right, a whole picture's whose words stand in moving frames were not: the page's words after it missing
+ * or their backing moved, crops/cmp-menu-b. The same for CHOOSE's captures (dark edges) and outlines (the rim gone). And
+ * menu_gx_scene_over's clearing copy and lay-back as a clear of the depth (and the alpha) in place: the focused machine's
+ * canopy blended differently, crops/cmp-d22: the pass's break there is part of the picture as drawn.) */
+enum { HALO_KEEP = 240 };
+static struct {
+    int ok;
+    uint64_t key;
+    unsigned at;                   /* s_begun when it was made */
+    uint64_t serial;               /* the picture's settings' count (gfx_aurora_settings_serial) last seen */
+    unsigned changed;              /* s_begun when that count last moved: nothing kept for HALO_KEEP pictures after */
+} s_hm;
+static uint64_t fnv(uint64_t h, const void *p, size_t n)
+{
+    const uint8_t *b = (const uint8_t *)p;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ b[i]) * 0x100000001B3ull;
+    return h;
+}
+/* the mask's whole making, as a number: 0 when it cannot be kept (a word in a frame a picture between moves, guest copies) */
+static uint64_t mask_key(const uint32_t r[4])
+{
+    if (!B.host)
+        return 0;
+    for (int i = 0; i < s_mask.recs; i++)
+        if (s_mask.rec[i].frame != 0)
+            return 0;
+    uint32_t size[4] = {0, 0, 0, 0};
+    (void)gfx_render_size(size);
+    uint64_t h = 0xCBF29CE484222325ull;
+    h = fnv(h, r, 16), h = fnv(h, size, sizeof size), h = fnv(h, &s_w, sizeof s_w), h = fnv(h, &s_h, sizeof s_h);
+    h = fnv(h, s_mask.rec, (size_t)s_mask.recs * sizeof *s_mask.rec);
+    h = fnv(h, s_mask.v, (size_t)s_mask.vs * sizeof *s_mask.v);
+    return h ? h : 1;
+}
+/* the words white on black over r (its EFB pixels), each as it was asked */
+static void mask_words(const uint32_t r[4])
+{
+    ortho();
+    fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+    stage_plain(0);
+    fn_800370A0(0, CC_ZERO, CC_ZERO, CC_ZERO, CC_RASC);
+    fn_800370E4(0, CA_ZERO, CA_ZERO, CA_ZERO, CA_RASA);
+    fn_80037B14(BM_NONE, BL_ONE, BL_ZERO, LO_CLEAR);
+    rect_quad(r, 0, 0x000000FFu);
+    s_ui_stages = -1;
+    for (int i = 0; i < s_mask.recs; i++) {
+        const struct mask_rec *m = &s_mask.rec[i];
+        u32 l = m->box[0] > r[0] ? m->box[0] : r[0], t = m->box[1] > r[1] ? m->box[1] : r[1];
+        u32 rt = m->box[2] < r[0] + r[2] ? m->box[2] : r[0] + r[2], b = m->box[3] < r[1] + r[3] ? m->box[3] : r[1] + r[3];
+        if (rt <= l || b <= t)
+            continue;
+        projection(m->proj);
+        menu_gx_load_in(m->frame, &m->mtx);
+        if (m->tile)
+            fn_80038EEC((float)m->tl[0], (float)m->tl[1], (float)m->tl[2], (float)m->tl[3], 0, 1);
+        else
+            fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
+        GXSetScissor(l, t, rt - l, b - t);
+        quads_draw(s_mask.v + m->first, m->quads, m->stages);
+    }
+}
+/* the mask over r copied (KEY_M1) and blurred both ways into KEY_M1: sigma 2 EFB pixels */
+static void mask_blur(const uint32_t r[4])
+{
+    ortho();
+    fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
+    copy_at(KEY_M1, r[0], r[1], r[2], r[3], 0, 0);
+    mask_gauss(KEY_M1, KEY_M0, r, 0);
+    mask_gauss(KEY_M0, KEY_M1, r, 1);
+}
+
 void menu_gx_halo_end(void)
 {
     uint32_t r[4];
@@ -826,49 +931,43 @@ void menu_gx_halo_end(void)
         return;
     }
     s_mask.replay = 1;
-    ortho();
-    fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
-    copy_at(KEY_SHARP, r[0], r[1], r[2], r[3], 0, 0);   /* the race there, sharp: put back after the mask */
-    GXSetNumTevStages(1);
-    GXSetTevOrder(0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
-    stage_plain(0);
-    fn_800370A0(0, CC_ZERO, CC_ZERO, CC_ZERO, CC_RASC);
-    fn_800370E4(0, CA_ZERO, CA_ZERO, CA_ZERO, CA_RASA);
-    fn_80037B14(BM_NONE, BL_ONE, BL_ZERO, LO_CLEAR);
-    rect_quad(r, 0, 0x000000FFu);
-    s_ui_stages = -1;
-    for (int i = 0; i < s_mask.recs; i++) {        /* the words, white on black, each as it was asked */
-        const struct mask_rec *m = &s_mask.rec[i];
-        u32 l = m->box[0] > r[0] ? m->box[0] : r[0], t = m->box[1] > r[1] ? m->box[1] : r[1];
-        u32 rt = m->box[2] < r[0] + r[2] ? m->box[2] : r[0] + r[2], b = m->box[3] < r[1] + r[3] ? m->box[3] : r[1] + r[3];
-        if (rt <= l || b <= t)
-            continue;
-        projection(m->proj);
-        menu_gx_load_in(m->frame, &m->mtx);
-        if (m->tile)
-            fn_80038EEC((float)m->tl[0], (float)m->tl[1], (float)m->tl[2], (float)m->tl[3], 0, 1);
-        else
-            fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
-        GXSetScissor(l, t, rt - l, b - t);
-        quads_draw(s_mask.v + m->first, m->quads, m->stages);
+    const uint64_t k = mask_key(r);
+    {   /* (a change of the picture's settings, MSAA's, HDR's: Aurora takes it a little later; nothing kept meanwhile) */
+        const uint64_t serial = gfx_aurora_settings_serial();
+        if (serial != s_hm.serial)
+            s_hm.serial = serial, s_hm.changed = s_begun, s_hm.ok = 0;
     }
-    menu_gx_mask_pass = 0, s_mask.on = 0, s_mask.replay = 0;
-    ortho();
-    fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
-    copy_at(KEY_M1, r[0], r[1], r[2], r[3], 0, 0);   /* the mask at full size, one Gaussian pair: sigma 2 EFB pixels */
-    mask_gauss(KEY_M1, KEY_M0, r, 0);
-    mask_gauss(KEY_M0, KEY_M1, r, 1);
-    copy_load(OBJ_COPY, key(KEY_SHARP), r[2], r[3], rect_exact(r) ? NEAR : LINEAR, 0);   /* (plain_rect's lay-back, in r) */
-    GXSetNumTevStages(1);
-    GXSetTevOrder(0, 0, 0, GX_COLOR_NULL);
-    stage_plain(0);
-    fn_800370A0(0, CC_ZERO, CC_ZERO, CC_ZERO, CC_TEXC);
-    fn_800370E4(0, CA_ZERO, CA_ZERO, CA_ZERO, CA_KONST);
-    fn_80037B14(BM_NONE, BL_ONE, BL_ZERO, LO_CLEAR);
-    if (rect_exact(r))
-        rect_quad(r, 1, 0xFFFFFFFFu);
-    else
-        quad_rect(r[2], r[3], 1, 0, 0xFFFFFFFFu);    /* (the whole picture at a scale it does not copy 1:1 at: as before) */
+    if (k && s_hm.ok && s_hm.key == k && s_begun - s_hm.at < HALO_KEEP) {
+        s_cl.kept++;                               /* the mask kept: nothing drawn, nothing copied */
+        menu_gx_mask_pass = 0, s_mask.on = 0, s_mask.replay = 0;
+        ortho();                                   /* (the composite's space, as the blur leaves it) */
+        fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
+    } else {                                       /* (made: the EFB's rectangle put aside and laid back) */
+        s_hm.ok = k != 0 && s_begun - s_hm.changed >= HALO_KEEP, s_hm.key = k, s_hm.at = s_begun;
+        ortho();
+        fn_80038EEC(0, 0, (float)s_w, (float)s_h, 0, 1);
+        /* (a mask that may be kept is a kept tile: in a true frame left out to catch up its making is drawn all the same,
+         * GX_AURORA_KEEP, so the frames after it read the mask it says it made) */
+        if (s_hm.ok)
+            gfx_keep_tile(1);
+        copy_at(KEY_SHARP, r[0], r[1], r[2], r[3], 0, 0);   /* the race there, sharp: put back after the mask */
+        mask_words(r);
+        menu_gx_mask_pass = 0, s_mask.on = 0, s_mask.replay = 0;
+        mask_blur(r);
+        if (s_hm.ok)
+            gfx_keep_frame(), gfx_keep_tile(0);
+        copy_load(OBJ_COPY, key(KEY_SHARP), r[2], r[3], rect_exact(r) ? NEAR : LINEAR, 0);   /* (plain_rect's lay-back, in r) */
+        GXSetNumTevStages(1);
+        GXSetTevOrder(0, 0, 0, GX_COLOR_NULL);
+        stage_plain(0);
+        fn_800370A0(0, CC_ZERO, CC_ZERO, CC_ZERO, CC_TEXC);
+        fn_800370E4(0, CA_ZERO, CA_ZERO, CA_ZERO, CA_KONST);
+        fn_80037B14(BM_NONE, BL_ONE, BL_ZERO, LO_CLEAR);
+        if (rect_exact(r))
+            rect_quad(r, 1, 0xFFFFFFFFu);
+        else
+            quad_rect(r[2], r[3], 1, 0, 0xFFFFFFFFu);    /* (the whole picture at a scale it does not copy 1:1 at: as before) */
+    }
     halo_composite(r);
     apply_view();
     projection(s_f.proj);
@@ -956,6 +1055,60 @@ void menu_gx_end(void)
 {
     hand_back();
     s_open = 0;
+}
+
+/* (tags-2) A PIECE between two of the game's draws (gfx.h gfx_set_hud_piece: the name tags at the post point, before the game's
+ * HUD): the game's state put aside as menu_gx_begin does, with its projection, viewport and scissor kept beside it and put back
+ * at the end (the frame's own drawing goes on after it: menu_garage.c's projectors' rule), and none of the frame's own
+ * bookkeeping (the hit regions, the copies' names given up, the tree: the overlay's drawing of this frame does those).
+ * 0: not begun (the menu's drawing is open, or its memory never came) */
+static int s_piece;
+int menu_gx_piece_begin(void)
+{
+    if (s_open || !B.ok)
+        return 0;
+    const u32 keep = B.base + 0x1A0;                 /* (projection 7, viewport 6, scissor 4 words: 0x1A0..0x1E4 of the block) */
+    GXGetProjectionv((f32 *)H(keep));
+    fn_80038F10((f32 *)H(keep + 0x1C));
+    GXGetScissor((u32 *)H(keep + 0x34), (u32 *)H(keep + 0x38), (u32 *)H(keep + 0x3C), (u32 *)H(keep + 0x40));
+    s_frame = 0, s_flat_slot = 0, gfx_draw_mark(3u << 8);
+    s_open = 1, s_piece = 1;
+    s_clips = 0;
+    save_state();
+    common_2d();
+    s_space = 2;
+    return 1;
+}
+void menu_gx_piece_end(void)
+{
+    if (!s_piece)
+        return;
+    hand_back();
+    const u32 keep = B.base + 0x1A0;
+    GXSetProjectionv((f32 *)H(keep));
+    fn_80038EEC(sim_gf(keep + 0x1C), sim_gf(keep + 0x20), sim_gf(keep + 0x24), sim_gf(keep + 0x28), sim_gf(keep + 0x2C),
+                sim_gf(keep + 0x30));
+    GXSetScissor(sim_g32(keep + 0x34), sim_g32(keep + 0x38), sim_g32(keep + 0x3C), sim_g32(keep + 0x40));
+    s_open = 0, s_piece = 0;
+}
+
+/* (tags-2) the 2D space (EFB pixels, as menu_gx_2d) with every draw after it at the scene's depth `depth` (0..1 as the depth buffer
+ * holds it: Aurora's reversed depth, 1 the near plane) and tested against what the scene left there (LEQUAL as the game's models,
+ * never written). The menu's flat draws all stand at view z -0.5 (depth(); the words' matrix the same), so the projection's depth
+ * row alone places them: the renderer's orthographic depth is ClipDepthScale x (z - P23) (Aurora gx.hpp clip_depth_scale,
+ * redraw.cpp uniform_proj, with P22 -1 as ortho()'s), so P23 = -0.5 - depth / ClipDepthScale puts z -0.5 at `depth`. A flat
+ * slot's correction in a picture between moves that z by its own depth row (app_tags.c app_tags_between: the tag's depth there) */
+#define CLIP_DEPTH_SCALE (1.0f - 1e-7f)
+void menu_gx_2d_at(float depth)
+{
+    const float v[7] = {1.0f, 2.0f / (float)s_w, -1.0f, -2.0f / (float)s_h, 1.0f, -1.0f, -0.5f - depth / CLIP_DEPTH_SCALE};
+    projection(v);
+    mtx34 id;
+    m34_identity(&id);
+    menu_gx_load_mtx(&id);
+    fn_80037BC0(1, GX_LEQUAL, 0);
+    s_space = 2;
+    s_ui_stages = -1;
 }
 
 /* A scene inside the menu's own drawing (a tile's preview between menu_gx_begin and _end): the space the page had

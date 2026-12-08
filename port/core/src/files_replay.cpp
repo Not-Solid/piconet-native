@@ -4,7 +4,9 @@
 // A compact file (version 8, generated/replay_compact.g.h) is first expanded into the recording it was made of
 // (ReadReplayFile), and read as that.
 // Lifted from the Dolphin fork (dolphin-fzgx Core/FzgxBoot.cpp and Core/FzgxNet.cpp at 5bdc7c640e).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 
@@ -180,17 +182,23 @@ std::optional<Match> MatchOfHeader(const picojson::object& header, const std::st
   // seat at its breakdown's step, which it plays with
   const auto slide = header.find(h::WRECK_SLIDE);
   const bool slide_said = slide != header.end();
+  // a rolling start on the racing lines (files.h RACE_ROLLING_LINES): a recording made before it names none and rolled
+  // from the grid spots, which it plays with
+  const auto lines = header.find(h::ROLLING_LINES);
+  const bool lines_said = lines != header.end();
   if (!seat || !delay || !mask || !flow || (band_said && !band->second.is<bool>()) ||
-      (sim_said && !sim->second.is<bool>()) || (slide_said && !slide->second.is<bool>()))
+      (sim_said && !sim->second.is<bool>()) || (slide_said && !slide->second.is<bool>()) ||
+      (lines_said && !lines->second.is<bool>()))
   {
     Error("fzgx: {}: the header's seat, input delay, player seats, flow or rubber band is not a number in its range "
-          "(the band: true or false), or its generator or wreck slide is not true or false: refused", path);
+          "(the band: true or false), or its generator, wreck slide or rolling lines is not true or false: refused", path);
     return std::nullopt;
   }
   Put32(m.race.data() + RACE_FLOW, *flow);
   Put32(m.race.data() + RACE_RUBBER_BAND_ON, band_said && !band->second.get<bool>() ? 0 : 1);
   Put32(m.race.data() + RACE_SIM_GENERATOR, sim_said && sim->second.get<bool>() ? 1 : 0);
   Put32(m.race.data() + RACE_WRECK_SLIDE, slide_said && slide->second.get<bool>() ? 1 : 0);
+  Put32(m.race.data() + RACE_ROLLING_LINES, RollingLinesWord(lines_said && lines->second.get<bool>()));
   // a practice's pause as stood steps (files.h RACE_STANDS): its rows stand where the practice stood
   const auto practice = header.find(replay::header::PRACTICE);
   m.practice = practice != header.end() && practice->second.is<bool>() && practice->second.get<bool>();
@@ -326,7 +334,7 @@ std::optional<Match> ReadReplay(const std::string& path)
   // as the race: the race's own boot, which the recording replays exactly
   if (!Bundle(m))
     return std::nullopt;
-  Notice("fzgx: replay {}: seen from seat {}, bundle {}", path, m.seat, m.bundle_commit);
+  Notice("fzgx: replay {}: seen from seat {}, bundle {}{}", path, m.seat, m.bundle_commit, RollingLinesSaid(m));
   return match;
 }
 }  // namespace boot

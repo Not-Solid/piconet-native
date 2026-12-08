@@ -7,7 +7,9 @@
 // and written back after it, so the mode reads and writes exactly the memory it has in the recomp. Linked into simrun
 // with port/core's sources, built with the sim's float rules (no contraction, no fast maths), as the runner's MSVC
 // build of the same files is (/fp:precise).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <cstdint>
 #include <cstdio>

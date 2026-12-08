@@ -7,7 +7,9 @@
  * buttons (Raised, corners 6), rows 64 high as the setting rows' (the name at 34, the value at 30 in the secondary
  * tone, a warning in the warn tone), the focus a Raised slab, the preset in use the green tick. Motion: 120 ms EaseOut
  * for the slab and the scroll, none with reduced motion. No sentences: labels and values only.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -18,7 +18,9 @@
 // pack's constants; one pack for all is the same value in every record.
 // Like the stat ranges, the list is frozen into a game build: a word not on it, or a value outside its range,
 // needs the next build. Every value is the bits of 0 or a normal number (no denormal, -0, infinity or NaN).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

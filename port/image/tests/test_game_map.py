@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game's own course map is never drawn in a race (sites_present.py MAP_PASS): the overlay pass's site, run here as
 the bytes the image holds. Its only drawing is the map (fn_1_79654 calls fn_1_7926C and nothing else that draws), and
 ours replaces it, so in a race the site never calls it: in every phase, whether the frame draws or skips, whatever

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The hand-back monitors' pictures (routines/monitors.py), read before the race (sites.py's frame routine calls
 `monitors_preload` after `results_preload`, on the same black frame before the start gate). Native form only: the
 fork's image has no reader, and its monitors stay off (their state word stays 0).

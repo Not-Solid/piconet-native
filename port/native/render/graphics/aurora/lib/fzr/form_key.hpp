@@ -19,8 +19,8 @@
 // (5) CULL (lane A item 3, A2: cull out of the pipeline): a FRONT-culled triangle draw is keyed BACK and its triangles are turned
 //     (reversed(): tri_emit.hpp's flag, the draw's turned indices); NONE, BACK and ALL stay as they are (ALL is never drawn);
 // (6) THE BLEND MODE AND THE FIXED ALPHA (lane A item 3): on a dual-source layout a family form's colour blend class and its fixed
-//     destination alpha (on / off and its value) are the record's Data.y (blend_word), its pipeline one for every class
-//     (gen_pipeline.cpp blend_data / build_pipeline; forms.cpp make).
+//     destination alpha (on / off and its value) and its write mask are the record's Data.y (blend_word), its pipeline the one U
+//     state for every equation U takes (gpu-1: u_codes; gen_pipeline.cpp blend_data / tell_pipeline; forms.cpp make).
 // (7) THE DEPTH AND THE CULL ARE THE DRAW's STATE (render1-vk52, main's ruling 11-27: what Vulkan treats as dynamic state leaves the
 //     key): the depth compare (on / off and its function), the depth update and the cull (after (5)'s turn) are set per draw as
 //     Vulkan dynamic state on every supported path (core 1.3: VK_DYNAMIC_STATE_CULL_MODE, DEPTH_TEST_ENABLE, DEPTH_WRITE_ENABLE,
@@ -227,38 +227,85 @@ inline void canon_structure(gx::PipelineConfig& c) noexcept {
 }
 // (5) a triangle draw the game culls FRONT: drawn reversed by the BACK pipeline (a line / point form's quads keep their cull)
 inline bool reversed(const gx::PipelineConfig& c) noexcept { return c.cullMode == GX_CULL_FRONT && c.shaderConfig.lineMode == 0; }
-// (6) the colour blend class the one dual-source pipeline takes (gx::blend_class is this): 0 opaque (NONE, ONE/ZERO), 1 SA/ISA,
-// 2 ONE/ONE, 3 SA/ONE; -1 another (its pipeline's own factors)
-inline int blend_class(const gx::PipelineConfig& c) noexcept {
-  if (c.blendMode == GX_BM_NONE)
-    return 0;
-  if (c.blendMode != GX_BM_BLEND)
-    return -1;
-  const auto s = c.blendFacSrc, d = c.blendFacDst;
-  return s == GX_BL_ONE && d == GX_BL_ZERO           ? 0
-         : s == GX_BL_SRCALPHA && d == GX_BL_INVSRCALPHA ? 1
-         : s == GX_BL_ONE && d == GX_BL_ONE              ? 2
-         : s == GX_BL_SRCALPHA && d == GX_BL_ONE         ? 3
-                                                         : -1;
+// (6) THE ONE BLEND STATE U (gpu-1 piece 1, one route for every card: the blend is the pipeline's, fixed, never dynamic state).
+// U = dual source: colour {ONE, ONE_MINUS_SRC1_COLOR}, alpha {ONE, ONE_MINUS_SRC1_ALPHA}, every channel written: out = S0 + D x
+// (1 - S1). The shader forms S0 = c x srcFactor and S1 = 1 - dstFactor (gen_source.cpp's BlendData output) from the draw's codes
+// below, so U is exactly the game's blend for every equation whose source factor does not read the destination: the source
+// factor ZERO, ONE, SRCALPHA, INVSRCALPHA, the destination factor any of those or the source's colour (SRCCLR / INVSRCCLR as a
+// destination factor), and "screen" (INVDSTCLR / ONE: c + D (1 - c)). The alpha follows the renderer's rule (its factors are the
+// colour's, read on the alpha). A fixed destination alpha is S0.a = its value, S1.a = 1; a channel not written is S0 = 0,
+// S1 = 0 (D x 1 + 0: exact). Every other equation (the destination's colour or alpha as a source factor, the destination's alpha as
+// a destination factor, a subtract, a logic op that reads the destination) keeps its own factors in its pipeline ("own").
+// The codes: source 0 ZERO, 1 ONE, 2 SRCALPHA, 3 INVSRCALPHA; destination 0 ZERO, 1 ONE, 2 SRCALPHA, 3 INVSRCALPHA, 4 the source's
+// colour, 5 one minus it. false: an own equation
+inline bool u_codes(const gx::PipelineConfig& c, uint32_t& s, uint32_t& d) noexcept {
+  GXBlendFactor sf = GX_BL_ONE, df = GX_BL_ZERO;  // (NONE and the logic copies: a replace)
+  if (c.blendMode == GX_BM_BLEND) {
+    sf = c.blendFacSrc, df = c.blendFacDst;
+  } else if (c.blendMode == GX_BM_LOGIC) {
+    // (the logic ops by blending, gen_pipeline.cpp to_blend_state: COPY, INVCOPY, SET are replaces of the shader's output (its
+    // logic output), CLEAR draws zero, NOOP keeps the destination; the others read the destination's colour)
+    switch (c.blendOp) {
+    case GX_LO_COPY: case GX_LO_INVCOPY: case GX_LO_SET: break;
+    case GX_LO_CLEAR: sf = GX_BL_ZERO, df = GX_BL_ZERO; break;
+    case GX_LO_NOOP: sf = GX_BL_ZERO, df = GX_BL_ONE; break;
+    default: return false;
+    }
+  } else if (c.blendMode != GX_BM_NONE) {
+    return false;  // (a subtract)
+  }
+  if (sf == GX_BL_INVSRCCLR && df == GX_BL_ONE) {  // ("screen": INVDSTCLR / ONE = c + D (1 - c))
+    s = 1, d = 5;
+    return true;
+  }
+  switch (sf) {
+  case GX_BL_ZERO: s = 0; break;
+  case GX_BL_ONE: s = 1; break;
+  case GX_BL_SRCALPHA: s = 2; break;
+  case GX_BL_INVSRCALPHA: s = 3; break;
+  default: return false;  // (the destination's colour or alpha as a source factor)
+  }
+  switch (df) {
+  case GX_BL_ZERO: d = 0; break;
+  case GX_BL_ONE: d = 1; break;
+  case GX_BL_SRCALPHA: d = 2; break;
+  case GX_BL_INVSRCALPHA: d = 3; break;
+  case GX_BL_SRCCLR: d = 4; break;
+  case GX_BL_INVSRCCLR: d = 5; break;
+  default: return false;  // (the destination's alpha as a destination factor)
+  }
+  return true;
 }
-// (6) THE BLEND WORD (the record's Data.y above the fog type's 4 bits; gen_source.cpp's BlendData output reads it): bits 4-5 the
-// class, bit 6 the fixed destination alpha written, bit 7 "another class" (the pipeline's own factors), bits 8-15 the fixed value
+inline bool u_covers(const gx::PipelineConfig& c) noexcept {
+  uint32_t s = 0, d = 0;
+  return u_codes(c, s, d);
+}
+// (6) THE BLEND WORD (the record's Data.y above the fog type's 4 bits; gen_source.cpp's BlendData output reads it): bits 4-6 the
+// source code, 7-9 the destination code, bit 10 "own" (the pipeline's own factors: S0 = the colour, S1 = the colour, as plain dual
+// source), bit 11 the fixed destination alpha written, bits 12-19 its value, bit 20 the colour not written, bit 21 the alpha not
+// written (both folded into U only; an own pipeline has its write mask)
 inline uint32_t blend_word(const gx::PipelineConfig& c) noexcept {
-  const int cls = form_key::blend_class(c);
+  uint32_t s = 0, d = 0;
+  const bool u = u_codes(c, s, d);
   const bool fixed = c.alphaUpdate && c.dstAlpha != UINT32_MAX;
-  return (cls < 0 ? 128u : static_cast<uint32_t>(cls) << 4) | (fixed ? 64u | (c.dstAlpha & 255u) << 8 : 0u);
+  return (u ? s << 4 | d << 7 : 1u << 10) | (fixed ? 1u << 11 | (c.dstAlpha & 255u) << 12 : 0u) | (c.colorUpdate ? 0u : 1u << 20) |
+         (c.alphaUpdate ? 0u : 1u << 21);
 }
-// (6) the pipeline state of a family form on a layout where its blend is data (gx::blend_data: dual source, one colour target, no
-// alpha-to-coverage): the one pipeline of the classes 0-3, the fixed alpha being the record's (forms.cpp make, the immediate
-// route's slot: imm_forms.cpp told_key / pipeline, the seed's product imm_seed.cpp). Another class keeps its own factors
+// (6) the pipeline state of a family form on a layout where its blend is data (gx::blend_data: one colour target): every equation
+// U takes, with any fixed alpha and any write mask, is the ONE U pipeline, so its key holds none of them (forms.cpp make, the
+// immediate route's slot: imm_forms.cpp told_key, the seed's product imm_seed.cpp). An own equation keeps its own
 inline void fold_blend(gx::PipelineConfig& c) noexcept {
-  if (!is_family(c.shaderConfig) || form_key::blend_class(c) < 0)
+  if (!is_family(c.shaderConfig) || !u_covers(c))
     return;
   c.blendMode = GX_BM_BLEND, c.blendFacSrc = GX_BL_ONE, c.blendFacDst = GX_BL_ZERO, c.blendOp = GX_LO_CLEAR, c.dstAlpha = UINT32_MAX;
+  c.colorUpdate = true, c.alphaUpdate = true;
 }
 // (7) THE Z WORD: the draw's depth and cull as the Vulkan side sets them (bit 0 present; 0: the pipeline's own as told), bit 1 the
 // depth tested, bit 2 written, bits 4-7 the compare (gpu::CompareFunction, the reversed depth's: UseReversedZ), bits 8-9 the cull
-// (0 none, 1 front, 2 back, 3 both: GX_CULL_ALL draws no triangle) after (5)'s turn
+// (0 none, 1 front, 2 back, 3 both: GX_CULL_ALL draws no triangle) after (5)'s turn; (gpu-1 piece 4) bits 10-11 THE MOTION CLASS:
+// which draws the motion pass draws (vk.cpp; the motion target's old rule: a draw that writes its colour and either its depth or,
+// unblended, its whole colour, a sky drawn without depth): bit 10 the colour written (a surface where its depth is written),
+// bit 11 unblended too (a surface whether or not)
 inline gpu::CompareFunction depth_fn(GXCompare f) noexcept {
   switch (f) {
   case GX_NEVER: return gpu::CompareFunction::Never;
@@ -275,8 +322,10 @@ inline uint32_t z_word(const gx::PipelineConfig& c) noexcept {
   const GXCullMode cull = reversed(c) ? GX_CULL_BACK : c.cullMode;
   const uint32_t fn = static_cast<uint32_t>(c.depthCompare ? depth_fn(c.depthFunc) : gpu::CompareFunction::Always);
   return 1u | (c.depthCompare ? 2u : 0u) | (c.depthCompare && c.depthUpdate ? 4u : 0u) | (fn & 15u) << 4 |
-         (static_cast<uint32_t>(cull) & 3u) << 8;
+         (static_cast<uint32_t>(cull) & 3u) << 8 | (c.colorUpdate ? 1u << 10 : 0u) |
+         (c.colorUpdate && c.blendMode == GX_BM_NONE ? 1u << 11 : 0u);
 }
+inline constexpr uint32_t kZMotionColour = 1u << 10, kZMotionUnblended = 1u << 11;
 inline bool z_culls_all(uint32_t z) noexcept { return (z & 1u) != 0 && (z >> 8 & 3u) == 3u; }
 // (7) the key's neutral depth and cull (what the pipeline is told with; every draw sets its own)
 inline void neutral_z(gx::PipelineConfig& c) noexcept {
@@ -304,7 +353,7 @@ struct Data {
   uint8_t fogType = 0;          // GXFogType (0 none)
   uint8_t alphaRef[2] = {};     // the alpha compare's references
   uint32_t dstAlpha = UINT32_MAX;  // the fixed destination alpha as set (UINT32_MAX none)
-  uint32_t blend = 0;           // (6) blend_word: the class, the fixed alpha written and its value (Data.y bits 4-15)
+  uint32_t blend = 0;           // (6) blend_word: the U codes or own, the fixed alpha and its value, the masks (Data.y bits 4-21)
   bool reversed = false;        // (5) the draw's triangles turned: its cull FRONT, drawn by the BACK pipeline
   uint32_t z = 0;               // (7) z_word: the draw's depth and cull, set as Vulkan dynamic state at its draw
   const uint32_t* prog = nullptr;  // (the families) the draw's Program words (uber.hpp, 104; rec::data_of; null: none, zeros)

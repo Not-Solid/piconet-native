@@ -19,7 +19,9 @@
 // hands it the game core's own reader of a match start's pack, files_stats.cpp PackOfStatsText).
 // Not here yet (M4/M5): renames, the chat's refusal labels, rejoining after a crash's restart, the host's own mode
 // and stats files (HostPack is kept for when a file can be chosen).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <cstdint>
@@ -90,6 +92,10 @@ struct SessionConfig
   // still running then sends that match start again marked rejoin, as an offer (RejoinOffered), and puts them back in
   // its lobby when they enter Quick Play, where the offer is the lobby's RACE LEFT / REJOIN (CanRejoin).
   bool rejoins = false;
+  // The hello says the game races a mode's rolling start on the racing lines when a race's set-up says so
+  // (Hello.RollingLines, RaceSetup.RollingLines): the server writes that word only when every racer's hello said this,
+  // and gives a race with it to no spectator or rejoiner whose hello did not. The program's own (net_lobby.cpp).
+  bool rollingLines = false;
   // The player's avatar (Hello.Avatar; net/README.md "The lobby screens' last facts"): a picture's name, 64 lowercase
   // hex (the host checks it); none: no avatar. Changed while connected: SetAvatar.
   std::optional<std::string> avatar;

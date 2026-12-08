@@ -1,4 +1,18 @@
-# race-site-units.tsv: a race function that shares its decompilation unit's file with others, and that file.
+# race-site-units.tsv: a function of an image-sites.tsv row that names a site table (a race row's, or since 2026-12-07
+# any row's) that shares its decompilation unit's file with others, and that file.
 # Read by check_race_sites.py, which holds every row against the decompilation's units.json where one is present.
 # function	file
 fn_1_68284	fn_1_680F8.c
+fn_1_568F8	fn_1_5672C.c
+fn_1_68B6C	fn_1_680F8.c
+fn_1_694A4	fn_1_680F8.c
+fn_1_69BCC	fn_1_680F8.c
+fn_1_6A7A4	fn_1_680F8.c
+fn_1_9885C	fn_1_981C4.c
+fn_1_988DC	fn_1_981C4.c
+fn_1_9A0A8	fn_1_981C4.c
+fn_1_A744C	fn_1_A7294.c
+fn_1_A75DC	fn_1_A7294.c
+fn_1_12999C	fn_1_12907C.c
+fn_1_151C9C	fn_1_151BDC.c
+fn_1_56D4C	fn_1_5672C.c

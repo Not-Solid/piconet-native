@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # appimage-run.sh NAME APPIMAGE FRAMES [VAR=VALUE ...] -- [program words]: an AppImage's player start (no test word: the
 # program's own defaults) in xwrap88's private X server (its own Xvfb :88, never WSLg's display), by the runtime's
 # extract-and-run in the run's own folder (no FUSE), muted (--mute), no GC HIDAPI, every folder of the player a throwaway

@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // quick_when.cpp's own cases (no vectors): YOU RACE IN with the status's timers, a negative or absent one never a
 // number in a sum (the test server's stragglerWaitMs -1000: "until the last racer is back"), and which lobbies this
 // game joins (its line; else its build, as the server keeps lobbies: Coordinator.KeyOf).

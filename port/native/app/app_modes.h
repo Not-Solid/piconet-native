@@ -7,7 +7,9 @@
  * Threads: the compiles and the folder's reading run on a worker thread of their own (app_modes_scan); the list the
  * menu reads is swapped in at app_modes_frame on the main thread, so a page never waits on a file and nothing it holds
  * changes inside a frame.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_MODES_H
 #define APP_MODES_H
 #include <stddef.h>

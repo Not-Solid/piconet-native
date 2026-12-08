@@ -1,10 +1,12 @@
 // The game window's kept place: its file, the file's text, and whether a kept window fits the monitors of now
 // (fzgx/place.h). The one place the file is read and written.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/place.h"
 
-#include "util.h"
+#include "helpers.h"
 
 #include <algorithm>
 #include <charconv>

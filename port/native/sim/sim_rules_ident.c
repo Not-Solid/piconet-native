@@ -30,7 +30,9 @@
  *     4 jump); +0x1C the static collision (+0x24 triangles of 0x58, +0x28 a grid a surface type, +0x60 the grids' box,
  *     +0x78 quads of 0x70, +0x7C their grids).
  * No names and no tables of courses or models: a custom course or machine gets its identities the same way.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stddef.h>
 
 #include "sim_image.h"

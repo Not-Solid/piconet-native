@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The frame routine's state checksum `checksum`, stored after every step in the ring at memmap.CHECKSUMS (netframe.py
 assembles the parts in order; its docstring's last paragraphs say what is summed). TABLES stands for the skip
 masks' words, which netframe.py works out from the machine-state map and puts in.

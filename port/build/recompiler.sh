@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # recompiler.sh WORK [--dry-run]: the recompiler (dolrecomp.exe, with the LLVM backend) from WORK/DolRecomp into
 # WORK/work/dolrecomp-port, the tool every module build uses: the CMake superbuild's target `recompiler`
 # (CMakeLists.txt at the checkout's root, the preset windows; port/setup/lib.sh port_cmake). The log is

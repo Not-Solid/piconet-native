@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The frame routine's entry and its frame (netframe.py assembles the parts in order; its docstring lists the control
 block's words). From the routine's first instruction: what is set on entry of every displayed frame, the race-start
 gate's wait (`gate_mode`, `g_wait`), the test park (`spin`), the spectator camera request (`cam_req`), the frame's

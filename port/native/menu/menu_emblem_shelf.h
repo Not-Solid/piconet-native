@@ -6,7 +6,9 @@
  *            the game's progression" on, a pilot's emblem is open when the save owns that pilot's machine, the last
  *            three by machines 22 (21) and 34 (33), as fn_3_F984 reads them (fn_1_F7BE4).
  * Pictures are copied into host memory; their images (menu_gx) are made at their first draw and kept.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_EMBLEM_SHELF_H
 #define MENU_EMBLEM_SHELF_H
 #include <stddef.h>

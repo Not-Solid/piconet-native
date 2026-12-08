@@ -123,8 +123,8 @@ struct Site {
   uint8_t alphaWrite = 1;  // the EFB's alpha is written (GX alpha update on and an EFB format with alpha): else left as it is
   // How the fixed destination alpha (dstAlpha) reaches the EFB, as the GX path's pipeline_options: 1 the draw writes it itself
   // (the shader's alpha 1 into the blend constant: DstAlphaMode::Replace, a draw whose colour does not blend by its own alpha);
-  // 2 the alpha marks (gx pipeline.hpp alpha_mark: the colour draw marks the stencil, alpha write off; the recorder's fill
-  // writes the alpha later; the part tells gfx::alpha_marks_gx_draw for it). 0: no fixed alpha (dstAlpha must be 0 then)
+  // 2 (the alpha marks, the colour draw marking a stencil for a later fill: deleted, gpu-1 piece 5). 0: no fixed alpha (dstAlpha
+  // must be 0 then)
   uint8_t alphaMode = 0;
   // the GX channels at the draw take the colour from the vertex and the alpha from the alpha channel's material register
   // (GX_COLOR0 matSrc VTX, GX_ALPHA0 matSrc REG): a mesh with vertex colours then takes Params::matColor.a as its alpha

@@ -2,7 +2,9 @@
 // ship (ModListings: each file's size and path in GXtreme V5's and GX Unleashed 5.0.4's archives, nothing of their
 // contents): the rows are the mod's own folders down to the parts, a part's "root" folder no row, and the mod's own
 // text files where they sit; the ticks a first look gives (Defaults); any mix ticked; Explorer's order.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <cstdlib>
 
 #include "harness.h"

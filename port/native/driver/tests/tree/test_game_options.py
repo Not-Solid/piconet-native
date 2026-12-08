@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game's own controller options (Options > CONTROLLERS, a GameCube controller's port, "Set up in the game";
 app/app_gameopts.c): the visit opened with a virtual GameCube-type pad, the game's menu drawn and worked with the pad, a
 button setting and the stick's calibration changed and saved through the game's own save screens into the player's

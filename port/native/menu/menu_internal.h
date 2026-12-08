@@ -1,4 +1,6 @@
-/* menu_internal.h: the menu's pieces between its files (README.md). SPDX-License-Identifier: GPL-3.0-or-later */
+/* menu_internal.h: the menu's pieces between its files (README.md). SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_INTERNAL_H
 #define MENU_INTERNAL_H
 #include <stddef.h>
@@ -219,6 +221,9 @@ enum { MO_STAY, MO_LEAVE, MO_GARAGE };
 void mo_frame(double now, int pages);                  /* each update: the link's view, the chat's new lines */
 void mo_refresh(void);                                 /* the link's view again, at once (after an act: menu_custom.c) */
 int mo_lobby_extra(int id);                            /* a custom lobby's roster button under the pointer (0x9700..) */
+/* the name tags over the race (menu_tags.c; app/app_tags.h): this frame's taken (once a frame, the overlay's), and drawn */
+int mtg_take(void);
+void mtg_draw(float aspect, uint32_t picture_width);
 int mo_server(void);                                   /* 0 no server, 1 connecting, 2 connected */
 const char *mo_online_line(int row);                   /* the Online page's value lines */
 int mo_online_dim(int row);

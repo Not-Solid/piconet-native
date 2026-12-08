@@ -2,7 +2,9 @@
 // not: a verdict, never a crash), and the same held of the other things a mod or a Mods folder hands this library:
 // course files of any bytes (a verdict, or the readers' "passes the end", which fails the import as the launcher's
 // did), manifests and mods.json of any text (a mod or none), archive paths. MODS_FUZZ_SECONDS runs them longer.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <chrono>
 #include <stdexcept>
 

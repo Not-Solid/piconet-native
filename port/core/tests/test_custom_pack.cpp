@@ -1,7 +1,9 @@
 // Tests of a custom machine in a race on a stat pack (stat_pack.cpp CustomSumRefusal): the seat races the sum of its
 // three parts' blocks as the pack left them in the table, and the go holds that sum to a machine's rows. The car
 // data is made up here (stat_packs.h); a recording of version 4 holds the seat's custom machine and the pack.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "stat_packs.h"
 

@@ -1,18 +1,18 @@
 address	what	function	site file	class	key	native
 80005940	pin	fn_8000591C (executable)	port/image/build.py	glue	-	-
 800059A8	linked	fn_8000591C (executable)	port/image/sites.py	glue	HOST_LINKED	-
-80067898	sound_queue	fn_80067898 (executable)	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	-
-8006FDA4	present_copy	fn_8006FD1C (executable)	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BAB58	present_ord	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BAB78	present_screen	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BABCC	present_overlay	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BABE0	present_sprites	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BABE4	present_sorted	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BABFC	present_text	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
-801BAC90	present_depth	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
+80067898	sound_queue	fn_80067898 (executable)	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	rule-sites-mute.tsv (sim_rules_mute.c)
+8006FDA4	present_copy	fn_8006FD1C (executable)	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BAB58	present_ord	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BAB78	present_screen	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BABCC	present_overlay	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BABE0	present_sprites	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BABE4	present_sorted	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BABFC	present_text	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
+801BAC90	present_depth	_prolog	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
 801BB608	mode_machine	fn_1_ECC	port/image/sites.py	frame	MODE, PLAIN_DRAW, RACE_SHUFFLE	sim_frame.c (the seat hooks: sim_seat.c)
-801BE7E8	smooth_hook	fn_1_407C	port/image/routines/smooth.py	presentation	CONTROL+460/+464, SMOOTH, SPEC_STEP	-
-801C0930	true_view	fn_1_5948	port/image/sites_view.py	presentation	MODE, CONTROL, TRUE_ASPECT	-
+801BE7E8	smooth_hook	fn_1_407C	port/image/routines/smooth.py	presentation	CONTROL+460/+464, SMOOTH, SPEC_STEP	sim_frame.c walk: specwatch at list 20, sim_rivals_draw at list 10 (port/core/src/rivals_smooth.cpp)
+801C0930	true_view	fn_1_5948	port/image/sites_view.py	presentation	MODE, CONTROL, TRUE_ASPECT	app-sites.tsv (app_core.cpp TRUE_ASPECT)
 801C0FA8	camera_index_686c	fn_1_681C	port/image/sites_camera.py	presentation	MODE	rule-sites-picture.tsv
 801C1650	camera_index_6f14	fn_1_6EC0	port/image/sites_camera.py	presentation	MODE	rule-sites-picture.tsv
 801C1998	camera_view	camera_get_entry_field_0xa4	port/image/sites_camera.py	presentation	MODE	rule-sites-picture.tsv
@@ -80,81 +80,81 @@ address	what	function	site file	class	key	native
 801DEA18	combat_knock	fn_1_239C4	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_KNOCK)	rule-sites-mode.tsv
 801DECC4	combat_factor_a	fn_1_239C4	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_FACTOR, MODE_COMBAT_IMMUNE)	rule-sites-mode.tsv
 801DECF8	combat_immune_a	fn_1_239C4	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_FACTOR, MODE_COMBAT_IMMUNE)	rule-sites-mode.tsv
-801DED24	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801DED24	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
 801DEDB0	combat_factor_b	fn_1_239C4	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_FACTOR, MODE_COMBAT_IMMUNE)	rule-sites-mode.tsv
 801DEDE4	combat_immune_b	fn_1_239C4	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_FACTOR, MODE_COMBAT_IMMUNE)	rule-sites-mode.tsv
-801DEE20	spo_s25	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEE38	spo_mask	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEE60	spo_s24	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEE78	spo_mask	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEE90	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEEB4	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEEC8	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEEEC	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DEF00	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DF090	spo_s30	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DF0A4	spo_mask	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DF0E4	spo_s30	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DF0F8	spo_mask	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801DEE20	spo_s25	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DEE38	spo_mask	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DEE60	spo_s24	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DEE78	spo_mask	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DEE90	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801DEEB4	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801DEEC8	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801DEEEC	spo_p24_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801DEF00	spo_p25_3	fn_1_239C4	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801DF090	spo_s30	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DF0A4	spo_mask	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DF0E4	spo_s30	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DF0F8	spo_mask	fn_1_248C0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
 801DF3F4	wreck_slide	fn_1_24A4C	port/image/sites_wreck.py	race	MODE, RACE_WRECK_SLIDE	rule-sites-mode.tsv
-801DF55C	spo_s29	fn_1_24A4C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801DF574	spo_mask	fn_1_24A4C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801DF55C	spo_s29	fn_1_24A4C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801DF574	spo_mask	fn_1_24A4C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
 801DF68C	combat_cap	fn_1_24F10	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_CAP, MODE_NO_CAP)	rule-sites-mode.tsv
-801DF774	spo_p30_0	fn_1_25004	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E0EE0	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E0F04	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E0F1C	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E1094	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E10B8	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E10D0	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801DF774	spo_p30_0	fn_1_25004	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E0EE0	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E0F04	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E0F1C	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E1094	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E10B8	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E10D0	spo_p30_3	fn_1_266A8	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
 801E1110	combat_wall	fn_1_266A8	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_WALL)	rule-sites-mode.tsv
 801E1300	combat_bounce	fn_1_266A8	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_BOUNCE)	rule-sites-mode.tsv
 801E1900	dash_plate	fn_1_26F34	port/image/sites_dash.py	race	MODE, SEAT_BLOCK (SEAT_DASH_BASE, SEAT_DASH_SCALE)	rule-sites-seat.tsv
-801E1974	spo_p30_3	fn_1_26F34	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801E1974	spo_p30_3	fn_1_26F34	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
 801E1A0C	boost_length	fn_1_26F34	port/image/sites_dash.py	race	MODE, SEAT_BLOCK (SEAT_BOOST_BASE, SEAT_BOOST_SCALE)	rule-sites-seat.tsv
-801E1A78	spo_p30_3	fn_1_26F34	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801E1A78	spo_p30_3	fn_1_26F34	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
 801E1B5C	seat_energy	fn_1_26F34	port/image/sites_seats.py	race	MODE, SEAT_BLOCK (SEAT_ENERGY_USE), MODES (MODE_STATS)	rule-sites-seat.tsv
 801E2F7C	combat_spin	fn_1_287E8	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_SPIN)	rule-sites-mode.tsv
 801E3044	combat_side	fn_1_287E8	port/image/sites_combat.py	race	MODES, MODE_COMBAT (MODE_COMBAT_SIDE)	rule-sites-mode.tsv
 801E3CAC	seat_speed_cap	fn_1_294D0	port/image/sites_seats.py	race	MODE, SEAT_BLOCK (SEAT_SPEED_CAP)	rule-sites-seat.tsv
-801E4F08	spo_p26_0	fn_1_2A694	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E51EC	spo_p24_0	fn_1_2A8D0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6280	spo_p30_0	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E62C0	spo_s30	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E62D8	spo_mask	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E676C	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6784	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E67A8	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E67C0	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E67E4	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E67FC	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6820	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6838	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6850	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6868	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6880	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6898	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6928	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E6940	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E69D4	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
-801E69EC	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+801E4F08	spo_p26_0	fn_1_2A694	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E51EC	spo_p24_0	fn_1_2A8D0	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E6280	spo_p30_0	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
+801E62C0	spo_s30	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E62D8	spo_mask	fn_1_2BA48	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E676C	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6784	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E67A8	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E67C0	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E67E4	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E67FC	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6820	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6838	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6850	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6868	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6880	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6898	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6928	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E6940	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E69D4	spo_s30	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
+801E69EC	spo_mask	fn_1_2BF8C	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-playersound.tsv (sim_rules_playersound.c)
 801EBF58	seats	fn_1_3181C	port/image/sites.py	setup	MODE, RACE_MACHINES	sim_seat.c (seats.py's insert at fn_1_3181C)
 801EC128	custom_seat	fn_1_3181C	port/image/sites_custom.py	setup	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-seat.tsv
 801EC338	custom_result	fn_1_3181C	port/image/sites_custom.py	setup	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-seat.tsv
 801ECD64	respawns	fn_1_32600	port/image/sites_mode.py	race	MODE (rule word R+0 0x8000, machine flag 0x1)	rule-sites-mode.tsv
-801ECD9C	fo_f30_0	fn_1_32600	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ECDC0	fo_f30_0	fn_1_32600	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ECF54	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ECFE8	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED010	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED01C	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED064	fo_f26_0	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED0F0	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+801ECD9C	fo_f30_0	fn_1_32600	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ECDC0	fo_f30_0	fn_1_32600	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ECF54	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ECFE8	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED010	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED01C	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED064	fo_f26_0	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED0F0	fo_f26_3	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801ED13C	leader_gap	fn_1_327F8	port/image/sites_leadergap.py	race	MODE	rule-sites-mines.tsv leader_gap
-801ED140	fo_f26_0	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED45C	fo_f27_0	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED710	fo_f27_0	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801ED740	fo_f27_3	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+801ED140	fo_f26_0	fn_1_327F8	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED45C	fo_f27_0	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED710	fo_f27_0	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801ED740	fo_f27_3	fn_1_32A40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801EDD88	custom_step	fn_1_331EC	port/image/sites_custom.py	race	MODE, RACE_CUSTOM, CUSTOM_ID, SEAT_ROW	rule-sites-seat.tsv
 801EDDF4	setting_call_336b8	fn_1_331EC	port/image/sites_curve.py	race	MODE, SEAT_SETTING, SEAT_BLOCK	rule-sites-seat.tsv
 801EDE30	setting_call_336f4	fn_1_331EC	port/image/sites_curve.py	race	MODE, SEAT_SETTING, SEAT_BLOCK	rule-sites-seat.tsv
@@ -162,27 +162,27 @@ address	what	function	site file	class	key	native
 801EE7FC	pilot_car_340c0	fn_1_33A20	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 801EE8EC	pilot_car_341b0	fn_1_33A20	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 801EE9DC	pilot_car_342a0	fn_1_33A20	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
-801EEAFC	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801EEB40	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801EEB64	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801EEB7C	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+801EEAFC	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801EEB40	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801EEB64	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801EEB7C	fo_f27_0	fn_1_33A20	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801EF060	mode_begin	fn_1_34924	port/image/sites_mode.py	race	MODES+4, MODE_BLOCK run count, HOST_MODE	rule-sites-mode.tsv
 801EF0C4	mode_rolls	fn_1_34924	port/image/sites_mode.py	race	MODES+4, MODE_HUD_FLAGS (rolling_start)	rule-sites-mode.tsv
 801F116C	ghost_make	fn_1_36330	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
 801F2274	frame	fn_1_37AA8	port/image/sites.py	frame	MODE	sim_frame.c (with mines_preload: sim_rules_mines.c sim_rule_mines_preload; mode_story, results_preload, monitors_preload: sim_rules_preload.c, from app_step.c)
-801F2354	present_draw	fn_1_37AA8	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	-
+801F2354	present_draw	fn_1_37AA8	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
 801F23B0	tags	fn_1_37AA8	port/image/sites.py	presentation	MODE	-
 801F4AA8	mode_timer	fn_1_3A330	port/image/sites_mode.py	race	MODES+4, MODE_CLOCK (rule word 0x40000)	rule-sites-mode.tsv
 801F4B84	mode_beep	fn_1_3A330	port/image/sites_modehud.py	presentation	MODES+4, MODE_CLOCK	rule-sites-modehud.tsv
-801F5070	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F50B4	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F50D8	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F50F0	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F5160	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F51A4	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F51C8	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F51E0	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-801F5888	fo_results_4	fn_1_3B11C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+801F5070	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F50B4	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F50D8	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F50F0	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F5160	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F51A4	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F51C8	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F51E0	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+801F5888	fo_results_4	fn_1_3B11C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801F5E8C	pilot_car_3b750	fn_1_3B11C	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 801F5EAC	results_3b770	fn_1_3B11C	port/image/sites.py	presentation	MODE, PRELOAD	rule-sites-preload.tsv (results_load: sim_rules_preload.c)
 801F5EB8	results_3b77c	fn_1_3B11C	port/image/sites.py	presentation	MODE, PRELOAD	rule-sites-preload.tsv (results_load: sim_rules_preload.c)
@@ -198,11 +198,11 @@ address	what	function	site file	class	key	native
 8020A4A0	hm_flush	fn_1_4FD64	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
 8020EF60	mark_deferred	fn_1_547F8	port/image/sites_marks.py	presentation	MODE	rule-sites-picture.tsv
 80211034	ghost_shadow	fn_1_568F8	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
-802118B0	shadow_follow	fn_1_56D4C	port/image/sites_shadow.py	presentation	MODE, CONTROL, SMOOTH	-
-8021319C	effect_draw_58a60	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
-802131F0	effect_draw_58ab4	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
-802132AC	effect_draw_58b70	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
-80213364	effect_draw_58c28	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	-
+802118B0	shadow_follow	fn_1_56D4C	port/image/sites_shadow.py	presentation	MODE, CONTROL, SMOOTH	rule-sites-picture.tsv (sim_rules_picture.c)
+8021319C	effect_draw_58a60	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	rule-sites-picture.tsv (sim_rules_picture.c)
+802131F0	effect_draw_58ab4	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	rule-sites-picture.tsv (sim_rules_picture.c)
+802132AC	effect_draw_58b70	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	rule-sites-picture.tsv (sim_rules_picture.c)
+80213364	effect_draw_58c28	fn_1_58994	port/image/sites_effects.py	presentation	MODE, CONTROL, EFFECTS	rule-sites-picture.tsv (sim_rules_picture.c)
 802146D4	vo_s3_3	fn_1_59EE4	port/image/routines/raceview.py	presentation	MODE (installed by the frame routine), CONTROL+120/+124/+248, INPUTS, VIEW_SCRATCH	rule-sites-picture.tsv
 802146F0	vo_s23_3	fn_1_59EE4	port/image/routines/raceview.py	presentation	MODE (installed by the frame routine), CONTROL+120/+124/+248, INPUTS, VIEW_SCRATCH	rule-sites-picture.tsv
 80217B58	vo_effect	fn_1_5D378	port/image/routines/raceview.py	presentation	MODE (installed by the frame routine), CONTROL+120/+124/+248, INPUTS, VIEW_SCRATCH	rule-sites-picture.tsv
@@ -235,7 +235,7 @@ address	what	function	site file	class	key	native
 8023F7FC	mark_body_end	fn_1_84860	port/image/sites_marks.py	presentation	MODE	rule-sites-picture.tsv
 8023F888	mode_pair	fn_1_850C4	port/image/sites_mode.py	race	MODES+4, MODE_NC, MODE_TOUCH	rule-sites-mode.tsv
 8023F99C	wreck_step	fn_1_850C4	port/image/sites_wreck.py	race	MODE, RACE_WRECK_SLIDE	rule-sites-mode.tsv
-8023FBC8	mode_point	fn_1_850C4	port/image/sites_mode.py	race	MODES+4, HOST_MODE, MODE_SEATS, MODE_STAT_DAMAGE	rule-sites-mode.tsv
+8023FBC8	mode_point	fn_1_850C4	port/image/sites_mode.py	race	MODES+4, HOST_MODE, MODE_SEATS, MODE_STAT_DAMAGE, MODE_ROLL_SPOTS (native only: the rolling start's placing, sim_rules_mode.c roll_place)	rule-sites-mode.tsv
 80240258	grid_sort	fn_1_85934	port/image/sites_grid.py	setup	MODE, RACE_GRID_ON, RACE_GRID	rule-sites-mines.tsv grid_sort
 80240330	grid_place	fn_1_85934	port/image/sites_grid.py	setup	MODE, MODE_HUD_FLAGS (MODE_SAME_SPOT)	rule-sites-mines.tsv grid_place
 80240348	grid_spread	fn_1_85934	port/image/sites_grid.py	setup	MODE, MODE_HUD_FLAGS (MODE_SPREAD), MODE_HUD_START_GAP	rule-sites-mines.tsv grid_spread
@@ -252,16 +252,16 @@ address	what	function	site file	class	key	native
 80255818	mine_regen	fn_1_9AF80	port/image/sites_mines.py	race	MODE, RACE_MINE_REGEN, MINES	rule-sites-mines.tsv mine_regen
 80256750	mine_shown	fn_1_9BBE4	port/image/sites_mines.py	presentation	MODE, RACE_MINE_REGEN, MINES	rule-sites-picture.tsv
 80256778	mine_fade	fn_1_9BBE4	port/image/sites_mines.py	presentation	MODE, RACE_MINE_REGEN, MINES	rule-sites-picture.tsv
-8025B0B4	sound_update	fn_1_A0978	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	-
+8025B0B4	sound_update	fn_1_A0978	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	rule-sites-mute.tsv (sim_rules_mute.c)
 8025DA20	oso_boost	fn_1_A31E4	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv
 8025DA48	oso_boost_next	fn_1_A31E4	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv
-8025DD90	lean_sound	fn_1_A3654	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	-
-8025DF20	oso_lean	fn_1_A3654	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
-8025E138	oso_lean_end	fn_1_A3654	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
-8025E438	oso_slide	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
-8025E460	oso_slide_next	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	-
+8025DD90	lean_sound	fn_1_A3654	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	rule-sites-mute.tsv (sim_rules_mute.c)
+8025DF20	oso_lean	fn_1_A3654	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv (sim_rules_othersound.c)
+8025E138	oso_lean_end	fn_1_A3654	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv (sim_rules_othersound.c)
+8025E438	oso_slide	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv (sim_rules_othersound.c)
+8025E460	oso_slide_next	fn_1_A3C78	port/image/routines/othersound.py	presentation	MODE (installed by the frame routine), CONTROL+524/+528/+548	rule-sites-othersound.tsv (sim_rules_othersound.c)
 8025E538	ghost_voice	fn_1_A3D5C	port/image/sites_ghostdraw.py	presentation	MODE, MODE_HUD_FLAGS, MODE_HUD_GHOSTS, MODE_HUD_SILENT, MODE_GHOST_TASK	rule-sites-ghost.tsv (sim_rules_ghost.c)
-80261744	true_aspect	fn_1_A6FE8	port/image/sites_view.py	presentation	MODE, CONTROL, TRUE_ASPECT	-
+80261744	true_aspect	fn_1_A6FE8	port/image/sites_view.py	presentation	MODE, CONTROL, TRUE_ASPECT	app-sites.tsv (app_core.cpp TRUE_ASPECT)
 80261A5C	pilot_model_a7320	fn_1_A7294	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 80261A74	pilot_model_a7338	fn_1_A7294	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
 80261BF0	pilot_models_a74b4	fn_1_A744C	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
@@ -336,81 +336,81 @@ address	what	function	site file	class	key	native
 80298CDC	simgen_hazard	fn_1_DE4B0	port/image/sites_generator.py	race	SIM_GENERATOR_SHIFT (no mode test)	rule-sites.tsv simgen_hazard
 802AEEE8	cpu_seed	fn_1_F47AC	port/image/sites.py	race	MODE, RACE_CPUSEED	rule-sites.tsv cpu_seed
 802B1A74	rumble	fn_1_F7338	port/image/sites.py	presentation	MODE, CONTROL+488 (mute.py: a step simulated before)	rule-sites-mute.tsv
-802B1A9C	spo_lookup	fn_1_F7338	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	-
+802B1A9C	spo_lookup	fn_1_F7338	port/image/routines/seatport.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+704	rule-sites-rumble.tsv (sim_rules_rumble.c)
 802BF338	mode_monitors	fn_1_1049E0	port/image/sites_mode.py	race	MODES+4, MODE_HUD_FLAGS (rolling_start)	rule-sites-mode.tsv
 802BF7F0	starter_arq	fn_1_1049E0	port/image/sites_countdown.py	presentation	MODE, CONTROL+488	-
 802E4084	hm_129948	fn_1_12907C	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
 802E41E4	fo_icon_c	fn_1_12999C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-picture.tsv
 802E41FC	fo_icon_0	fn_1_12999C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-picture.tsv
 802EA878	simgen_cpu	fn_1_12F4A8	port/image/sites_generator.py	race	SIM_GENERATOR_SHIFT (no mode test)	rule-sites.tsv simgen_cpu
-802FC858	fo_fin_0	fn_1_1420E0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-802FCE84	fo_name	fn_1_14267C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+802FC858	fo_fin_0	fn_1_1420E0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+802FCE84	fo_name	fn_1_14267C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 802FCEC0	pilot_name	fn_1_14267C	port/image/sites_pilot.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID	rule-sites-picture.tsv
-802FFCB8	fo_state_6	fn_1_144F40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-802FFD44	fo_state_15	fn_1_144F40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80300378	fo_row_4	fn_1_145B58	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80300A40	mode_title	fn_1_1461C8	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80300A60	mode_heading	fn_1_1461C8	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80301ACC	fo_row_4	fn_1_147188	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80301B14	tag_cell	fn_1_147188	port/image/sites_modehud.py	presentation	MODE, NAMES	-
-80301B48	tag_cpu	fn_1_147188	port/image/sites_modehud.py	presentation	MODE, NAMES	-
-80302058	pno_r27	fn_1_147508	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	-
-80302094	pno_r27	fn_1_147508	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	-
-80302B00	pno_r28	fn_1_147A04	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	-
-80302B40	pno_r28	fn_1_147A04	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	-
-803047D0	fo_count_0	fn_1_14A028	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80304970	mode_rows_14a234	fn_1_14A1AC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304AA4	mode_only	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304AB8	mode_points	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304B20	fo_seat_3	fn_1_14A328	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80304BB0	fo_seat_3	fn_1_14A328	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80304C04	mode_rows_14a4c8	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304C34	mode_rows_14a4f8	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304C60	mode_rows_14a524	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304CE0	mode_points_free	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304E20	mode_rows_14a6e4	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304E50	mode_rows_14a714	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80304E84	mode_rows_14a748	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305028	mode_rows_14a8ec	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305058	mode_rows_14a91c	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-8030508C	mode_rows_14a950	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305644	mode_rows_14af08	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-803057EC	mode_rows_14b0b0	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-8030581C	mode_rows_14b0e0	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305850	mode_rows_14b114	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305980	mode_rows_14b244	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305B5C	mode_rows_14b420	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305B8C	mode_rows_14b450	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305BC0	mode_rows_14b484	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305DAC	mode_rows_14b670	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305DE4	mode_results_skip	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305E4C	mode_rows_14b710	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305E74	mode_sort_14b738	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305F00	mode_sort_14b7c4	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305F50	mode_rows_14b814	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305F80	mode_rows_14b844	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80305FB4	mode_rows_14b878	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-8030600C	mode_results_quiet	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80306098	mode_sort_14b95c	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-803060C0	mode_rows_14b984	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80306150	mode_results_back	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-8030629C	mode_rows_14bb60	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-803062CC	mode_rows_14bb90	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80306300	mode_rows_14bbc4	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-80306FD4	mode_rows_14c898	fn_1_14C864	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
-803071C4	mode_rows_14ca88	fn_1_14CA4C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	-
+802FFCB8	fo_state_6	fn_1_144F40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+802FFD44	fo_state_15	fn_1_144F40	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80300378	fo_row_4	fn_1_145B58	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80300A40	mode_title	fn_1_1461C8	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80300A60	mode_heading	fn_1_1461C8	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80301ACC	fo_row_4	fn_1_147188	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80301B14	tag_cell	fn_1_147188	port/image/sites_modehud.py	presentation	MODE, NAMES	rule-sites-results.tsv (sim_rules_results.c)
+80301B48	tag_cpu	fn_1_147188	port/image/sites_modehud.py	presentation	MODE, NAMES	rule-sites-results.tsv (sim_rules_results.c)
+80302058	pno_r27	fn_1_147508	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	rule-sites-follow.tsv (playernames.py, sim_rules_follow.c)
+80302094	pno_r27	fn_1_147508	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	rule-sites-follow.tsv (playernames.py, sim_rules_follow.c)
+80302B00	pno_r28	fn_1_147A04	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	rule-sites-follow.tsv (playernames.py, sim_rules_follow.c)
+80302B40	pno_r28	fn_1_147A04	port/image/routines/playernames.py	presentation	MODE (installed by the frame routine), NAMES, CONTROL+532	rule-sites-follow.tsv (playernames.py, sim_rules_follow.c)
+803047D0	fo_count_0	fn_1_14A028	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80304970	mode_rows_14a234	fn_1_14A1AC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304AA4	mode_only	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304AB8	mode_points	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304B20	fo_seat_3	fn_1_14A328	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80304BB0	fo_seat_3	fn_1_14A328	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80304C04	mode_rows_14a4c8	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304C34	mode_rows_14a4f8	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304C60	mode_rows_14a524	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304CE0	mode_points_free	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304E20	mode_rows_14a6e4	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304E50	mode_rows_14a714	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80304E84	mode_rows_14a748	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305028	mode_rows_14a8ec	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305058	mode_rows_14a91c	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+8030508C	mode_rows_14a950	fn_1_14A328	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305644	mode_rows_14af08	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+803057EC	mode_rows_14b0b0	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+8030581C	mode_rows_14b0e0	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305850	mode_rows_14b114	fn_1_14AED4	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305980	mode_rows_14b244	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305B5C	mode_rows_14b420	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305B8C	mode_rows_14b450	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305BC0	mode_rows_14b484	fn_1_14B1FC	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305DAC	mode_rows_14b670	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305DE4	mode_results_skip	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305E4C	mode_rows_14b710	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305E74	mode_sort_14b738	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305F00	mode_sort_14b7c4	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305F50	mode_rows_14b814	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305F80	mode_rows_14b844	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80305FB4	mode_rows_14b878	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+8030600C	mode_results_quiet	fn_1_14B62C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80306098	mode_sort_14b95c	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+803060C0	mode_rows_14b984	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80306150	mode_results_back	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+8030629C	mode_rows_14bb60	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+803062CC	mode_rows_14bb90	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80306300	mode_rows_14bbc4	fn_1_14B93C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+80306FD4	mode_rows_14c898	fn_1_14C864	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
+803071C4	mode_rows_14ca88	fn_1_14CA4C	port/image/sites_modehud.py	presentation	MODE, MODES+4, MODE_HUD_FLAGS	rule-sites-results.tsv (sim_rules_results.c)
 8030C410	custom_colour	fn_1_151C9C	port/image/sites_custom.py	presentation	MODE, RACE_CUSTOM, CUSTOM_ID, CUSTOM_RECORD	rule-sites-picture.tsv
-80316B10	fo_fin_4	fn_1_15C36C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+80316B10	fo_fin_4	fn_1_15C36C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 80316B94	hm_15c458	fn_1_15C36C	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
 80316BB8	hm_15c47c	fn_1_15C36C	port/image/sites_hudmove.py	presentation	MODE, MODES, MODE_HUD, MODE_HUD_MOVE	rule-sites-hudmove.tsv
-80316BE8	fo_count_0	fn_1_15C36C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80316E8C	fo_place	fn_1_15C6C0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80316E9C	fo_machine	fn_1_15C6C0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80318778	fo_fin_0	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-80318848	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-8031887C	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-803188A0	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
-803188CC	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	-
+80316BE8	fo_count_0	fn_1_15C36C	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80316E8C	fo_place	fn_1_15C6C0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80316E9C	fo_machine	fn_1_15C6C0	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80318778	fo_fin_0	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+80318848	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+8031887C	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+803188A0	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
+803188CC	fo_count_3	fn_1_15DFD4	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 80318980	bo_t	fn_1_15E220	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_t
 80318CF0	bo_1	fn_1_15E540	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_1
 80318D94	bo_2	fn_1_15E5E4	port/image/routines/banners.py	presentation	MODE (installed by the frame routine), CONTROL+500	rule-sites-banners.tsv bo_2

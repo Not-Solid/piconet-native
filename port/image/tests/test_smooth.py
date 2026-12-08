@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A rival on the road is drawn at its true height (smooth.py), run here as the bytes the image holds against a
 made-up race of two machines: the offset a rollback's correction is faded out with keeps only its part along the
 road for a machine on the road, and all of it for a machine in the air. No game data."""

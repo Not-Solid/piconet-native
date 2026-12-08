@@ -20,7 +20,9 @@
 // start, less what the game's thread waited there for the speed limit (the emulator's throttle sleeps where the
 // emulated clock runs ahead of the host's: in a paced playback most of a frame's spare time). In emulated time it
 // is the processor's ticks over the same stretch less those it idled. Both are smoothed as a front step's time is.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

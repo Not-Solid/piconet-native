@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The draw marks: which machine's body or burner the next draws are, told to the host at the game's own draw sites so that
 Aurora knows each draw's object by the game itself, not by a rule on its state (port/moderngekko/src/marks.cpp). The
 drawing only: no guest register or memory changes, and the game's command stream is not touched (the emulator puts the mark

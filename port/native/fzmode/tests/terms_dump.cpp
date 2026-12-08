@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // terms_dump: the match start and the terms of each mode file, as the C# reference prints them (the gate's
 // tests/gate_terms.sh compares the two): LapsFor, and over a spread of parameter and team vectors ValuesRefusal,
 // Start().ToJson(), ModeTerms.Of() in full, LapsFor with the values, ModeMachines.Of over a spread; first a block

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A plain start (offline play) with the host's PLAIN_DRAW set: the mode machine's routine makes the frame tick and
 the draw half stores DRAW_ASK = 1 and 2, as in a race, and nothing else (sites.py mode_machine, sites_present.py);
 with the word 0, every one of these sites does what the game does, as before. The routines run here as the bytes the

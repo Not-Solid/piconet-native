@@ -1,7 +1,9 @@
 // A game mode's displays (mode_hud.h): the protocol's display vector (protocol/tests/vectors/modes/display.fzmode)
 // run on a fake race, what the drawing reads from the block for a player and for a spectator, the HUD pass's writes,
 // and the course map's dots.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
 #include <array>

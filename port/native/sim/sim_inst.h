@@ -10,7 +10,9 @@
  * Each race runs on its own sim stack, as a coroutine of the one game thread: sim_ctx_make lays a stack out to start
  * `entry(arg)` at the first switch to it, sim_ctx_switch saves the callee-saved registers and the stack pointer of the
  * running side and takes the other's (on Windows the thread's stack bounds go with them, sim_ctx_bounds).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_INST_H
 #define SIM_INST_H
 #include <stdint.h>

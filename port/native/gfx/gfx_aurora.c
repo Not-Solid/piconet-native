@@ -5,7 +5,9 @@
  *
  * The library is linked with -Bsymbolic and exports Aurora's own GX API; this program defines the decomp's GX
  * functions of the same names. Opened RTLD_LOCAL, neither sees the other's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stddef.h>
@@ -111,6 +113,7 @@ static struct {
     uint64_t (SIM_HOSTCALL *screenshot)(const char *);   /* optional: aurora_present_screenshot (gfx_screenshot) */
     uint64_t (SIM_HOSTCALL *screenshot_done)(int *);     /* optional: aurora_present_screenshot_done */
     void (SIM_HOSTCALL *texture_packs)(const AuroraTexturePacks *);           /* optional: aurora_present_texture_packs */
+    void (SIM_HOSTCALL *disc_reader)(const AuroraDiscReader *);               /* (gpu-1 piece 6) aurora_present_disc_reader */
     void (SIM_HOSTCALL *texture_pack_state)(AuroraTexturePackState *);        /* optional: aurora_present_texture_pack_state */
     int (SIM_HOSTCALL *sl_extent)(float *, float *);   /* optional: aurora_present_scene_load_extent (the scene load's v4) */
     int rays_wanted;      /* the model files go to Aurora (the rays asked on): from the start's switches, then the settings' */
@@ -126,6 +129,7 @@ static void real_handed(void);   /* (render1-vk151: the fences' count of the gam
 
 void gfx_stream_use_aurora(int on);
 static void texture_packs_started(void);   /* (custom textures: gfx_texture_packs, below) */
+static void disc_reader_tell(void);       /* (gpu-1 piece 6: gfx_disc_reader_set, below) */
 
 extern void (*sim_draw_mark)(uint32_t tag);   /* sim_rules_picture.c: the game's draw marks */
 extern void (*sim_draw_ident)(uint32_t material, uint32_t object);   /* sim_rules_ident.c: the draws' identities */
@@ -196,6 +200,7 @@ int gfx_aurora_start(const void *config)
     SYM(stats, "aurora_present_stats");
     SYM(stop, "aurora_present_stop");
     SYM(decoded, "aurora_present_decoded");   /* (required: memory is freed by Aurora's own count, gfx_retire) */
+    SYM(disc_reader, "aurora_present_disc_reader");   /* (gpu-1 piece 6: the walk reads through the host's disc layer) */
     *(void **)&s.features = dlsym(s.lib, "aurora_present_features");
     *(void **)&s.fzr_parts = dlsym(s.lib, "aurora_present_fzr_parts");
     if (!s.features || !(s.features() & GFX_AURORA_FEATURE_DECODED)) {
@@ -277,6 +282,7 @@ int gfx_aurora_start(const void *config)
         s.rays_wanted = e && (e[0] == '1' || e[0] == '2') && !(shown && shown[0] == '0');
         s.rays_shown = s.rays_wanted;
     }
+    disc_reader_tell();
     if (c->before_start)   /* (render1-a3r4, G1) the input's SDL gamepads: the library and SDL3 are loaded, no picture yet */
         c->before_start();
     if (!s.start(&a)) {
@@ -400,6 +406,29 @@ int gfx_aurora_scene_load_extent(float *extent, float *clock)
     return 1;
 }
 
+/* ---- (gpu-1 piece 6) the walk's disc (gfx.h gfx_disc_reader_set): kept, told once before Aurora's start ---- */
+static gfx_disc_reader s_disc;
+static int s_disc_set, s_disc_told;
+static char s_disc_build[256];
+static void disc_reader_tell(void)
+{
+    if (!s.lib || !s.disc_reader || !s_disc_set || s_disc_told)
+        return;
+    const AuroraDiscReader r = {s_disc.user, s_disc.count, s_disc_build, s_disc.entry, s_disc.read, s_disc.source};
+    s.disc_reader(&r);
+    s_disc_told = 1;
+}
+void gfx_disc_reader_set(const gfx_disc_reader *reader)
+{
+    if (!reader || s_disc_set)
+        return;
+    s_disc = *reader;
+    snprintf(s_disc_build, sizeof s_disc_build, "%s", reader->build ? reader->build : "");
+    s_disc.build = s_disc_build;
+    s_disc_set = 1;
+    disc_reader_tell();
+}
+
 /* ---- custom textures (gfx.h gfx_texture_packs): the words kept, told at Aurora's start and at each change ---- */
 static struct {
     int set, told;
@@ -495,8 +524,14 @@ double gfx_aurora_picture_hz(double screen_hz)
         return screen_hz;
     return v.vrr == 1 && v.cap_hz > 0 && (double)v.cap_hz < screen_hz ? (double)v.cap_hz : screen_hz;
 }
+/* (passes-1) the picture's settings told with a change in them: their count (gfx.h gfx_aurora_settings_serial) */
+static uint64_t s_settings_serial;
+static gfx_picture_settings s_settings_last;
+uint64_t gfx_aurora_settings_serial(void) { return __atomic_load_n(&s_settings_serial, __ATOMIC_RELAXED); }
 int gfx_aurora_settings(gfx_picture_settings *settings)
 {
+    if (memcmp(settings, &s_settings_last, sizeof *settings) != 0)
+        s_settings_last = *settings, __atomic_add_fetch(&s_settings_serial, 1, __ATOMIC_RELAXED);
     if (!s.lib || !s.settings)
         return -1;
     const int told = settings->rays != GFX_RAYS_AS_STARTED && s.rays;

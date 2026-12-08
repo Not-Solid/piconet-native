@@ -2,7 +2,9 @@
  * approved prototype's (scratchpad blender/startmenu.py and menu_anim.py, Blender units, Z up): each page stands in
  * the frame of the camera that shows it (its anchor), the camera is placed in the followed machine's frame, and the
  * only thing that moves between pages is the camera (an orbit round the machine).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,8 +82,6 @@ static const char *menu_debug_env(void)
 #define T_OPEN_AT MT.t_open_at    /* 0.200 */
 #define T_TITLE_IN MT.t_title_in  /* 0.4333 */
 #define T_TITLE MT.t_title        /* 0.320 */
-/* the lobby's followed racer: its name tag's height over its machine (Blender units) */
-#define LOBBY_TAG_H 1.1f
 
 /* ---- 3x4 matrices ---- */
 void m34_identity(mtx34 *o)
@@ -1093,6 +1093,87 @@ static float word_width(const page_t *p, int i)
     return w > d ? w : d;
 }
 static float row_z(const page_t *p, int i) { return (float)(p->rows - 1 - p->rows_low) * p->gap / 2 - (float)i * p->gap; }
+
+/* The rows fit the picture (README.md "The rows fit the picture"). The menu's lens fixes the width seen, so how much of
+ * a list the picture's height holds depends on its shape, and a list that stands where its page lays it may hang out
+ * of it (the main page's EXIT plate at 16:9: 21 pixels of 1440 under the picture's foot, 2026-12-06). Every page's rows,
+ * each with its plate as the focused row has it, lie in the room between Now playing's box (the top left's, reserved
+ * on every screen: menu_nowplaying.h mnp_box) and the hint row (y 1030, 52 high: every page's), keeping from each the
+ * gap pieces keep from the hint row (PIP_BOTTOM's 24; 1080ths of the picture's height). A list the room holds stays
+ * where its page lays it; one it does not is moved in just enough along its own up axis; one taller than the room is
+ * also made smaller, about the list's place, until it just fits. Applied in the list's frame after its scale
+ * (rows_fit_apply): its rows, plate, words, pointer boxes and the anchor's start follow. */
+#define ROWS_ROOM_GAP 24.0f
+#define ROWS_ROOM_FOOT (1030.0f - 26.0f - ROWS_ROOM_GAP)   /* the room's foot: above the hint row */
+typedef struct {
+    float u[ROWS_MAX * 4][3];      /* the rows' plate corners turned into the camera's frame, in the list's units */
+    int n;
+    float at[3], s, lo, hi;        /* the list's place and scale; the room as y / -z in the camera's frame */
+} rows_room;
+/* for the size k, the shifts along the list's up axis that keep every corner in the room: [*a, *b] (*a > *b: none).
+ * A corner stands at at + s * (dz up + k * u): its y / -z is in [lo, hi] for dz in a range of its own */
+static void rows_span(const rows_room *m, float k, float *a, float *b)
+{
+    *a = -1e30f, *b = 1e30f;
+    for (int q = 0; q < m->n; q++) {
+        const float D = -(m->at[2] + m->s * k * m->u[q][2]), base = k * m->u[q][1] + m->at[1] / m->s;
+        *a = fmaxf(*a, m->lo * D / m->s - base), *b = fminf(*b, m->hi * D / m->s - base);
+    }
+}
+static void rows_fit(int pg, float *k_out, float *dz_out)
+{
+    const page_t *p = &s_pages[pg];
+    *k_out = 1, *dz_out = 0;
+    if (p->rows <= 0 || !(p->menu_scale > 0))
+        return;
+    rows_room m;
+    const float aspect = M.aspect > 0.5f ? M.aspect : 16.0f / 9.0f, tv = TAN_HALF_HFOV / aspect;
+    float bx0, by0, bx1, by1;
+    mnp_box(1080.0f * aspect, &bx0, &by0, &bx1, &by1);
+    const float top = (by1 + ROWS_ROOM_GAP) / 1080.0f, foot = ROWS_ROOM_FOOT / 1080.0f;
+    m.hi = (1 - 2 * top) * tv, m.lo = (1 - 2 * foot) * tv;
+    memcpy(m.at, p->menu_at, sizeof m.at), m.s = p->menu_scale;
+    /* each row's plate as draw_page's pointer box lays it (the plate's shape on that row, leaning, -0.22 - 0.04 out) */
+    mtx34 r, t;
+    m34_rot(&r, 'y', p->menu_yaw);
+    m34_rot(&t, 'x', -90);
+    mul_into(&r, &t);
+    m.n = 0;
+    for (int i = 0; i < p->rows && i < ROWS_MAX; i++) {
+        const float h = p->plate_h, d = h * PLATE_LEAN, bw = word_width(p, i) + p->plate_extra, z = row_z(p, i);
+        const float c[4][3] = {{-d / 2, -0.26f, z - h / 2}, {bw - d / 2, -0.26f, z - h / 2},
+                               {bw + d / 2, -0.26f, z + h / 2}, {d / 2, -0.26f, z + h / 2}};
+        for (int j = 0; j < 4; j++)
+            m34_apply(&r, c[j], m.u[m.n++]);
+    }
+    float a, b;
+    rows_span(&m, 1.0f, &a, &b);
+    if (a <= b) {   /* the room holds it whole: where its page lays it, or moved in just enough */
+        *dz_out = a > 0 ? a : b < 0 ? b : 0;
+        return;
+    }
+    float k0 = 0.2f, k1 = 1.0f;   /* taller than the room: the largest size that fits (k0 fits, k1 does not) */
+    for (int it = 0; it < 24; it++) {
+        const float k = (k0 + k1) / 2;
+        rows_span(&m, k, &a, &b);
+        if (a <= b)
+            k0 = k;
+        else
+            k1 = k;
+    }
+    rows_span(&m, k0, &a, &b);
+    *k_out = k0, *dz_out = (a + b) / 2;
+}
+/* the fit, into a frame that stands at the list's place and scale (object_frame's, or the same held in the camera's) */
+static void rows_fit_apply(int pg, mtx34 *o)
+{
+    float k, dz;
+    rows_fit(pg, &k, &dz);
+    if (dz != 0)
+        then_translate(o, 0, 0, dz);
+    if (k != 1)
+        then_scale(o, k);
+}
 
 /* the plate's place now (its centre's z, its width) and each row's share of it (0..1) */
 static void hover_now(int pg, float *y, float *w, float amt[ROWS_MAX])
@@ -5487,6 +5568,7 @@ void menu_view_groups(void)
                 prog ? (int)sim_g32(prog + 0xB8) : -1);
     }
     sim_s32(BG_DRAW_MASK, mask | seen);
+    gfx_world_region_more(seen);   /* (world-s3: the held course's region inputs carry them) */
 }
 
 static void put_back(void)
@@ -5806,6 +5888,7 @@ static void row_word_rel(int pg, int i, mtx34 *o)
     then_rot(o, 'y', p->menu_yaw);
     then_rot(o, 'x', -90);
     then_scale(o, p->menu_scale);
+    rows_fit_apply(pg, o);
     then_translate(o, 0, 0, row_z(p, i));
     const float pr = (M.press_page == pg && M.press_row == i) ? spring((float)((M.now - M.press_t0) / T_PRESS)) : 1.0f;
     then_translate(o, p->word_u, -0.27f, p->word_dz);
@@ -5915,6 +5998,10 @@ unsigned menu_hint_glyph(unsigned action)
     return MENU_GLYPH_CLICK;
 }
 
+int menu_chat_wheel(float x, float y, float turns)
+{
+    return M.on && !mpz_open_now() && ms_wheel(x, y, turns);   /* (the box: over its pages and their changes) */
+}
 int menu_pointer_wheel(float x, float y, float turns)
 {
     return bars_take(x, y) && mui_bars_wheel(x, y, turns);
@@ -6234,6 +6321,7 @@ static void draw_page(int pg, const anchor_state *an)
     mt_push(s_page_key[pg], MT_PAGE, NULL, 0, 0);
     mtx34 menu;
     object_frame(pg, p->menu_at, p->menu_yaw, p->menu_scale, &menu);
+    rows_fit_apply(pg, &menu);
     float py, pw, amt[ROWS_MAX];
     hover_now(pg, &py, &pw, amt);
     const float side = pg == PAGE_MAIN ? classic_amt() : 0;   /* (Classic's focus: the rows' plate and word out) */
@@ -6251,6 +6339,7 @@ static void draw_page(int pg, const anchor_state *an)
             then_rot(&m, 'y', p->menu_yaw);
             then_rot(&m, 'x', -90);
             then_scale(&m, p->menu_scale);
+            rows_fit_apply(pg, &m);
         }
         then_translate(&m, 0, -0.22f, py);
         then_rot(&m, 'z', MT.fold_deg * mo.plate_fold);
@@ -7018,6 +7107,27 @@ static double op_now(void)
 }
 /* app_launch.c (app_launch.h): one of our handlers for the program's end, in place of atexit */
 void app_at_end(void (*fn)(void));
+/* (passes-1) APP_OVERLAY_PARTS's GX draws by piece of the overlay over a race (menu_gx_begins: the menu's GXBegins), a line at the
+ * program's end beside the times: what each of our pieces over a race draws */
+enum { PC_TAGS, PC_HALO, PC_MAP, PC_PAUSE, PC_BAR, PC_LOBBY, PC_DRIVE, PC_LOBBY_DRIVE, PC_CLOCK, PC_SAVED, PC_PICKED, PC_PLAYING,
+       PC_TOLD, PC_PAD, PC_HUD, PC_CHAT, PC_N };
+static const char *const PC_NAME[PC_N] = {"tags", "backing", "course map", "pause", "replay bar", "lobby column", "rewind hint",
+                                          "lobby drive", "results clock", "saved", "course picked", "now playing", "told",
+                                          "pad note", "frame rate etc.", "chat"};
+static unsigned long long s_pc[PC_N], s_pc_last, s_pc_frames;
+static void pc_start(void)
+{
+    if (s_op_on > 0)
+        s_pc_last = menu_gx_begins(), s_pc_frames++;
+}
+static void pc_mark(int k)
+{
+    if (s_op_on > 0) {
+        const unsigned long long n = menu_gx_begins();
+        s_pc[k] += n - s_pc_last, s_pc_last = n;
+    }
+}
+
 static void op_table(void)
 {
     static const char *const pn[PAGES + 1] = {"main", "solo", "garage", "parts", "race", "after", "options", "title", "drive",
@@ -7038,6 +7148,15 @@ static void op_table(void)
             if (s_op[pg][k] > 0)
                 sum += s_op[pg][k], n += snprintf(line + n, sizeof line - (size_t)n, " %s %.3f", OP_NAME[k], s_op[pg][k] * 1e3 / s_op_frames[pg]);
         fprintf(stderr, "%s; all %.3f\n", line, sum * 1e3 / s_op_frames[pg]);
+    }
+    if (s_pc_frames) {
+        char line[768];
+        int n = snprintf(line, sizeof line, "menu: overlay pieces over a race (APP_OVERLAY_PARTS), GX draws a picture over %llu pictures:",
+                         s_pc_frames);
+        for (int k = 0; k < PC_N; k++)
+            if (s_pc[k])
+                n += snprintf(line + n, sizeof line - (size_t)n, " %s %.1f", PC_NAME[k], (double)s_pc[k] / (double)s_pc_frames);
+        fprintf(stderr, "%s\n", line);
     }
 }
 static void op_start(int page)
@@ -7239,6 +7358,7 @@ static void overlay_frame(void)
             }
         }
         const int playing = M.arena && M.atlas_ok && (M.on || hud_ours);   /* Now playing: the drive, a race's view with its HUD */
+        /* (the name tags are drawn before the game's HUD, not here: menu_hud_piece) */
         if (M.arena && M.atlas_ok && (opt_hud_wanted() || pause || bar || race_own || saved > 0.002f || told || chat || drive || playing || lobbycol || resclock)) {   /* over the race: the map, the frame rate, the inputs */
             menu_gx_frame f;
             memset(&f, 0, sizeof f);
@@ -7247,6 +7367,7 @@ static void overlay_frame(void)
                 f.halo = getenv("MENU_HALO") ? (float)atof(getenv("MENU_HALO")) : MT.halo;
             menu_gx_copy_ctx((M.on ? 1 : 0) | (pause ? 2 : 0) | (bar ? 4 : 0) | (drive ? 8 : 0) | (race_own ? 16 : 0));
             menu_gx_begin(&f);
+            pc_start();
             if (M.on)                                      /* (the drive at rest: the menu's page; a race's: none) */
                 mt_page(s_page_key[tree_page()], tree_changing());
             if (f.halo > 0) {                              /* (as the pages: the words once as the backing's mask; its clear */
@@ -7262,6 +7383,7 @@ static void overlay_frame(void)
                     flush();
                 menu_gx_halo_end();
             }
+            pc_mark(PC_HALO);
             menu_gx_load_projection(f.proj);
             if (race_own) {                                /* the course map (menu.h menu_race_overlay): under the rest */
                 menu_gx_2d();
@@ -7274,6 +7396,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_MAP);
             if (pause) {                                   /* the pause menu (menu_pause.c): flat, fixed to the view */
                 mpz_draw(mpz_now(), M.aspect, M.picture_width);
                 if (s_nq)
@@ -7281,6 +7404,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_PAUSE);
             if (bar) {                                     /* its bar, tower and card (menu_replaybar.c): flat */
                 mrb_draw(M.aspect, M.picture_width);
                 if (s_nq)
@@ -7288,6 +7412,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_BAR);
             if (lobbycol) {                                /* the lobby page C over a watched race (menu_lobby.c) */
                 RACE_IN();
                 mt_push("lobby", MT_PANEL, NULL, 0, 0);   /* (race/lobby/...: the column's own nodes, as its page's) */
@@ -7299,6 +7424,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_LOBBY);
             if (drive) {                                   /* (README "Rewinding the drive") */
                 mpz_draw_drive(M.on ? M.now : s_rs_now, M.aspect, M.picture_width, dvp, standing, drive_hint_a, dc_hint,
                                drive_back, drive_back_a);
@@ -7307,6 +7433,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_DRIVE);
             if (drive && M.on && lobby_drive()) {          /* the lobby's drive: its slim strip, a sheet over it (section
                                                             * "Driving in the lobby") */
                 lobby_drive_draw(1, 1);
@@ -7315,6 +7442,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_LOBBY_DRIVE);
             if (resclock) {                                /* the results page's timer: a ring draining round A */
                 ml_results_clock(res_left, res_total, M.aspect, M.picture_width);
                 if (MT_ON) {                               /* (a ring, no number: its value the time left of the whole) */
@@ -7327,6 +7455,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_CLOCK);
             if (saved > 0.002f) {
                 draw_saved(saved);
                 if (s_nq)
@@ -7334,6 +7463,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_SAVED);
             if (drive && M.on) {                           /* the D-pad's course picked while driving */
                 draw_course_picked();
                 if (s_nq)
@@ -7341,6 +7471,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_PICKED);
             if (playing) {                                 /* the drive at rest, a race, Practice, a replay: its fixed box,
                                                             * a race's chip alone (menu_nowplaying.c) */
                 RACE_IN();
@@ -7351,6 +7482,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_PLAYING);
             if (told) {                                    /* (the menu's clock stands in a race: the replay start's runs) */
                 mtd_draw(s_rs_now, M.aspect, M.picture_width, 0, MTD_RACE, 1);
                 if (s_nq)
@@ -7358,6 +7490,7 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_TOLD);
             if (mctl_note_wanted()) {                      /* a controller's note: port 1 taken (menu_ctl.c) */
                 mctl_note_draw(s_rs_now, M.aspect, M.picture_width, 1);
                 if (s_nq)
@@ -7365,11 +7498,13 @@ static void overlay_frame(void)
                 menu_gx_3d();
                 menu_gx_load_projection(f.proj);
             }
+            pc_mark(PC_PAD);
             if (opt_hud_wanted()) {
                 RACE_IN();
                 opt_hud_draw(M.aspect, M.picture_width, 0);
                 RACE_OUT();
             }
+            pc_mark(PC_HUD);
             if (chat) {                                    /* the race's chat (its zone above the course map): last of
                                                             * the interface over the race, over everything (chat-072) */
                 if (s_nq)
@@ -7379,6 +7514,7 @@ static void overlay_frame(void)
                 ms_box_draw(M.aspect, M.picture_width);   /* (one drawing for the pages and the race) */
             }
             menu_gx_end();
+            pc_mark(PC_CHAT);
         }
         op_mark(OP_RACE);
         return;
@@ -7557,11 +7693,30 @@ static void menu_tune_pages(void)
     menu_tune_float("road.floor", &s_road[10], 1, 0, 3, "the camera's eye is kept this far over the road under the machine (Blender units)");
 }
 
+/* (tags-2) THE NAME TAGS' PLACE IN THE FRAME (gfx.h gfx_set_hud_piece): right after the post point, so after the world and its
+ * motion blur (a tag is never blurred) and before the game's HUD and all of ours (the course map, the frame rate, the chat, a
+ * mode's HUD): the lap time and the place icons' 2D come over a tag, as the old routine drew its tags before the HUD. The tags
+ * (menu_tags.c; app/app_tags.h decides them) are drawn in a piece of their own (menu_gx_piece_begin), each name at its anchor's
+ * depth in the scene (a wall in front hides it), a mode's tag through walls */
+static void menu_hud_piece(void)
+{
+    if (!M.arena || !M.atlas_ok || mtg_take() <= 0 || !menu_gx_piece_begin())
+        return;
+    const unsigned long long n0 = menu_gx_begins();
+    mtg_draw(M.aspect, M.picture_width);
+    if (s_nq)
+        flush();
+    menu_gx_piece_end();
+    if (s_op_on > 0)
+        s_pc[PC_TAGS] += menu_gx_begins() - n0;
+}
+
 int menu_init(sim_arena *a, const menu_config *c)
 {
     memset(&M, 0, sizeof M);
     M.arena = a;
     gfx_set_post_owner(menu_posts);
+    gfx_set_hud_piece(menu_hud_piece);
     M.picture_width = c->picture_width;
     M.pending_to = -1;
     M.press_page = -1;

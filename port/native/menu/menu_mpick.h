@@ -14,7 +14,9 @@
  * choice (menu_online.c) and Practice's MACHINE row (menu_practice.c). Drawing is in the picture's 1080ths (menu_2d.h),
  * fixed to the view, between menu_gx_begin and _end, after m2_frame. One picker draws live 3D a frame (the machines'
  * one scene: garage_grid_begin); the others in the same frame show their kept pictures and stills.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_MPICK_H
 #define MENU_MPICK_H
 #include <stdint.h>

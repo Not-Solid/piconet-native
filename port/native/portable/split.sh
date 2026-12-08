@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # split.sh DECOMP ORIG OUT [DTK]: dtk's split of the decomp tree DECOMP (its assembly per function), written to OUT
 # without touching DECOMP. The portable pass reads the assembly for the call graph and the fused multiply-adds.
 #   DECOMP  a checkout of the decomp at the commit to generate from (read only)

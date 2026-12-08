@@ -1,7 +1,9 @@
 // The host-side core of the F-Zero GX online mod: what it needs from the
 // program that runs the game. One implementation per host: the ModernGekko adapter (port/moderngekko) and the test
 // host (tests/). Nothing in the core includes an emulator's header.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -411,6 +413,13 @@ public:
   // the line, the rewind's reach and the recording; false, the default (the recomp's host), the pause puts the memory
   // back and runs the step shown again each frame, as before.
   virtual bool PracticeStands();
+  // The rolling start on the racing lines (files.h RACE_ROLLING_LINES): whether this game races it, said in its hello
+  // and used in its practice; true, the default. The native program says false under its test switch
+  // FZGX_TEST_NO_ROLLING_LINES=1 (a game that acts as one without the start).
+  virtual bool RollingLines();
+  // Test only: that start placed at the grid spots, with no run-up (the race word 2; mode.cpp RollLines); false, the
+  // default; the native program's FZGX_TEST_ROLL_NO_RUNUP=1.
+  virtual bool RollingLinesWithoutRunUp();
   // Whether a race of the relay may wait inside the core for its official frames (session.cpp WaitFor, the gate's
   // turn): true, the default, the wait it always was; false (the native program's live lobby view, a race on a thread
   // of its own that holds the program's core lock in every hook: port/native/app/README-views.md), a frame whose

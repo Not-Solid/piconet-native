@@ -1,6 +1,8 @@
 // The per-machine rollback's log ("debug.partialRollback.log"): the adapter's lines (lanes_partial.h), kept and
 // written out in pieces; and the count of the memory's moments it keeps a step's last run by.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <memory>
 #include <string>
@@ -8,7 +10,7 @@
 #include "fzgx/core.h"
 #include "internal.h"
 #include "rollback.h"
-#include "util.h"
+#include "helpers.h"
 
 namespace fzgx
 {

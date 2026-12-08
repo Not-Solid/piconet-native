@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # boxleft.py REF.png NEW.png [--bound B] [--edge R] BOX...: what the corpus's ignore boxes leave out of the picture check, a
 # line a box. BOX = x0,y0,x1,y1[:note]. The difference is the picture check's own (app/tools/piccheck.py `difference`: the
 # worst channel beyond the other picture's (2R+1)^2 neighbourhood); a pixel counts once, in the FIRST box that holds it.

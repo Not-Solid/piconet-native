@@ -1,7 +1,9 @@
 // The game's log as a file a player sends: which of the emulator's own lines go into it and how many (Filter), a
 // line without the player's folders (WithoutFolders), and which file a start writes when the last games' logs are
 // kept beside it (LogFileToWrite). Plain text and file names: the host has the emulator's and the system's side.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

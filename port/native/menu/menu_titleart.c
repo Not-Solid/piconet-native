@@ -33,7 +33,9 @@
  * the left; port/core/src/hud_move.cpp SQUEEZE), x is squeezed about its group's anchor by 4:3 over the picture's
  * shape: 0.75 at 16:9, the game's own number, and 1 (as drawn on a 4:3 TV) at 4:3. Centred pieces stay centred; the
  * copyright keeps the game's Wide Screen place (its left edge at 36 of the 640). The game's sizes stay on y.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

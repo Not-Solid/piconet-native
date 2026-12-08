@@ -32,7 +32,9 @@
 // data window. Of the data window the race's end words are cleared on every branch and while the picture stands
 // (END_OFFICIAL 0: the image says no "over" on a picture of an earlier moment), as the race's end that came after
 // an earlier moment is no part of the run that goes on from it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

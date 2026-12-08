@@ -34,7 +34,9 @@
  *   field (or the emblem import) once it is there, within a second, so the game's thread never waits on Aurora's.
  *
  * Pace: as app_window.c's Windows half: the clock's 59.94 a second when neither sound nor the caller paces.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #if !defined(_WIN32)
 #include "app_report.h"
 #include "app_pace.h"

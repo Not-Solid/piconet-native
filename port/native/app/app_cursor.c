@@ -1,6 +1,8 @@
 /* app_cursor.c: Piconet's cursor set (app_cursor.h): the kinds' images among the embedded ones, the size for a DPI,
  * and on Windows an HCURSOR made from an image.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdlib.h>
 #include <string.h>
 

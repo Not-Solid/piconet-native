@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Extract a GameCube ISO into sys/ + files/ (Dolphin DirectoryBlob layout)."""
 import os, struct, sys
 iso, out = sys.argv[1], sys.argv[2]

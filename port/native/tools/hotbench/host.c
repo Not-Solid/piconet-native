@@ -2,7 +2,9 @@
  * hooks), for the bench (README.md here). sim/build.sh's library stubs them loudly; a step of the demo race reaches a
  * few. Here each is neutral (returns 0: "nothing of the program's") and counted, so a run says which it met; the
  * aspect word is read from the arena as app_main.c reads it. The same in every form, so the forms compare alike.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include "sim_mem.h"

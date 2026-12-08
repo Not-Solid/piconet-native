@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The lap-time list's scroll counts down in the step (port/facts/rollback-state.tsv `lap-list-scroll-*`).
 
 Once the list holds more than four laps, fn_1_CB028 (the earlier laps' rows, from the one-viewport layouts fn_1_C72D4

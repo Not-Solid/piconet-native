@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The race's end, held until it is official: the image's two routines that decide it,
 run here as the bytes the image holds. `over` (standin_race.py) is the game's race-over test in a race of ours;
 `endtest` (frame_replay.py) is what the frame routine asks before and after every step. Both are leaves of a few

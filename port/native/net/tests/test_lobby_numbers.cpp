@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // lobby_numbers.cpp's own cases (no vectors): a lobby keeps its number while earlier ones empty (REPORT B3: "LOBBY 3",
 // then 2, then 1 in one lobby), a new lobby takes the lowest free number, the player's own lobby is numbered before any
 // status lists it and is never forgotten while it is theirs; the server's number, when it says one, is the one shown

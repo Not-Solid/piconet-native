@@ -20,7 +20,9 @@
 // SDL has none (its answer an error), kdialog on PATH is asked, a process of its own whose output is the file.
 // SDL's symbols are aurora-present's (linked into it, loaded RTLD_LOCAL): looked up in that library (app_sound_library),
 // not the global scope (until 2026-11-20 a Linux dialog never found SDL: "no dialog" whatever the desktop).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <atomic>
 #include <cstdint>
 #include <cstdio>

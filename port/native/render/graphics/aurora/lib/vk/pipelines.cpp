@@ -10,7 +10,10 @@
 #include "../internal.hpp"
 #include "../io.hpp"
 #include "../thread.hpp"
+#include "spirv_pack.hpp"
 #include "textures.hpp"
+
+#include <SDL3/SDL_filesystem.h>
 
 #include <algorithm>
 #include <array>
@@ -83,57 +86,7 @@ VkCompareOp compare_op(gpu::CompareFunction c) {
   default: return VK_COMPARE_OP_ALWAYS;
   }
 }
-VkFormat vertex_format(gpu::VertexFormat f) {
-  switch (f) {
-  case gpu::VertexFormat::Uint8x2: return VK_FORMAT_R8G8_UINT;
-  case gpu::VertexFormat::Uint8x4: return VK_FORMAT_R8G8B8A8_UINT;
-  case gpu::VertexFormat::Sint8x2: return VK_FORMAT_R8G8_SINT;
-  case gpu::VertexFormat::Sint8x4: return VK_FORMAT_R8G8B8A8_SINT;
-  case gpu::VertexFormat::Unorm8x2: return VK_FORMAT_R8G8_UNORM;
-  case gpu::VertexFormat::Unorm8x4: return VK_FORMAT_R8G8B8A8_UNORM;
-  case gpu::VertexFormat::Snorm8x2: return VK_FORMAT_R8G8_SNORM;
-  case gpu::VertexFormat::Snorm8x4: return VK_FORMAT_R8G8B8A8_SNORM;
-  case gpu::VertexFormat::Uint16x2: return VK_FORMAT_R16G16_UINT;
-  case gpu::VertexFormat::Uint16x4: return VK_FORMAT_R16G16B16A16_UINT;
-  case gpu::VertexFormat::Sint16x2: return VK_FORMAT_R16G16_SINT;
-  case gpu::VertexFormat::Sint16x4: return VK_FORMAT_R16G16B16A16_SINT;
-  case gpu::VertexFormat::Unorm16x2: return VK_FORMAT_R16G16_UNORM;
-  case gpu::VertexFormat::Unorm16x4: return VK_FORMAT_R16G16B16A16_UNORM;
-  case gpu::VertexFormat::Snorm16x2: return VK_FORMAT_R16G16_SNORM;
-  case gpu::VertexFormat::Snorm16x4: return VK_FORMAT_R16G16B16A16_SNORM;
-  case gpu::VertexFormat::Float16x2: return VK_FORMAT_R16G16_SFLOAT;
-  case gpu::VertexFormat::Float16x4: return VK_FORMAT_R16G16B16A16_SFLOAT;
-  case gpu::VertexFormat::Float32: return VK_FORMAT_R32_SFLOAT;
-  case gpu::VertexFormat::Float32x2: return VK_FORMAT_R32G32_SFLOAT;
-  case gpu::VertexFormat::Float32x3: return VK_FORMAT_R32G32B32_SFLOAT;
-  case gpu::VertexFormat::Float32x4: return VK_FORMAT_R32G32B32A32_SFLOAT;
-  case gpu::VertexFormat::Uint32: return VK_FORMAT_R32_UINT;
-  case gpu::VertexFormat::Uint32x2: return VK_FORMAT_R32G32_UINT;
-  case gpu::VertexFormat::Uint32x3: return VK_FORMAT_R32G32B32_UINT;
-  case gpu::VertexFormat::Uint32x4: return VK_FORMAT_R32G32B32A32_UINT;
-  case gpu::VertexFormat::Sint32: return VK_FORMAT_R32_SINT;
-  case gpu::VertexFormat::Sint32x2: return VK_FORMAT_R32G32_SINT;
-  case gpu::VertexFormat::Sint32x3: return VK_FORMAT_R32G32B32_SINT;
-  case gpu::VertexFormat::Sint32x4: return VK_FORMAT_R32G32B32A32_SINT;
-  default: return VK_FORMAT_UNDEFINED;
-  }
-}
 }  // namespace
-
-void set_vertex_input(VkCommandBuffer cb, const Recipe& r) noexcept {
-  if (r.vtxAttrs == 0) {
-    vkCmdSetVertexInputEXT(cb, 0, nullptr, 0, nullptr);
-    return;
-  }
-  VkVertexInputBindingDescription2EXT b{VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT};
-  b.binding = 0, b.stride = r.vtxStride, b.inputRate = VK_VERTEX_INPUT_RATE_VERTEX, b.divisor = 1;
-  VkVertexInputAttributeDescription2EXT a[8];
-  for (uint32_t i = 0; i < r.vtxAttrs; ++i) {
-    a[i] = VkVertexInputAttributeDescription2EXT{VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT};
-    a[i].location = r.va[i].location, a[i].binding = 0, a[i].format = r.va[i].format, a[i].offset = r.va[i].offset;
-  }
-  vkCmdSetVertexInputEXT(cb, 1, &b, r.vtxAttrs, a);
-}
 
 const Recipe* recipe(const void* id) noexcept {
   std::lock_guard lock{g_tellLock};
@@ -149,7 +102,7 @@ const Recipe* twin_of(const Recipe& r) noexcept {
   auto [it, fresh] = g_twins.try_emplace(&r, r);
   if (fresh) {
     Recipe& t = it->second;
-    t.depthWrite = false, t.stencilMark = false, t.zMasks = false;
+    t.depthWrite = false, t.zMasks = false;
     for (uint32_t i = 0; i < 4; ++i)
       t.att[i] = Att{.blend = VK_FALSE, .mask = 0};
     t.att[0].blend = VK_TRUE;
@@ -157,27 +110,27 @@ const Recipe* twin_of(const Recipe& r) noexcept {
     t.att[0].mask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
     for (uint32_t i = 0; i < 4; ++i)
       t.attNoZ[i] = t.att[i];
+    t.bk = t.bkNoZ = t.bkTwin = r.bkTwin;  // (gpu-1: the twin's state is its pipeline's: the recipe's MIN variant)
   }
   return &it->second;
 }
 
 uint64_t formats_key(const Formats& f) noexcept {
-  uint64_t k = f.count * 0x9E3779B97F4A7C15ull ^ static_cast<uint64_t>(f.depth);
+  uint64_t k = f.count * 0x9E3779B97F4A7C15ull ^ static_cast<uint64_t>(f.depth) ^ uint64_t{f.samples} << 40;  // (gpu-1: the samples too)
   for (uint32_t i = 0; i < f.count; ++i)
     k = (k ^ static_cast<uint64_t>(f.color[i])) * 0x100000001B3ull;
   return k;
 }
 
-// ---- (render1-vk13) THE MAKING: every (text, target formats, layout kind) one pipeline: its two stages taken from the text
-// (fzr::text::stages) and compiled (the SPIR-V cache first), a library a distinct stage (shared by every text and target that has it), the fragment
-// output library a target, and the LTO link. Made AHEAD on worker threads from what the preparation tells (ahead()), the cover
+// ---- (render1-vk13) THE MAKING: every (text, target formats, layout kind, blend) one pipeline: its two stages taken from the text
+// (fzr::text::stages) and compiled (the SPIR-V cache first), then made WHOLE (gpu-1 piece 3: no libraries, no link). Made AHEAD on worker threads from what the preparation tells (ahead()), the cover
 // held until they are all made (making()); a draw meeting one not made yet makes it at once (make()), or waits for the worker
 // already on it ----
 namespace {
 struct Key {
   uint64_t text, formats;
   bool own;
-  uint64_t blend = 0;  // ((amd-3) safe level 2: blend_key's static blend; 0 below it)
+  uint64_t blend = 0;  // (gpu-1 piece 1) blend_key's static blend of every colour target (enable, equation, mask); 0: no colour target
   auto operator<=>(const Key&) const = default;
 };
 struct Entry {
@@ -208,37 +161,54 @@ size_t g_pcBytesSaved = 0;
 uint32_t g_saves = 0, g_savesSkipped = 0;
 const Dev* g_dev = nullptr;
 VkPipelineCache g_cache = VK_NULL_HANDLE;
-VkPipeline g_vi = VK_NULL_HANDLE;
 struct AheadCounts {
   uint32_t queued = 0, made = 0, failed = 0, inPlay = 0, waited = 0, afterDrain = 0;
-  uint32_t stages = 0, stagesCached = 0, libraries = 0, outputs = 0;
+  uint32_t stages = 0, stagesCached = 0, stagesShipped = 0;
   double beginMs = -1, firstMs = -1, drainMs = -1, makeMs = 0;
-  double stagesMs = 0, spirvMs = 0, layoutMs = 0, libMs = 0, linkMs = 0;  // (the making's phases, summed over the threads)
+  double stagesMs = 0, spirvMs = 0, layoutMs = 0, wholeMs = 0;  // (the making's phases, summed over the threads)
+  // (gpu-1 piece 4) the whole pipelines split: the first of its (text, target) pair begun, and the pair's later ones (another static
+  // blend of the same two stages): whether the driver's time is the text's or each state set's
+  double pairFirstMs = 0, pairRestMs = 0;
+  uint32_t pairFirst = 0, pairRest = 0;
   bool drained = false;
 } g_ac;
+std::map<std::pair<uint64_t, uint64_t>, bool> g_pairBegun;  // (g_madeLock held; gpu-1 piece 4: a (text, target) pair's first begun)
 
 double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
-// the SPIR-V cache (vk_bench's file form: "VKBS" count { u64 key, u32 words, words }), keyed by the stage's GLSL and its stage
+// THE SPIR-V BY ITS SOURCE (gpu-1 piece 5, spirv_pack.hpp): the player's own cache (g_spv, written to the disk caches' folder) and the
+// pack shipped beside the program (g_shipped, made when the renderer was built; read only, never written here), each keyed by the
+// stage's whole source (spirv_pack::key_of: 128 bits, the same on every system); a stage in neither is compiled (glslang) and kept
 std::mutex g_spvLock;
-std::unordered_map<uint64_t, std::vector<uint32_t>> g_spv;
+spirv_pack::Map g_spv, g_shipped;
 bool g_spvDirty = false;
-// (render1-vk71) g_spv let go after the caches were written with nothing left to make (let_go_compile_data): read again from the file
-// at the next ask, before anything is added, so a later write still holds every stage
+// (render1-vk71) g_spv (and the shipped pack) let go after the caches were written with nothing left to make (let_go_compile_data):
+// read again from the files at the next ask, before anything is added, so a later write still holds every stage
 bool g_spvLetGo = false;
 std::filesystem::path g_dir;  // (the disk caches' folder; empty: none)
-void read_spirv_cache(const std::filesystem::path& p);
+std::filesystem::path g_shippedPath;  // (beside the program; empty: no folder known)
+void read_spirv_caches() {  // (g_spvLock held, or before the makers run)
+  if (!g_dir.empty())
+    (void)spirv_pack::read(g_dir / spirv_pack::kUserName, spirv_pack::kUserMagic, g_spv);
+  if (!g_shippedPath.empty())
+    (void)spirv_pack::read(g_shippedPath, spirv_pack::kShippedMagic, g_shipped);
+}
 void spv_back() {  // (g_spvLock held)
   if (g_spvLetGo) {
     g_spvLetGo = false;
-    read_spirv_cache(g_dir / "vk_spirv.bin");
+    read_spirv_caches();
   }
 }
-uint64_t stage_key(const std::string& glsl, Stage st) { return std::hash<std::string_view>{}(glsl) ^ (st == Stage::Vertex ? 0x5653ull : 0x4653ull); }
-std::vector<uint32_t> spirv_cached(const std::string& glsl, Stage st, uint64_t key, std::string& err) {
+spirv_pack::Key stage_key(const std::string& glsl, Stage st) { return spirv_pack::key_of(glsl, st == Stage::Vertex); }
+std::vector<uint32_t> spirv_cached(const std::string& glsl, Stage st, const spirv_pack::Key& key, std::string& err) {
   {
     std::lock_guard lock{g_spvLock};
     spv_back();
+    if (const auto it = g_shipped.find(key); it != g_shipped.end()) {
+      std::lock_guard l2{g_madeLock};
+      ++g_ac.stagesShipped;
+      return it->second;
+    }
     if (const auto it = g_spv.find(key); it != g_spv.end()) {
       std::lock_guard l2{g_madeLock};
       ++g_ac.stagesCached;
@@ -254,25 +224,6 @@ std::vector<uint32_t> spirv_cached(const std::string& glsl, Stage st, uint64_t k
   std::lock_guard l2{g_madeLock};
   ++g_ac.stages;
   return w;
-}
-void read_spirv_cache(const std::filesystem::path& p) {
-  FILE* f = std::fopen(p.string().c_str(), "rb");
-  if (f == nullptr)
-    return;
-  char magic[4];
-  uint32_t n = 0;
-  if (std::fread(magic, 1, 4, f) == 4 && std::memcmp(magic, "VKBS", 4) == 0 && std::fread(&n, 4, 1, f) == 1)
-    for (uint32_t i = 0; i < n; ++i) {
-      uint64_t h;
-      uint32_t w;
-      if (std::fread(&h, 8, 1, f) != 1 || std::fread(&w, 4, 1, f) != 1 || w > (1u << 24))
-        break;
-      std::vector<uint32_t> v(w);
-      if (std::fread(v.data(), 4, w, f) != w)
-        break;
-      g_spv.emplace(h, std::move(v));
-    }
-  std::fclose(f);
 }
 bool write_file(const std::filesystem::path& p, const std::vector<uint8_t>& bytes) {
   const std::filesystem::path tmp = p.string() + ".tmp";
@@ -294,15 +245,7 @@ void save_caches() {
   {
     std::lock_guard lock{g_spvLock};
     if (g_spvDirty) {
-      const uint32_t n = static_cast<uint32_t>(g_spv.size());
-      spv.insert(spv.end(), {'V', 'K', 'B', 'S'});
-      spv.insert(spv.end(), reinterpret_cast<const uint8_t*>(&n), reinterpret_cast<const uint8_t*>(&n) + 4);
-      for (const auto& [h, v] : g_spv) {
-        const uint32_t w = static_cast<uint32_t>(v.size());
-        spv.insert(spv.end(), reinterpret_cast<const uint8_t*>(&h), reinterpret_cast<const uint8_t*>(&h) + 8);
-        spv.insert(spv.end(), reinterpret_cast<const uint8_t*>(&w), reinterpret_cast<const uint8_t*>(&w) + 4);
-        spv.insert(spv.end(), reinterpret_cast<const uint8_t*>(v.data()), reinterpret_cast<const uint8_t*>(v.data() + w));
-      }
+      spv = spirv_pack::bytes(spirv_pack::kUserMagic, g_spv);
       g_spvDirty = false;
     }
   }
@@ -315,7 +258,7 @@ void save_caches() {
   const double t0 = now_ms();
   size_t pcBytes = 0;
   if (!spv.empty())
-    (void)write_file(g_dir / "vk_spirv.bin", spv);
+    (void)write_file(g_dir / spirv_pack::kUserName, spv);
   if (sized && n != 0 && (n != g_pcBytesSaved || !spv.empty())) {  // (new SPIR-V: new pipelines, whatever the size says: NVIDIA's
                                                                   // cache keeps one size)
     std::vector<uint8_t> pc(n);
@@ -331,11 +274,11 @@ void save_caches() {
                pcBytes, pcBytes == 0 ? " (unchanged)" : "", g_dir.string().c_str());
 }
 
-// (amd-072) A PIPELINE THE DRIVER REFUSED (vkCreateGraphicsPipelines not VK_SUCCESS for a library or a link of the game's): before,
+// (amd-072) A PIPELINE THE DRIVER REFUSED (vkCreateGraphicsPipelines not VK_SUCCESS for a pipeline of the game's): before,
 // VKCHECK ended the process from the maker thread (exit 3, its exit handlers run there while the game and the other makers went on,
 // no word to the player). Now the entry fails (counted, never made again), one line a refusal, and the FIRST refusal's words are
 // kept for the host (pipelines_refused: the start stops with the player's message under the preparing screen, app_main.c
-// start_gate). AURORA_TEST_PIPELINE_FAIL=1 (a test of that message): the first link of a told form is counted as refused with
+// start_gate). AURORA_TEST_PIPELINE_FAIL=1 (a test of that message): the first pipeline of a told form is counted as refused with
 // VK_ERROR_INITIALIZATION_FAILED, the driver not called.
 std::atomic<bool> g_refused{false};
 char g_refusedWords[400];
@@ -367,114 +310,12 @@ bool test_refuse_first_link() {
   static std::atomic<bool> s_done{false};
   return on && !s_done.exchange(true);
 }
-// (amd-072) AURORA_VK_TRY's experiments (vk.hpp vk_try): the cache the game's libraries and links are made with ("nocache": none),
-// and the one-at-a-time lock ("serial")
+// (amd-072) AURORA_VK_TRY's experiments (vk.hpp vk_try): the cache the game's pipelines are made with ("nocache": none), and the
+// one-at-a-time lock ("serial")
 VkPipelineCache try_cache() { return vk_try("nocache") ? VK_NULL_HANDLE : g_cache; }
 std::mutex g_serialLock;
 std::unique_lock<std::mutex> try_serial() { return vk_try("serial") ? std::unique_lock{g_serialLock} : std::unique_lock<std::mutex>{}; }
-// (rel-072) A stage library's shader module is KEPT for the process, as its library is (the EFB copies' way, post_vk: their modules
-// live past the LTO link): the likely step around AMD's Windows driver crashing in our links (amd-072 STATE "driver side" 1: a
-// driver that keeps a pointer into the module's SPIR-V reads freed memory at the link). Never destroyed: like the libraries, the
-// links and g_cache, the modules end with the process (the device is never destroyed; the detached makers may be linking at any
-// shutdown). AURORA_VK_TRY's "dropmod" gives the old way (the module destroyed as soon as its library is made).
-std::mutex g_keptModulesLock;
-std::vector<VkShaderModule> g_keptModules;
-
-// the libraries, made once a distinct stage (or target) and kept for the process
-std::mutex g_libLock;
-std::map<std::pair<uint64_t, VkPipelineLayout>, VkPipeline> g_libs;  // (by the stage's key and the layout)
-std::map<uint64_t, VkPipeline> g_outputs;                            // (by target formats: the fragment output library)
-// (amd-072) `f`: the target's formats, given to the library only under AURORA_VK_TRY's stagefmt (an experiment: then a library a
-// stage and target, its key mixed with the formats'); else the default Formats{} as before
-VkPipeline stage_library(const Dev& d, VkGraphicsPipelineLibraryFlagsEXT part, uint64_t key, const std::vector<uint32_t>* words,
-                         VkPipelineLayout pl, const Formats& f) {
-  const bool targetFormats = vk_try("stagefmt");
-  if (targetFormats)
-    key = (key ^ formats_key(f)) * 0x100000001B3ull;
-  {
-    std::lock_guard lock{g_libLock};
-    if (const auto it = g_libs.find({key, pl}); it != g_libs.end())
-      return it->second;
-  }
-  // (two threads on one stage may both make it: the first kept, the other let go; nothing has used it)
-  const VkShaderModule m = words != nullptr ? module_of(d, *words) : VK_NULL_HANDLE;
-  VkResult r = VK_SUCCESS;
-  VkPipeline lib = VK_NULL_HANDLE;
-  {
-    const auto serial = try_serial();
-    lib = library(d, try_cache(), part, m, true, targetFormats ? f : Formats{}, pl, &r);
-  }
-  // (rel-072) the module goes with its library: kept while the library is kept (a twin let go: its module too); "dropmod" (or no
-  // library): destroyed here, as soon as the library is made, as before 0.7.2
-  VkShaderModule keptModule = m;
-  if (m != VK_NULL_HANDLE && (lib == VK_NULL_HANDLE || vk_try("dropmod")))
-    vkDestroyShaderModule(d.dev, m, nullptr), keptModule = VK_NULL_HANDLE;
-  if (lib == VK_NULL_HANDLE) {  // (amd-072: not kept: the entry that asked fails)
-    refused(d, part == VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT ? "a vertex stage's library" : "a fragment stage's library",
-            key, r);
-    return VK_NULL_HANDLE;
-  }
-  std::lock_guard lock{g_libLock};
-  const auto [it, fresh] = g_libs.emplace(std::pair{key, pl}, lib);
-  const bool keep = fresh || vk_try("keepdup");  // ("keepdup": the twin kept for the process, never destroyed)
-  if (!keep)
-    vkDestroyPipeline(d.dev, lib, nullptr);
-  if (keptModule != VK_NULL_HANDLE) {
-    if (keep) {
-      std::lock_guard kept{g_keptModulesLock};
-      g_keptModules.push_back(keptModule);
-    } else {
-      vkDestroyShaderModule(d.dev, keptModule, nullptr);
-    }
-  }
-  if (fresh) {
-    std::lock_guard l2{g_madeLock};
-    ++g_ac.libraries;
-  }
-  return it->second;
-}
-VkPipeline output_library(const Dev& d, const Formats& f) {
-  const uint64_t fk = formats_key(f);
-  std::lock_guard lock{g_libLock};
-  auto& out = g_outputs[fk];
-  if (out == VK_NULL_HANDLE) {
-    VkResult r = VK_SUCCESS;
-    const auto serial = try_serial();
-    out = library(d, try_cache(), VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, f, VK_NULL_HANDLE,
-                  &r);
-    if (out == VK_NULL_HANDLE) {
-      refused(d, "a target's output library", fk, r);
-      return VK_NULL_HANDLE;
-    }
-    std::lock_guard l2{g_madeLock};
-    ++g_ac.outputs;
-  }
-  return out;
-}
-// (amd-072) the link of four libraries, any of them refused (null): not asked of the driver, the entry fails
-VkPipeline link_made(const Dev& d, const VkPipeline libs[4], VkPipelineLayout pl, uint64_t text, const Formats& f) {
-  for (int i = 0; i < 4; ++i)
-    if (libs[i] == VK_NULL_HANDLE)
-      return VK_NULL_HANDLE;
-  if (text != kClearText && test_refuse_first_link()) {
-    refused(d, "a link (AURORA_TEST_PIPELINE_FAIL: not asked of the driver)", text, VK_ERROR_INITIALIZATION_FAILED);
-    return VK_NULL_HANDLE;
-  }
-  VkResult r = VK_SUCCESS;
-  VkPipeline p = VK_NULL_HANDLE;
-  {
-    const auto serial = try_serial();
-    // ("nolto": a fast link, the libraries' own code; "linkfmt": the target's rendering info chained into the link too)
-    p = link(d, try_cache(), libs, !vk_try("nolto"), pl, &r, vk_try("linkfmt") ? &f : nullptr);
-  }
-  if (p == VK_NULL_HANDLE)
-    refused(d, "a link", text, r);
-  return p;
-}
-
-// (amd-0731) AURORA_VK_TRY's nolib: a told form made as ONE whole pipeline (vk_core.inl monolithic: no libraries, no link, the
-// same static state and dynamic lists), its two modules let go once it is made; a refusal as a link's
-// (amd-3) the static blend of key `blend` (null: none, 0)
+// (amd-3, gpu-1 piece 1) the static blend of key `blend` (null: none, 0)
 std::mutex g_blendLock;
 std::map<uint64_t, std::array<VkPipelineColorBlendAttachmentState, 4>> g_blends;
 const VkPipelineColorBlendAttachmentState* static_blend(uint64_t blend) {
@@ -484,6 +325,8 @@ const VkPipelineColorBlendAttachmentState* static_blend(uint64_t blend) {
   const auto it = g_blends.find(blend);
   return it != g_blends.end() ? it->second.data() : nullptr;  // (map nodes stay put: the pointer outlives the lock)
 }
+// (gpu-1 piece 3) A TOLD FORM MADE: ONE whole pipeline (vk_core.inl monolithic: the static state, the blend, the dynamic lists),
+// its two modules let go once it is made; a refusal is said and the entry fails
 VkPipeline whole_made(const Dev& d, const std::vector<uint32_t>& vw, const std::vector<uint32_t>& fw, VkPipelineLayout pl, uint64_t text,
                       const Formats& f, uint64_t blend = 0) {
   if (text != kClearText && test_refuse_first_link()) {
@@ -526,35 +369,29 @@ Made make_clear(const Dev& d, const Formats& f, uint64_t blend) {
   }
   fs += "void main() {\n" + body + "}\n";
   std::string err;
-  const uint64_t vk = stage_key(vs, Stage::Vertex), fk = stage_key(fs, Stage::Fragment);
+  const spirv_pack::Key vk = stage_key(vs, Stage::Vertex), fk = stage_key(fs, Stage::Fragment);
   const auto vw = spirv_cached(vs, Stage::Vertex, vk, err);
   const auto fw = err.empty() ? spirv_cached(fs, Stage::Fragment, fk, err) : std::vector<uint32_t>{};
   if (vw.empty() || fw.empty() || g_clearLayout == VK_NULL_HANDLE) {
     std::fprintf(stderr, "[vk] the clear's pipeline not made: %s\n", err.empty() ? "no layout" : err.c_str());
     return out;
   }
-  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries)
-    out.pipeline = whole_made(d, vw, fw, g_clearLayout, kClearText, f, blend);
-    return out;
-  }
-  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, g_clearLayout, f),
-                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, g_clearLayout, f),
-                              output_library(d, f)};
-  out.pipeline = link_made(d, libs, g_clearLayout, kClearText, f);
+  out.pipeline = whole_made(d, vw, fw, g_clearLayout, kClearText, f, blend);
   return out;
 }
 
 // (render1-vk71) THE SPIR-V HELD IN MEMORY LET GO once the caches are written and nothing is left to make (a worker, g_madeLock not
-// held): 31 MB the file holds; a form told later reads it back first (spv_back). (The stage libraries stay: destroying them after
-// the links stopped the render worker on the 4090 at the next frame (run m-b3-60): a linked pipeline here still needs them.)
+// held): 31 MB the file holds; a form told later reads it back first (spv_back)
 void let_go_compile_data() {
   size_t stages = 0, words = 0;
   if (!g_dir.empty()) {
     std::lock_guard lock{g_spvLock};
     if (!g_spvDirty && !g_spvLetGo) {
-      for (const auto& [h, v] : g_spv)
-        ++stages, words += v.size();
-      std::unordered_map<uint64_t, std::vector<uint32_t>>{}.swap(g_spv);
+      for (const spirv_pack::Map* m : {&g_spv, &g_shipped})
+        for (const auto& [h, v] : *m)
+          ++stages, words += v.size();
+      spirv_pack::Map{}.swap(g_spv);
+      spirv_pack::Map{}.swap(g_shipped);
       g_spvLetGo = true;
     }
   }
@@ -602,7 +439,7 @@ Made make_one(const Dev& d, const Key& k, const Formats& f) {
   lap(g_ac.stagesMs);
   std::string err = st.vert.empty() || st.frag.empty() ? "no vertex or fragment entry" : "";
   std::vector<uint32_t> vw, fw;
-  const uint64_t vk = stage_key(st.vert, Stage::Vertex), fk = stage_key(st.frag, Stage::Fragment);
+  const spirv_pack::Key vk = stage_key(st.vert, Stage::Vertex), fk = stage_key(st.frag, Stage::Fragment);
   if (err.empty())
     vw = spirv_cached(st.vert, Stage::Vertex, vk, err);
   if (err.empty())
@@ -615,18 +452,19 @@ Made make_one(const Dev& d, const Key& k, const Formats& f) {
   }
   lap(g_ac.layoutMs);
   const VkPipelineLayout pl = lay != nullptr ? lay->layout : VK_NULL_HANDLE;
-  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries; the layout null: Dev::layout, as the link's)
-    out.pipeline = whole_made(d, vw, fw, pl, k.text, f, k.blend);
-    lap(g_ac.linkMs);
-    out.layout = lay;
-    return out;
+  bool firstOfPair = false;
+  {
+    std::lock_guard lock{g_madeLock};
+    firstOfPair = g_pairBegun.try_emplace({k.text, k.formats}, true).second;
   }
-  const VkPipeline libs[4] = {g_vi, stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vk, &vw, pl, f),
-                              stage_library(d, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fk, &fw, pl, f),
-                              output_library(d, f)};
-  lap(g_ac.libMs);
-  out.pipeline = link_made(d, libs, pl, k.text, f);
-  lap(g_ac.linkMs);
+  const double w0 = now_ms();
+  out.pipeline = whole_made(d, vw, fw, pl, k.text, f, k.blend);  // (the layout null: Dev::layout)
+  lap(g_ac.wholeMs);
+  {
+    std::lock_guard lock{g_madeLock};
+    (firstOfPair ? g_ac.pairFirstMs : g_ac.pairRestMs) += t - w0;
+    ++(firstOfPair ? g_ac.pairFirst : g_ac.pairRest);
+  }
   out.layout = lay;
   return out;
 }
@@ -695,14 +533,73 @@ void worker_main() {
             kinds += " " + std::to_string(static_cast<int>(n.second.color[i]));
           kinds += ", depth " + std::to_string(static_cast<int>(n.second.depth)) + "] " + std::to_string(n.first);
         }
+        // (gpu-1 piece 4) WHAT MULTIPLIES THEM: (text, target) pairs, and the pipelines a pair has (each past its first a static
+        // blend of its draws: Recipe::bk / bkNoZ / bkTwin, the clears' masks); the driver's mean time a whole pipeline
+        std::map<std::pair<uint64_t, uint64_t>, uint32_t> pairs;
+        std::map<std::pair<uint64_t, uint64_t>, std::vector<uint64_t>> blendsOf;
+        for (const auto& [k, e] : g_made)
+          ++pairs[{k.text, k.formats}], blendsOf[{k.text, k.formats}].push_back(k.blend);
+        uint32_t per[5]{}, most = 0;
+        for (const auto& [tp, n] : pairs)
+          ++per[std::min<uint32_t>(n, 5) - 1], most = std::max(most, n);
+        // what differs between a pair's pipelines (the first colour target's static blend): the write mask alone, the blend
+        // (enable and equation) alone, or both; and the distinct masks and blends the pairs of two or more hold
+        uint32_t maskOnly = 0, blendOnly = 0, both = 0;
+        std::map<uint32_t, uint32_t> masksN, blendsN;
+        std::map<std::array<uint32_t, 8>, uint32_t> eqPairs;  // (each static blend: the pairs of two or more that hold it)
+        {
+          std::lock_guard bl{g_blendLock};
+          for (const auto& [tp, bs] : blendsOf) {
+            if (bs.size() < 2)
+              continue;
+            std::vector<uint32_t> masks;
+            std::vector<std::array<uint32_t, 7>> eqs;
+            for (const uint64_t b : bs) {
+              const auto it = g_blends.find(b);
+              if (it == g_blends.end())
+                continue;
+              const VkPipelineColorBlendAttachmentState& a = it->second[0];
+              const std::array<uint32_t, 7> q{a.blendEnable, a.srcColorBlendFactor, a.dstColorBlendFactor, a.colorBlendOp,
+                                              a.srcAlphaBlendFactor, a.dstAlphaBlendFactor, a.alphaBlendOp};
+              if (std::find(masks.begin(), masks.end(), a.colorWriteMask) == masks.end())
+                masks.push_back(a.colorWriteMask);
+              if (std::find(eqs.begin(), eqs.end(), q) == eqs.end())
+                eqs.push_back(q);
+              ++eqPairs[{q[0], q[1], q[2], q[3], q[4], q[5], q[6], a.colorWriteMask}];
+            }
+            ++masksN[static_cast<uint32_t>(masks.size())], ++blendsN[static_cast<uint32_t>(eqs.size())];
+            (eqs.size() <= 1 ? maskOnly : masks.size() <= 1 ? blendOnly : both) += 1;
+          }
+        }
+        const auto hist = [](const std::map<uint32_t, uint32_t>& m) {
+          std::string s;
+          for (const auto& [v, n] : m)
+            s += (s.empty() ? "" : ", ") + std::to_string(v) + ": " + std::to_string(n);
+          return s;
+        };
+        char b[400];
+        std::snprintf(b, sizeof b, "; (text, target) pairs %zu: a pair's pipelines 1: %u, 2: %u, 3: %u, 4: %u, 5 or more: %u (most %u); "
+                      "a whole pipeline %.1f ms of making on average (a pair's first %u at %.1f, its later ones %u at %.1f)",
+                      pairs.size(), per[0], per[1], per[2], per[3], per[4], most, g_ac.made != 0 ? g_ac.wholeMs / g_ac.made : 0.0,
+                      g_ac.pairFirst, g_ac.pairFirst != 0 ? g_ac.pairFirstMs / g_ac.pairFirst : 0.0, g_ac.pairRest,
+                      g_ac.pairRest != 0 ? g_ac.pairRestMs / g_ac.pairRest : 0.0);
+        kinds += b;
+        kinds += "; a pair of two or more differs in: the write mask alone " + std::to_string(maskOnly) + ", the blend alone " +
+                 std::to_string(blendOnly) + ", both " + std::to_string(both) + " (masks a pair: " + hist(masksN) +
+                 "; blends a pair: " + hist(blendsN) + "); their blends (on src dst op / alpha src dst op, mask: Vk enums; pairs):";
+        for (const auto& [q, n] : eqPairs) {
+          char e[96];
+          std::snprintf(e, sizeof e, " [%u %u %u %u / %u %u %u, %x] %u", q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], n);
+          kinds += e;
+        }
       }
       if (s_drains++ < 8)
         std::fprintf(stderr,
                      "[vk] pipelines MADE AHEAD (the queue empty, %u): %u (%u failed) of %u told, %.0f ms wall from the first told (%.0f ms "
-                     "of making on %u threads: stages %.0f, SPIR-V %.0f, layouts %.0f, libraries %.0f, links %.0f); stages compiled %u, from the SPIR-V "
-                     "cache %u; libraries %u + %u output; made by a draw %u;%s\n",
-                     s_drains, g_ac.made, g_ac.failed, g_ac.queued, g_ac.drainMs - g_ac.firstMs, g_ac.makeMs, g_workers, g_ac.stagesMs, g_ac.spirvMs, g_ac.layoutMs, g_ac.libMs, g_ac.linkMs, g_ac.stages,
-                     g_ac.stagesCached, g_ac.libraries, g_ac.outputs, g_ac.inPlay, kinds.c_str());
+                     "of making on %u threads: stages %.0f, SPIR-V %.0f, layouts %.0f, whole pipelines %.0f); stages compiled %u, from the SPIR-V "
+                     "cache %u, from the shipped SPIR-V %u; made by a draw %u;%s\n",
+                     s_drains, g_ac.made, g_ac.failed, g_ac.queued, g_ac.drainMs - g_ac.firstMs, g_ac.makeMs, g_workers, g_ac.stagesMs, g_ac.spirvMs, g_ac.layoutMs, g_ac.wholeMs, g_ac.stages,
+                     g_ac.stagesCached, g_ac.stagesShipped, g_ac.inPlay, kinds.c_str());
       g_saveWanted = true;
       g_workCv.notify_all();
     }
@@ -734,8 +631,13 @@ void begin(const Dev& d) noexcept {
   }
   const double t0 = now_ms();
   std::vector<uint8_t> initial;
+  if (const char* base = SDL_GetBasePath(); base != nullptr)
+    g_shippedPath = io::fs_path_from_string(base) / spirv_pack::kShippedName;
+  {
+    std::lock_guard spv{g_spvLock};
+    read_spirv_caches();
+  }
   if (!g_dir.empty()) {
-    read_spirv_cache(g_dir / "vk_spirv.bin");
     if (FILE* f = std::fopen((g_dir / "vk_pipeline_cache.bin").string().c_str(), "rb")) {
       uint8_t chunk[1 << 16];
       for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) != 0;)
@@ -751,13 +653,6 @@ void begin(const Dev& d) noexcept {
   }
   if (size_t n = 0; vkGetPipelineCacheData(d.dev, g_cache, &n, nullptr) == VK_SUCCESS)
     g_pcBytesSaved = n;  // (as read: written again only once it grew)
-  VkResult viResult = VK_SUCCESS;
-  if (!d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: whole pipelines make no library at all)
-    g_vi = library(d, g_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, Formats{}, VK_NULL_HANDLE,
-                   &viResult);
-    if (g_vi == VK_NULL_HANDLE)  // (amd-072: every link then fails, not asked of the driver)
-      refused(d, "the vertex input library", 0, viResult);
-  }
   {  // (render1-vk25) the clear's layout: its colour, 16 bytes for the fragment stage
     const VkPushConstantRange pr{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16};
     VkPipelineLayoutCreateInfo lc{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -771,9 +666,10 @@ void begin(const Dev& d) noexcept {
   for (uint32_t i = 0; i < g_workers; ++i)
     std::thread(worker_main).detach();
   g_begun = true;
-  std::fprintf(stderr, "[vk] pipelines: %u makers; the disk caches read in %.0f ms from %s: SPIR-V %zu stages, VkPipelineCache %zu bytes; %u told before\n",
+  std::fprintf(stderr, "[vk] pipelines: %u makers; the disk caches read in %.0f ms from %s: SPIR-V %zu stages, VkPipelineCache %zu bytes; "
+               "the shipped SPIR-V %zu stages (%s); %u told before\n",
                g_workers, g_ac.beginMs - t0, g_dir.empty() ? "(no cache folder)" : g_dir.string().c_str(), g_spv.size(), initial.size(),
-               g_ac.queued);
+               g_shipped.size(), g_shippedPath.empty() ? "no program folder" : g_shippedPath.string().c_str(), g_ac.queued);
   g_workCv.notify_all();
 }
 
@@ -782,53 +678,34 @@ void ahead(const void* id, bool own) noexcept {
     return;
   Key k{};
   Formats f;
-  std::vector<uint64_t> variants;  // ((amd-3) level 2's blends)
+  std::vector<uint64_t> variants;  // (gpu-1 piece 1: every static blend a draw of this recipe can take)
+  const void* twin = nullptr;      // (gpu-1 piece 4: its motion twin, made ahead with it)
   {
     std::lock_guard lock{g_tellLock};
     const auto it = g_recipes.find(id);
     if (it == g_recipes.end())
       return;
-    if (!it->second.fragment)
+    const Recipe& r = it->second;
+    if (!r.fragment)
       return;  // (a form with no fragment stage (a depth-only target's): not drawn on this backend, the owner 11-26: no real shadows)
-    k = {it->second.text, formats_key(it->second.f), own}, f = it->second.f;
-    // ((amd-3) level 2: the blends a draw of this recipe can take (vk.cpp emit): the told targets', a depth-less draw's (attNoZ),
-    // and each with the first target's blending off where it is an identity (the drawer's blendOff); any other at a draw)
-    if (safe_level_now() >= 2 && f.count != 0) {
-      const uint32_t n = std::min<uint32_t>(f.count, 4);
-      const bool unorm = f.color[0] != VK_FORMAT_R16G16B16A16_SFLOAT;
-      const auto add = [&](const Att* att) {
-        Att a[4];
-        std::copy(att, att + n, a);
-        for (int off = 0; off < 2; ++off) {
-          if (off == 1) {
-            if (!(unorm || n == 1) || !identity_blend(a[0], unorm))
-              break;
-            a[0].blend = VK_FALSE;
-          }
-          const uint64_t b = blend_key(a, n);
-          if (std::find(variants.begin(), variants.end(), b) == variants.end())
-            variants.push_back(b);
-        }
-      };
-      add(it->second.att);
-      if (it->second.zMasks)
-        add(it->second.attNoZ);
-    }
+    k = {r.text, formats_key(r.f), own}, f = r.f, twin = r.motion;
+    // (gpu-1 piece 1) the blends its draws take (vk.cpp draw_item): the told targets', a depth-less draw's (attNoZ), the HDR HUD twin's
+    for (const uint64_t b : {r.bk, r.zMasks ? r.bkNoZ : uint64_t{0}, r.twinable ? r.bkTwin : uint64_t{0}})
+      if (b != 0 && std::find(variants.begin(), variants.end(), b) == variants.end())
+        variants.push_back(b);
+    if (variants.empty())
+      variants.push_back(0);  // (no colour target)
   }
-  uint64_t clearBlend = 0;
-  if (!variants.empty()) {  // ((amd-3) level 2: the clear's blend, off on every target: vk.cpp draw_clear)
-    Att off[4];
-    for (Att& a : off)
-      a.blend = VK_FALSE;
-    clearBlend = blend_key(off, std::min<uint32_t>(f.count, 4));
+  {
+    std::lock_guard lock{g_madeLock};
+    for (const uint64_t b : variants)
+      queue({k.text, k.formats, k.own, b}, f);
+    if (f.count != 0)  // (render1-vk25: the target's clears, once a formats; gpu-1: each write-mask variant, vk.cpp draw_clear)
+      for (const uint64_t b : clear_blends(f))
+        queue({kClearText, k.formats, false, b}, f);
   }
-  std::lock_guard lock{g_madeLock};
-  if (variants.empty())
-    queue(k, f);
-  for (const uint64_t b : variants)
-    queue({k.text, k.formats, k.own, b}, f);
-  if (f.count != 0)
-    queue({kClearText, k.formats, false, clearBlend}, f);  // (render1-vk25: the target's clear, once a formats)
+  if (twin != nullptr && twin != id)  // (gpu-1 piece 4: the motion twin with it, on the motion pass's formats; a twin has none)
+    ahead(twin, own);
 }
 
 bool making() noexcept {
@@ -849,7 +726,7 @@ bool settled() noexcept {
   return false;
 }
 
-Clear clear(const Formats& f, uint64_t blend) noexcept {
+Clear clear(const Formats& f, uint64_t blend) noexcept {  // (gpu-1: `blend` the clear's masks, clear_blends)
   Recipe r;
   r.text = kClearText;
   Made m = made(r, f, false, blend);
@@ -893,9 +770,11 @@ uint64_t blend_key(const Att* att, uint32_t count) noexcept {
     a.dstColorBlendFactor = a.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
     if (i < count) {
       const Att& t = att[i];
-      a.blendEnable = t.blend;  // (the write mask: dynamic at every level, 0xF here)
-      a.srcColorBlendFactor = t.eq.srcColorBlendFactor, a.dstColorBlendFactor = t.eq.dstColorBlendFactor, a.colorBlendOp = t.eq.colorBlendOp;
-      a.srcAlphaBlendFactor = t.eq.srcAlphaBlendFactor, a.dstAlphaBlendFactor = t.eq.dstAlphaBlendFactor, a.alphaBlendOp = t.eq.alphaBlendOp;
+      a.blendEnable = t.blend, a.colorWriteMask = t.mask;  // (gpu-1 piece 1: the write mask is the pipeline's too)
+      if (t.blend) {  // (blending off: the equation unread, one key)
+        a.srcColorBlendFactor = t.eq.srcColorBlendFactor, a.dstColorBlendFactor = t.eq.dstColorBlendFactor, a.colorBlendOp = t.eq.colorBlendOp;
+        a.srcAlphaBlendFactor = t.eq.srcAlphaBlendFactor, a.dstAlphaBlendFactor = t.eq.dstAlphaBlendFactor, a.alphaBlendOp = t.eq.alphaBlendOp;
+      }
     }
     for (const uint32_t v : {static_cast<uint32_t>(a.blendEnable), static_cast<uint32_t>(a.srcColorBlendFactor),
                              static_cast<uint32_t>(a.dstColorBlendFactor), static_cast<uint32_t>(a.colorBlendOp),
@@ -907,6 +786,23 @@ uint64_t blend_key(const Att* att, uint32_t count) noexcept {
   std::lock_guard lock{g_blendLock};
   g_blends.emplace(h, s);
   return h;
+}
+// (gpu-1 piece 1) THE CLEAR's BLENDS (vk.cpp draw_clear): blending off; the first target written by the clear's colour and alpha
+// words (RGB, A, RGBA or none: a depth clear alone), the others all or none (with the depth: clears_with_depth); made ahead for every
+// target formats, so no clear's pipeline is made in play
+std::vector<uint64_t> clear_blends(const Formats& f) noexcept {
+  std::vector<uint64_t> out;
+  const uint32_t n = std::min<uint32_t>(f.count, 4);
+  for (const VkColorComponentFlags first : {0x7u, 0x8u, 0xFu, 0x0u})
+    for (const VkColorComponentFlags rest : {0x0u, 0xFu}) {
+      Att at[4];
+      for (uint32_t i = 0; i < n; ++i)
+        at[i].blend = VK_FALSE, at[i].mask = i == 0 ? first : rest;
+      out.push_back(blend_key(at, n));
+      if (n == 1)
+        break;
+    }
+  return out;
 }
 
 Made made(const Recipe& r, const Formats& f, bool own, uint64_t blend) noexcept {
@@ -962,9 +858,9 @@ std::string line() noexcept {
   char b[512];
   std::snprintf(b, sizeof b,
                 "pipelines: %u told ahead, %u made (%u failed) in %.0f ms of making; made by a draw %u, waited for by a draw %u, made after "
-                "the lift %u; queued now %zu, being made %u; stages compiled %u, from the cache %u; libraries %u + %u output",
+                "the lift %u; queued now %zu, being made %u; stages compiled %u, from the cache %u, shipped %u",
                 g_ac.queued, g_ac.made, g_ac.failed, g_ac.makeMs, g_ac.inPlay, g_ac.waited, g_ac.afterDrain, g_queue.size(), g_busy,
-                g_ac.stages, g_ac.stagesCached, g_ac.libraries, g_ac.outputs);
+                g_ac.stages, g_ac.stagesCached, g_ac.stagesShipped);
   return b;
 }
 
@@ -977,20 +873,10 @@ void set_draw_state(VkCommandBuffer cb, const Recipe& r, uint32_t count, bool de
   vkCmdSetDepthTestEnable(cb, depthTarget && r.depth ? VK_TRUE : VK_FALSE);
   vkCmdSetDepthWriteEnable(cb, depthTarget && r.depthWrite ? VK_TRUE : VK_FALSE);
   vkCmdSetDepthCompareOp(cb, r.compare);
-  const bool mark = stencilTarget && r.stencilMark;
-  vkCmdSetStencilTestEnable(cb, mark ? VK_TRUE : VK_FALSE);
-  vkCmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_AND_BACK, VK_STENCIL_OP_KEEP, mark ? VK_STENCIL_OP_INCREMENT_AND_CLAMP : VK_STENCIL_OP_KEEP,
-                    VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS);
-  if (count == 0)
-    return;
-  VkBool32 en[4];
-  VkColorBlendEquationEXT eq[4];
-  VkColorComponentFlags masks[4];
-  for (uint32_t i = 0; i < count; ++i)
-    en[i] = r.att[i].blend, eq[i] = r.att[i].eq, masks[i] = r.att[i].mask;
-  vkCmdSetColorBlendEnableEXT(cb, 0, count, en);
-  vkCmdSetColorBlendEquationEXT(cb, 0, count, eq);
-  vkCmdSetColorWriteMaskEXT(cb, 0, count, masks);
+  (void)stencilTarget;  // (gpu-1 piece 5: no draw marks a stencil: the alpha marks are deleted)
+  vkCmdSetStencilTestEnable(cb, VK_FALSE);
+  vkCmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_AND_BACK, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS);
+  (void)count;  // (gpu-1 piece 1: the blend and masks are the pipeline's own: Recipe::bk)
 }
 
 void set_draw_z(VkCommandBuffer cb, const Recipe& r, uint32_t z, uint32_t count, bool depthTarget) noexcept {
@@ -1003,36 +889,7 @@ void set_draw_z(VkCommandBuffer cb, const Recipe& r, uint32_t z, uint32_t count,
   vkCmdSetDepthTestEnable(cb, test ? VK_TRUE : VK_FALSE);
   vkCmdSetDepthWriteEnable(cb, test && (z & 4u) != 0 ? VK_TRUE : VK_FALSE);
   vkCmdSetDepthCompareOp(cb, compare_op(static_cast<gpu::CompareFunction>(z >> 4 & 15u)));
-  if ((z & 4u) != 0 || !r.zMasks || count == 0)
-    return;
-  VkBool32 en[4];
-  VkColorBlendEquationEXT eq[4];
-  VkColorComponentFlags masks[4];
-  for (uint32_t i = 0; i < count; ++i)
-    en[i] = r.attNoZ[i].blend, eq[i] = r.attNoZ[i].eq, masks[i] = r.attNoZ[i].mask;
-  vkCmdSetColorBlendEnableEXT(cb, 0, count, en);
-  vkCmdSetColorBlendEquationEXT(cb, 0, count, eq);
-  vkCmdSetColorWriteMaskEXT(cb, 0, count, masks);
-}
-// (render1-vk61, step 3 (a)) THE BLEND AS AN IDENTITY: the one BlendData pipeline's equation (gen_pipeline.cpp: colour src0 + dst x
-// (1 - src1), alpha src0.a + dA x (1 - src1.a)) writes src0 exactly where src1 is 1: its record's class 0, or SA/ISA with the
-// alpha 1 (gen_source.cpp's output). A draw the drawer proved so (BatchItemView::blendOff) is drawn with blending off. A fixed
-// alpha (the blend constant's) keeps blending where it writes alpha
-// (render1-vk79, D7) and the class's own pipeline (no dual source: Motion Blur's second target, or no dual-source blending): the
-// source's alpha proven 1, a source factor of ONE or SRC_ALPHA and a destination factor of ZERO or ONE_MINUS_SRC_ALPHA, added,
-// write the source exactly
-bool identity_blend(const Att& a, bool own) noexcept {
-  const auto& e = a.eq;
-  const auto src_one = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ONE || f == VK_BLEND_FACTOR_SRC_ALPHA; };
-  const auto dst_none = [](VkBlendFactor f) { return f == VK_BLEND_FACTOR_ZERO || f == VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; };
-  const bool dual = e.srcColorBlendFactor == VK_BLEND_FACTOR_ONE && e.dstColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR &&
-                    e.colorBlendOp == VK_BLEND_OP_ADD;
-  own = own && src_one(e.srcColorBlendFactor) && dst_none(e.dstColorBlendFactor) && e.colorBlendOp == VK_BLEND_OP_ADD;
-  const bool al = (a.mask & VK_COLOR_COMPONENT_A_BIT) == 0 ||
-                  (dual && e.srcAlphaBlendFactor == VK_BLEND_FACTOR_ONE && e.dstAlphaBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA &&
-                   e.alphaBlendOp == VK_BLEND_OP_ADD) ||
-                  (own && src_one(e.srcAlphaBlendFactor) && dst_none(e.dstAlphaBlendFactor) && e.alphaBlendOp == VK_BLEND_OP_ADD);
-  return a.blend && (dual || own) && al;
+  (void)count;  // (gpu-1 piece 1: a depth-less draw's targets are its pipeline's: Recipe::bkNoZ, vk.cpp draw_item)
 }
 DrawZ draw_z(const Recipe& r, uint32_t z) noexcept {
   DrawZ d;
@@ -1045,9 +902,27 @@ DrawZ draw_z(const Recipe& r, uint32_t z) noexcept {
     d.att = r.attNoZ;
   return d;
 }
+std::vector<std::string> told_texts() {
+  std::lock_guard lock{g_tellLock};
+  std::vector<std::string> out;
+  out.reserve(g_texts.size());
+  for (const auto& [h, t] : g_texts)
+    out.push_back(t);
+  return out;
+}
 }  // namespace pipes
 
 void make_ahead(const void* id, bool own) noexcept { pipes::ahead(id, own); }
+const void* motion_twin_id(const void* id) noexcept {
+  // (a bijection of the 64-bit ids, odd as every told id: two forms' twins never share a name; a told text's name is its program
+  // key | 1, met by a twin's only as two keys meet: never in practice)
+  return reinterpret_cast<const void*>((static_cast<uint64_t>(reinterpret_cast<uintptr_t>(id)) * 0x9E3779B97F4A7C15ull) | 1ull);
+}
+void tell_motion(const void* id, const void* twin) noexcept {
+  std::lock_guard lock{pipes::g_tellLock};
+  if (const auto it = pipes::g_recipes.find(id); it != pipes::g_recipes.end())
+    it->second.motion = twin;
+}
 bool making_ahead() noexcept { return pipes::making(); }
 bool caches_settled() noexcept { return pipes::settled(); }
 std::string pipelines_line() noexcept { return pipes::line(); }
@@ -1055,8 +930,8 @@ const char* pipelines_refused() noexcept { return pipes::refused_words(); }
 bool vk_try(const char* word) noexcept {
   // (read once: the words between commas; an unknown word is said once and taken as nothing)
   static const std::vector<std::string> s_words = [] {
-    static const char* const known[] = {"dropmod", "nolto", "nocache", "serial", "keepdup", "nowave", "nonu", "linkfmt", "stagefmt",
-                                                "asamd", "nolib", "fifo", "sdrsafe", "bgra"};  // (amd-0731: the last five)
+    // (gpu-1 piece 3: the library words dropmod, nolto, keepdup, linkfmt, stagefmt and nolib are gone with the libraries: unknown now)
+    static const char* const known[] = {"nocache", "serial", "nowave", "nonu", "asamd", "fifo", "sdrsafe", "bgra"};
     std::vector<std::string> w;
     const char* v = std::getenv("AURORA_VK_TRY");
     std::string said;
@@ -1101,16 +976,6 @@ void tell_pipeline(const void* pipeline, const std::string& text, const gpu::Ren
     r.depthWrite = ds.depthWriteEnabled == gpu::OptionalBool::True;
     r.compare = compare_op(ds.depthCompare);
     r.bias = static_cast<float>(ds.depthBias), r.slope = ds.depthBiasSlopeScale, r.clamp = ds.depthBiasClamp;
-    r.stencilMark = ds.stencilFront.passOp == gpu::StencilOperation::IncrementClamp;
-  }
-  if (d.vertex.bufferCount != 0 && d.vertex.buffers != nullptr) {  // (buffer 0: the GX path's one vertex buffer)
-    const auto& vb = d.vertex.buffers[0];
-    r.vtxStride = static_cast<uint32_t>(vb.arrayStride);
-    for (size_t i = 0; i < vb.attributeCount && r.vtxAttrs < 8; ++i) {
-      const VkFormat f = vertex_format(vb.attributes[i].format);
-      if (f != VK_FORMAT_UNDEFINED)
-        r.va[r.vtxAttrs++] = {vb.attributes[i].shaderLocation, static_cast<uint32_t>(vb.attributes[i].offset), f};
-    }
   }
   // (render1-vk13) the target formats it is made for (the target layout's: the pass kinds the code made it for)
   if (d.fragment != nullptr)
@@ -1120,6 +985,7 @@ void tell_pipeline(const void* pipeline, const std::string& text, const gpu::Ren
   for (uint32_t i = r.f.count; i < 4; ++i)
     r.f.color[i] = VK_FORMAT_UNDEFINED;
   r.f.depth = d.depthStencil != nullptr ? format_of_wgpu(static_cast<uint32_t>(d.depthStencil->format)) : VK_FORMAT_UNDEFINED;
+  r.f.samples = std::max<uint32_t>(d.multisample.count, 1);  // (gpu-1 piece 1: the pipeline's own sample count)
   r.fragment = d.fragment != nullptr;
   if (d.fragment != nullptr) {
     r.count = std::min<uint32_t>(static_cast<uint32_t>(d.fragment->targetCount), 4);
@@ -1148,6 +1014,23 @@ void tell_pipeline(const void* pipeline, const std::string& text, const gpu::Ren
       }
       r.zMasks = r.zMasks || std::memcmp(&a, &r.att[i], sizeof a) != 0;
     }
+  // (gpu-1 piece 1) THE STATIC BLENDS its draws take: the told targets', a depth-less draw's, and on a float scene target the HDR HUD
+  // twin's (a text with the twin word: fzr imm_forms.hpp; its state twin_of's: MIN on the scene colour, the alpha kept)
+  if (r.count != 0) {
+    const uint32_t n = std::min<uint32_t>(r.count, 4);
+    r.bk = blend_key(r.att, n);
+    r.bkNoZ = r.zMasks ? blend_key(r.attNoZ, n) : r.bk;
+    r.twinable = r.f.color[0] == VK_FORMAT_R16G16B16A16_SFLOAT && text.find("gen_twin()") != std::string::npos;
+    if (r.twinable) {
+      Att t[4];
+      for (uint32_t i = 0; i < 4; ++i)
+        t[i] = Att{.blend = VK_FALSE, .mask = 0};
+      t[0].blend = VK_TRUE;
+      t[0].eq = {VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE, VK_BLEND_OP_MIN, VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_OP_ADD};
+      t[0].mask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
+      r.bkTwin = blend_key(t, n);
+    }
+  }
   std::lock_guard lock{g_tellLock};
   g_recipes[pipeline] = r;
   g_texts.try_emplace(r.text, text);

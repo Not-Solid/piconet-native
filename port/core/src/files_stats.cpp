@@ -2,7 +2,9 @@
 // handbook/stat-packs.md): a table of changed words of the game's car data, which the server hands every game of a
 // race. Read here into checked values, or refused whole with a sentence that says which rule: a pack is the server's
 // word, or a file's (a replay's header holds the match start), and its values go into the physics as they are.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

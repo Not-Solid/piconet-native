@@ -1,7 +1,9 @@
 /* menu_lobby.h: the lobby page C (menu_lobby.c) and its course vote D2 (menu_vote.c), flat on menu_ui in 1080ths
  * (README.md "The lobby page C and the course vote D2"). menu_online.c keeps the lobby's data, its acts and the machine
  * choice; these two draw the page and take its input.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_LOBBY_H
 #define MENU_LOBBY_H
 #include <stdint.h>

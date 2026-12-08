@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """film.py: read a film (film.sh: RUN/pics/s-still-COPY-K.png, s-between-COPY-K.png).
 
   film.py measure RUN [x0,y0,x1,y1]     each picture's place of the background against the true picture of its copy

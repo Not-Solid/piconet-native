@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The core's tests: builds the library, tests/test_*.cpp and tests/main.cpp with g++ and runs them. No game, no
 # emulator.
 #   tests/run.sh [build folder]   (default: a temporary one)

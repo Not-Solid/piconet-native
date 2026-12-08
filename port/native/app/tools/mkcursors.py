@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """mkcursors.py CURSORS_DIR OUT.c: Piconet's cursor set as C data, a build step (app/build.sh, build-win.sh,
 tools/fastbuild.py), so the program carries its cursors and loads no file for them.
 

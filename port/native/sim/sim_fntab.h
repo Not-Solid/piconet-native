@@ -1,6 +1,8 @@
 /* sim_fntab.h: retail code addresses <-> native functions (sim_mem.h SIM_FN / SIM_FA). The rows are generated
  * (mklink.py -> sim_fntab.c); sim_step.c sorts them once main.rel's .text is known.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_FNTAB_H
 #define SIM_FNTAB_H
 #include "sim_mem.h"

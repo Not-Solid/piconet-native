@@ -11,7 +11,9 @@
  * to the default. A folder changed while the old one holds files asks "MOVE ...?" (menu_confirm.h): YES copies every
  * file, checks it, then removes the old (app_paths.h app_move_start: never through a link); NO leaves them where they
  * are and new files go to the new folder. The disc and the cache apply at the next start (the cache moved then).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_STORAGE_H
 #define MENU_STORAGE_H
 #include "menu.h"

@@ -1,6 +1,8 @@
 // statpack.cpp: mods/statpack.h (Launcher.Core Files/StatPackImport.cs: Differences, FileNameOf, and the pack's text as
 // Online.Protocol's StatPackText.Write writes it; StatPack.Of's checks with the core's rows, fzgx/stat_ranges.h).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "mods/statpack.h"
 
 #include <charconv>

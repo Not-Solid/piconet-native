@@ -6,7 +6,9 @@
  * call).
  *
  * Plain C calls of a C++ unit (no callback of the program's: README-windows.md "Calls"); every call blocks, so only a
- * thread of its own calls them (app_update.c's, through net_update.cpp). SPDX-License-Identifier: GPL-3.0-or-later */
+ * thread of its own calls them (app_update.c's, through net_update.cpp). SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef NET_FEED_H
 #define NET_FEED_H
 

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* Piconet TV: the program as the stream's unattended watcher (handbook/app.md "Piconet TV"; the server's broadcaster
  * seat, piconet-service Coordinator.Broadcast.cs). A player's start (a shown window, its sound, the menu's parts) with
  * the menu's pages never shown: the demo race between races, every Quick Play race of the seat's lobby watched as a
@@ -15,8 +18,8 @@
  *   --tv-restart-hours H  ... once it has run H hours (default 12; 0 off): exit code APP_TV_RESTART_EXIT (below)
  *   --tv-map M          the course map over a watched race: off (default: the clean picture) or game (our course map,
  *                       top right: x 1596-1896, y 24-324 of 1920 x 1080, where the overlay's ?map=game keeps it free)
- *   --tv-tags T         the tags the game draws over machines in a watched race (the place icons 1ST 2ND 3RD, players'
- *                       name tags, a mode's tag such as CROWN): off (default: the clean picture) or on
+ *   --tv-tags T         the tags over machines in a watched race (the game's place icons 1ST 2ND 3RD, our name tags and a
+ *                       mode's tag such as CROWN: app_tags.h): off (default: the clean picture) or on
  *   --tv-feed-port P    the live feed for the overlay's race page (net/tv_feed.h: server-sent events on
  *                       http://127.0.0.1:P/feed, loopback only): default 47920; 0 no feed
  *   --tv-music-test-seconds S  a test's word: each track of the TV's music between races cut to S seconds (its
@@ -51,7 +54,7 @@ const char *app_tv_director(void);
 /* 0 for a TV started with --tv-names off: its watched races' players' names are taken out of their match starts before
  * the core reads them (app_core.cpp OnlineBegin), so the picture never draws one: the standings and the followed racer's
  * card say the machine (observer_frame.cpp: a seat with no name), the game's own result cards the pilot, and no name tag
- * stands over a machine (the names are the data window's, which no step reads: clean_picture.h). 1 otherwise */
+ * stands over a machine (app_tags.h: a seat with no name gets none; the names are the data window's, which no step reads: clean_picture.h). 1 otherwise */
 int app_tv_names(void);
 /* before the lobby's link starts (app_main.c): the key read (the file, else the latched variable) and handed to the
  * link with the state file's path and the names switch (net_lobby.h app_lobby_set_tv). 0, or -1 with why said (no key) */

@@ -342,7 +342,8 @@ const char* list_make(const Entry& e, Entry::List& L, const gen::Form& f, const 
   }
   L.recVec4 = plan.headVec4 + rAt, L.constVec4 = cAt;
   L.tmpl.assign(size_t{L.recVec4} * 4, 0.f), L.cblock.assign(size_t{L.constVec4} * 4, 0.f);
-  const uint32_t head[4] = {0u, 0u, places, plan.word3};  // (no vertex bytes: baked; the current matrix 0; the samplers' places)
+  // (the baked layout's descriptor's place: gpu-1 piece 2, geom.hpp; the current matrix 0; the samplers' places)
+  const uint32_t head[4] = {L.l->lay, 0u, places, plan.word3};
   std::memcpy(L.tmpl.data(), head, 16);
   float* blk = L.tmpl.data() + size_t{plan.headVec4} * 4;
   for (uint32_t i = 0; i < rec; ++i) {
@@ -428,6 +429,8 @@ const char* entry_make(Entry& e, const Row& r, const kit::MeshKit& geo, const ki
     return why != nullptr ? why : "no program";
   if (out.notInterpreted)
     return gv.meshHook != 0 ? "a mesh hook not ported" : "no set-up for the mesh";
+  e.plainWhy = (rec.renderFlags & 0x80u) != 0 ? 1u : gv.forceSimple != 0 ? 2u : rec.layerCount != 0 && out.layersSet == 0 && gv.meshHook == 0 ? 3u : 0u;  // (a mesh hook's material is its own)
+  e.hookNotPorted = out.hooked ? gv.matHook : 0u;
   for (uint32_t n = 0; n < 8; ++n)
     if (const kit::Tex* t = kit::tex_of(mat, out.texObj[n]))
       e.tex[n] = t->live.get();

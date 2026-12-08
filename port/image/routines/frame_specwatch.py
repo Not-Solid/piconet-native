@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A racer who is out is not watched (part of frame_spectate.py's text, which names the registers and words).
 
 The rule: if the racer watched goes out, the camera swaps at once to the next racer still racing, and no button

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # seam-online.sh EXE|DIR: a race of the lobby set up behind the demo (app_direct.c "A race of the menu's behind the demo")
 # is the race its recording holds. On a LOCAL server only (never play.piconet.live or a Fly stack): NETRACE.md's set-up.
 #
@@ -108,8 +111,11 @@ if [ -n "${MIXED:-}" ]; then
 fi
 
 # 1. the server (from its own small folder; its PID is the dotnet process's)
-(cd "$SD" && exec dotnet "$SERVER" --name seam-online --control-port "$PORT" --relay-port $((PORT + 1)) --no-announce --laps "${LAPS:-1}" \
-   --course "${COURSE:-1}" --vote-seconds 5 --choose-seconds 5 --allow-ai-inputs --stat-pack "$PACK" "${RATE[@]}" "${TOGETHER[@]}" > server.log 2>&1) &
+# QUICKPLAY=FOLDER: the server's Quick Play rotation (--quick-play: a quickplay.toml and its mode files, e.g. Death Race's
+# start_gap as the normal option) in place of the fixed lap race; LAPS and COURSE are then the mode's own
+RACEW=(--laps "${LAPS:-1}" --course "${COURSE:-1}"); [ -z "${QUICKPLAY:-}" ] || RACEW=(--quick-play "$QUICKPLAY")
+(cd "$SD" && exec dotnet "$SERVER" --name seam-online --control-port "$PORT" --relay-port $((PORT + 1)) --no-announce "${RACEW[@]}" \
+   --vote-seconds 5 --choose-seconds 5 --allow-ai-inputs --stat-pack "$PACK" "${RATE[@]}" "${TOGETHER[@]}" > server.log 2>&1) &
 spid=$!
 for _ in $(seq 60); do (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 1; done
 kill -0 "$spid" 2>/dev/null && (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null || die "the server did not start ($SD/server.log)"

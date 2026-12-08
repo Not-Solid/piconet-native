@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """THE FLOW WALK (render1-vk166, render1-vk169; README.md beside this file): every state a player can be in, every event that can arrive there, as a TABLE.
 
 The walk drives the REAL game through the game driver (pads through SDL's queue, the semantic tree, waits in frames) on a

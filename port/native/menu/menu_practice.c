@@ -18,7 +18,9 @@
  * value or a range's other end), A on START (or START anywhere) starts; B goes back to the modes, B again leaves. A on
  * the Course row (or a click on it) opens the course picker (menu_coursepick.h) over the page with the mode's courses;
  * Left/Right still step through them. Y (anywhere) opens the PRESETS sheet (menu_presets.h) in the right panel's place.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

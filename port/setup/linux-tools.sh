@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # linux-tools.sh [LB]: the tools a Linux build of the port needs, fetched into LB/tools (LB: LINUX_BUILD, default
 # ~/linux-build) without root. Writes under LB, and cmake through uv under ~/.local.
 #   LLVM 20.1.8       LLVM's own release for Linux (clang, lld, and the libraries the recompiler links): the

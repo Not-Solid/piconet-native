@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Gecko C0 code: a race of 30 CPUs where the player stands in for any one of them.  standin.py [SEAT]
 Each frame the C0 body installs `routine` as the per-machine hook (main.rel .bss 0x6D850) wherever the game has its
 own rule hook fn_1_331EC there (as puppet.py). The routine, for every machine, after its controls are filled and

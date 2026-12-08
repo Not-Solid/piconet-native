@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // What the launcher's C# does, recorded for the C++ port to be held to (port/native/net/README.md):
 //   Record checks VECTORS MADE OUT
 //                                ServerMessages.Checked over the server lines of the protocol's message vectors

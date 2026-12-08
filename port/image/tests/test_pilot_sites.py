@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seats' pilots in the race's pictures (sites_pilot.py), run here as the bytes the image holds against a made-up
 race block and car: each site gives the game's pilot lookup the seat's own pilot for a custom seat, and the id as it
 was for a seat without an entry, a stock machine and a plain start. The game's routines a site calls are stand-ins

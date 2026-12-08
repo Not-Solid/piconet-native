@@ -1,6 +1,8 @@
 """asmcheck.py FN.s FILE.c: the float instructions (lfs from a register, ps_*, psq_*) of a decomp assembly function in order,
 against its register-for-register C transcription in FILE.c (the function of the same name: `fX = ps_op(...)`, PSQ_L,
-PSQ_ST, lfs). Prints EQUAL or the first difference. SPDX-License-Identifier: GPL-3.0-or-later"""
+PSQ_ST, lfs). Prints EQUAL or the first difference. SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/."""
 import re, sys
 S, C = sys.argv[1], sys.argv[2]
 def norm_off(o):

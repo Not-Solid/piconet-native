@@ -5,7 +5,9 @@
  * size as big-endian floats, 4 zero bytes) and the 8 KiB picture. Read whole at the first use, kept in host memory,
  * written whole (beside, then moved over) at every change: a few dozen machines at 33 KiB each. Every slot read is
  * checked again where it is raced (menu_emblem.c emblem_slot_check), so a damaged file costs the slot, nothing more.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

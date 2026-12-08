@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """ws_edges.py PORT PROBE [PROBE_ARGS...]: the network thread's edges against a WebSocket server of its own (standard
 library only, 127.0.0.1:PORT), with `lobby_probe --raw` as the client (started here, its log on stdout):
 

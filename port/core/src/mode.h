@@ -7,7 +7,9 @@
 // +4) holds every state the mode keeps, so the undo log puts it back with the race (a rollback, the practice's rewind
 // and its saved moment: one memory, one undo log) and the state checksum covers it (checksum.cpp). Nothing the run
 // needs is kept in this process between two steps: the package is read only.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -51,12 +53,13 @@ constexpr u32 WAIT = 0x3C;                // +0 its rule + 1 (0: free), +4 the i
 constexpr u32 TEAM_PAGE = 4 * PAGE + 0x10;  // team t's words at +0x80 t
 // a record's flags: the stand-in routine reads 1, 2, 8, 32 and 64, the mode point 4, 16 and 128, site L 4
 constexpr u32 PEDALS = 1, BOOST_OFF = 2, HELD = 4, BOOST = 8, EXPLODE = 16, HAND = 32, ROLL = 64, DAMAGE = 128;
+constexpr u32 ROLL_PLACE = 256;           // the mode point puts the machine at its ROLL_SPOTS spot (the rolling start's one placing)
 // The engine page (the race side, wave 2A). The image reads CLOCK (the timer site), NC_ANY and NC (the pair gate),
 // writes TOUCH (the pair gate, a contact answered), reads MOVES (site L) and ROLL_SAVE (the stand-in routine).
 constexpr u32 ENGINE = 5 * PAGE;
 constexpr u32 WAITS = ENGINE + 0x0;       // race_waits: not 0, the race-over test counts every seat
 constexpr u32 CLOCK = ENGINE + 0x4;       // clock_limit in steps (0: none)
-constexpr u32 FLAGS = ENGINE + 0x8;       // 1 race.started at the last run; 2 rolling start written
+constexpr u32 FLAGS = ENGINE + 0x8;       // 1 race.started at the last run; 2 rolling start written; 4 its pack placed (ROLL_PLACED)
 constexpr u32 NC_ANY = ENGINE + 0xC;      // the OR of the no-contact rows: 0, the pair gate takes the stock path
 constexpr u32 NC = ENGINE + 0x10;         // a seat's no-contact row: bit 0x80000000 >> j, the game's own order (+0x514's)
 constexpr u32 TOUCH = ENGINE + 0x88;      // a seat's contact answers this step, the same order (the pair gate ORs)
@@ -86,7 +89,19 @@ constexpr u32 RESUME_AT = ENGINE + 0xF3C;      // `resume after`: the run at who
 constexpr u32 RESUME_LENGTH = ENGINE + 0xF40;  // `resume after`'s steps, for its countdown's figure
 constexpr u32 SAY = ENGINE + 0xF44;            // `say`'s text, from 1 (0: none); drawing only (mode_say.cpp)
 constexpr u32 MOST_RESUME = 18000;             // `resume after`'s steps at most (five minutes)
-static_assert(STATS_ON + 4 <= PAUSED && SAY + 4 <= 6 * PAGE);
+// The rolling start on the racing lines (mode.cpp RollLines; files.h RACE_ROLLING_LINES). A seat's line until GO, its
+// number + 1, by its grid place from the front (ROLL_GIVEN, a byte a seat, written at game_start; 0: none), and its
+// driver's own line + 1, kept while the driver has the given one and given back at GO (ROLL_OWN, a byte a seat; 0:
+// nothing kept), in the engine page's tail. A seat's spot (ROLL_SPOTS, ROLL_SPOT bytes a seat, in the team page's
+// tail): +0 its grid spot's course distance from game_start, then, at the placing, the distance it is put at; +4 its
+// place across the road there, a fraction of the width (binary32 both). The native mode point reads the spot of a seat
+// whose record has ROLL_PLACE (port/native/sim/sim_rules_mode.c roll_place; memmap.MODE_ROLL_SPOTS). The block's like
+// the rest: the undo log and the checksum have them; a race without the word never writes them (all 0).
+constexpr u32 ROLL_PLACED = 4;            // (a bit of FLAGS)
+constexpr u32 ROLL_GIVEN = ENGINE + 0xF48, ROLL_OWN = ROLL_GIVEN + 30;
+constexpr u32 ROLL_SPOTS = 4 * PAGE + 0xF10, ROLL_SPOT = 8, ROLL_SPOT_DISTANCE = 0, ROLL_SPOT_ACROSS = 4;
+static_assert(STATS_ON + 4 <= PAUSED && SAY + 4 <= ROLL_GIVEN && ROLL_OWN + 30 <= 6 * PAGE &&
+              TEAM_PAGE + modes::TEAMS * 0x80 <= ROLL_SPOTS && ROLL_SPOTS + 30 * ROLL_SPOT <= ENGINE);
 // A seat's stat record (seat.stat.*, damage), in the display page's free room (mode_hud.h: the only page with room, and
 // no page more is stamped and summed at every step; the stand-in's rule hook wrapper and the mode point read it):
 // +0 the stats the mode changed, bit i for STAT_WORDS[i]; +4 their values; +STAT_BASE what each was before the first

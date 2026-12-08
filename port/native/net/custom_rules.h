@@ -16,7 +16,9 @@
 // Left out: a host's own stats file (Choose file…, PackRule.File, HostPackFile): PackRule holds no file, so Rules never
 // carries a PackFile; a mode's stats choice "file" still shows the Stats file row, with nothing to choose (as the
 // launcher's before a file).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 
 #include <optional>

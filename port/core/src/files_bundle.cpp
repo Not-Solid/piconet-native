@@ -1,7 +1,9 @@
 // The mod bundle's files (the launch file's "bundle"; protocol/formats.md section 3): the image, the manifest, and the
 // native form's patch list or the fork's codes. Read once and checked here; the patch list's words are written into
 // the game's code here too. Lifted from the Dolphin fork (dolphin-fzgx Core/FzgxBoot.cpp at 5bdc7c640e).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

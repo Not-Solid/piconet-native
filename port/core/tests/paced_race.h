@@ -1,6 +1,8 @@
 // A paced race, for the tests of when steps run (test_pace.cpp, where RunAPacedRace is) and of the line a race
 // leaves (test_summary.cpp): what its host and relay do, and what came of it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

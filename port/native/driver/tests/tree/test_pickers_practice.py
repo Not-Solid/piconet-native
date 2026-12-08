@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The machine picker and the course picker as PRACTICE's rows open them: under the page that opened them
 (practice/machines/..., practice/courses/...), with the ids the Garage's machine grid and Course & Music's cards have
 (a machine by its number, a course by its number). A machine chosen, read back from the row and, once a practice race

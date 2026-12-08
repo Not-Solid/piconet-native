@@ -1,29 +1,17 @@
 // The post / scene passes' shared Vulkan part (post_vk.hpp), on render1-vk2's API.
 #include "post_vk.hpp"
-#include "../vk/vk.hpp"  // (amd-0731: vk_try's nolib)
 
-#include <array>
 #include <cstdio>
-#include <map>
-#include <mutex>
 
 namespace aurora::vkpost {
 namespace {
 VkPipelineCache s_cache = VK_NULL_HANDLE;
-std::mutex s_libsLock;
-std::map<VkPipeline, std::array<VkPipeline, 4>> s_libs;  // (each full-screen pipeline's libraries)
 }
 
 void destroy_pipeline(const Device& d, VkPipeline p) noexcept {
   if (p == VK_NULL_HANDLE)
     return;
   vk::vkDestroyPipeline(d.dev, p, nullptr);
-  const std::lock_guard lock{s_libsLock};
-  if (const auto it = s_libs.find(p); it != s_libs.end()) {
-    for (VkPipeline l : it->second)
-      vk::vkDestroyPipeline(d.dev, l, nullptr);
-    s_libs.erase(it);
-  }
 }
 
 void set_pipeline_cache(VkPipelineCache cache) noexcept { s_cache = cache; }
@@ -35,7 +23,7 @@ void main() {
 )";
 
 VkPipeline graphics(const Device& d, const char* name, const std::string& vertex, const std::string& fragment, VkPipelineLayout layout,
-                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend) noexcept {
+                    VkFormat format, const VkPipelineColorBlendAttachmentState* blend, VkSampleCountFlagBits samples) noexcept {
   std::string error;
   const auto vsWords = vk::spirv_of(vertex, vk::Stage::Vertex, error);
   if (vsWords.empty()) {
@@ -49,32 +37,16 @@ VkPipeline graphics(const Device& d, const char* name, const std::string& vertex
   }
   const VkShaderModule vs = vk::module_of(d, vsWords), fs = vk::module_of(d, fsWords);
   vk::Formats formats;
-  formats.count = 1, formats.color[0] = format, formats.depth = VK_FORMAT_UNDEFINED;
-  if (d.whole) {  // (amd-0731 nolib; amd-3 Dev::whole: one whole pipeline, no libraries)
-    const VkPipeline whole = vk::monolithic(d, s_cache, vs, fs, layout, formats, nullptr, d.blendDyn ? nullptr : blend);
-    vk::vkDestroyShaderModule(d.dev, vs, nullptr);
-    vk::vkDestroyShaderModule(d.dev, fs, nullptr);
-    return whole;
-  }
-  const VkPipeline libs[4] = {
-      vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, formats, layout),
-      vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT, vs, true, formats, layout),
-      vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT, fs, true, formats, layout),
-      vk::library(d, s_cache, VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT, VK_NULL_HANDLE, true, formats, layout)};
-  const VkPipeline out = vk::link(d, s_cache, libs, true, layout);
-  {
-    // (a linked pipeline needs its libraries for its whole life: they go with it, destroy_pipeline)
-    const std::lock_guard lock{s_libsLock};
-    s_libs[out] = {libs[0], libs[1], libs[2], libs[3]};
-  }
+  formats.count = 1, formats.color[0] = format, formats.depth = VK_FORMAT_UNDEFINED, formats.samples = samples;
+  const VkPipeline whole = vk::monolithic(d, s_cache, vs, fs, layout, formats, nullptr, blend);  // (gpu-1 piece 3: whole, every card)
   vk::vkDestroyShaderModule(d.dev, vs, nullptr);
   vk::vkDestroyShaderModule(d.dev, fs, nullptr);
-  return out;
+  return whole;
 }
 
 VkPipeline fullscreen(const Device& d, const char* name, const std::string& fragment, VkPipelineLayout layout, VkFormat format,
-                      const VkPipelineColorBlendAttachmentState* blend) noexcept {
-  return graphics(d, name, FullscreenVS, fragment, layout, format, blend);
+                      const VkPipelineColorBlendAttachmentState* blend, VkSampleCountFlagBits samples) noexcept {
+  return graphics(d, name, FullscreenVS, fragment, layout, format, blend, samples);
 }
 
 VkPipeline compute(const Device& d, const char* name, const std::string& glsl, VkPipelineLayout layout) noexcept {
@@ -145,21 +117,10 @@ void begin_draw(const Device& d, VkCommandBuffer cb, const Use& target, VkPipeli
   ri.colorAttachmentCount = 1, ri.pColorAttachments = &a;
   vk::vkCmdBeginRendering(cb, &ri);
   vk::set_state(d, cb, target.width, target.height);
-  if (target.samples != VK_SAMPLE_COUNT_1_BIT && d.eds3.extendedDynamicState3RasterizationSamples)
-    vk::vkCmdSetRasterizationSamplesEXT(cb, target.samples);  // ((amd-0731) the sample mask is static: all ones)
   vk::vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 }
 
-void set_blend(const Device& d, VkCommandBuffer cb, VkBlendFactor src, VkBlendFactor dst, const float constant[4]) noexcept {
-  const VkBool32 on = VK_TRUE;
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the pipeline's own: graphics' `blend`)
-    vk::vkCmdSetColorBlendEnableEXT(cb, 0, 1, &on);
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation) {
-    const VkColorBlendEquationEXT eq{src, dst, VK_BLEND_OP_ADD, src, dst, VK_BLEND_OP_ADD};
-    vk::vkCmdSetColorBlendEquationEXT(cb, 0, 1, &eq);
-  }
-  vk::vkCmdSetBlendConstants(cb, constant);
-}
+void set_blend_constant(VkCommandBuffer cb, const float constant[4]) noexcept { vk::vkCmdSetBlendConstants(cb, constant); }
 
 void end_draw(VkCommandBuffer cb) noexcept { vk::vkCmdEndRendering(cb); }
 

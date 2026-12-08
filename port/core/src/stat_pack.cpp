@@ -14,7 +14,9 @@
 // A game build is made with this file, and the servers that send packs come after it: nothing here stops a race
 // for a reason that is not certain. The go is refused only on a table that does not hold the pack; what the racers
 // hold then is a line of the log.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "files.h"
 

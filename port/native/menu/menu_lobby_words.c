@@ -1,6 +1,8 @@
 /* menu_lobby_words.c: the lobby's state as the player reads it (menu_lobby_words.h): the term table, the record, the
  * clock. The table is the only place a lobby's term is written; tools/lobbywords.py reads it from here.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "menu_lobby_words.h"
 #include <stdio.h>
 #include <string.h>

@@ -204,9 +204,10 @@ struct State {
   VkSampler nearest = VK_NULL_HANDLE, linear = VK_NULL_HANDLE;
   VkDescriptorSetLayout prepSet = VK_NULL_HANDLE, tileSet = VK_NULL_HANDLE, drawSet = VK_NULL_HANDLE;
   VkPipelineLayout prepLayout = VK_NULL_HANDLE, tileLayout = VK_NULL_HANDLE, drawLayout = VK_NULL_HANDLE;
-  // made for the inputs' samples (prep) and the target's format (the gather; its samples are the draw's state)
+  // made for the inputs' samples (prep) and the target's format and samples (the gather)
   VkSampleCountFlagBits prepSamples = VkSampleCountFlagBits(0);
   VkFormat drawFormat = VK_FORMAT_UNDEFINED;
+  VkSampleCountFlagBits drawSamples = VK_SAMPLE_COUNT_1_BIT;
   VkPipeline prep = VK_NULL_HANDLE, tiles = VK_NULL_HANDLE, draw = VK_NULL_HANDLE;
   Own vd, blocks, most, copy;
   bool fresh = false;  // (the own images not yet in GENERAL)
@@ -242,11 +243,12 @@ bool make_pipelines(const Device& d, VkSampleCountFlagBits samples, VkFormat for
   }
   if (!s.tiles)
     s.tiles = compute(d, "motion blur: tiles", with_head(kTiles), s.tileLayout);
-  if (s.drawFormat != format) {
+  if (s.drawFormat != format || s.drawSamples != samples) {  // (gpu-1 piece 1: the gather's sample count is its pipeline's own)
     if (s.draw)
       destroy_pipeline(d, s.draw);
-    s.draw = fullscreen(d, "motion blur: gather", with_head(kGatherHead) + gather_loop(Pairs) + kGatherTail, s.drawLayout, format);
-    s.drawFormat = format;
+    s.draw = fullscreen(d, "motion blur: gather", with_head(kGatherHead) + gather_loop(Pairs) + kGatherTail, s.drawLayout, format,
+                        nullptr, samples);
+    s.drawFormat = format, s.drawSamples = samples;
   }
   return s.prep && s.tiles && s.draw;
 }

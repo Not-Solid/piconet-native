@@ -24,7 +24,9 @@
  * GX, the AX voices, CRI, the pads) is not put back: it is the host's live hardware state, and no race state is kept
  * there but the executable's generator, which the image's shuffle writes at every frame up to the race.
  * Tests: APP_FRESH=off keeps nothing (each race starts from what the last one left, as before native/fresh).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdlib.h>
 #include <string.h>
 

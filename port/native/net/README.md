@@ -90,7 +90,8 @@ mbedTLS's own build scripts runs (`NET_CURL`, `NET_MBEDTLS` name other unpacked 
   - curl: the curl licence (MIT/X-style; `COPYING`): keep its copyright notice and permission notice with the program
     (a line in the shipped notices).
   - mbedTLS: Apache-2.0 OR GPL-2.0-or-later, the user's choice (`LICENSE`). Taken under Apache-2.0: its `LICENSE` and
-    any `NOTICE` go with the program; Apache-2.0 is compatible with the program's GPL-3.0-or-later.
+    any `NOTICE` go with the program; the program's own files are MPL-2.0, which may be combined with it (MPL-2.0
+    section 3.3, a Larger Work).
   - Neither asks for more than the notices; the source archive should carry the two release archives (or `src/`) and
     these lines.
 - Before (to 2026-11-15): Dolphin's Externals, curl 8.15.0-DEV (in the range of CVE-2025-10148, the WebSocket masking

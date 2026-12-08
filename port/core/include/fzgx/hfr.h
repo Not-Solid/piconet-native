@@ -26,7 +26,9 @@
 // - nothing is drawn between while the game is paused or its camera object runs itself, or with more than one
 //   viewport.
 // When the GPU thread's time is short its replays are left out (FrameRedraw's budget), never a step.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

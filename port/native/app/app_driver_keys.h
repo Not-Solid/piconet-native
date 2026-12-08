@@ -5,7 +5,9 @@
  * SDLK and SDLSCAN SDL's key code and scan code (app_window_sdl.c key_event). Each user defines K to take what it needs
  * (app_driver_proto.c the names, app_window.c the Windows columns, app_window_sdl.c SDL's); the tokens it leaves out are
  * never expanded. A key here is the key alone: it never types (that is `text`).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #define APP_DRIVER_KEYS \
     K("Enter", 0x0D, 0x1C, 0, SDLK_RETURN, SDL_SCANCODE_RETURN) \
     K("Escape", 0x1B, 0x01, 0, SDLK_ESCAPE, SDL_SCANCODE_ESCAPE) \

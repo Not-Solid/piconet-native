@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """No personal name in a player copy (port/build/package_identities.py, and package.py with it): a copy of made-up
 parts packages clean; a made-up identity planted in any file of it, as UTF-8 or UTF-16 text or in a file's name, is
 refused with the file and the kind of name, and the name itself is never printed; a build's manifest goes into a

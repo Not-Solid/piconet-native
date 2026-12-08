@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """REPLAYS: a practice race recorded as a player records one (Options > Replays > Record practice on), found in the
 list by its file's name (the list's count is the folder's), the tabs, chosen (its details), renamed with X and the
 keyboard (the file on disk follows), played with A. With --owner-data the owner's replays are in the list too. Every node by id; no hit region left unnamed.

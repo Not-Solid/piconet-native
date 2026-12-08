@@ -28,7 +28,9 @@
  * Not covered (counted with APP_OBJECT_LOG): a placement evaluated at its draw, per viewer, by the game's own design (flag
  * 0x40000 or a list at +0x38: fn_1_9AF80(record, 1, 0) inside the loop), whose next pose is not in memory when the
  * pictures are asked, and a skinned placement's bones (the same); a placement drawn at a matrix its caller gave.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>

@@ -1,6 +1,8 @@
 // A game that stands still in a race says so (fzgx/freeze.h): when the watching thread speaks and how often, what
 // the summary line then says, a stop asked for while the game stands, and the test setting that makes a game stand.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "net_internal.h"

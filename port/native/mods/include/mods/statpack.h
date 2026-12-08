@@ -2,7 +2,9 @@
 // Mods page runs it: AppState.StatPackOfModAsync): every word of the file's 116 blocks that differs from the disc's,
 // as a pack file's text. Never word 0 of a block (the place of the name's address), and no name: a pack carries none.
 // The pack's file says "version 1" (a pack file has a version line since 2026-11-19: fzgx/stat_pack_text.h).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <optional>
 #include <string>

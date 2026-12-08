@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeEmitter.cs, ModeEmitter.Expressions.cs, ModeEmitter.Statements.cs: a file's rules type-checked and written as
 // bytecode, with the static budget (owner: emitter*.cpp). The public part is what ModeCompiler uses.
 #pragma once

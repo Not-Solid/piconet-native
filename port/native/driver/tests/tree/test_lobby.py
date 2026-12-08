@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The lobby, reached as a player reaches it: a player's start words (--lobby ADDRESS), then ONLINE > QUICK PLAY >
 JOIN, on a test server of this PC's own (a piconet-service build's Online.Server, started here and
 stopped by its own process). Its roster (the player alone: one row, no free seats drawn), the READY pips, the hero card on the way, chat's field and history, the

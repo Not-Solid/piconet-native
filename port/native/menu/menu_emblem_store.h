@@ -5,7 +5,9 @@
  *   part boxes come by part id), so the racer's custom in settings.json finds its set without a field of its own.
  * - Emblem files (the game's .gci, "fze" kind 4) the player made or brought: the emblem folder, today DATA/emblem/.
  *   estore_emblem_dir is the one place that names it (the user-data folder layout replaces it there).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_EMBLEM_STORE_H
 #define MENU_EMBLEM_STORE_H
 #include <stddef.h>

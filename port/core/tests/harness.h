@@ -1,7 +1,9 @@
 // What every test file of the core uses: the count of checks, the host that is 24 MiB of plain memory, a game image
 // and a game for a session to run, this run's temporary folder, and a replay file made by hand. The tests are in
 // test_*.cpp; main.cpp runs them and holds their time limit.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -13,7 +13,9 @@
  *
  * Over the race (menu on or off): the frame rate counter at the top right and the input display at the bottom left
  * (Show frame rate; Show inputs "In the picture": m-overlay's skin, menu_inputs.c), drawn by opt_hud_draw.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +88,13 @@ static const opt_row s_sound[] = {
     {MENU_OPT_EFFECTS_VOLUME, "Sound effects volume", "Engines, hits, the announcer and the menus' sounds."},
     {MENU_OPT_LOBBY_VOLUME, "Lobby sounds volume", 0},
     {MENU_OPT_OTHER_SOUNDS, "Other racers' sounds", "The other machines' engines and hits in online races."},
+    {MENU_OPT_CONSOLE_SOUND, "Console sound",
+     "On: the sounds as the console played them, softer at the top. Off: clean, every sound at its full clarity."},
+    /* the group the owner named (12-08): Spatial audio first, the rows of the placed sound under it (Acoustics, Doppler
+     * later); a heading as STORAGE's */
+    {ROW_HEAD, "SPATIAL AUDIO", 0},
+    {MENU_OPT_SPATIAL_AUDIO, "Spatial audio", "Hear where each sound comes from, behind you too."},
+    {MENU_OPT_ACOUSTICS, "Acoustics", "Echoes and reverb from the place around you in a race."},
     {-1, 0, 0}};
 static const char *const s_control_names[MENU_OPT_CONTROLS] = {
     "A", "B", "X", "Y", "Z", "Start", "L", "R", "Stick up", "Stick down", "Stick left", "Stick right", "C-Stick up",
@@ -236,6 +245,9 @@ const char *opt_item_key(int item)
         [MENU_OPT_ST_LAYOUT] = "st_layout",
         [MENU_OPT_ST_FILE_TYPES] = "st_file_types",
         [MENU_OPT_RENDER_SCALE] = "render_scale",
+        [MENU_OPT_CONSOLE_SOUND] = "console_sound",
+        [MENU_OPT_SPATIAL_AUDIO] = "spatial_audio",
+        [MENU_OPT_ACOUSTICS] = "acoustics",
     };
     static char k[MENU_OPTS][24];
     if (item >= MENU_OPT_CONTROL0 && item < MENU_OPT_CONTROL0 + MENU_OPT_CONTROLS)
@@ -531,7 +543,7 @@ static void as_row(const menu_opt_look *o, msr_look *r)
             : o->kind == MENU_OPT_SLIDER ? MSR_SLIDER : MSR_NONE;
     snprintf(r->value, sizeof r->value, "%s", o->value);
     r->on = o->on, r->amount = o->amount, r->first = o->first, r->last = o->last;
-    r->count = o->count, r->chosen = o->chosen;
+    r->count = o->count, r->chosen = o->chosen, r->shut = o->shut;
     for (int k = 0; k < 6; k++)
         r->names[k] = o->names[k];
 }

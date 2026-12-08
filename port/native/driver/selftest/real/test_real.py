@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The driver against the real program (one game at a time, each under 3 min):
   port/native/driver/drive run port/native/driver/selftest/real [--exe X] [--size 2560x1440] [--owner-data] [--linux]
 A start, the pointer and the pad seen in the tree, the quit; the game ended from outside mid-test; the live cap check

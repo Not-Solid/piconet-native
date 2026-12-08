@@ -10,7 +10,9 @@
  * gold mark (gold is D's mark only). On REWIND the track grows from 6 to 12 and the knob from 14 to 20 (120 ms): the
  * row and the bar are one piece. The pieces open from the left (200 ms) and shut the same way (150 ms); none moves with
  * reduced motion. After CONTINUE the core's second of countdown stands as a figure in the middle (3, 2, 1).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

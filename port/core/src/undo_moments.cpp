@@ -1,7 +1,9 @@
 // The undo log's two moments, for the replay scrubber (rollback.h, "two moments of one race"): one log's entries
 // applied to the memory alone, the memory exchanged with (or copied from) a kept moment, the memory taken as a log's
 // present, the changes since the last step put back, and keys: whole copies of a log's moment before a step.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "undo_log.h"
 

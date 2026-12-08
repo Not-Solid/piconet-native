@@ -5,7 +5,9 @@
  * player's own emblem (menu_emblem.h emblem_own: the first emblem file in the data folder, raced on the machine as
  * before) and closes with B. The multi-emblem placement (the game's record holds four slots: README.md "Emblems")
  * replaces menu_garage_emblem.c's bodies; the colour picker for its pens is menu_cpick.h.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_GARAGE_EMBLEM_H
 #define MENU_GARAGE_EMBLEM_H
 #include <stdint.h>

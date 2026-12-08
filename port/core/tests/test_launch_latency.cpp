@@ -4,7 +4,9 @@
 // 2, and a file that asks for more is refused. "verticalSync": a player's setting, off unless the file says so.
 // Neither is a "debug" setting (a launcher's settings file names them, on a server that takes no game with a debug
 // setting).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

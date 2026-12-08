@@ -31,7 +31,7 @@ namespace aurora::gx {
 // made ahead while they are off, and the plain one's while they are on (rt_rays.hpp). With the cards (AURORA_RT_CARDS, which ask for
 // the raw picture) every key of that look carries a card range and no plain key does; without them, the switch as it is now.
 static thread_local bool t_raw = false;
-// (render1-vk61, GenForm::VertexIn) the form being written reads its attributes from the fixed vertex input (the baked stream)
+// (render1-vk61, GenForm::VertexIn) the form being written reads its attributes from the baked stream (gpu-1 piece 2: pulled)
 static thread_local bool t_vin = false;
 // (the families) V word k of the draw's Program (uber.hpp: word kV + k) in the vertex stage's `fam_V` (vec4 17-24 of `prog`)
 static std::string fam_vw(u32 k) { return fmt::format("fam_V[{}u][{}u]", k / 4u, k % 4u); }
@@ -426,22 +426,65 @@ vec3 fam_nbt(uint w, uint vidx, uint stride, uint slice) {
   return s;
 }
 // (render1-vk61) THE BAKED STREAM's helpers (GenForm::VertexIn; fzr geom.hpp "THE BAKED VERTICES"): the attribute's components
-// arrive from the vertex input as the list holds them (an integer one as its value, a float one as itself; the fetch converts
-// nothing else), then the storage decode's own arithmetic from the V word: none -> the default, the fraction bits' scale for an
-// integer type, the count's zeroes; a colour from its bytes by fam_clr; a matrix index as its byte. THE VERTEX INPUT: locations
-// 0 position, 1 normal, 2 binormal, 3 tangent, 4 / 5 the colours' bytes (a u32 each), 6-13 the coordinates, 14 the matrix indices'
-// 12 bytes (PNMTXIDX, TEX0-7MTXIDX)
+// as the list holds them (an integer one as its value, a float one as itself), then the storage decode's own arithmetic from the
+// V word: none -> the default, the fraction bits' scale for an integer type, the count's zeroes; a colour from its bytes by
+// fam_clr; a matrix index as its byte. (gpu-1 piece 2) PULLED FROM STORAGE, no vertex input: the 15 inputs (0 position, 1 normal,
+// 2 binormal, 3 tangent, 4 / 5 the colours' bytes (a u32 each), 6-13 the coordinates, 14 the matrix indices' 12 bytes) are read
+// from `vbuf` by the layout's descriptor (geom.hpp: its byte place is the record's head word 0), each integer turned into its
+// value as a float as the SCALED fetch did, a missing component 0 (the 4th 1)
 std::string vertex_helpers_in() {
-  std::string s = R"(layout(location = 0) in vec3 fzr_a_pos;
-layout(location = 1) in vec3 fzr_a_nrm;
-layout(location = 2) in vec3 fzr_a_binrm;
-layout(location = 3) in vec3 fzr_a_tangent;
-layout(location = 4) in uint fzr_a_clr0;
-layout(location = 5) in uint fzr_a_clr1;
+  std::string s = R"(uint load_word_v(uint i) {
+  if (i < uint(vbuf.length())) { return vbuf[i]; }
+  return 0u;
+}
+uint fzr_vlay = 0u;
+uint fzr_vbase = 0u;
+void fzr_vin_at(uint vidx, uint lay) {
+  fzr_vlay = lay >> 2u;
+  fzr_vbase = vidx * (load_word_v(fzr_vlay) & 0xFFFFu);
+}
+uint fzr_vin_e(uint loc) {
+  return bitfieldExtract(load_word_v(fzr_vlay + ((loc + 1u) >> 1u)), int(16u * ((loc + 1u) & 1u)), 16);
+}
+vec4 fzr_vin_f(uint loc) {
+  uint e = fzr_vin_e(loc);
+  uint f = e >> 8u;
+  uint a = (fzr_vbase + (e & 255u)) >> 2u;
+  uint x = load_word_v(a);
+  if (f <= 3u) {
+    uint y = f >= 2u ? load_word_v(a + 1u) : 0u;
+    uint z = f >= 3u ? load_word_v(a + 2u) : 0u;
+    return vec4(uintBitsToFloat(uvec3(x, y, z)), 1.0);
+  }
+  if (f <= 5u) {
+    uvec4 u = uvec4(x, x >> 8u, x >> 16u, x >> 24u) & 255u;
+    return f == 5u ? vec4((ivec4(u) << 24) >> 24) : vec4(u);
+  }
+  if (f <= 7u) {
+    uvec2 u = uvec2(x & 0xFFFFu, x >> 16u);
+    return vec4(f == 7u ? vec2((ivec2(u) << 16) >> 16) : vec2(u), 0.0, 1.0);
+  }
+  uint y = load_word_v(a + 1u);
+  uvec4 u = uvec4(x & 0xFFFFu, x >> 16u, y & 0xFFFFu, y >> 16u);
+  return f == 9u ? vec4((ivec4(u) << 16) >> 16) : vec4(u);
+}
+uvec3 fzr_vin_u(uint loc) {
+  uint e = fzr_vin_e(loc);
+  uint a = (fzr_vbase + (e & 255u)) >> 2u;
+  uint x = load_word_v(a);
+  if ((e >> 8u) != 11u) { return uvec3(x, 0u, 0u); }
+  return uvec3(x, load_word_v(a + 1u), load_word_v(a + 2u));
+}
+#define fzr_a_pos (fzr_vin_f(0u).xyz)
+#define fzr_a_nrm (fzr_vin_f(1u).xyz)
+#define fzr_a_binrm (fzr_vin_f(2u).xyz)
+#define fzr_a_tangent (fzr_vin_f(3u).xyz)
+#define fzr_a_clr0 (fzr_vin_u(4u).x)
+#define fzr_a_clr1 (fzr_vin_u(5u).x)
+#define fzr_a_idx (fzr_vin_u(14u))
 )";
   for (u32 n = 0; n < 8; ++n)
-    s += fmt::format("layout(location = {}) in vec2 fzr_a_tex{};\n", 6u + n, n);
-  s += "layout(location = 14) in uvec3 fzr_a_idx;\n";
+    s += fmt::format("#define fzr_a_tex{} (fzr_vin_f({}u).xy)\n", n, 6u + n);
   s += "uint bswap16(uint v, bool le) { return le ? v : (((v & 0xFFu) << 8u) | (v >> 8u)); }\n";
   s += kFamClr;
   s += R"(vec4 fam_vin(uint w, vec3 v, vec4 d) {
@@ -1153,7 +1196,8 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
   // destination alpha replaces its alpha. Kinds (fzr/imm_forms.hpp TwinKind): 1 its alpha (INVSRCALPHA), 2 one minus it (SRCALPHA),
   // 3 the light it adds (ONE / ONE: its brightest channel), 4 the same times its alpha (SRCALPHA / ONE), 5 and else whole. A branch
   // on a word the draw holds, at the end: a draw's own output is the same
-  if ((gen->ask & GenForm::TwinWord) != 0) {
+  const bool motionOnly = (gen->ask & GenForm::MotionOnly) != 0;  // (gpu-1 piece 4: the motion twin, gx.hpp GenForm::MotionOnly)
+  if ((gen->ask & GenForm::TwinWord) != 0 && !motionOnly) {
     fFn += "\n    uint gen_tw = gen_twin();"
            "\n    if (gen_tw != 0u) {"
            "\n        float gen_ta = clamp(prev.a, 0.0, 1.0);"
@@ -1181,7 +1225,8 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
                                      "\n    vec3 unit_nrm = nrm_len_sq > 1e-10 ? normalize(vin.mv_nrm) : vec3(0.0);"
                                      "\n    fo_normal = vec4(unit_nrm * 0.5 + 0.5, nrm_len_sq > 1e-10 ? 1.0 : 0.0);";
   out_decl(0, "vec4", "fo_color");
-  fRet = "\n    fo_color = prev;";
+  constexpr std::string_view kColorRet = "\n    fo_color = prev;";
+  fRet = kColorRet;
   if (gbufferAttachment != UINT32_MAX) {
     // AURORA_GBUF (gbuffer.hpp): the identity, and the motion in render pixels (x right, y down), the same for the surface's
     // channels and the top draw's (the pipeline's write masks choose which this draw writes)
@@ -1216,34 +1261,47 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
   }
   if (coverageMask)
     fRet += "\n    gl_SampleMask[0] = int(a2c_mask);";  // (the sample mask beside whatever the draw's targets take)
-  if (dstAlphaMode == DstAlphaMode::DualSource || dstAlphaMode == DstAlphaMode::BlendData) {
+  if (motionOnly) {
+    // (gpu-1 piece 4) THE MOTION TWIN's outputs: the motion alone at its place (the motion pass's one target), the sample mask of an
+    // alpha compare by coverage beside it; no colour (the TEV's work the compiler keeps is what the discards read)
+    fOut.clear();
+    out_decl(motionAttachment, "vec4", "fo_gb_motion");
+    fRet.erase(0, kColorRet.size());  // (the colour's line, always fRet's first: the motion's and the sample mask's stay)
+  } else if (dstAlphaMode == DstAlphaMode::DualSource || dstAlphaMode == DstAlphaMode::BlendData) {
     fOut.clear();
     out_decl(0, "vec4", "fo_color", 0);
     out_decl(0, "vec4", "fo_blend", 1);
   }
-  if (dstAlphaMode == DstAlphaMode::DualSource) {
+  if (!motionOnly && dstAlphaMode == DstAlphaMode::DualSource) {
     fRet = "\n    fo_color = vec4(prev.rgb, 1.0);\n    fo_blend = prev;";
-  } else if (dstAlphaMode == DstAlphaMode::BlendData) {
-    // THE BLEND MODE AS DATA (gx.hpp DstAlphaMode::BlendData; lane A item 3): the blend word is the record's Data.y (form_key.hpp
-    // (6): bits 4-5 the class (0 opaque, 1 SA/ISA, 2 ONE/ONE, 3 SA/ONE), 6 the fixed alpha written, 7 another class, 8-15 the fixed
-    // value), one text for every class and fixed alpha. The one pipeline's classes (colour {One, OneMinusSrc1}, alpha {One,
-    // OneMinusSrc1Alpha}): src0 = the colour, times its alpha for SA/ISA and SA/ONE, src1 = what keeps of the destination (1 opaque,
-    // the alpha SA/ISA, 0 additive); the fixed alpha is src0.a = its value with src1.a = 1. Another class: src0 = the colour (its
-    // alpha 1 where the fixed alpha is written: the blend constant's), src1 = the colour, the pipeline's own factors reading its alpha
+  } else if (!motionOnly && dstAlphaMode == DstAlphaMode::BlendData) {
+    // THE BLEND AS DATA (gx.hpp DstAlphaMode::BlendData; gpu-1 piece 1: the one U state, form_key.hpp (6) u_codes / blend_word):
+    // the word is the record's Data.y: bits 4-6 the source code, 7-9 the destination code, 10 own, 11 the fixed alpha written,
+    // 12-19 its value, 20 the colour kept, 21 the alpha kept. U's pipeline: colour {One, OneMinusSrc1}, alpha {One,
+    // OneMinusSrc1Alpha}: out = src0 + dst x (1 - src1). src0 = the colour times the source factor (0, 1, its alpha, 1 - its alpha),
+    // src1 = 1 - the destination factor, written as the value it is (0, 1, 1 - a, a, 1 - c, c: no 1 - (1 - x) rounding); per channel,
+    // the alpha's from the alpha. The fixed alpha: src0.a = its value, src1.a = 1. A channel kept: src0 = 0, src1 = 0. Own: src0 =
+    // the colour (its alpha 1 where the fixed alpha is written: the blend constant's), src1 = the colour, the pipeline's own factors
+    // (SRC_ALPHA read as SRC1_ALPHA)
     fRet = "\n    uint gen_bw = ubuf.gen_data.y;"
-           "\n    bool gen_fx = (gen_bw & 64u) != 0u;"
-           "\n    if ((gen_bw & 128u) != 0u) {"
+           "\n    bool gen_fx = (gen_bw & 2048u) != 0u;"
+           "\n    if ((gen_bw & 1024u) != 0u) {"
            "\n        fo_color = vec4(prev.rgb, gen_fx ? 1.0 : prev.a);"
            "\n        fo_blend = prev;"
-           "\n        return;"
-           "\n    }"
-           "\n    uint gen_bm = (gen_bw >> 4u) & 3u;"
-           "\n    bool gen_pm = (gen_bm & 1u) != 0u;"
-           "\n    float gen_k = gen_bm == 0u ? 1.0 : (gen_bm == 1u ? prev.a : 0.0);"
-           "\n    vec3 gen_c = gen_pm ? prev.rgb * prev.a : prev.rgb;"
-           "\n    float gen_a = gen_fx ? float((gen_bw >> 8u) & 255u) / 255.0 : (gen_pm ? prev.a * prev.a : prev.a);"
-           "\n    fo_color = vec4(gen_c, gen_a);"
-           "\n    fo_blend = vec4(gen_k, gen_k, gen_k, gen_fx ? 1.0 : gen_k);";
+           "\n    } else {"
+           "\n        uint gen_s = (gen_bw >> 4u) & 7u, gen_d = (gen_bw >> 7u) & 7u;"
+           "\n        vec4 gen_sf = gen_s == 0u ? vec4(0.0) : gen_s == 1u ? vec4(1.0) : gen_s == 2u ? vec4(prev.a) : vec4(1.0 - prev.a);"
+           "\n        vec4 gen_k = gen_d == 0u ? vec4(1.0) : gen_d == 1u ? vec4(0.0) : gen_d == 2u ? vec4(1.0 - prev.a) : gen_d == 3u ? "
+           "vec4(prev.a) : gen_d == 4u ? vec4(1.0) - prev : prev;"
+           "\n        vec4 gen_o = prev * gen_sf;"
+           "\n        if (gen_fx) { gen_o.a = float((gen_bw >> 12u) & 255u) / 255.0; gen_k.a = 1.0; }"
+           "\n        if ((gen_bw & 1048576u) != 0u) { gen_o.rgb = vec3(0.0); gen_k.rgb = vec3(0.0); }"
+           "\n        if ((gen_bw & 2097152u) != 0u) { gen_o.a = 0.0; gen_k.a = 0.0; }"
+           "\n        fo_color = gen_o;"
+           "\n        fo_blend = gen_k;"
+           "\n    }";
+    if (coverageMask)
+      fRet += "\n    gl_SampleMask[0] = int(a2c_mask);";  // (gpu-1: an alpha compare by coverage on the U state too)
   }
   // ---- THE GENERATED FORM (gx.hpp GenForm; fzr's model engine, gen.hpp): every `ubuf` value is the draw's RECORD in the head's
   // storage, found by the instance: each `ubuf.NAME` becomes a call `ub_NAME()` (an array member's `ubuf.NAME[i]`: `ub_NAME(i)`)
@@ -1414,8 +1472,8 @@ std::string build_shader_source(const ShaderConfig& config, DstAlphaMode dstAlph
   s += fOut;
   s += fmt::format("void fzr_vs() {{\n    uint vidx = uint(gl_VertexIndex);\n    uint iidx = uint(gl_InstanceIndex);"
                    "\n    gen_at = gen_base(iidx);\n    gen_u = gen_at + {}u;\n    uvec4 gen_h = floatBitsToUint(gen_rd(gen_at));"
-                   "\n    imm.vtx_start = gen_h.x;\n    imm.current_pnmtx = gen_h.y;\n    vout.gen_inst = iidx;",
-                   gen->headVec4);
+                   "\n    imm.vtx_start = gen_h.x;\n    imm.current_pnmtx = gen_h.y;\n    vout.gen_inst = iidx;{}",
+                   gen->headVec4, t_vin ? "\n    fzr_vin_at(vidx, gen_h.x);"sv : ""sv);
   s += cbase("iidx", "    ");
   if (indexed)
     s += "\n    imm.array_start0 = floatBitsToUint(gen_rd(gen_at + 3u));\n    imm.array_start1 = floatBitsToUint(gen_rd(gen_at + 4u));"
@@ -1448,19 +1506,7 @@ std::string build_shader_source(const ShaderConfig& config, const gfx::RenderTar
         layout.colorAttachments[i + 1].semantic == gfx::ColorAttachmentSemantic::Motion)
       gbufferAttachment = i;
   }
-  // AURORA_MBLUR (mblur.hpp): the motion, written at the place after the layout's other attachments, where the scene's layout has
-  // its motion attachment while the host's Motion Blur is on (gfx scene_render_target_layout_at: the layout's last); a layout
-  // without it gets the same shader: an output no target takes is dropped by the GPU. (A dual-source shader writes its one
-  // target alone: the pipeline has no other then.)
-  if (screen::motion_shaders() && gbufferAttachment == UINT32_MAX && dstAlphaMode != DstAlphaMode::DualSource &&
-      dstAlphaMode != DstAlphaMode::BlendData && layout.colorAttachmentCount != 0) {
-    motionAttachment = layout.colorAttachmentCount;
-    for (uint32_t i = 0; i < layout.colorAttachmentCount; ++i)
-      if (layout.colorAttachments[i].semantic == gfx::ColorAttachmentSemantic::Motion)
-        motionAttachment = i;
-    if (motionAttachment >= gfx::MaxColorAttachments)
-      motionAttachment = UINT32_MAX;
-  }
+  // (gpu-1 piece 4) no colour text writes the motion blur's motion: its own pass's twin does (gx.hpp GenForm::MotionOnly)
   if (hashOut != nullptr)
     *hashOut = xxh3_hash(alphaCoverage, xxh3_hash(motionAttachment,
                          xxh3_hash(gbufferAttachment, xxh3_hash(dstAlphaMode, xxh3_hash(normalAttachment, xxh3_hash(config))))));

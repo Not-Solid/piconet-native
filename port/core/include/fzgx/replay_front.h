@@ -7,7 +7,9 @@
 // what the memory holds at the race's first frame, each step's words, the front's undo log, keys and checks, and
 // the hand-over to the game's thread. A host that gives no context (SetContext never called, or `memory` false)
 // keeps the front edge's steps in the game's frames, as before.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

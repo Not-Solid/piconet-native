@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The memory rule: stage 2's port/native/sim/README.md, "What the generator emits" (decided 2026-11-13).
 
 Retail memory holds the console's bytes (big-endian words, 4-byte guest addresses, retail code addresses); C values
@@ -469,7 +472,9 @@ class MemPass:
         self.bss_locals: List[tuple] = []
         self.bss_local_ids: Set[str] = set()
         self.seen: Dict[tuple, str] = {}
-        self.calls: List[list] = []   # [name, whole, [arg ranges], [arg types], return type, return pointee]
+        self.calls: List[list] = []   # [name, whole, [arg ranges], [arg types], return type, return pointee,
+        #                               function arguments, records by value, the caller (call_ctx), call_use()]
+        self.returned: Set[int] = set()   # ids of the calls a `return` statement returns as they are (call_use)
         self.call_ctx: Optional[dict] = None   # the function being walked, for arity.py: its name and parameters
         self.unused_params: Dict[str, List[int]] = {}   # a definition's parameters its body never names (arity)
         self.protos: List[list] = []  # [name, return range or None, [(param range, name, type, a record by value?)]]
@@ -1103,7 +1108,63 @@ class MemPass:
                 differ = True
         return "bytes differ by order" if differ else "same bytes either order"
 
-    def call(self, n: dict, kids: List[dict]) -> None:
+    def call_use(self, n: dict, args: List[dict], unused: bool) -> dict:
+        """What the caller does with a call's result (`use`: unused, return: returned as it is, used: read), and
+        which arguments are a float promoted to double (`promo`: through `f()` or `...`, clang's FloatingCast of a
+        float), for calltypes.py"""
+        promo = []
+        for a in args:
+            x = a
+            while x.get("kind") == "ParenExpr" and _kids(x):
+                x = _kids(x)[0]
+            k = _kids(x)
+            promo.append(x.get("kind") == "ImplicitCastExpr" and x.get("castKind") == "FloatingCast" and bool(k)
+                         and _ty(x) == "double" and _ty(k[0]) == "float")
+        use = "unused" if unused else "return" if id(n) in self.returned else "used"
+        return {"use": use, "promo": promo, "decl": self.decl_view(n)}
+
+    def decl_view(self, n: dict) -> dict:
+        """The declaration a call sees (calltypes.py: what the signature rule makes of it): `where` main (the unit's
+        own text, where proto() records it and width_edits rewrites it), header, implicit or none; `ret`: its
+        result type is where proto() locates it; `nfixed`: its prototyped parameters (-1: no prototype)."""
+        c = _kids(n)[0] if _kids(n) else {}
+        while c.get("kind") in ("ImplicitCastExpr", "ParenExpr") and _kids(c):
+            c = _kids(c)[0]
+        ref = c.get("referencedDecl") or {}
+        if not hasattr(self, "_fdecls"):
+            self._fdecls = {}
+            stack = [self.tree]
+            while stack:
+                x = stack.pop()
+                if x.get("kind") == "FunctionDecl" and x.get("id"):
+                    self._fdecls[x["id"]] = x
+                stack.extend(_kids(x))
+        d = self._fdecls.get(ref.get("id"))
+        sp = signatures_split(_ty(c)) if c else None
+        out = {"where": "none", "ret": False, "nfixed": -1}
+        if sp is not None:
+            ps = [p for p in sp[1] if p != "..."]
+            out["nfixed"] = len(ps) if (sp[1] or re.search(r"\(void\)$", _ty(c))) else -1
+        if d is None:
+            # clang's JSON leaves out the declaration a call to an undeclared function makes (`int f()`, C89's
+            # implicit declaration): the reference names it, the tree has no such node
+            if _ty(c) == "int ()":
+                out["where"] = "implicit"
+            return out
+        if d.get("isImplicit"):
+            out["where"] = "implicit"
+            return out
+        loc = d.get("loc") or {}
+        if loc.get("_f") != self.main or "offset" not in loc:
+            out["where"] = "header"
+            out["ret"] = True
+            return out
+        out["where"] = "main"
+        r = self.w.range(d, 0)
+        out["ret"] = r is not None and "(" not in self.text[r[0]:loc["offset"]]
+        return out
+
+    def call(self, n: dict, kids: List[dict], unused: bool = False) -> None:
         for a in kids[1:]:
             self.host_escape("a call's argument", a, n)
         c = kids[0]
@@ -1126,7 +1187,7 @@ class MemPass:
         self.calls.append([ref.get("name", ""), rr[0], rr[1], [_ty(a) for a in args], _ty(n),
                            self.pointee_spelling(n) if scalar(self.tyof(n)) == "p" else None,
                            [self.is_function(a) for a in args], [self.by_value_record(_ty(a)) for a in args],
-                           self.call_ctx])
+                           self.call_ctx, self.call_use(n, args, unused)])
 
     def is_function(self, x: dict) -> bool:
         """`x` is a function under its casts: `fn`, `(void *)fn`, `(u32)fn` (class 2 of the native program: a code
@@ -2164,6 +2225,13 @@ class MemPass:
             return
         if k == "ReturnStmt":
             for c in _kids(n):
+                # a call returned as it is: its value is the caller's result (calltypes.py follows it there)
+                x = c
+                while x.get("kind") in ("ParenExpr", "ImplicitCastExpr", "CStyleCastExpr") and _kids(x) \
+                        and x.get("castKind") not in ("ToVoid",):
+                    x = _kids(x)[0]
+                if x.get("kind") == "CallExpr":
+                    self.returned.add(id(x))
                 self.expr(c, depth, False)
             return
         if k in ("NullStmt", "BreakStmt", "ContinueStmt", "GotoStmt", "GCCAsmStmt", "MSAsmStmt"):
@@ -2551,7 +2619,7 @@ class MemPass:
                 return
             self.problem("compound literal (initialised in host order)", n)
         if k == "CallExpr" and kids:
-            self.call(n, kids)
+            self.call(n, kids, unused)
         if k == "DeclRefExpr" and (n.get("referencedDecl") or {}).get("kind") == "FunctionDecl":
             pass
         if k == "ArraySubscriptExpr" and len(kids) == 2:

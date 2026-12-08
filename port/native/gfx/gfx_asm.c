@@ -1,10 +1,8 @@
 /* gfx_asm.c: the drawing's functions the decomp has only as assembly, in C from that assembly (dtk's split of the
  * decomp's commit; each says its instructions). Memory is the arena's (big-endian); the FIFO stores go through the
  * write-gather pipe (gfx_dev.c) in the same order and widths as the assembly's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include "sim_mem.h"
 #include "portable_devices.h"
 #include "ppc_ops.h"
@@ -129,101 +127,8 @@ static void lc_dma_load(uint32_t dst, uint32_t src, uint32_t len) {
 }
 
 
-/* ---- GFX_ASM_CAPTURE=FILE: each call of fn_80078538, fn_80078884 and fn_80078944 recorded with the memory it reads,
- * as it is at the call, for ppc/test's t_skin (its differential test against the recompiled game's code for them).
- * The first 4000 calls are recorded (GFX_ASM_CAPTURE_MAX and _EVERY, used by nothing, went in render1-a3s9). A record: 'GASM', the routine, r3..r6, a region count, then
- * each region (guest address, length, the bytes; host-order words, the bytes as memory holds them). Off: one test of
- * a static per call. ---- */
-static int cap_on = -1;
-static FILE *cap_f;
-static long cap_left = 4000;
-static int cap_begin(void) {
-    if (cap_on < 0) {
-        const char *p = getenv("GFX_ASM_CAPTURE");
-        cap_f = p ? fopen(p, "wb") : NULL;
-        cap_on = cap_f != NULL;
-    }
-    if (!cap_on || cap_left <= 0)
-        return 0;
-    if (--cap_left == 0)
-        fflush(cap_f);
-    return 1;
-}
-static void cap_head(uint32_t fn, uint32_t r3, uint32_t r4, uint32_t r5, uint32_t r6, uint32_t nreg) {
-    uint32_t h[7] = {0x4D534147u, fn, r3, r4, r5, r6, nreg};
-    fwrite(h, 4, 7, cap_f);
-}
-static void cap_region(uint32_t ea, uint32_t len) {
-    uint32_t h[2] = {ea, len};
-    fwrite(h, 4, 2, cap_f);
-    fwrite(ppc_mem_bias + ea, 1, len, cap_f);
-}
-/* fn_80078538's inputs: the block, the matrix table's pointer, the vertex records, the stream as its DMAs read it
- * and the table entries and matrices its influences name (found by walking the ring as the routine does) */
-static void cap_80078538(const uint8_t *d) {
-    uint32_t b = (uint32_t)(d - ppc_mem_bias), nv = sim_ld32(d), r4 = b + sim_ld32(d + 4), r5 = b + sim_ld32(d + 8);
-    if (!nv || nv > 0x100000u)
-        return;
-    static uint8_t ring[0xA00], used[0x10000];
-    __builtin_memset(used, 0, sizeof used);
-    uint32_t s0 = r4 & 0x0FFFFFE0u;
-    __builtin_memcpy(ring, ppc_mem_bias + (0x80000000u | s0), 0x800);
-    r4 += 0x800u;
-    uint32_t off = 0, maxidx = 0, nm = 0;
-    int32_t r8 = 0x20;
-    for (uint32_t v = 0; v < nv; v++) {
-        uint32_t n = sim_ld8(ppc_mem_bias + r5 + 0x40u * v + 0x34u);
-        r8 -= (int32_t)n;
-        int more = r8 > 0;
-        do {
-            uint32_t i = (uint32_t)ring[off + 0x18] << 8 | ring[off + 0x19];
-            nm += !used[i], used[i] = 1, maxidx = i > maxidx ? i : maxidx;
-            off = (off + 0x20u) & 0x7FFu;
-        } while ((int32_t)--n > 0);
-        if (!more) {
-            r8 += 0x20;
-            __builtin_memcpy(ring + (((0x3800u + (off ^ 0x400u)) & ~0x1FFu) - 0x3800u),
-                             ppc_mem_bias + (0x80000000u | (r4 & 0x0FFFFFE0u)), 0x400);
-            r4 += 0x400u;
-        }
-    }
-    uint32_t tab = sim_ld32(ppc_mem_bias + 0x801A6DA4u);
-    cap_head(0x80078538u, b, 0, 0, 0, 5 + nm);
-    cap_region(b, 12);
-    cap_region(0x801A6DA4u, 4);
-    cap_region(r5, 0x40u * nv);
-    cap_region(0x80000000u | s0, ((r4 - 0x400u) & 0x0FFFFFE0u) + 0x400u - s0);
-    cap_region(tab, 4u * (maxidx + 1));
-    for (uint32_t i = 0; i <= maxidx; i++)
-        if (used[i])
-            cap_region(sim_ld32(ppc_mem_bias + tab + 4u * i), 0x30);
-}
-/* the strip routines' inputs: the stream as they walk it, and the records between the lowest and highest offset */
-static void cap_strips(uint32_t fn, uint32_t flags, uint32_t base, uint32_t stream, uint32_t total) {
-    int words = fn == 0x80078884u;
-    uint32_t p = stream, lo = 0xFFFFFFFFu, hi = 0;
-    int32_t r6 = (int32_t)total;
-    do {
-        uint32_t c = words ? sim_ld32(ppc_mem_bias + p) : sim_ld16(ppc_mem_bias + p);
-        if (c > 0x100000u)
-            return;
-        p += words ? 4u : 2u;
-        for (uint32_t i = 0; i < (c ? c : 1); i++, p += words ? 4u : 2u) {
-            uint32_t o = words ? sim_ld32(ppc_mem_bias + p) : sim_ld16(ppc_mem_bias + p);
-            lo = o < lo ? o : lo, hi = o > hi ? o : hi;
-        }
-        r6 -= (int32_t)c + 1;
-    } while (r6 > 0);
-    p += words ? 4u : 2u; /* the one word read past the last strip (fn_80078884) */
-    cap_head(fn, flags, base, stream, total, 2);
-    cap_region(stream, p - stream);
-    cap_region(base + lo, hi - lo + 0x40u);
-}
-
 int32_t fn_80078538(void *block)
 {
-    if (__builtin_expect(cap_on != 0, 0) && cap_begin())
-        cap_80078538((const uint8_t *)block);
     const uint8_t *d = (const uint8_t *)block;
     uint32_t r3 = (uint32_t)(d - ppc_mem_bias);
     uint32_t r4 = r3 + sim_ld32(d + 4);                 /* the influences in main memory */
@@ -309,8 +214,6 @@ static void wg_ps(uint32_t ea) { gfx_wg_put32(ppc_f32_bits(ppc_psq_l((const floa
  * do-while: a count of 0 still sends one vertex, as retail does. The dcbt hints have no native meaning. */
 uint32_t fn_80078884(uint32_t flags, uint32_t base, uint32_t stream, uint32_t total)
 {
-    if (__builtin_expect(cap_on != 0, 0) && cap_begin())
-        cap_strips(0x80078884u, flags, base, stream, total);
     uint32_t r5 = stream;
     int32_t r6 = (int32_t)total;
     do {
@@ -351,8 +254,6 @@ uint32_t fn_80078884(uint32_t flags, uint32_t base, uint32_t stream, uint32_t to
  * +0x10 (0x4000) and +0x14 (0x8000). The inner loop is a do-while here too: a count of 0 still sends one vertex. */
 uint32_t fn_80078944(uint32_t flags, uint32_t base, uint32_t stream, uint32_t total)
 {
-    if (__builtin_expect(cap_on != 0, 0) && cap_begin())
-        cap_strips(0x80078944u, flags, base, stream, total);
     uint32_t r5 = stream - 2u;
     int32_t r6 = (int32_t)total;
     do {

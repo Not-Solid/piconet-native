@@ -1,9 +1,12 @@
 // A displayed frame of the race: what it does before its own step (NormalStep): lockstep, or prediction and
 // rollback. NormalStep is the list of its steps, which are here in its order; the two of the time sync (how far
 // ahead of its schedule the game is, a step more or a frame held) are schedule.cpp's.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
+#include "rivals.h"
 #include "game_facts.h"
 #include "fzgx/rollback_worker.h"
 
@@ -15,7 +18,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <format>
 #include <optional>
+#include <string>
 #include <utility>
 
 // Rollback: during the race (MD_GAME phase 0x29) the game runs
@@ -66,6 +71,13 @@ void ReadThePad(Guest& g, Session& s, u32 module)
   {
     s.pad = AI_DRIVES;
     s.pad[5] = 1;
+    // (Debug::autopilot_swing: in the race, the accelerator held and the stick swung, a record of its own)
+    if (const std::vector<u32>& swing = TheOptions().debug.autopilot_swing; swing.size() == 2 && s.countdown_over != 0)
+    {
+      const u32 step = g.Read32(STEP);
+      const int stick = (step / swing[0]) % 2 == 0 ? static_cast<int>(swing[1]) : -static_cast<int>(swing[1]);
+      s.pad = {0x04, static_cast<u8>(static_cast<signed char>(stick)), 0, 0, 100, 1};
+    }
     // a mode's pause (mode.h PAUSED): the test's player lets go for 150 steps (the message is read), then holds A (the
     // accelerator full, the pad layer's bit 0x04) for 30, and again, so that a mode waiting for a press goes on. A row like any other: the
     // relay and the replay have it
@@ -485,8 +497,10 @@ Waited BeginRollbackFrame(Guest& g, Session& s, u32 step, bool settle, bool chec
     s.known_rows = std::max(s.known_rows, step);
   }
 
-  if (step >= s.official.size() + MAX_AHEAD)
-    return WaitFor(s, step + 1 - MAX_AHEAD, true);
+  // (counted from RunAheadFront: a seat whose input is late, its frames waiting at the relay past their deadline, is not
+  // waited for here; the steps it holds open stay in the undo log, at most the relay's cap more)
+  if (step >= RunAheadFront(s) + MAX_AHEAD)
+    return WaitFor(s, step + 1 - MAX_AHEAD, true, true);
   return Waited::Here;
 }
 
@@ -520,6 +534,14 @@ FrameSteps CheckPredictions(Guest& g, Session& s, u32 step, bool settle, bool ch
 {
   // the first step whose inputs turned out wrong, among the steps whose official frames are here
   const u32 arrived = std::min<u32>(Have(s), step);
+  if (s.pose_log)  // (tests: what each seat is known to, at this frame's step: Debug::pose_log)
+  {
+    std::string line = std::format("{},D,{},{},{}", step, Have(s), RunAheadFront(s), s.deadline);
+    for (std::size_t j = 0; j < s.seats.size(); ++j)
+      line += std::format(";{}", j < s.seat_have.size() ? std::max(s.seat_have[j], Have(s)) : Have(s));
+    line += '\n';
+    s.pose_log->WriteBytes(line.data(), line.size());
+  }
   // (the first wrong one of the steps below is found and run again here; a step from `arrived` on takes its
   // official row when it runs)
   OfficialSteps(g, Have(s));
@@ -540,6 +562,30 @@ FrameSteps CheckPredictions(Guest& g, Session& s, u32 step, bool settle, bool ch
     {
       wrong = t;
       break;
+    }
+  }
+  // LATE INPUTS KEPT: past the whole official frames, the seats' records that came before their frame (seat rows),
+  // each against the record its step used; a seat not known there is still a prediction, checked when it comes
+  if (!wrong && !s.seat_rows.empty())
+  {
+    const u32 known = WorkerSearchTo(std::min(SeatsKnown(s), step));
+    for (u32 t = std::max(s.checked, arrived); t < known && !wrong; ++t)
+    {
+      const auto it = s.used.find(t);
+      const auto rows = s.seat_rows.find(t);
+      if (rows == s.seat_rows.end())
+        continue;
+      for (std::size_t j = 0; j < s.seats.size() && j < s.seat_have.size(); ++j)
+      {
+        if (t >= s.seat_have[j])
+          continue;
+        if (it == s.used.end() || !std::equal(it->second.begin() + j * RECORD, it->second.begin() + (j + 1) * RECORD,
+                                              rows->second.first.begin() + j * RECORD))
+        {
+          wrong = t;
+          break;
+        }
+      }
     }
   }
   if (fall_back && (!wrong || *fall_back < *wrong))
@@ -627,6 +673,7 @@ void RunSteps(Guest& g, Session& s, u32 step, const FrameSteps& steps)
   Row row = RowFor(s, run_from);
   WriteRow(g, s, run_from, row);
   s.used[run_from] = std::move(row);
+  RivalsFrame(true);  // (a frame of the race run ahead: the rivals' picture may draw it, rivals.h)
 }
 }  // namespace
 
@@ -701,6 +748,7 @@ void NormalStep(Guest& g, Session& s)
   const Forcing forcing = ForcedRollbacks(g);
   ScrubGaveUp(s);  // (a front edge's thread that gave up: the scrubber is off from this frame, a plain playback's)
   const FrameKind kind = KindOfFrame(g, s, step, module, forcing, end_asked);
+  SayAhead(s, kind.race || kind.settle);  // (late inputs kept: the relay waits for this seat only while it runs ahead)
   // (for the freeze report: the countdown is over at the first frame that runs ahead; written when it changes)
   if (std::atomic<bool>& countdown = freeze::ThePulse().countdown; countdown.load(std::memory_order_relaxed) && (kind.race || kind.settle))
     countdown.store(false, std::memory_order_relaxed);

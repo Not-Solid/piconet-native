@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Whether a machine is out of the race: the game's own verdict, one text that every routine of the image that asks
 assembles (as raceend.py is one text for the race-over test and the frame routine's look at it), so no two answer
 differently.

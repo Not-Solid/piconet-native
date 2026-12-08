@@ -2,7 +2,9 @@
 // (Mods/ID/manifest.json, Mods/ID/store/<sha256>, Mods/ID/picture.png; a mod of the first form Mods/ID/files/<disc
 // path>), and Mods/mods.json (their order, which are on, which of each mod's parts are ticked). The same files the
 // 0.6.5 launcher reads and writes.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <cstdint>
 #include <map>

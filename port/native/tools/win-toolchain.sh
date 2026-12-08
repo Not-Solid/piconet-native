@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # win-toolchain.sh (sourced): the Windows x86-64 target for the native builds, from this PC's Linux shell. The LLVM
 # on disk (clang, lld-link) targets x86_64-pc-windows-msvc against the installed MSVC and Windows SDK (headers and
 # import libraries read in place through /mnt/c, which is case-insensitive as the SDK's includes need). Nothing is

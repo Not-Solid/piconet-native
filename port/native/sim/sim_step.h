@@ -5,7 +5,9 @@
  *   sim_step(inputs)  one step: the seats' control records into the arena's input ring at the step's slot (as the
  *                     core's Rollback::UseInputs writes them), then the step itself on the sim's stack
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_STEP_H
 #define SIM_STEP_H
 #include <stdint.h>
@@ -23,6 +25,12 @@ extern "C" {
 extern int (*sim_presentation_task)(uint32_t fn, uint32_t arg);
 /* per-machine rollback (port/native/app/app_partial.cpp): the walk's call of the machines' task, 1 when the host ran it */
 extern int (*sim_machines_task)(uint32_t mgr, uint32_t node, uint32_t arg, uint32_t filter);
+/* The rivals' smoothing through rollbacks (port/core/src/rivals.h, the image's smooth.py; the host's app_step.c): the
+ * walk calls sim_rivals_draw at the top of list 10 (the burner's, the first of the presentation's lists) in a step run
+ * with the whole filter (a displayed frame's last), after the race's lists, where the image's smooth_hook drew: the host
+ * moves each smoothed rival's drawn place there, and the burner, the effects and the shadows follow it (their sites read
+ * the seat's record at SIM_IMG_SMOOTH: sim_rules_picture.c). Null (the default): nothing. */
+extern void (*sim_rivals_draw)(void);
 
 #define SIM_RECORD 6  /* a seat's control record (protocol/formats.md 1) */
 

@@ -5,7 +5,9 @@
  * a stand-in until it can be read), on the change's clock, in the change's SHAPE (numbers only: its span, swing, turns,
  * the lead and late windows, the lens shift's ends). Out: the camera at a moment (eye, turn, field), its lens shift,
  * and whether it has landed (on the destination exactly: the cut may come). Pure: nothing of the game's is read here; the
- * readers (menu.c "THE ONE CAMERA PLANNER's readers") hand in the cameras. SPDX-License-Identifier: GPL-3.0-or-later */
+ * readers (menu.c "THE ONE CAMERA PLANNER's readers") hand in the cameras. SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CAMPLAN_H
 #define MENU_CAMPLAN_H
 

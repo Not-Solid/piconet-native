@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # swapscan.py ISO DISCDIR [TARGET=0x800729B0] (render1-a3r4): every call of TARGET (GXSetTevSwapModeTable) in the DOL and the RELs with the
 # constant arguments loaded before it (li r3..r7 within 12 instructions back): the values the game's code puts in each swap table
 import sys, struct, os

@@ -12,7 +12,9 @@
  *   over or through it), the way round the source turns (or the short way), plus the shape's swing (A sin^2) and turns; an
  *   end inside the machine (first person) reached from behind it (a push into the cockpit at the end, a pull out at the
  *   start), both inside a straight slide. Rest to rest unless the source moves (its rate: the start's slope) or the lead.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <string.h>
 #include "menu_camplan.h"

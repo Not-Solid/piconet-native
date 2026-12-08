@@ -20,7 +20,9 @@
  * ring's words and both stream buffers' bytes; each call's numbers (input and output bytes, the reader calls, the
  * refills, both times) are taken by app_main.c's frame and logged "[lzss]". SIM_LZSS=game: the game's own decode only.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #include <stdlib.h>

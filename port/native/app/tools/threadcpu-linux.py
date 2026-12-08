@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """threadcpu-linux.py PID SECONDS [TICK_MS]: threadcpu.exe's table for a Linux process (handbook/app.md "How a thread
 waits"): every thread's name (comm), its CPU over the stretch (schedstat: nanoseconds on a CPU), its wakes (voluntary
 and involuntary context switches), and its state and kernel wait channel read every TICK_MS (25), counted: a thread

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # mkrt.sh RT [BUILD]: a test runtime folder RT (a NEW folder, e.g. /mnt/d/FZero/<name>-rt-1): menu-dev's newest build's
 # DLLs and both pipeline seeds, with BUILD's aurora-present.dll (+ .pdb; BUILD as build-win.sh's default) and an
 # AURORA_COMMIT file holding THIS tree's commit (the one repo: the program and the DLL are of the same commit).

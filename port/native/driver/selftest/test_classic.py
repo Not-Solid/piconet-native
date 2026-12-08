@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Classic's race facts (classic.py): the original game's mode read from the lines the program logs, so race.on says
 Classic's race (render1-b7r: the game's own reply says only our menu's race, False in Classic)."""
 import os

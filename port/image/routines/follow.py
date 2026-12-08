@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The game's presentation follows the local racer, not port 0 (for the frame routine, netframe.py, which includes this
 code and calls `follow_install` on entry every frame).
 

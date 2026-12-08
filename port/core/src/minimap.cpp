@@ -1,6 +1,8 @@
 // Our course map's decision (fzgx/minimap.h): the course select's model read as the road, the game's map camera, the
 // road prepared for the host, the dots and when the map shows. No game in it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/minimap.h"
 

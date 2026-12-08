@@ -3,7 +3,9 @@
 // in the order it tries it (greedy runs longest first, the lazy one shortest first, the alternatives in turn, the
 // terms in the list's order at each place, the next match from the end of the last), so a match spans what the
 // regex's does and the mask covers the same characters.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "chat_mask.h"
 
 #include <algorithm>

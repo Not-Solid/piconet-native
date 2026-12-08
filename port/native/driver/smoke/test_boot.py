@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's part a, boot: a player's start of the build (the start report's every unit, as
 tests/real/test_start_report.py holds it), the main page shown with the focus on it and no `unnamed` or `error` node.
   port/native/driver/drive smoke --part boot [--exe OUT]"""

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* ppc_mem.h: where the hand-written functions find guest memory, and how they read and write it.
  *
  * The functions here follow the native sim's memory rule (stage 2: port/native/sim/README.md, "The memory rule";
@@ -18,7 +21,7 @@
  * The embedder sets ppc_mem_bias once, to the host address that stands for guest address 0 (sim_mem.h).
  *
  * sim_mem.h is stage 2's (port/native/sim). Until the stages' branches meet in one tree it is found on the include
- * path (stage 2's build and stage 1's test/build.sh pass its folder); in one tree it is ../sim/sim_mem.h. */
+ * path (stage 2's build passes its folder); in one tree it is ../sim/sim_mem.h. */
 #ifndef PPC_MEM_H
 #define PPC_MEM_H
 #include <stdint.h>

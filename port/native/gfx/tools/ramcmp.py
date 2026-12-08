@@ -11,7 +11,9 @@ step alone), each differing range is put in one of three classes:
     fixed      differs without the drawing, equal with it: memory only the drawing writes, now as the recomp has it
     both       differs either way: the step's or the dump's own (not the drawing's), or the drawing's on top
 
-SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 from __future__ import annotations
 

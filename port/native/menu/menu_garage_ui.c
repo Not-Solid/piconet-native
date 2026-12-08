@@ -15,7 +15,9 @@
  *
  * Flat things are drawn in 2D (the picture's 1080ths, menu_gx_2d), fixed to the view (in no frame). The engine is
  * menu_garage.h's; nothing here touches the game's memory.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1082,8 +1084,12 @@ static int paint_input(double now, uint32_t pr, uint32_t held, uint32_t repeat)
 }
 
 /* ---- SETTING: the machine select's panel, the one rail from ACCELERATION to MAX SPEED ---- */
-/* SETTING's slider: the setting rows' behaviour (menu_setrow.h: Left / Right a step of 5, held it goes on; the bar
- * dragged), its look the game's own panel (draw_setting) */
+/* SETTING's slider: the setting rows' behaviour (menu_setrow.h: Left / Right a step, held it goes on; the bar
+ * dragged), its look the game's own panel (draw_setting). Every whole value from 0 to 100 can be set (owner 12-05:
+ * no steps of 5): a press is 1; a hold goes by 1 for its first SETTING_HOLD_SLOW repeats, then by SETTING_HOLD_FAST
+ * (the whole rail in about 3 s), and a press after it lands on the exact value */
+#define SETTING_HOLD_SLOW 10
+#define SETTING_HOLD_FAST 3
 static msr_look setting_look(const garage_build *b)
 {
     msr_look lk;
@@ -1098,8 +1104,13 @@ static int setting_input(uint32_t pr, uint32_t repeat)
     int v = b.setting;
     const msr_look lk = setting_look(&b);
     msr_act act;
-    if (msr_keys(&lk, NULL, pr, repeat, &act) && act.what == MSR_DO_STEP)
-        v += 5 * act.step;
+    static int held;                       /* the repeats of this hold so far */
+    if (pr & (MENU_BTN_LEFT | MENU_BTN_RIGHT))
+        held = 0;
+    if (msr_keys(&lk, NULL, pr, repeat, &act) && act.what == MSR_DO_STEP) {
+        const int fresh = (pr & (MENU_BTN_LEFT | MENU_BTN_RIGHT)) != 0;
+        v += act.step * (!fresh && ++held > SETTING_HOLD_SLOW ? SETTING_HOLD_FAST : 1);
+    }
     if (pr & MENU_BTN_Y)
         v = GARAGE_SETTING_DEFAULT;
     v = v < 0 ? 0 : v > 100 ? 100 : v;
@@ -1768,7 +1779,7 @@ void gui_pointer(float x, float y, int valid, int held)
         msr_act act;
         if (!msr_drag(&lk, &d, NULL, x, &act))
             return;
-        const int s = (int)(act.amount * 20.0f + 0.5f) * 5;   /* (on the step of 5) */
+        const int s = (int)(act.amount * 100.0f + 0.5f);      /* (every whole value) */
         if (s != bb.setting)
             bb.setting = s, garage_set(&bb);
     }

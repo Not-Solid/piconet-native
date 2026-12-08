@@ -9,7 +9,9 @@
  * the type's width. The load is the integer converted to a single times 2^-scale (scale 0: exact).
  *
  * The pointers are host addresses in the arena (the memory rule): a halfword is big-endian there.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include "sim_mem.h"
 

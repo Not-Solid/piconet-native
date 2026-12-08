@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build.sh TREE OUT [a|b|b2|cov ...]: the hot-function bench (README.md here), Linux x86-64-v3 only. Never part of the
 # game's build: nothing here is compiled unless this is run (or CMake's PICONET_HOTBENCH, OFF by default).
 #   TREE  the generated tree the game was built from (build-fast.sh's FASTBUILD_OUT/gen/tree, or portable.py generate)

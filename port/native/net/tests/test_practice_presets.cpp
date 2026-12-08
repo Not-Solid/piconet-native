@@ -4,7 +4,9 @@
 // its defaults; values by name (a name gone dropped, a value brought into range), the CPU racers, the course; a mode
 // that is not here changes nothing, but the track shuffle's (removed in 0.7.2) is the race with no mode. No game. Exit 1 on
 // a failure.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <chrono>
 #include <cstdio>
 #include <cstring>

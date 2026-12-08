@@ -2,7 +2,9 @@
 // and the handler chained with another one for the same faults, installed before it or after it, as the emulator's
 // own is (Dolphin's MemTools: it handles faults of its own memory, and hands any other on by putting the action
 // before it back in place and raising the signal again).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

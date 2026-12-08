@@ -4,7 +4,9 @@
  * PILOT is the 41 pilots, each shown by their own machine (the machine picker, STOCK alone, five across, scrolling),
  * the pilot's name under the grid. Parts the player's save does not own (Options' "Follow the game's progression") are
  * dark and refused. The caller fits what A picks and previews what rests.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_PPICK_H
 #define MENU_PPICK_H
 #include <stdint.h>

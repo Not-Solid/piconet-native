@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # start-report-gate.sh EXE: land.sh's gate "start-report" (land-gates.txt). One hidden start of the build as a player
 # (APP_TEST_START_AS_PLAYER=1: a player's decisions, the window hidden), through the driver, asserting the start
 # report (handbook/driver.md "State and the start report"): every unit says a row, none was decided by the hidden

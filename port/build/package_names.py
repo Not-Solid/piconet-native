@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """package_names.py: whose names no copy may hold, gathered from this PC when a copy is made or searched
 (port/build/package_identities.py searches for them). Nothing here is written anywhere: the list exists while the
 script runs.

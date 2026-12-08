@@ -1,0 +1,24 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: the adapter's USB conversation over a fake HID device: what was written, what was read
+# Recorded by cut-1's harness (2026-12-06) with a fake HID layer: no USB device was opened.
+# The fake: an adapter always present; reports queued as listed. Rows: 'write' (bytes the old program wrote, hex),
+# 'read' (a channel's first read after the poll that took the queued reports).
+opened	1
+read	after: short(10), first byte 0x22 (A), good (A), good (B, sticks 0x80), 40 bytes (X)	2200 80 80 80 80 00 00 00 00 1	bad reports counted 3, good 2
+ask	channel 1 on
+ask	channel 1 on
+ask	channel 2 on
+ask	channel 3 on
+ask	channel 4 on (its rumble off)
+ask	channel 4 on
+ask	channel 1 off
+ask	channel 3 off
+ask	channel 4 off
+write	13
+write	1101000000
+write	1101000100
+write	1101000101
+write	1100000101
+write	1100000001
+write	1100000000
+write	1100000000
+closes	1

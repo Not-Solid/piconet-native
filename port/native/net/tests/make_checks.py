@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Inputs for the checks' vectors beyond the protocol's own (run.sh record): a whole message of each kind the
 coordinator sends, every member filled, then that message with each of its parts changed to what a coordinator should
 not send (null, left out, out of range, too long, control characters and the marks that turn the reading direction,

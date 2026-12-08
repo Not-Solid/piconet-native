@@ -89,18 +89,16 @@ bool sort_test() noexcept {
   return t;
 }
 
-Cls classify(const pipes::Recipe& r, uint32_t z, uint32_t count, bool depthTarget, bool stencilTarget, uint16_t& written, Why& why,
-             bool blendOff) noexcept {
+Cls classify(const pipes::Recipe& r, uint32_t z, uint32_t count, bool depthTarget, bool stencilTarget, uint16_t& written, Why& why) noexcept {
   written = 0, why = Why::None;
   const pipes::DrawZ dz = pipes::draw_z(r, z);
   bool all = true;
   for (uint32_t i = 0; i < count && i < 4; ++i) {
     written |= static_cast<uint16_t>((dz.att[i].mask & 0xFu) << (4 * i));
-    all = all && ((i == 0 && blendOff) || whole(dz.att[i]));
+    all = all && whole(dz.att[i]);
   }
   const bool test = depthTarget && dz.depth, write = test && dz.depthWrite;
-  if (stencilTarget && r.stencilMark)
-    return why = Why::Stencil, Cls::Barrier;
+  (void)stencilTarget;  // (gpu-1 piece 5: no draw marks a stencil: the alpha marks are deleted)
   if (!write)  // (Vulkan writes depth only where it tests it)
     return !all ? Cls::Blend : r.discards ? Cls::Alpha : Cls::Plain;
   if (!all) {

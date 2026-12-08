@@ -7,7 +7,7 @@ page per area; the folder READMEs below hold each folder's history.
 |---|---|
 | `core/` | The race core, a C++20 library compiled into the program: a race set up from a launch file or a replay, the link to the relay, rollback, replays recorded and played. `third_party/picojson` is BSD-2-Clause. |
 | `facts/` | One table of the game's addresses, offsets, masks and limits (`game.tsv`); the code includes the numbers generated from it (`generated/`). |
-| `image/` | The patch image: PowerPC routines and data (`mod.bin`) and the patched words of the game's code (`patches.json`), both made by `build.py`, not stored. The program's build reads its memory map (`routines/`). |
+| `image/` | The patch image: PowerPC routines and data (`mod.bin`) and the patched words of the game's code (`patches.json`). The program's build reads its memory map (`routines/`). |
 | `native/` | The native program, below. |
 
 ## native

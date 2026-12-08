@@ -1,5 +1,9 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModeOperators.cs, ModeMaths.cs, ModeNames.cs.
 #include "operators.h"
+#include "../../ppc/gekko_fp.h"   // the processor's estimate and fused single (GameSqrt)
 
 #include <cmath>
 #include <limits>
@@ -89,66 +93,16 @@ int FoldFunction(const std::string& function, ModeType type, int cell) {
 
 namespace ModeMaths {
 
-static uint64_t Bits(double v) {
-    uint64_t b;
-    std::memcpy(&b, &v, 8);
-    return b;
-}
-static double FromBits(uint64_t b) {
-    double v;
-    std::memcpy(&v, &b, 8);
-    return v;
-}
-
-static const int RsqrtTable[32][2] = {
-    {0x1a7e800, -0x568}, {0x17cb800, -0x4f3}, {0x1552800, -0x48d}, {0x130c000, -0x435},
-    {0x10f2000, -0x3e7}, {0x0eff000, -0x3a2}, {0x0d2e000, -0x365}, {0x0b7c000, -0x32e},
-    {0x09e5000, -0x2fc}, {0x0867000, -0x2d0}, {0x06ff000, -0x2a8}, {0x05ab800, -0x283},
-    {0x046a000, -0x261}, {0x0339800, -0x243}, {0x0218800, -0x226}, {0x0105800, -0x20b},
-    {0x3ffa000, -0x7a4}, {0x3c29000, -0x700}, {0x38aa000, -0x670}, {0x3572000, -0x5f2},
-    {0x3279000, -0x584}, {0x2fb7000, -0x524}, {0x2d26000, -0x4cc}, {0x2ac0000, -0x47e},
-    {0x2881000, -0x43a}, {0x2665000, -0x3fa}, {0x2468000, -0x3c2}, {0x2287000, -0x38e},
-    {0x20c1000, -0x35e}, {0x1f12000, -0x332}, {0x1d79000, -0x30a}, {0x1bf4000, -0x2e6},
-};
-
-static double ApproximateRsqrt(double value) {
-    uint64_t bits = Bits(value);
-    uint64_t mantissa = bits & 0x000FFFFFFFFFFFFFull;
-    int64_t exponent = int64_t(bits & 0x7FF0000000000000ull);
-    uint64_t lsb = uint64_t(exponent) & 0x0010000000000000ull;
-    exponent = (0x3FF0000000000000LL - ((exponent - 0x3FE0000000000000LL) / 2)) & 0x7FF0000000000000LL;
-    uint32_t i = uint32_t((lsb | mantissa) >> 37);
-    int based = RsqrtTable[i / 2048][0], dec = RsqrtTable[i / 2048][1];
-    int sum = based + dec * int(i % 2048);
-    return FromBits(uint64_t(exponent) | (uint64_t(int64_t(sum)) << 26));
-}
-
-static double Force25Bit(double value) {
-    uint64_t bits = Bits(value);
-    return FromBits((bits & 0xFFFFFFFFF8000000ull) + (bits & 0x0000000008000000ull));
-}
-
-static float SingleFma(double a, double c, double addend) {
-    c = Force25Bit(c);
-    double result = std::fma(a, c, addend);
-    uint64_t bits = Bits(result);
-    if ((bits & 0x1FFFFFFFull) == 0x10000000ull) {
-        double aPrime = addend - result;
-        double bPrime = result + aPrime;
-        double error = std::fma(a, c, aPrime) + (addend - bPrime);
-        if (error != 0.0) result = FromBits((error > 0.0) == (result > 0.0) ? bits + 1 : bits - 1);
-    }
-    return float(result);
-}
-
+// The game's square root (main.dol 0x8006D0B4); the processor's operations are gekko_fp.h's (one copy for the
+// program; cut-1 2026-12-06).
 float GameSqrt(float x) {
     if (std::isnan(x) || (std::isinf(x) && x > 0)) return x;
     if (!(x > 0) || !std::isnormal(x)) return 0;
     float half = float(0.5 * double(x));
-    double y = ApproximateRsqrt(double(x));
+    double y = gekko_frsqrte(double(x));
     for (int i = 0; i < 2; i++) {
-        float square = float(y * Force25Bit(y));
-        float step = -SingleFma(double(square), double(half), -1.5);
+        float square = float(y * gekko_round25(y));
+        float step = -float(gekko_fma_single_d(double(square), gekko_round25(double(half)), -1.5));
         y = double(float(y * double(step)));
     }
     return float(y * double(x));

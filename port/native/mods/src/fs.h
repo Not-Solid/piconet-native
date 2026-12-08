@@ -1,6 +1,8 @@
 // fs.h: host paths for the mod library. A host path is the system's narrow encoding (app_paths.h); a path inside a
 // mod is UTF-8 with '/'. std::filesystem holds both apart.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <cstdint>
 #include <filesystem>

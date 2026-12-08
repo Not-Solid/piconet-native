@@ -11,7 +11,9 @@
  * release store); readers take only published rows. Its log line is written once, by whichever of the caller and
  * app_report_log_ready gets it first (an atomic exchange), so rows said before the log has its place (app_start_output)
  * are written then. Nothing is allocated: the table is static; a row past its size is counted and said once.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_REPORT_H
 #define APP_REPORT_H
 #include <stddef.h>

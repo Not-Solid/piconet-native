@@ -1,7 +1,9 @@
 // app_lanes.h: the machines' task on several cores ("lanes") for per-machine rollback's batch (app_partial.cpp), and
 // the audit that says what the batch's jobs share in game memory. handbook/sim.md "Lanes" is the page; the batch on
 // lanes itself is app_partial.cpp's ("Lanes"), this file its threads.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #ifndef APP_LANES_H
 #define APP_LANES_H
 #include <cstdint>

@@ -63,10 +63,9 @@ gpu::TextureFormat color_format() noexcept;
 gpu::TextureFormat depth_format() noexcept;
 uint32_t sample_count() noexcept;
 RenderTargetLayout scene_render_target_layout() noexcept;
-// The scene target's layout at another sample count (a change of MSAA made ahead: its pipelines compiled first), and with
-// the motion blur's motion attachment or without (the host's Motion Blur turned on or off, made ahead the same way)
+// The scene target's layout at another sample count (a change of MSAA made ahead: its pipelines compiled first); the same with
+// Motion Blur on or off (gpu-1 piece 4: the motion is drawn in a pass of its own)
 RenderTargetLayout scene_render_target_layout_at(uint32_t samples) noexcept;
-RenderTargetLayout scene_render_target_layout_at(uint32_t samples, bool motion) noexcept;
 bool uses_reversed_z() noexcept;
 
 DrawTypeId register_draw_type(const DrawTypeDescriptor& desc);

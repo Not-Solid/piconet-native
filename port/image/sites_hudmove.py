@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The classic HUD's moves (port/core/src/hud_move.cpp): each part of the game's own race HUD moved, turned and
 mirrored as one piece, from a layout the host reads. The drawing only. Native form only. sites.py calls add().
 

@@ -11,7 +11,9 @@
  *
  * Native only; the rows read their arguments and write nothing the game reads. The hook is the app's (gfx_dev.c sets it at
  * gfx_dev_open, before any step); the rollback worker's calls return at once there (its pipe's words are dropped too).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 
 /* what: 0 a BP word just written, 1 a copy's BP 0x52 about to be written (a: 1 to the display), 2 a list call just written (a its

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # Fuzzes the core's readers of other people's data (tests/fuzz_*.cpp; from the client's security audits, of which
 # the 0.3.0 audit's packs mode is fuzz_packs.cpp): builds
 # the library and the harness with g++ and the address and undefined-behaviour sanitizers (and the check of numbers

@@ -32,7 +32,9 @@
  * profile; never under WSL, whose desktop would put them on Windows' Start menu).
  *
  * The test variable: PICONET_TEST_CLASSES=FILE makes the store a text file (one value a line: key TAB name TAB
- * value), so that a test's hook never writes the PC's own registry or XDG folders. SPDX-License-Identifier: GPL-3.0-or-later */
+ * value), so that a test's hook never writes the PC's own registry or XDG folders. SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_INSTALL_H
 #define APP_INSTALL_H
 

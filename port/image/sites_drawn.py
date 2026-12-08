@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A machine's drawn transform: where it is drawn against where the race has it (sites.py calls add() before the
 routines that read it). Native form only: the fork's image does not have it.
 

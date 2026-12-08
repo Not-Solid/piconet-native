@@ -1,6 +1,8 @@
 // The core's test program: runs the tests of test_*.cpp one after another against a host that is 24 MiB of plain
 // memory (harness.h), and holds their time limit. Run by tests/run.sh.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "files.h"
@@ -28,6 +30,14 @@ void TestTheRateFollowsTheScreenInTheRace();
 // test_guest.cpp
 void TestGuestMemory();
 void TestHelpers();
+// test_helpers.cpp
+void TestTheHashesPublishedExamples();
+void TestBase64AsRfc4648();
+void TestAWholeTextNumber();
+void TestTheStringHelpers();
+void TestTheFileHelpers();
+void TestAFailedFlushIsReported();
+void TestTheLogByLevel();
 // test_rollback.cpp
 void TestUndoLog();
 void TestOneLogsJumpByAKey();
@@ -81,6 +91,7 @@ void TestACustomMachinesOwnPartWordsOnAStatPack();
 void TestARelayWhoseClockIsNoClock();
 void TestAGameClosedMidRaceEndsAsLeftRacing();
 void TestARelayGoneMidRaceNeverHoldsTheFrames();
+void TestALateSeatHoldsNoGameAtTheRunAheadLimit();
 void TestARelayGoneOnTheResultsCountsToTheirEnd();
 void TestTheExitWhenTheGameStopsWhileItsSeatRaces();
 void TestTheResultsAreLeftThirtySecondsAfterEveryRacersPage();
@@ -267,11 +278,14 @@ void TestLivePlacesShowInTheStanding();
 void TestSeatBaseSpeed();
 void TestEveryWordRuns();
 void TestTheGamesSquareRootIsTheCompilers();
+void TestTheGamesSquareRootIsTheProcessors();
 void TestTheGeneratorIsTheReferences();
 void TestWaitsRunInTheBlock();
 void TestTheLanguageVectorRuns();
 void TestGameStartComesFirst();
 void TestTheRaceWordsRun();
+void TestTheRollingStartOnTheRacingLines();
+void TestTheRollingLinesWordOfAMatch();
 void TestStartGapZeroKeepsEveryPairApart();
 void TestTheKnockoutEndsWithItsPlaces();
 void TestARaceThatWaitsRanksTheOut();
@@ -291,6 +305,17 @@ void TestAStatPacksConstants();
 // test_options_screen.cpp
 void TestTheControllerSetupStart();
 void TestTheControllerSetupKey();
+// test_rivals.cpp
+void TestASmoothedRivalOnTheRoadKeepsItsHeight();
+void TestAHeldFrameKeepsTheOffset();
+void TestAPlayersGameKeepsNoSmoothingLog();
+void TestWhatIsNotANumberSnapsOrCutsNothing();
+void TestARivalInTheAirKeepsTheWholeOffset();
+void TestEachRivalFadesWithItsOwnCorrections();
+void TestARollbacksCorrectionIsSmoothedAndCut();
+void TestTheSmoothingsTestBits();
+void TestTheOwnViewIsNeverSmoothed();
+void TestTheRacesPlaceIsPutBack();
 // test_hits.cpp
 void TestHitsAFrameShowedAreNotShownAgain();
 void TestARollbackShowsTheHitItRevealed();
@@ -405,6 +430,21 @@ void TestThePanelBeforeARace()
   TestTheRaceScene();
 }
 
+// The rivals drawn smoothly through rollbacks (test_rivals.cpp): the image's smooth.py checks, and the own view.
+void TestTheRivalsSmoothing()
+{
+  TestASmoothedRivalOnTheRoadKeepsItsHeight();
+  TestAHeldFrameKeepsTheOffset();
+  TestAPlayersGameKeepsNoSmoothingLog();
+  TestWhatIsNotANumberSnapsOrCutsNothing();
+  TestARivalInTheAirKeepsTheWholeOffset();
+  TestEachRivalFadesWithItsOwnCorrections();
+  TestARollbacksCorrectionIsSmoothedAndCut();
+  TestTheSmoothingsTestBits();
+  TestTheOwnViewIsNeverSmoothed();
+  TestTheRacesPlaceIsPutBack();
+}
+
 // The hits and lunges a rollback reveals (test_hits.cpp): each shown once, never what a frame already showed.
 void TestTheHitsARollbackReveals()
 {
@@ -424,6 +464,7 @@ void TestARaceAgainstARelay()
   TestARelayWhoseClockIsNoClock();
   TestAGameClosedMidRaceEndsAsLeftRacing();
   TestARelayGoneMidRaceNeverHoldsTheFrames();
+  TestALateSeatHoldsNoGameAtTheRunAheadLimit();
   TestARelayGoneOnTheResultsCountsToTheirEnd();
   TestTheExitWhenTheGameStopsWhileItsSeatRaces();
   TestTheResultsAreLeftThirtySecondsAfterEveryRacersPage();
@@ -553,6 +594,12 @@ int main(int argc, char** argv)
     return SaveOptionsOf(argv[2]);
   TestGuestMemory();
   TestHelpers();
+  TestTheHashesPublishedExamples();
+  TestBase64AsRfc4648();
+  TestAWholeTextNumber();
+  TestTheStringHelpers();
+  TestTheFileHelpers();
+  TestAFailedFlushIsReported();
   TestAlerts();
   TestTheUndoLogAndItsGuard();
   TestAnotherThreadsWriteUnderRollback();
@@ -665,6 +712,7 @@ int main(int argc, char** argv)
   TestTheControllerSetupStart();
   TestTheControllerSetupKey();
   TestTheHitsARollbackReveals();
+  TestTheRivalsSmoothing();
   TestStatPacks();
   TestTheOutTestsCases();
   TestTheOutTestReadsTheGame();
@@ -699,11 +747,14 @@ int main(int argc, char** argv)
   TestSeatBaseSpeed();
   TestEveryWordRuns();
   TestTheGamesSquareRootIsTheCompilers();
+  TestTheGamesSquareRootIsTheProcessors();
   TestTheGeneratorIsTheReferences();
   TestWaitsRunInTheBlock();
   TestTheLanguageVectorRuns();
   TestGameStartComesFirst();
   TestTheRaceWordsRun();
+  TestTheRollingStartOnTheRacingLines();
+  TestTheRollingLinesWordOfAMatch();
   TestStartGapZeroKeepsEveryPairApart();
   TestTheKnockoutEndsWithItsPlaces();
   TestARaceThatWaitsRanksTheOut();
@@ -715,6 +766,7 @@ int main(int argc, char** argv)
   TestTheGameShadowWithRays();
   TestTheGhostWords();
   TestThePreparedInterpreterIsThePlainOne();
+  TestTheLogByLevel();  // (last: it leaves its own host as the core's)
   std::printf("%d checks, %d failed\n", s_checks, s_failed);
   return s_failed == 0 ? 0 : 1;
 }

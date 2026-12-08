@@ -30,7 +30,9 @@
  * game's CPU driver takes seat 0 (app_solo.c app_solo_cpu_drives, shared with Grand Prix's test switch), so a headless
  * run finishes its three laps with no steering script. The run stays race type 2 as long as the game's checks hold
  * (the stats, the time against the frames: the log says the type at every change); its time is the CPU's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # testgame-lib.sh: how a test game on Windows is staged, given a game slot, run under the house locks and checked gone.
 # Sourced (never run) by wincheck.sh and testgame.sh (the driver's start: port/native/driver, handbook/driver.md), so
 # both stage, slot and start a game the same way. Needs land-lib.sh sourced first (current_build, aur_name, vc_dll,

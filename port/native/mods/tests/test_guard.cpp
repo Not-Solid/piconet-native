@@ -1,7 +1,9 @@
 // test_guard.cpp: the launcher's ModGuardTests.cs: the guard on made-up files (car data passes for the race only when
 // every field the race reads is the disc's, a course file only when nothing but its fog differs) and the overlays a
 // start is given (code never, single-player files offline only, the file of a mod on top over a lower one's).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "harness.h"
 
 using namespace mods;

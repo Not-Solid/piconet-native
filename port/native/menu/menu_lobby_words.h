@@ -7,7 +7,9 @@
  * tools/lobbywords.py --gate (build-fast.sh, every build) fails the build when a lobby screen holds a term or a clock
  * format of its own, or decides a face outside ml_face (menu_lobby.c).
  * Plain C, no drawing: the Discord card's unit (app_presence.c) and its test take it too.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_LOBBY_WORDS_H
 #define MENU_LOBBY_WORDS_H
 #include <stddef.h>

@@ -1,17 +1,16 @@
-/* app_input_adapter.c: the GameCube adapter (Wii U adapter protocol, 057e:0337; the owner's Lossless adapter), as the
- * recomp's Dolphin reads it (forks/recompcore Source/Core/InputCommon/GCAdapter.cpp), over SDL's hidapi in place of
- * libusb: the SDL aurora-present carries has the same libusb-backed hidapi SDL's own GameCube driver opens it with.
+/* app_input_adapter.c: the GameCube adapter (the Wii U adapter's USB protocol, 057e:0337; the owner's Lossless adapter)
+ * over SDL's hidapi (the SDL aurora-present carries: its libusb-backed hidapi, the one SDL's own GameCube driver opens
+ * it with).
  *
- *   the scan    while a port is set to the adapter and it is not open: an attempt every half second
- *               (ScanThreadFunc's Setup, then SleepCurrentThread(500)). This is the launcher's hand-off: its controller
- *               helper holds the adapter while no game runs and lets go as a game starts (ControllerHelper.HoldForGame);
- *               the game keeps trying until it has it.
- *   the start   0x13 written once (the adapter then sends its 37-byte payloads)
- *   the reads   at each poll every payload waiting is taken (non-blocking), the last one kept: ProcessInputPayload
- *               (size 37, first byte 0x21; per channel: the type byte, two button bytes, the sticks, the triggers),
- *               a channel newly connected answers its origin once (PAD_GET_ORIGIN, GCAdapter::Input)
- *   rumble      0x11 and four motor bytes when a channel's command changed, none for a wireless controller
- *               (GCAdapter::Output), all four stopped when the adapter closes (ResetRumble)
+ *   the scan    while a port is set to the adapter and it is not open: an attempt every half second. This is the
+ *               launcher's hand-off: its controller helper holds the adapter while no game runs and lets go as a game
+ *               starts (ControllerHelper.HoldForGame); the game keeps trying until it has it.
+ *   the reports one input report (0x21, 37 bytes) a poll carries the four channels: each 9 bytes from 1 + 9 x the
+ *               channel, its type byte (a controller when bit 4 or 5 is set: bit 4 wired, bit 5 wireless), two button
+ *               bytes, the main stick x y, the C-stick x y, L, R. The start is the one byte 0x13, a rumble write 0x11 and
+ *               the four channels' motors (SDL's GameCube HIDAPI driver, SDL_hidapi_gamecube.c, zlib: the protocol's
+ *               facts; the vectors adapter_reports.tsv and adapter_io.tsv). A controller new in a channel asks for its
+ *               origin in that report's status (SPEC-input.md "The GameCube adapter").
  *   a failure   a read that fails closes it; the scan opens it again
  *   the thread  (nogxF) the scan's open, the start byte, the rumble writes and the close are the adapter's own thread's
  *               ("the adapter's thread", below); the game's thread asks and reads
@@ -25,7 +24,9 @@
  * always plugged in, opened and closed as the real one, whose four channels follow a script: "FIELD:CHAN:BUTTONS,..."
  * (CHAN 1-4; BUTTONS the GameCube status word in hex, APP_PAD_*, or - for no controller in that channel), each step
  * from its field (app_frame_number) until the channel's next; a channel never named has no controller. Sticks at rest.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +49,8 @@ static SDL_hid_device *s_dev;   /* (the game's thread) the open adapter it reads
 static int s_said_scan, s_said_forbidden;
 static char s_error[256];   /* why the last open failed: "" none there */
 static uint64_t s_payloads, s_bad;
+static app_adapter_stats s_win, s_all;   /* (the game's thread) the read counted: the last 10 s, and since the open */
+static char s_way[96];                    /* (the game's thread) the open's driver word */
 
 enum { TYPE_NONE, TYPE_WIRED, TYPE_WIRELESS };
 static struct {
@@ -234,6 +237,7 @@ static struct {
     int failed;                 /* an open failed since the game's thread last looked: why, error */
     uint8_t rumble[4], sent[4]; /* the motors' bytes asked, and those last written */
     char why[256], error[256], start_why[256];
+    char way[96];               /* (an open's) which driver it was opened through: app_adapter_way */
     double scan_until;          /* (the game's) the presence scan is wanted until then (now_s): app_input_adapter_present */
     double scan_next;           /* the thread's next presence scan (now_s): each half second; the start's scan sets the first */
     int idle;                   /* the thread sleeps with nothing to do (no timeout): a new ask wakes it */
@@ -281,21 +285,24 @@ static int enumerate(unsigned vid, unsigned pid)
     return list != NULL;
 }
 
-/* GCAdapter.cpp Setup: one attempt (the thread's, nothing held); *present: plugged in (opened, or listed) */
-static SDL_hid_device *open_once(char *why, char *error, int *start_bad, char *start_why, int *present)
+/* One attempt to open it (the thread's, nothing held; 256-byte buffers). Not opened: why = SDL's words, *present = it is
+ * listed, error = why when it is there (another program holds it, no driver) else "". Opened: the start byte written
+ * once (a failed write said by start_bad, start_why) */
+#define CMD_START 0x13
+static SDL_hid_device *open_once(char *why, char *error, int *start_bad, char *start_why, int *present, char *way)
 {
     SDL_hid_device *dev = app_input_sdl_fns.hid_open(VID, PID, NULL);
-    *start_bad = 0;
-    *present = dev != NULL;
     if (!dev) {
         snprintf(why, 256, "%s", app_input_sdl_fns.GetError());
-        /* (plugged in and not opened = in use or no driver, its reason kept; else "") */
         *present = enumerate(VID, PID);
         snprintf(error, 256, "%s", *present ? why : "");
         return NULL;
     }
-    const unsigned char start = 0x13;   /* the adapter's begin: payloads from here */
-    if (app_input_sdl_fns.hid_write(dev, &start, 1) < 0) {
+    *present = 1;
+    const SDL_hid_device_info *info = app_input_sdl_fns.hid_get_device_info ? app_input_sdl_fns.hid_get_device_info(dev) : NULL;
+    snprintf(way, 96, "%s", app_adapter_way(info ? info->path : NULL));
+    static const unsigned char start[1] = {CMD_START};
+    if (app_input_sdl_fns.hid_write(dev, start, sizeof start) < 0) {
         *start_bad = 1;
         snprintf(start_why, 256, "%s", app_input_sdl_fns.GetError());
     }
@@ -306,7 +313,7 @@ static void adapter_thread_body(void)
     double next = 0;
     mx_lock();
     for (;;) {
-        if (A.dev && (A.close_ask || (A.handed && !A.want))) {   /* ResetRumble, then closed */
+        if (A.dev && (A.close_ask || (A.handed && !A.want))) {   /* every motor stopped, then closed */
             SDL_hid_device *dev = A.dev;
             mx_unlock();
             const unsigned char stop[5] = {0x11, 0, 0, 0, 0};
@@ -339,15 +346,15 @@ static void adapter_thread_body(void)
                 continue;
             }
             next = t + (A.want == 2 ? 2.0 : 0.5);   /* (only the ports page's wait for a press: a slower look) */
-            char why[256] = "", error[256] = "", start_why[256] = "";
+            char why[256] = "", error[256] = "", start_why[256] = "", way[96] = "";
             int start_bad = 0, present = 0;
             mx_unlock();
-            SDL_hid_device *dev = open_once(why, error, &start_bad, start_why, &present);
+            SDL_hid_device *dev = open_once(why, error, &start_bad, start_why, &present, way);
             mx_lock();
             A.present = present;
             if (dev) {
                 A.dev = dev, A.handed = 1, A.start_bad = start_bad;
-                memcpy(A.start_why, start_why, sizeof A.start_why);
+                memcpy(A.start_why, start_why, sizeof A.start_why), memcpy(A.way, way, sizeof A.way);
                 memset(A.rumble, 0, sizeof A.rumble), memset(A.sent, 0, sizeof A.sent);
             } else {
                 A.failed = 1;
@@ -461,23 +468,24 @@ static int keep_scanning(void)
 
 /* (the game's thread, at a poll) a scan of the thread's over 5 ms: a [pad-time] line, the first and then one each 10 s at
  * most, with how many since */
-static void said_slow(void)
+static double said_slow(void)   /* (its clock read, the poll's too: 0 when the thread is not made) */
 {
     static uint64_t said;
     static double said_at = -1e9;
     if (!A.on)
-        return;
+        return 0;
     mx_lock();
     const uint64_t slow = A.slow, scans = A.scans;
     const double last = A.slow_last_ms, total = A.scan_ms;
     mx_unlock();
     const double t = now_s();
     if (slow == said || t - said_at < 10.0)
-        return;
+        return t;
     app_say("[pad-time] the adapter's thread, field %llu: a presence scan (a HID enumeration) %.2f ms; %llu over 5 ms since "
             "the last such line, the thread's %llu scans %.0f ms in all (none on the game's thread after the start)",
             (unsigned long long)app_frame_number(), last, (unsigned long long)(slow - said), (unsigned long long)scans, total);
     said = slow, said_at = t;
+    return t;
 }
 
 /* SDL's start at a first start (app_input.c start_sdl, as 0.7.32): ONE presence scan on the game's thread, the answer
@@ -566,8 +574,10 @@ static void let_go(int wait, int want_after)
     if (had) {
         memset(s_port, 0, sizeof s_port);
         memset(s_rumble, 0, sizeof s_rumble);
-        app_say("input: the GameCube adapter closed (%llu payloads, %llu not read)", (unsigned long long)s_payloads,
-                (unsigned long long)s_bad);
+        char text[512];
+        app_adapter_stats_text(&s_all, now_s(), s_way, text, sizeof text);
+        app_say("input: the GameCube adapter closed (%llu payloads, %llu not read); while it was open: %s",
+                (unsigned long long)s_payloads, (unsigned long long)s_bad, text);
     }
 }
 
@@ -595,7 +605,7 @@ static void take(void)
     }
     if (A.dev && A.handed && !A.close_ask) {
         dev = A.dev, A.handed = 0, start_bad = A.start_bad;
-        memcpy(start_why, A.start_why, sizeof start_why);
+        memcpy(start_why, A.start_why, sizeof start_why), memcpy(s_way, A.way, sizeof s_way);
     }
     mx_unlock();
     if (failed) {
@@ -613,48 +623,131 @@ static void take(void)
     memset(s_rumble, 0, sizeof s_rumble);
     s_said_scan = 0;
     s_error[0] = 0;
-    app_say("input: the GameCube adapter is open");
+    memset(&s_win, 0, sizeof s_win), memset(&s_all, 0, sizeof s_all);
+    s_win.since = s_all.since = now_s();
+    app_say("input: the GameCube adapter is open (through %s)", s_way);
 }
 
-/* GCAdapter.cpp ProcessInputPayload */
+/* ---- the read counted (the coordinator's ask, 2026-12-06: a player's input delay with the adapter in Wii U mode).
+ * Per poll of the game's (a field): how many new input reports it found. The adapter sends 125 a second, so a poll at
+ * 59.94 a second finds two most of the time; a poll that finds none hands the game the previous report again (the stick
+ * on screen older than the frame). Counted with no clock read of its own (said_slow's), no wait, no thread. ---- */
+#define STATS_EVERY_S 10.0
+void app_adapter_stats_poll(app_adapter_stats *s, int reports, int bad)
+{
+    s->polls++, s->reports += (uint64_t)reports, s->bad += (uint64_t)bad;
+    if (reports == 0) {
+        s->none++;
+        if (++s->run > s->longest)
+            s->longest = s->run;
+    } else {
+        s->run = 0;
+        if (reports == 1)
+            s->one++;
+        else if (reports == 2)
+            s->two++;
+        else
+            s->more++;
+    }
+}
+void app_adapter_stats_text(const app_adapter_stats *s, double now, const char *way, char *out, size_t size)
+{
+    const double secs = now - s->since;
+    snprintf(out, size,
+             "%.1f reports a second (%llu in %.1f s); of %llu polls %llu found no new report (the pad state repeated), "
+             "%llu exactly one, %llu two, %llu more than two; the longest run with no new report %llu polls; %llu "
+             "reports refused as malformed; opened through %s",
+             secs > 0 ? (double)s->reports / secs : 0.0, (unsigned long long)s->reports, secs, (unsigned long long)s->polls,
+             (unsigned long long)s->none, (unsigned long long)s->one, (unsigned long long)s->two,
+             (unsigned long long)s->more, (unsigned long long)s->longest, (unsigned long long)s->bad,
+             way && way[0] ? way : "unknown");
+}
+/* which driver the adapter was opened through, from the device path SDL's hidapi gives: Windows' own HID driver's paths
+ * are \\?\HID#...; the generic USB driver a player may have installed (WinUSB, read through libusb) gives a bus and
+ * port path; Linux's hidraw /dev/hidraw*. Anything else, or no path: unknown */
+const char *app_adapter_way(const char *path)
+{
+    if (!path || !path[0])
+        return "unknown";
+    if (!strncmp(path, "\\\\?\\", 4) && (strstr(path, "HID#") || strstr(path, "hid#")))
+        return "Windows' own HID driver";
+    if (!strncmp(path, "/dev/hidraw", 11))
+        return "Linux's hidraw driver";
+    if (path[0] >= '0' && path[0] <= '9' && strchr(path, ':') && !strchr(path, '\\'))
+        return "the generic USB driver (WinUSB or libusb, installed for other programs)";
+    return "unknown";
+}
+
+/* One input report into s_port's four channels (the game's thread) */
 static void payload(const uint8_t *data)
 {
+    static const uint16_t bits1[8] = {APP_PAD_A, APP_PAD_B, APP_PAD_X, APP_PAD_Y,
+                                      APP_PAD_LEFT, APP_PAD_RIGHT, APP_PAD_DOWN, APP_PAD_UP};
+    static const uint16_t bits2[4] = {APP_PAD_START, APP_PAD_Z, APP_PAD_R, APP_PAD_L};
     for (int chan = 0; chan < 4; chan++) {
         const uint8_t *c = data + 1 + 9 * chan;
-        const int type = (c[0] >> 4) & 1 ? TYPE_WIRED : (c[0] >> 5) & 1 ? TYPE_WIRELESS : TYPE_NONE;
-        app_gcpad pad;
-        memset(&pad, 0, sizeof pad);
-        pad.connected = 1;
-        pad.stick_x = pad.stick_y = pad.substick_x = pad.substick_y = 0x80;
-        if (type != TYPE_NONE) {
-            const uint8_t b1 = c[1], b2 = c[2];
-            static const uint16_t bits1[8] = {APP_PAD_A, APP_PAD_B, APP_PAD_X, APP_PAD_Y,
-                                              APP_PAD_LEFT, APP_PAD_RIGHT, APP_PAD_DOWN, APP_PAD_UP};
-            static const uint16_t bits2[4] = {APP_PAD_START, APP_PAD_Z, APP_PAD_R, APP_PAD_L};
+        const int type = (c[0] & 0x10) ? TYPE_WIRED : (c[0] & 0x20) ? TYPE_WIRELESS : TYPE_NONE;
+        app_gcpad *st = &s_port[chan].status;
+        memset(st, 0, sizeof *st);
+        st->connected = 1;
+        if (type == TYPE_NONE) {   /* app_pad.c makes this the console's "no controller" read */
+            st->button = APP_PAD_ERR_STATUS;
+            st->stick_x = st->stick_y = st->substick_x = st->substick_y = 0x80;
+        } else {
             for (int i = 0; i < 8; i++)
-                if (b1 >> i & 1)
-                    pad.button |= bits1[i];
+                if (c[1] & (1u << i))
+                    st->button |= bits1[i];
             for (int i = 0; i < 4; i++)
-                if (b2 >> i & 1)
-                    pad.button |= bits2[i];
-            pad.stick_x = c[3], pad.stick_y = c[4], pad.substick_x = c[5], pad.substick_y = c[6];
-            pad.trigger_l = c[7], pad.trigger_r = c[8];
-        } else
-            pad.button = APP_PAD_ERR_STATUS;   /* not WantsDeterminism: no controller in that channel */
-        if (type != TYPE_NONE && s_port[chan].type == TYPE_NONE) {
-            app_say("input: GameCube adapter: a controller on port %d (type %02x)", chan + 1, c[0]);
-            pad.button |= APP_PAD_GET_ORIGIN;
-            s_port[chan].origin = pad;
-            s_port[chan].is_new = 1;
+                if (c[2] & (1u << i))
+                    st->button |= bits2[i];
+            st->stick_x = c[3], st->stick_y = c[4], st->substick_x = c[5], st->substick_y = c[6];
+            st->trigger_l = c[7], st->trigger_r = c[8];
+        }
+        /* a controller new in the channel (none there before): this report's reads ask for its origin */
+        s_port[chan].is_new = type != TYPE_NONE && s_port[chan].type == TYPE_NONE;
+        if (s_port[chan].is_new) {
+            s_port[chan].origin = *st;
+            app_say("input: GameCube adapter: a controller on port %d (type %02X)", chan + 1, c[0]);
         }
         s_port[chan].type = type;
-        s_port[chan].status = pad;
     }
+}
+
+void app_input_adapter_input(int chan, app_gcpad *out)
+{
+    memset(out, 0, sizeof *out);
+    out->connected = 1;
+    out->stick_x = out->stick_y = out->substick_x = out->substick_y = 0x80;
+    if (!is_open() || chan < 0 || chan > 3)
+        return;
+    if (!s_port[chan].status.connected) {   /* (no report yet: no controller) */
+        out->button = APP_PAD_ERR_STATUS;
+        return;
+    }
+    *out = s_port[chan].status;
+    if (s_port[chan].is_new)
+        out->button |= APP_PAD_GET_ORIGIN;
+}
+
+void app_input_adapter_output(int chan, int on, int allowed)
+{
+    if (!is_open() || !allowed || chan < 0 || chan > 3 || s_port[chan].type == TYPE_WIRELESS)
+        return;
+    const uint8_t v = on ? 1 : 0;
+    if (s_rumble[chan] == v)
+        return;
+    s_rumble[chan] = v;
+    if (!s_dev || !A.on)
+        return;   /* (the fake adapter: no USB) */
+    mx_lock();
+    memcpy(A.rumble, s_rumble, sizeof A.rumble);
+    wake_thread();
+    mx_unlock();
 }
 
 void app_input_adapter_poll(int wanted)
 {
-    said_slow();
+    const double now = said_slow();
     if (fake_on()) {
         if (!wanted) {
             app_input_adapter_close();
@@ -690,15 +783,23 @@ void app_input_adapter_poll(int wanted)
             return;
     }
     uint8_t buf[64], last[PAYLOAD];
-    int got = 0, n;
+    int got = 0, bad = 0, n;
     while ((n = app_input_sdl_fns.hid_read_timeout(s_dev, buf, sizeof buf, 0)) > 0) {
-        if (n != PAYLOAD || buf[0] != 0x21) {   /* "This can occur for a few frames on initialization" */
-            s_bad++;
+        if (n != PAYLOAD || buf[0] != 0x21) {   /* (not an input report: not read) */
+            s_bad++, bad++;
             continue;
         }
         memcpy(last, buf, PAYLOAD);
-        got = 1;
+        got++;
         s_payloads++;
+    }
+    app_adapter_stats_poll(&s_win, got, bad), app_adapter_stats_poll(&s_all, got, bad);
+    if (now - s_win.since >= STATS_EVERY_S) {   /* (the clock said_slow read above: none more) */
+        char text[512];
+        app_adapter_stats_text(&s_win, now, s_way, text, sizeof text);
+        app_say("input: the GameCube adapter, the last %.0f s: %s", now - s_win.since, text);
+        memset(&s_win, 0, sizeof s_win);
+        s_win.since = now;
     }
     if (n < 0) {
         app_say("input: the GameCube adapter's read failed (%s): closed, to be opened again", app_input_sdl_fns.GetError());
@@ -709,39 +810,9 @@ void app_input_adapter_poll(int wanted)
         payload(last);
 }
 
-void app_input_adapter_input(int chan, app_gcpad *out)
-{
-    memset(out, 0, sizeof *out);
-    out->connected = 1;
-    out->stick_x = out->stick_y = out->substick_x = out->substick_y = 0x80;
-    if (!is_open() || chan < 0 || chan > 3)
-        return;
-    if (s_port[chan].is_new) {   /* "Return the origin state for the first input on a new connection" */
-        s_port[chan].is_new = 0;
-        *out = s_port[chan].origin;
-        return;
-    }
-    *out = s_port[chan].status;
-}
-
 int app_input_adapter_connected(int chan) { return is_open() && chan >= 0 && chan < 4 && s_port[chan].type != TYPE_NONE; }
 /* a channel's buttons now (APP_PAD_*, 0 none or no controller), without taking its origin (a press on the ports page) */
 uint16_t app_input_adapter_buttons(int chan)
 {
     return app_input_adapter_connected(chan) ? (uint16_t)(s_port[chan].status.button & 0x1F7Fu) : 0;
-}
-
-void app_input_adapter_output(int chan, int on, int allowed)
-{
-    if (!s_dev || !allowed || chan < 0 || chan > 3)
-        return;
-    const uint8_t command = on ? 1 : 0;
-    if (command == s_rumble[chan] || s_port[chan].type == TYPE_WIRELESS)
-        return;
-    s_rumble[chan] = command;
-    /* (nogxF) the latest bytes posted: the adapter's thread writes them (the write is a transfer that is waited for) */
-    mx_lock();
-    memcpy(A.rumble, s_rumble, sizeof A.rumble);
-    wake_thread();
-    mx_unlock();
 }

@@ -8,7 +8,9 @@
  * memmap.NAME). main.rel is pinned (the image's `pin`), so its sections have fixed addresses: SIM_BSS(x) is
  * "main.rel .bss x" as the race map writes it, SIM_TEXT(x) the retail code address of fn_1_x.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_IMAGE_H
 #define SIM_IMAGE_H
 #include <stdint.h>

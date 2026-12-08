@@ -10,7 +10,9 @@
  *               the arena's own part (sim_arena.h SIM_ARENA_CARDATA), kept equal to the main memory it maps
  *               (app_os_mapping_written, app_os_mapping_sync: "the mapping's two views" below)
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

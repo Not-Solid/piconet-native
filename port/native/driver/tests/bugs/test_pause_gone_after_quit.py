@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A practice's QUIT, then a replay played from REPLAYS: the pause menu the QUIT closed is gone, and the replay's bar
 stands over the replay (before the fix the closed pause menu stayed drawn over the next replay or race, hiding the
 bar: menu_pause.c's clock stood once mpz_close ran with no mpz_update after it; app_pause.c now runs the closing on

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The simulation's own generator (race-map gap G5). The executable's generator word 0x801A63C0 is one LCG
 (x * 0x676A4B6B + 0x33CB, inlined at every draw) that the whole game draws from: the TV cameras' shots, the
 effects' spawners, the course scenery, the course cameras, the HUD, the starter's drones, the results, and two

@@ -7,7 +7,9 @@
  * library's (which version, delta packages or the full one, the patch, the checksum), fetched by our net_feed. The
  * apply is the game thread's, at the program's end (atexit) or at a "Restart to update": the library hands the
  * package to Velopack's Update.exe.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "app_report.h"
 #include <stdarg.h>
 #include <stdint.h>

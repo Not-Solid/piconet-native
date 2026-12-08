@@ -26,7 +26,9 @@
  * (invisible), the frame itself written far (its colour), so the track is cut to the leaning frame and hides itself
  * where it passes behind itself; then the list, depth-tested, through one matrix, its colours times the card's tint.
  * MENU_TRACKMAP_TIME=1 logs what the cards cost the frame.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

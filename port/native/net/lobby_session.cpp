@@ -1,6 +1,8 @@
 // Launcher.Core's QuickPlaySession and CoordinatorClient's answers, ported (lobby_session.h says what and from where).
 // Each step names the C# it follows; the texts the player reads are the launcher's, word for word.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "lobby_session.h"
 
 #include <algorithm>
@@ -298,6 +300,7 @@ void LobbySession::Connect()
   h.rejoins = config_.rejoins;
   h.avatar = config_.avatar;
   h.broadcast = config_.broadcast;   // (Piconet TV's key: a broadcaster seat; never logged)
+  h.rollingLines = config_.rollingLines;
   if (config_.broadcast)
     h.players = h.rejoins = false, h.avatar.reset(), h.key.reset();   // (a seat has no list, no race of its own, no face, no tag)
   Send(Encode(h));

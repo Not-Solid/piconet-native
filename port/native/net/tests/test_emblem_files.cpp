@@ -3,7 +3,9 @@
 // longest ago; the one-file-a-picture cache of before is taken in, each file checked by its hash, and only the files
 // taken are removed. The hash here is a stand-in (64 hex digits of FNV-1a), as the cache takes any.
 //   test_emblem_files FOLDER    (a folder of its own: made, and its contents left for a look)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <chrono>
 #include <cstdio>
 #include <filesystem>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Packages for the read gate (tests/gate_read.sh): the packages a compile gave, and packages made wrong on purpose from
 them (bits flipped, bytes changed, cut short; a section's tag, length or count changed, a section dropped, doubled or
 moved; code bytes made other ops or operands; rule offsets moved; the api or format changed; a text made bad UTF-8; a

@@ -1,7 +1,9 @@
 // Tests of a seat's custom machine (garage-built: three parts and a pilot): read from a match start into the race
 // block (files_match.cpp CustomOfSeat), refused when a part is not of its kind, and carried by a replay (version 4,
 // files_replay.cpp) whose lineup then names the custom machine's id.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "stat_packs.h"

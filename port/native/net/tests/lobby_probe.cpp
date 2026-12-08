@@ -3,7 +3,9 @@
 // log on stderr as the native program writes it. A test of the link against a local server (net/README.md).
 // lobby_probe --raw URL SECONDS KEEPALIVE: the network thread alone (net_thread.h) for ws_edges.py: each text that
 // comes is answered with "got LENGTH SHA1", the first link also sends a 12 MiB text (more than the socket holds: sends in parts); every event on stdout.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>

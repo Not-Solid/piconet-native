@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """ft.py CSV [FROM]: APP_FRAME_TIMES numbers as nogxD2's G1 table: frames over 25/33/50 ms (interval), worst, work over 16.7 ms,
 overlay over 10 ms; FROM: frame index to start at (default: the first frame after the first interval under 20 ms)."""
 import sys

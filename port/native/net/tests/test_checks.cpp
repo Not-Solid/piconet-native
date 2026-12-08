@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The C++ checks (lobby_checks.cpp) against Launcher.Core's ServerMessages.Checked, over what the C# kept of the
 // protocol's server vectors and of make_checks.py's messages (vectors/checks.tsv.xz, written by record/: Record
 // checks): each input checked here and written again must be the C#'s bytes ("=": the input itself; "!": nothing

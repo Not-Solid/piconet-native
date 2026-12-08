@@ -1,6 +1,8 @@
 // The player's file of race summaries (summary.h): one line a race, the last few hundred kept. The one place it is
 // read and written. Read as lines and nothing more: no line of it is parsed here.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "summary.h"
 

@@ -47,7 +47,9 @@
  * next race (the game's own way: every race of the cup in the first race's instance; the reference a cup's carried
  * state is compared against); "late": the next race's instance asked only at the phase change that starts it, so the
  * race before stands until it is ready (the cut at a frame's end).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

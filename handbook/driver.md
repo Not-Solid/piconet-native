@@ -172,7 +172,7 @@ label a player reads:
 | an Options tab | `options/tabs/display` ... `about`, `prev`, `next` |
 | a hint button | its button (`menu_hint_key`: `a b x y start lr social` ...) under `PAGE/hints` |
 | a seat, a vote card; a pip | its number from 1 (`lobby/roster/7`, `lobby/vote/3`); from 0 (`lobby/status/pips/0`) |
-| a chat line | its sequence number (`chat/history/41`); chat is a root container (`chat/field` ...); a name's menu `chat/menu/reply mute view hide report`; the corner mark `chat/mark` |
+| a chat line | its sequence number (`chat/history/41`); chat is a root container (`chat/field` ...); a name's menu `chat/menu/reply mute view hide report`; the corner mark `chat/mark`; while scrolled up the jump to the latest `chat/latest`, the scroll bar while shown `chat/scroll` |
 | a hint's key | the hint node's value: the glyph drawn (`keyboard_space`, `mouse_left`, `xbox_button_color_a`: menu_glyph.h `menu_glyph_said`; mo_hint_row's and the questions') |
 | a Quick Play row, a custom lobby | the server's lobby id, lower case, other bytes `_` (`mt_kid`) |
 | the custom editor's rows | the rule's name (`custom_rules.h` `RowId`; `mo_rule_row.key`) |
@@ -210,9 +210,19 @@ hidden Solo pages (`MAIN_SOLO` 0), the old Garage rows (`PAGE_PARTS`); not cover
 lap, laps, laps_done, seat, machine, custom, pilot (the race block's: what the seat races), place, racers, speed, pos,
 finished, out, paused; mines_off, mines_back with the mine rule's
 block; record: the racer's control record of the last step run, 12 hex digits, byte 4 the accelerator, 5 the brake,
-`app_step_seat_row`; followed in a live race watched) in a race, a practice, a replay, an online race and the menu's demo,
+`app_step_seat_row`; controls: the controller options port 0's record is made by, as the race's game holds them now,
+each in hex: `bindings` (button settings, 0x54 bytes), `calibration` (the stick's gate, 16), `dead_zones` (2),
+`app_core_pad_options`; followed in a live race watched) in a race, a practice, a replay, an online race and the menu's demo,
 `game_options` (state, sub, game_2d: only during a visit to the game's own controller options), `chat` (the chat box's
-frames: belonged on the screen, drawn, missing; menu_social.c `ms_frame_said`), `perf` (frame times since the last read), `sound` (the sound path's own numbers,
+frames: belonged on the screen, drawn, missing; menu_social.c `ms_frame_said`; its scroll, `ms_scroll_said`: `kept` the
+lines it scrolls through (128 at most), `back` the view's foot lines back from the newest (0 the latest), `lines` the
+lines drawn, `latest` the jump to the latest shown, `bar` the scroll bar shown), `tags` (the name tags, app/app_tags.c
+`app_tags_said`: `frame`, `views`, `efb` (the view's viewport), `shown` [{seat, view, name, mode, x, y (EFB pixels), size,
+alpha, distance, depth, zdepth (the depth its pixels are tested at), through (a mode's: at the nearest depth)}], `test`,
+`probe_px`, `between` {frame, fractions, tags [{seat, x0, y0, z0, x[], y[], z[], x1, y1, z1}]}: the last request's places and
+depths of each tag in its pictures between, x1/y1/z1 its in the next true frame, `requests`; `APP_TEST_TAGS=0` none, `all`
+every seat but the followed one, CPUs too, `probe` as all drawn as the walls' probes (bx, by, bz, bn), `cover` one square over
+the whole picture where the tags are drawn), `perf` (frame times since the last read), `sound` (the sound path's own numbers,
 app_sound.c `app_sound_said`: Music On / Off, the music's gains and the effects', the level handed to the device, the
 game's music voice's advance, stalls, jumps and track word; `host_track` the host deck's track heard), `mem` (host_mb, commit_mb, images of
 images_pool). Read from the program's own state (`app_core_race_facts_of`, one read-only accessor), never by address;
@@ -271,7 +281,10 @@ EXACT_PAR=1 EXACT_WITH="python3 -I $PWD/port/native/app/tools/driver-raw.py --re
   (`test_gate_as_player.py`: land.sh's gate `start-report`, `app/tools/start-report-gate.sh`).
 - `tests/tree/`: each page's walk (Options, Practice, the pause menu, Replays and the bar, Create, Mods, Balance, the
   Garage, Course & Music, the lobby on a local server ...), each read back from what the program saved;
-  `test_every_page.py` (every page a player reaches, one line a page); `test_game_options.py` (the game's own controller
+  `test_every_page.py` (every page a player reaches, one line a page); `test_rows_fit.py` (the row pages' rows inside
+  the picture, clear of Now playing and the hints, at window shapes a player has: one test a shape; a window's size is
+  set as a player's Windowed window, `settings` displayMode and windowPlace: `--size` / AURORA_TEST_SIZE does nothing
+  once the program has its own window); `test_game_options.py` (the game's own controller
   options with a virtual GameCube-type pad: drawn, worked, a button setting and a calibration saved into the record).
 - `tests/migrated/`: old scripted tests moved onto the driver (`APP_PAUSE_SCRIPT`, seam-online.sh, start-check.sh's walk).
 - `tests/perf/` (measurements, not gates): `test_idle_threads.py` and `test_idle_online.py` put the game in a state and

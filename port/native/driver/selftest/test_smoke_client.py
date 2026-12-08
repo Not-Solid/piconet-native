@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The client parts the smoke test needs (milestone 4): settings merged into settings.json before a start (Game.start
 settings=, a module's START['settings']), never the player's key; the Linux start's --owner-data and its warm cache
 (the staging only: no Linux game); --repeat's table; the smoke test's table and its health check."""

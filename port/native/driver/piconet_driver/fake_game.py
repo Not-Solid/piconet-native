@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A stand-in game that speaks PROTOCOL.md version 1 completely, so the client and the runner are tested without the
 program: the handshake (it proves the key first and checks the client's proof), the held clock, a scripted tree of
 pages (main, online, lobby with 30 slots, options with a switch, a choice, a field and a disabled button), focus that

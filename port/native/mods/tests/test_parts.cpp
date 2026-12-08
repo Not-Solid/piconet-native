@@ -3,7 +3,9 @@
 // parts', a later part's (Explorer's order) over an earlier one's, and a later part's file that is the disc's own puts
 // the disc's back; ticks changed after the import change what a start is given and are saved; the mod's own texts are
 // kept to read; a mod of the first form loads and plays as it was.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "harness.h"
 
 using namespace mods;

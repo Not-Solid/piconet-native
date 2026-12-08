@@ -69,7 +69,8 @@ void line(double frames);
 // where it happens (any thread): a model file's LOAD with no copy, a LOAD it could not read, a mesh it could not bake (no room, a
 // format the bake does not take), an immediate row's texture it could not bind. With the rows the worker drops for a model it does
 // not hold (no kit, no entry, no state), said a second after each cut and every second any is above 0 (done(): FAILURE), and every
-// 600 frames (PASS too)
-enum class Held : uint32_t { NoCopy, Unreadable, NotBaked, ImmFailed, Count };
+// 600 frames (PASS too). (worm-1) StitchedNoBone: a stitched model's list loaded whose vertices name a matrix slot that holds no
+// bone of the model (geom's walk: sticky_bones); with the worker's stitched rows drawn with a slot the palette does not hold
+enum class Held : uint32_t { NoCopy, Unreadable, NotBaked, ImmFailed, StitchedNoBone, Count };
 void held_note(Held what) noexcept;
 }  // namespace aurora::fzr::models

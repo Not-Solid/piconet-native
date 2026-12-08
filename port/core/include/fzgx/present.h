@@ -2,7 +2,9 @@
 // port/moderngekko/src/pictures.cpp, has the emulator's side): whether a picture whose first line's time on the
 // host's clock is `left` from now is held for that time or presented at once. Plain numbers with no emulator in them, so that
 // the three ways and the limit are tested without one.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

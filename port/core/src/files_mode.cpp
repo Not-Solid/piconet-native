@@ -1,7 +1,9 @@
 // The reader of a match start's game mode (setup.mode: protocol/formats.md section 9), for mode.h. What it lets
 // through the interpreter takes as it is: the sections whole, every rule's offsets inside the code, the parameters
 // in their ranges. The bytecode's own operands are checked as it runs (a mode error), not here.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "mode.h"
 #include "fzgx/practice.h"
@@ -13,7 +15,7 @@
 #include <format>
 #include <string>
 
-#include "util.h"
+#include "helpers.h"
 
 namespace fzgx::mode
 {

@@ -10,7 +10,9 @@
 #   argv after OUT      a test name's part: only those tests
 # Run under the house locks:
 #   flock -s ~/projects/mode-notes/game240.lock flock -s -o ~/projects/mode-notes/heavy.lock port/native/mods/tests/run.sh
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 N=$(cd "$here/.." && pwd)

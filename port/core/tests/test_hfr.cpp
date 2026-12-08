@@ -1,7 +1,9 @@
 // Tests of the pictures between two steps (fzgx/hfr.h): the display's refreshes as fractions of a step, the blend of
 // a pose and a view, the corrections, the guesses forward (hfr_ahead.h), and passes of the image's host call on
 // plain memory: the request's fractions and guesses, no memory written, and no request without a step before.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 

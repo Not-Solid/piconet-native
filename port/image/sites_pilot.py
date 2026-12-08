@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The seats' pilots in the race's pictures: the words of the patch list that make the race's pilot readers take a
 custom seat's own pilot (the race block's entry, sites_custom.py) where the game took garage record 0's. Native form
 only. sites.py calls add() after sites_custom.add().

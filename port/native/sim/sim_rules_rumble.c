@@ -15,7 +15,9 @@
  * the requests land in pad 0's slot (.bss 0x7F02C), which no step reads; the rumble task (fn_1_F7128, RumbleMain, a
  * presentation task) drives the motor through PADControlMotor (port/native/app/app_pad.c), held still by the core's
  * RumbleAllowed (app_input.c).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 #include "sim_lanes.h"
 

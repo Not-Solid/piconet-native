@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """relink.py MAIN.REL BASE BSS [OUT]: a REL module (Nintendo's relocatable module format, as OSLink reads it) relocated
 as OSLink would for a load at guest address BASE with its .bss at BSS; references to the executable (module 0) are
 absolute; another module's symbols stay as the file has them (OSLink resolves them when that module is linked).

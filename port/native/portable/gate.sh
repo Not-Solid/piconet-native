@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # gate.sh DECOMP SPLIT OUT SIM [CLANG [PPC]]: the stage-0 gate, start to end.
 #   1. generate OUT twice (the second run into OUT.again, with another job count and hash seed): byte-identical
 #   2. every unit compiles for x86-64-v3 and AArch64 with the sim's float rules (check.py)

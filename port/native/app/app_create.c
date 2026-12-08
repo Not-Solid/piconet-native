@@ -5,7 +5,9 @@
  *
  * Tests (a hidden run opens no dialog): CREATE_TEST_MOD=PATH imports PATH (a .zip, a .7z or a folder) at the menu's
  * first frame, CREATE_TEST_PACK=PATH adds the .fzstats PATH.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

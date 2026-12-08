@@ -1,7 +1,9 @@
 /* menu_garage_rows.c: the Garage's placeholder page, rows with a value each (README.md, "The Garage"), on the
  * engine's interface (menu_garage.h) only. The Garage's own elements (Choose, Parts, Paint, Emblem, Setting) replace
  * it once designed.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include "menu_garage.h"
 
@@ -78,7 +80,7 @@ void garage_rows_step(int item, int step)
             b.stock_colour = wrap(b.stock_colour, step, 4);
         break;
     case GARAGE_SETTING:
-        b.setting += 5 * step;
+        b.setting += step;
         b.setting = b.setting < 0 ? 0 : b.setting > 100 ? 100 : b.setting;
         break;
     case GARAGE_BODY:

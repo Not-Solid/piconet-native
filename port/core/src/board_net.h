@@ -1,7 +1,9 @@
 // The status board inside the core (fzgx/board.h is the host's side): opening it, the frame tick's heartbeat, the
 // start gate, a desync, the race's snapshot, the mailbox's stop. board.cpp keeps the board; board_race.cpp reads the
 // race and the session for it; board_map.cpp maps the file.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

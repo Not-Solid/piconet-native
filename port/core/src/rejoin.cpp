@@ -1,7 +1,9 @@
 // A game that comes back into its running race: the
 // seat's records while the AI drives it, asking for the seat again after a network drop, the catch-up under LOADING,
 // the hand-back's counter, and the race's end told to the relay (after it no seat comes back).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

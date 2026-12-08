@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A racer who is out is not watched (frame_specwatch.py's rule), against
 test_spectator.py's made-up game: the cameras leave a watched racer in the step it goes out in, for the next one
 in race order that still races; no button lands on a racer who is out; with nobody left racing the cameras stay.

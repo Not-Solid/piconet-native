@@ -25,7 +25,9 @@
  * (no screen takes it). What was asked waits in mrb_asked for the program (app/app_replays.c), which hands it to the
  * core's own controls (Host::ReplayKeys, ReplayScrub, SpectatorClicks): nothing here acts on the replay itself.
  * Over a live race watched (mrb_view.live: no bar) the pointer has the race order, the camera's name and their hints.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

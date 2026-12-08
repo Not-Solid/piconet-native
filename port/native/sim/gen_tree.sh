@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # gen_tree.sh PORTABLE DECOMP SPLIT OUT: stage 0's generated tree with the race's rule sites in (rule-sites.tsv).
 #   PORTABLE  stage 0's folder (port/native/portable at the commit to use; read only: it is copied)
 #   DECOMP    the decomp checkout at the commit both tables were checked on

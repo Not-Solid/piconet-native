@@ -7,7 +7,9 @@
 //
 // Picture only by design: a choice here is a racer to follow, a camera kind, an overlay shown or not, and for those
 // who may scrub a move of the replay scrubber's play position. Nothing simulated is ever touched.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

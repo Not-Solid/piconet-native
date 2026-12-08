@@ -1,6 +1,6 @@
 // THE VULKAN DEVICE CORE (render1-vk1's vk_bench device, moved here by render1-vk2 for the renderer's own Vulkan backend): a
-// Vulkan 1.3 device with graphics pipeline libraries and every pipeline state dynamic, the four library kinds and their links,
-// buffers, images and barriers. The loader is opened at run time; every entry point is fetched by name. Included inside an
+// Vulkan 1.3 device, whole pipelines (gpu-1 piece 3: no graphics pipeline libraries; the colour blend, the write masks and the
+// sample count each pipeline's own, the rest of the state dynamic), buffers, images and barriers. The loader is opened at run time; every entry point is fetched by name. Included inside an
 // anonymous namespace by its two users (tests/vk_bench/vk_device.inl, lib/vk/vk.cpp), each defining VK_TAG (its log lines'
 // tag) and VK_OUT (the stream of its information lines) first; <vulkan/vulkan.h> with VK_NO_PROTOTYPES before it.
 #include "core_types.inl"
@@ -11,12 +11,6 @@
 // bench: never)
 #ifndef VK_AS_AMD
 #define VK_AS_AMD() false
-#endif
-// (amd-3) the safe level of probed device `p` (Dev::level; lib/vk/device.cpp defines it as whole.cpp safe_level, `why` a
-// std::string* or nullptr for the log's reason; the bench: 0): at 1 and up every pipeline is made whole, and graphics pipeline
-// libraries are neither required nor enabled
-#ifndef VK_LEVEL_FOR
-#define VK_LEVEL_FOR(p, why) 0
 #endif
 // (intel-1) a test's limits in place of probed device `p`'s (lib/vk/device.cpp: layout_limits.cpp's AURORA_TEST_LIMITS; the bench:
 // none), and the device made (`d`, of probe `p`: the layouts' check is installed before any layout is made)
@@ -124,7 +118,6 @@ const char* unmet_requirement() noexcept { return g_unmet.empty() ? nullptr : g_
 struct Probe {
   VkPhysicalDevice phys = VK_NULL_HANDLE;
   VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
-  VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT gplP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
   VkPhysicalDeviceSubgroupProperties sgP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
   // (intel-1) the update-after-bind limits the texture table's set counts against (not Vulkan12Properties: it may not be chained
   // with the driver properties above)
@@ -132,12 +125,7 @@ struct Probe {
   VkPhysicalDevicePushDescriptorPropertiesKHR pushP{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR};
   VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
   std::vector<VkExtensionProperties> exts;
-  bool hasGpl = false, hasEds3 = false, hasEds2 = false, hasVi = false;
   bool presents = false;  // a graphics queue family presents to the window's surface (no surface: true)
-  VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
-  VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT viF{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
-  VkPhysicalDeviceExtendedDynamicState2FeaturesEXT eds2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT};
-  VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
   VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
   VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
   VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -153,19 +141,13 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
   p.exts.resize(en);
   vkEnumerateDeviceExtensionProperties(phys, nullptr, &en, p.exts.data());
   p.exts.resize(en);
-  p.hasGpl = has_ext(p.exts, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && has_ext(p.exts, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
-  p.hasEds3 = has_ext(p.exts, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-  p.hasEds2 = has_ext(p.exts, VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
-  p.hasVi = has_ext(p.exts, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
   // (a struct of an extension the device lacks is left out of the query)
   p.p2.pNext = &p.drv;
   p.drv.pNext = &p.sgP;
   p.sgP.pNext = &p.diP;
   void** ptail = &p.diP.pNext;
   if (has_ext(p.exts, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME))
-    *ptail = &p.pushP, ptail = &p.pushP.pNext;
-  if (p.hasGpl)
-    *ptail = &p.gplP;
+    *ptail = &p.pushP;
   vkGetPhysicalDeviceProperties2(phys, &p.p2);
   VK_LIMITS_AS(p);
   void** tail = &p.f2.pNext;
@@ -175,14 +157,6 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
   };
   chain(p.v13);
   chain(p.v12);
-  if (p.hasGpl)
-    chain(p.gplF);
-  if (p.hasVi)
-    chain(p.viF);
-  if (p.hasEds2)
-    chain(p.eds2);
-  if (p.hasEds3)
-    chain(p.eds3);
   vkGetPhysicalDeviceFeatures2(phys, &p.f2);
   p.presents = surface == VK_NULL_HANDLE;
   if (!p.presents) {
@@ -205,12 +179,11 @@ void probe_device(Probe& p, VkPhysicalDevice phys, VkSurfaceKHR surface) {
 // start, the host's message) instead of a broken picture or a crash.
 // (hotfix-071c) A function of the device: the first requirement it lacks, nullptr when it meets them all (`count`: the list's
 // length). make_device's choice (gpu < 0) checks every device with it.
-const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count = nullptr) {
+const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count = nullptr, std::string* list = nullptr) {
   // AURORA_TEST_UNMET=1 (a test of the start's message): multi-draw indirect counted as missing
   const bool testUnmet = std::getenv("AURORA_TEST_UNMET") != nullptr && std::getenv("AURORA_TEST_UNMET")[0] == '1';
   ::aurora::vk::req::DeviceFacts f;
   f.api13 = p.p2.properties.apiVersion >= VK_API_VERSION_1_3;
-  f.libraries = (p.hasGpl && p.gplF.graphicsPipelineLibrary != VK_FALSE) || VK_LEVEL_FOR(p, nullptr) >= 1;
   f.dynamicRendering = p.v13.dynamicRendering != VK_FALSE;
   f.synchronization2 = p.v13.synchronization2 != VK_FALSE;
   f.demote = p.v13.shaderDemoteToHelperInvocation != VK_FALSE;
@@ -222,10 +195,13 @@ const char* first_unmet(const Probe& p, VkSurfaceKHR surface, std::size_t* count
   f.uabStageResources = p.diP.maxPerStageUpdateAfterBindResources;
   f.multiDrawIndirect = p.f2.features.multiDrawIndirect != VK_FALSE && !testUnmet;
   f.drawIndirectFirstInstance = p.f2.features.drawIndirectFirstInstance != VK_FALSE;
-  f.blendPerDraw = p.hasEds3 && p.eds3.extendedDynamicState3ColorBlendEnable != VK_FALSE &&
-                   p.eds3.extendedDynamicState3ColorBlendEquation != VK_FALSE && p.eds3.extendedDynamicState3ColorWriteMask != VK_FALSE;
-  f.vertexInputPerDraw = p.hasVi && p.viF.vertexInputDynamicState != VK_FALSE;
-  return ::aurora::vk::req::first_unmet(f, count);
+  f.dualSourceBlend = p.f2.features.dualSrcBlend != VK_FALSE && p.p2.properties.limits.maxFragmentDualSrcAttachments >= 1;
+  if (list == nullptr)
+    return ::aurora::vk::req::first_unmet(f, count);
+  return ::aurora::vk::req::first_unmet(f, count, [](const char* what, bool met, void* u) {
+    std::string& l = *static_cast<std::string*>(u);
+    l += (l.empty() ? "" : "; ") + std::string(what) + (met ? " yes" : " NO");
+  }, list);
 }
 
 const char* kind_name(VkPhysicalDeviceType t) {
@@ -248,7 +224,6 @@ const char* dynamic_state_name(VkDynamicState s) {
   switch (s) {
   case VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY: return "PRIMITIVE_TOPOLOGY";
   case VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE: return "PRIMITIVE_RESTART_ENABLE";
-  case VK_DYNAMIC_STATE_VERTEX_INPUT_EXT: return "VERTEX_INPUT";
   case VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT: return "VIEWPORT_WITH_COUNT";
   case VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT: return "SCISSOR_WITH_COUNT";
   case VK_DYNAMIC_STATE_CULL_MODE: return "CULL_MODE";
@@ -266,15 +241,7 @@ const char* dynamic_state_name(VkDynamicState s) {
   case VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK: return "STENCIL_COMPARE_MASK";
   case VK_DYNAMIC_STATE_STENCIL_WRITE_MASK: return "STENCIL_WRITE_MASK";
   case VK_DYNAMIC_STATE_STENCIL_REFERENCE: return "STENCIL_REFERENCE";
-  case VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT: return "RASTERIZATION_SAMPLES";
-  case VK_DYNAMIC_STATE_SAMPLE_MASK_EXT: return "SAMPLE_MASK";
-  case VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT: return "ALPHA_TO_COVERAGE_ENABLE";
   case VK_DYNAMIC_STATE_BLEND_CONSTANTS: return "BLEND_CONSTANTS";
-  case VK_DYNAMIC_STATE_LOGIC_OP_EXT: return "LOGIC_OP";
-  case VK_DYNAMIC_STATE_LOGIC_OP_ENABLE_EXT: return "LOGIC_OP_ENABLE";
-  case VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT: return "COLOR_BLEND_ENABLE";
-  case VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT: return "COLOR_BLEND_EQUATION";
-  case VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT: return "COLOR_WRITE_MASK";
   default: return "(other)";
   }
 }
@@ -325,6 +292,12 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   const char* deviceName = probes[at].p2.properties.deviceName;
   if (pick >= 0)
     std::fprintf(VK_OUT, VK_TAG ": using GPU %d (%s): %s\n", pick, deviceName, why);
+  {  // (gpu-1) THE ONE LIST as this start reads it (requirements.hpp), each row met or not by the device used (or named)
+    std::string list;
+    std::size_t rows = 0;
+    (void)first_unmet(probes[at], surface, &rows, &list);
+    std::fprintf(VK_OUT, VK_TAG ": THE REQUIREMENTS (%zu, lib/vk/requirements.hpp) of GPU %d (%s): %s\n", rows, at, deviceName, list.c_str());
+  }
   const char* lack = cands[at].unmet != nullptr ? cands[at].unmet : pick < 0 ? "presenting to the game's window" : nullptr;
   if (lack != nullptr) {
     std::fprintf(stderr, VK_TAG ": REQUIRED and missing on %s: %s (%s; the device is not made; the start fails with this named)\n",
@@ -334,38 +307,21 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   }
   Probe& pr = probes[pick];
   // (amd-0731) AURORA_VK_TRY's asamd: THE DEVICE ANSWERS AS THE REPORTS' RADEONS (RX 6650 XT / 6800 XT, AMD's Windows driver 26.11.2)
-  // for every answer our code branches on, so this PC runs the same lists and state calls as those cards: EDS2 logicOp 0, present
-  // id + wait 0, swapchain maintenance 1 0 (below). Their other answers equal what our path needs of any device (EDS3 colour
-  // blend / write mask / samples 1, vertex input 1, dual-source 1, non-uniform indexing 1, ballot in the fragment stage 1) or are
-  // never branched on (the subgroup size, 64 there: printed only; fast linking: only AURORA_VK_TRY's nolto)
+  // for every answer our code branches on, so this PC runs the same lists and state calls as those cards: present id + wait 0,
+  // swapchain maintenance 1 0 (below). Their other answers equal what our path needs of any device (dual-source 1, non-uniform
+  // indexing 1, ballot in the fragment stage 1) or are never branched on (the subgroup size, 64 there: printed only)
   const bool asAmd = VK_AS_AMD();
-  if (asAmd) {
-    pr.eds2.extendedDynamicState2LogicOp = VK_FALSE;
-    std::fprintf(VK_OUT, VK_TAG ": AURORA_VK_TRY asamd: the device answers as the reports' Radeons: EDS2 logicOp 0, present id + wait 0, "
-                 "swapchain maintenance 1 0 (the subgroup size and fast linking are not branched on)\n");
-  }
+  if (asAmd)
+    std::fprintf(VK_OUT, VK_TAG ": AURORA_VK_TRY asamd: the device answers as the reports' Radeons: present id + wait 0, swapchain "
+                 "maintenance 1 0 (the subgroup size is not branched on)\n");
   d.phys = pr.phys;
-  {  // (amd-3) the safe level: one line says which, why, and the driver it was chosen for
-    std::string why;
-    d.level = VK_LEVEL_FOR(pr, &why);
-    d.whole = d.level >= 1;
-    d.blendDyn = d.level < 2;
-    std::fprintf(VK_OUT, VK_TAG ": PIPELINES: safe level %d, %s: %s (driver id %d, \"%s\" \"%s\", version %u; graphicsPipelineLibrary"
-                 "IndependentInterpolationDecoration %u)\n", d.level, d.whole ? "WHOLE (every pipeline made whole: no libraries, no link)" :
-                 "libraries (four a pipeline, linked with link-time optimisation)", why.c_str(), static_cast<int>(pr.drv.driverID),
-                 pr.drv.driverName, pr.drv.driverInfo, pr.p2.properties.driverVersion,
-                 pr.gplP.graphicsPipelineLibraryIndependentInterpolationDecoration);
-  }
+  std::fprintf(VK_OUT, VK_TAG ": PIPELINES: every pipeline made whole (gpu-1: no graphics pipeline libraries on any card; driver id "
+               "%d, \"%s\" \"%s\", version %u)\n", static_cast<int>(pr.drv.driverID), pr.drv.driverName, pr.drv.driverInfo,
+               pr.p2.properties.driverVersion);
   vkGetPhysicalDeviceMemoryProperties(d.phys, &d.mem);
   d.props = pr.p2.properties;
   const std::vector<VkExtensionProperties>& exts = pr.exts;
-  const bool hasEds3 = pr.hasEds3, hasEds2 = pr.hasEds2, hasVi = pr.hasVi;
-  const auto& gplP = pr.gplP;
   const auto& sgP = pr.sgP;
-  const auto& gplF = pr.gplF;
-  const auto& viF = pr.viF;
-  const auto& eds2 = pr.eds2;
-  const auto& eds3 = pr.eds3;
   const auto& v13 = pr.v13;
   const auto& v12 = pr.v12;
   const auto& f2 = pr.f2;
@@ -374,17 +330,9 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
     *tail = &s;
     tail = &s.pNext;
   };
-  std::fprintf(VK_OUT, VK_TAG ": FEATURE graphicsPipelineLibrary %u (extension %u); graphicsPipelineLibraryFastLinking %u; "
-              "graphicsPipelineLibraryIndependentInterpolationDecoration %u\n",
-              gplF.graphicsPipelineLibrary, pr.hasGpl ? 1u : 0u, gplP.graphicsPipelineLibraryFastLinking,
-              gplP.graphicsPipelineLibraryIndependentInterpolationDecoration);
-  std::fprintf(VK_OUT, VK_TAG ": FEATURE EDS3 %u: colorBlendEnable %u colorBlendEquation %u colorWriteMask %u rasterizationSamples %u "
-              "sampleMask %u alphaToCoverageEnable %u logicOpEnable %u; EDS2 logicOp %u; vertexInputDynamicState %u; dualSrcBlend %u; "
-              "dynamicRendering %u synchronization2 %u\n",
-              hasEds3 ? 1u : 0u, eds3.extendedDynamicState3ColorBlendEnable, eds3.extendedDynamicState3ColorBlendEquation,
-              eds3.extendedDynamicState3ColorWriteMask, eds3.extendedDynamicState3RasterizationSamples, eds3.extendedDynamicState3SampleMask,
-              eds3.extendedDynamicState3AlphaToCoverageEnable, eds3.extendedDynamicState3LogicOpEnable, eds2.extendedDynamicState2LogicOp,
-              viF.vertexInputDynamicState, f2.features.dualSrcBlend, v13.dynamicRendering, v13.synchronization2);
+  std::fprintf(VK_OUT, VK_TAG ": FEATURE dualSrcBlend %u (maxFragmentDualSrcAttachments %u); "
+              "dynamicRendering %u synchronization2 %u\n", f2.features.dualSrcBlend,
+              pr.p2.properties.limits.maxFragmentDualSrcAttachments, v13.dynamicRendering, v13.synchronization2);
   // (render1-vk38) the generated texts' texture arrays and the wave's record: the arrays' index (dynamic; non-uniform where the
   // driver has it) and the wave's operations in the fragment stage
   d.arrayDynamic = f2.features.shaderSampledImageArrayDynamicIndexing != VK_FALSE;
@@ -405,26 +353,9 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
                lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages, lim.maxPerStageResources,
                lim.maxPerStageDescriptorSamplers, lim.maxPerStageDescriptorStorageBuffers);
   // the device: what the bench uses, of what is there
-  VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
-  gplE.graphicsPipelineLibrary = VK_TRUE;
-  VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT viE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
-  viE.vertexInputDynamicState = viF.vertexInputDynamicState;
-  VkPhysicalDeviceExtendedDynamicState2FeaturesEXT eds2E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT};
-  eds2E.extendedDynamicState2LogicOp = eds2.extendedDynamicState2LogicOp;
-  VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
-  eds3E.extendedDynamicState3ColorBlendEnable = eds3.extendedDynamicState3ColorBlendEnable;
-  eds3E.extendedDynamicState3ColorBlendEquation = eds3.extendedDynamicState3ColorBlendEquation;
-  eds3E.extendedDynamicState3ColorWriteMask = eds3.extendedDynamicState3ColorWriteMask;
-  eds3E.extendedDynamicState3RasterizationSamples = eds3.extendedDynamicState3RasterizationSamples;
-  // (amd-0731) NEVER DYNAMIC: the logic op (its enable and its op), the sample mask and alpha to coverage. No draw of ours uses
-  // them (the GX logic ops are done by blending; the alpha compare by coverage writes gl_SampleMask in the shader): one static path
-  // on every device (States: logic op off and COPY, the mask all ones, coverage off), their features not enabled. Before, a Radeon
-  // on AMD's Windows driver (EDS2 logicOp 0, EDS3 logicOpEnable 1) was the one device made with the enable dynamic and the op
-  // STATIC CLEAR ("write zeros"): the black screen's leading suspect (amd-0731 STATE)
-  eds3E.extendedDynamicState3SampleMask = VK_FALSE;
-  eds3E.extendedDynamicState3AlphaToCoverageEnable = VK_FALSE;
-  eds3E.extendedDynamicState3LogicOpEnable = VK_FALSE;
-  eds2E.extendedDynamicState2LogicOp = VK_FALSE;
+  // (gpu-1 piece 1) NO EXTENDED DYNAMIC STATE 2 OR 3 on any card: the colour blend, the write masks, the sample count, the logic op,
+  // the sample mask and alpha to coverage are every pipeline's own, static (States, and each pipeline's blend: pipes::blend_key);
+  // EDS2's states (depth bias enable, primitive restart, rasterizer discard) are core Vulkan 1.3
   VkPhysicalDeviceVulkan13Features v13E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
   v13E.dynamicRendering = VK_TRUE, v13E.synchronization2 = VK_TRUE;
   // glslang's SPIR-V 1.6 `discard` is OpDemoteToHelperInvocation (WGSL's discard is a demote too): core 1.3, but it must be enabled
@@ -435,7 +366,7 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   VkPhysicalDeviceFeatures2 f2E{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
   f2E.features.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
   f2E.features.multiDrawIndirect = VK_TRUE, f2E.features.drawIndirectFirstInstance = VK_TRUE;  // (render1-vk96: required above)
-  f2E.features.dualSrcBlend = f2.features.dualSrcBlend;  // ((amd-0731) the core logicOp feature not enabled: never used)
+  f2E.features.dualSrcBlend = VK_TRUE;  // (gpu-1 piece 1: required, the U state's; the core logicOp feature not enabled: never used)
   // (render1-vk5) the game's textures: BC-compressed forms (CMPR) and anisotropic samplers, where the GPU has them
   f2E.features.textureCompressionBC = f2.features.textureCompressionBC;
   f2E.features.samplerAnisotropy = f2.features.samplerAnisotropy;
@@ -447,16 +378,6 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   chain(v13E);
   chain(v12E);
   std::vector<const char*> on;
-  if (!d.whole) {  // ((amd-3) whole pipelines: the libraries' extensions not enabled)
-    chain(gplE);
-    on = {VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME};
-  }
-  if (hasVi)
-    chain(viE), on.push_back(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
-  if (hasEds2)
-    chain(eds2E), on.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
-  if (hasEds3)
-    chain(eds3E), on.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
   if (has_ext(exts, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME))
     on.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME), d.pushDescriptor = true;
   // (render1-vk2, for vk3) PRESENTING: VK_KHR_swapchain, and where listed (and their features there) HDR metadata, present id +
@@ -513,34 +434,16 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   VKB_XFNS(VKB_D)
   VK_DEVICE_MADE(d, pr);
   vkGetDeviceQueue(d.dev, d.qfam, 0, &d.queue);
-  d.vertexInputDyn = hasVi && viE.vertexInputDynamicState;
-  d.eds3 = eds3E;
-  if (!hasEds3)
-    d.eds3 = VkPhysicalDeviceExtendedDynamicState3FeaturesEXT{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
-  // THE DYNAMIC STATE (every state set per draw, as data): each library names the state of its part
+  // THE DYNAMIC STATE (every state set per draw, as data), by the part of the pipeline it belongs to (dynAll: all of them)
+  // (gpu-1 piece 2: no vertex input state: every text pulls its vertices from storage; each pipeline's vertex input is empty)
   d.dynVI = {VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY, VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE};
-  if (d.vertexInputDyn)
-    d.dynVI.push_back(VK_DYNAMIC_STATE_VERTEX_INPUT_EXT);
   d.dynPR = {VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT, VK_DYNAMIC_STATE_CULL_MODE,
              VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
              VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE, VK_DYNAMIC_STATE_LINE_WIDTH};
-  // (the multisample state: in both the fragment shader's and the output's library; (amd-0731) the sample count only: the sample
-  // mask and alpha to coverage are static, above)
-  std::vector<VkDynamicState> ms;
-  if (d.eds3.extendedDynamicState3RasterizationSamples)
-    ms.push_back(VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT);
   d.dynFS = {VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
              VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP,
              VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
-  d.dynFS.insert(d.dynFS.end(), ms.begin(), ms.end());
-  d.dynFO = {VK_DYNAMIC_STATE_BLEND_CONSTANTS};
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the blend static, a pipeline a blend)
-    d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation)
-    d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-  if (d.eds3.extendedDynamicState3ColorWriteMask)
-    d.dynFO.push_back(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-  d.dynFO.insert(d.dynFO.end(), ms.begin(), ms.end());
+  d.dynFO = {VK_DYNAMIC_STATE_BLEND_CONSTANTS};  // (gpu-1 piece 1: the blend, the masks and the sample count are the pipeline's own)
   for (const auto* v : {&d.dynVI, &d.dynPR, &d.dynFS, &d.dynFO})
     for (VkDynamicState s : *v)
       if (std::find(d.dynAll.begin(), d.dynAll.end(), s) == d.dynAll.end())
@@ -559,7 +462,8 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
       for (VkDynamicState s : *v)
         names += std::string(" ") + dynamic_state_name(s);
     }
-    std::fprintf(VK_OUT, VK_TAG ": dynamic states by name: %s; static: logic op (off, COPY), sample mask (all), alpha to coverage (off)\n",
+    std::fprintf(VK_OUT, VK_TAG ": dynamic states by name: %s; static: the colour blend, the write masks and the sample count (each "
+                 "pipeline's own), logic op (off, COPY), sample mask (all), alpha to coverage (off)\n",
                  names.c_str());
   }
   // THE ONE PIPELINE LAYOUT (the head's bindings: the same in every text)
@@ -581,13 +485,13 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   return d;
 }
 
-// ---- the four library kinds ----
-// (amd-0731) THE STATIC STATE RULE: every static value a library or pipeline is given is the value set_state sets at a pass's start
+// ---- the pipelines' state ----
+// (amd-0731) THE STATIC STATE RULE: every static value a pipeline is given is the value set_state sets at a pass's start
 // (blend off ONE/ZERO/ADD, every colour written, logic op off and COPY, 1 sample, the mask all ones, no coverage, no depth or stencil
 // test with ALWAYS / KEEP and full masks, no bias, CCW, fill, no cull), never a zero that means something destructive: a driver
 // that takes a static value where the state is dynamic (its fault, or a state we failed to set) then draws as a pass's start does.
 // The viewport and scissor counts stay 0: with VIEWPORT_WITH_COUNT / SCISSOR_WITH_COUNT dynamic the specification requires 0.
-struct States {  // the fixed parts each library is given (the dynamic ones are the draw's)
+struct States {  // the fixed parts each pipeline is given (the dynamic ones are the draw's)
   Formats f;
   VkPipelineColorBlendAttachmentState atts[4]{};
   VkPipelineRenderingCreateInfo rendering{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
@@ -606,7 +510,7 @@ struct States {  // the fixed parts each library is given (the dynamic ones are 
     ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, ia.primitiveRestartEnable = VK_FALSE;
     rs.polygonMode = VK_POLYGON_MODE_FILL, rs.lineWidth = 1.0f, rs.cullMode = VK_CULL_MODE_NONE;
     rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE, rs.depthBiasEnable = VK_FALSE, rs.rasterizerDiscardEnable = VK_FALSE;
-    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    ms.rasterizationSamples = static_cast<VkSampleCountFlagBits>(f.samples < 1 ? 1u : f.samples);  // (gpu-1: the pipeline's own)
     ms.pSampleMask = nullptr, ms.alphaToCoverageEnable = VK_FALSE, ms.alphaToOneEnable = VK_FALSE, ms.sampleShadingEnable = VK_FALSE;
     ds.depthTestEnable = VK_FALSE, ds.depthWriteEnable = VK_FALSE, ds.depthCompareOp = VK_COMPARE_OP_ALWAYS;
     ds.depthBoundsTestEnable = VK_FALSE, ds.minDepthBounds = 0.0f, ds.maxDepthBounds = 1.0f, ds.stencilTestEnable = VK_FALSE;
@@ -630,72 +534,11 @@ VkShaderModule module_of(const Dev& d, const std::vector<uint32_t>& w) {
   VKCHECK(vkCreateShaderModule(d.dev, &mc, nullptr, &m));
   return m;
 }
-// one library of `part`, with `module` for the two shader parts; `retain` keeps what a link-time-optimised link needs.
-// (amd-072) `failed`: null, a driver's refusal ends the process (VKCHECK, the bench's way); else the refusal is written there and
-// VK_NULL_HANDLE returned (the game's preparation: pipelines.cpp, which stops the start with the player's message)
-VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibraryFlagsEXT part, VkShaderModule module, bool retain,
-                   const Formats& formats VK_DEF({}), VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE),
-                   VkResult* failed VK_DEF(nullptr)) {
-  const VkPipelineLayout lay = layout != VK_NULL_HANDLE ? layout : d.layout;
-  States st{formats};
-  VkGraphicsPipelineLibraryCreateInfoEXT li{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT, &st.rendering};
-  li.flags = part;
-  VkGraphicsPipelineCreateInfo gc{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &li};
-  gc.flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR | (retain ? VK_PIPELINE_CREATE_RETAIN_LINK_TIME_OPTIMIZATION_INFO_BIT_EXT : 0);
-  VkPipelineShaderStageCreateInfo ss{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-  ss.module = module, ss.pName = "main";
-  VkPipelineDynamicStateCreateInfo dyn{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-  const std::vector<VkDynamicState>* dl = nullptr;
-  if (part == VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT) {
-    gc.pVertexInputState = &st.vi, gc.pInputAssemblyState = &st.ia, dl = &d.dynVI;
-  } else if (part == VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT) {
-    ss.stage = VK_SHADER_STAGE_VERTEX_BIT;
-    gc.stageCount = 1, gc.pStages = &ss, gc.pViewportState = &st.vp, gc.pRasterizationState = &st.rs, gc.layout = lay;
-    dl = &d.dynPR;
-  } else if (part == VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT) {
-    ss.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    gc.stageCount = 1, gc.pStages = &ss, gc.pDepthStencilState = &st.ds, gc.pMultisampleState = &st.ms, gc.layout = lay;
-    dl = &d.dynFS;
-  } else {
-    gc.pColorBlendState = &st.cb, gc.pMultisampleState = &st.ms, dl = &d.dynFO;
-  }
-  dyn.dynamicStateCount = static_cast<uint32_t>(dl->size()), dyn.pDynamicStates = dl->data();
-  gc.pDynamicState = &dyn;
-  VkPipeline p = VK_NULL_HANDLE;
-  if (failed == nullptr) {
-    VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
-  } else if (const VkResult r = vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p); r != VK_SUCCESS) {
-    *failed = r;
-    return VK_NULL_HANDLE;
-  }
-  return p;
-}
-// (amd-072) `failed`: as library's. `rendering` (an experiment, AURORA_VK_TRY's linkfmt; null: none, as before): the output
-// library's target formats chained into the link as its VkPipelineRenderingCreateInfo too (legal; a linked pipeline takes them
-// from its output library)
-VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE),
-                VkResult* failed VK_DEF(nullptr), const Formats* rendering VK_DEF(nullptr)) {
-  VkPipelineLibraryCreateInfoKHR lib{VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR};
-  lib.libraryCount = 4, lib.pLibraries = libs;
-  States st{rendering != nullptr ? *rendering : Formats{}};
-  if (rendering != nullptr)
-    lib.pNext = &st.rendering;
-  VkGraphicsPipelineCreateInfo gc{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &lib};
-  gc.flags = lto ? VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT : 0;
-  gc.layout = layout != VK_NULL_HANDLE ? layout : d.layout;
-  VkPipeline p = VK_NULL_HANDLE;
-  if (failed == nullptr) {
-    VKCHECK(vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p));
-  } else if (const VkResult r = vkCreateGraphicsPipelines(d.dev, cache, 1, &gc, nullptr, &p); r != VK_SUCCESS) {
-    *failed = r;
-    return VK_NULL_HANDLE;
-  }
-  return p;
-}
-// (amd-0731: AURORA_VK_TRY's nolib) one whole pipeline, no libraries: the same static state (States) and every listed state
-// dynamic (dynAll), for the target's `formats`; `failed` as library's
-// (amd-3) `blend` (null: the States' blend off, every colour written): the static blend of each colour target (level 2: the
-// blend is not dynamic)
+// ONE WHOLE PIPELINE (gpu-1 piece 3: the only way on every card): the static state (States) and every listed state dynamic
+// (dynAll), for the target's `formats` (and sample count); `blend` (null: the States' blend off, every colour written): the static
+// blend of each colour target. (amd-072) `failed`: null, a driver's refusal ends the process (VKCHECK, the bench's way); else the
+// refusal is written there and VK_NULL_HANDLE returned (the game's preparation: pipelines.cpp, which stops the start with the
+// player's message)
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs,
                       VkPipelineLayout layout VK_DEF(VK_NULL_HANDLE), const Formats& formats VK_DEF({}), VkResult* failed VK_DEF(nullptr),
                       const VkPipelineColorBlendAttachmentState* blend VK_DEF(nullptr)) {
@@ -882,11 +725,12 @@ void barriers(VkCommandBuffer cb, const Move* moves, uint32_t n) {
   }
   flush();
 }
-// every dynamic state set, as a draw sets its own: here a fill test's (no depth, no blend). (amd-0731) EVERY state of the four lists
-// (Dev::dynVI/dynPR/dynFS/dynFO) is set here, the blend's for `colors` attachments (the pass's colour targets, 1-4); the values are
-// the States' static ones (THE STATIC STATE RULE). The logic op, the sample mask and alpha to coverage are static (make_device)
+// every dynamic state set, as a draw sets its own: here a fill test's (no depth). (amd-0731) EVERY state of the four lists
+// (Dev::dynVI/dynPR/dynFS/dynFO) is set here; the values are the States' static ones (THE STATIC STATE RULE). The blend, the write
+// masks, the sample count, the logic op, the sample mask and alpha to coverage are every pipeline's own (gpu-1 piece 1; `colors`:
+// unread since)
 void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_t colors VK_DEF(1)) {
-  colors = colors < 1 ? 1u : colors > 4 ? 4u : colors;
+  (void)colors;
   VkViewport vp{0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1};
   VkRect2D sc{{0, 0}, {w, h}};
   vkCmdSetViewportWithCount(cb, 1, &vp);
@@ -908,23 +752,6 @@ void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_
   vkCmdSetStencilReference(cb, VK_STENCIL_FACE_FRONT_AND_BACK, 0);
   vkCmdSetPrimitiveTopology(cb, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
   vkCmdSetPrimitiveRestartEnable(cb, VK_FALSE);
-  if (d.vertexInputDyn)
-    vkCmdSetVertexInputEXT(cb, 0, nullptr, 0, nullptr);
   const float bc[4] = {0, 0, 0, 0};
   vkCmdSetBlendConstants(cb, bc);
-  const VkBool32 off[4] = {VK_FALSE, VK_FALSE, VK_FALSE, VK_FALSE};
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEnable)  // ((amd-3) level 2: the blend is the pipeline's own)
-    vkCmdSetColorBlendEnableEXT(cb, 0, colors, off);
-  if (d.blendDyn && d.eds3.extendedDynamicState3ColorBlendEquation) {
-    VkColorBlendEquationEXT eq[4];
-    for (auto& e : eq)
-      e = {VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD};
-    vkCmdSetColorBlendEquationEXT(cb, 0, colors, eq);
-  }
-  if (d.eds3.extendedDynamicState3ColorWriteMask) {
-    const VkColorComponentFlags m[4] = {0xF, 0xF, 0xF, 0xF};
-    vkCmdSetColorWriteMaskEXT(cb, 0, colors, m);
-  }
-  if (d.eds3.extendedDynamicState3RasterizationSamples)
-    vkCmdSetRasterizationSamplesEXT(cb, VK_SAMPLE_COUNT_1_BIT);
 }

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Per-site overrides: the decisions the decomp's C does not carry, settled against the assembly one call at a time.
 
 The decomp's C is written to make MWCC produce retail's bytes. At a few places that C is right for the Gekko and

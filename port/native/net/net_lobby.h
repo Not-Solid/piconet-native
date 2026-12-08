@@ -2,7 +2,9 @@
  * coordinator and the lobby session (lobby_session.h) on the frame thread, joined. app_lobby_start starts the thread;
  * app_lobby_frame, once a frame, takes what the thread has brought (never waiting), hands it to the session, sends
  * the session's frames and writes what changed in the lobby to the log (stderr, "lobby: ..."). C, for app_main.c.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef NET_LOBBY_H
 #define NET_LOBBY_H
 #include <stddef.h>
@@ -199,6 +201,10 @@ extern int (*app_lobby_board_reader)(app_lobby_snapshot *out);
  * server sends, as a match start carries one (JSON: name, fingerprint, values), judged as the launcher's
  * StatPack.FromWire: 0 taken, 1 not (`why` the reason, cut to `n`) */
 extern int (*app_lobby_pack_judge)(const char *stats_json, char *why, size_t n);
+/* set by the program before the link starts (app_main.c: app_core_rolling_lines; NULL: no): not 0 when this game races
+ * a mode's rolling start on the racing lines, which its hello then says (Hello.RollingLines: the server puts the start
+ * into a race's set-up only when every racer's game said it) */
+extern int (*app_lobby_rolling_lines)(void);
 /* The lobby's moments to be noticed by (the launcher's Attention: Launcher.App MainWindow OnMoment and OnNotice), handed
  * to the program's hook as they happen (set by app_main.c: app_sound_attention; NULL: none): the course vote opens and
  * the machine stage opens (a tone and the window's flash), a server's warning notice (the flash) and urgent notice (the

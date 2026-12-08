@@ -27,7 +27,7 @@ TextureFormatInfo format_info(gpu::TextureFormat format) noexcept {
   case gpu::TextureFormat::Depth24Plus:
   case gpu::TextureFormat::Depth32Float:
     return {1, 1, 4, false};
-  // (render targets a size is asked of: an offscreen pass's colour under HDR and its depth with the alpha marks' stencil,
+  // (render targets a size is asked of: an offscreen pass's colour under HDR and a depth with a stencil beside it,
   // gfx recording.cpp OffscreenCacheEntry::size_bytes; fzr copies' targets, REQUESTS.md "copies -> core")
   case gpu::TextureFormat::Depth24PlusStencil8:
     return {1, 1, 4, false};

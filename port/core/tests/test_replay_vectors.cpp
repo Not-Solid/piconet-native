@@ -4,7 +4,9 @@
 // protocol/tests/dotnet-replay, holds its reader to the same file), each file's version is the one its race's
 // features make (replay::VersionOf), and the generated writer's parts give the file's bytes back, the results' JSON
 // written again from its entries (Recorder's ResultsJson) included.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
 #include <cstdio>

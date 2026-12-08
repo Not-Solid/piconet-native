@@ -18,7 +18,9 @@
  * Threads: the folder's reads and writes, the imports and the pictures' decoding run on a worker thread of this unit's;
  * the list the menu reads is the main thread's, changed by the acts at once and by a finished job at app_mods_frame.
  * A C++ host unit (README-windows.md "Calls"): the menu's hooks reach it through app_create.c's C functions.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_MODS_H
 #define APP_MODS_H
 #include <stdint.h>

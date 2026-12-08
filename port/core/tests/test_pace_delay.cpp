@@ -2,7 +2,9 @@
 // 0 and 1 beside the usual 2. (A paced race names its delay, 2 unless the test says otherwise: the test's session
 // reads the delay from the seat slot, which a race of the tests' own relay leaves at zero, so a race that named
 // none would run at a delay of 0 without saying so.)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "paced_race.h"
 

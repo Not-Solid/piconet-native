@@ -1,7 +1,9 @@
 #!/bin/bash
 # win-disccheck.sh EXE COMMAND PATH [--record FILE]: the Windows disccheck.exe run from WSL with its paths as Windows
 # writes them (wslpath -w), so gate.py can hold the Windows build against the C# too (--c "win-disccheck.sh EXE").
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 set -euo pipefail
 exe=$1; cmd=$2; path=$3; shift 3
 args=()

@@ -12,7 +12,9 @@
  * With the window's word MODE_HUD_MOVE 0 (no layout: every start but one with a layout or a mode's hud_move) each is
  * the game's call alone, as the image's routines are after their one load and test.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 /* the host's HUD point (sites_hudmove.py's host_hud), set by the program when the core is linked (app_core.cpp:
@@ -80,7 +82,7 @@ extern void fn_1_49514(uint32_t *colour);
 extern void fn_1_4955C(float sx, float sy);
 extern void fn_1_496FC(float x, float y);
 extern void fn_1_4A0D8(const uint8_t *s);
-extern uint32_t fn_1_58C4(void);
+extern uint8_t fn_1_58C4(void);     /* a u8 (alloc.c): read as a u32, Linux took eax's upper bits (research/unprototyped-calls.md B5) */
 extern void fn_1_52070(int32_t anchor);
 extern void fn_1_52088(void);
 

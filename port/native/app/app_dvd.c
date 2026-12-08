@@ -7,7 +7,9 @@
  * look at the block between the request and the completion, so finishing at once is what the console's order
  * allows, without the drive's time.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +19,7 @@
 #include "app_races.h"
 #include "app_rt.h"
 #include "sim_os.h"
+#include "app_sound_acou.h"
 
 extern app_disc app_the_disc;
 
@@ -156,6 +159,7 @@ int32_t DVDReadAsyncPrio(uintptr_t fi_p, uintptr_t addr_p, int32_t length, int32
      * the system's write, which faults nowhere (Linux's read() refuses it with EFAULT, Windows' ReadFile with
      * ERROR_NOACCESS), where the copy is the program's own store, caught like the game's. */
     const int worker = sim_on_worker;   /* (a worker's thread: its own buffer and its own read, s_cwd's note) */
+    snd_acou_opened((int32_t)entry);    /* (acoustics, a test word: a course's bake at its file's first read) */
     uint8_t *bounce = worker ? t_worker_bounce : s_bounce;
     uint32_t bounce_size = worker ? t_worker_bounce_size : s_bounce_size;
     if ((uint32_t)length > bounce_size) {

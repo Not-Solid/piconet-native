@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # gen_tree.sh PORTABLE DECOMP SPLIT OUT: stage 0's generated tree with the presentation closure (--presentation) and
 # the race's rule sites (port/native/sim/rule-sites*.tsv), for the native renderer's build (build.sh).
 # The same steps as port/native/sim/gen_tree.sh (which this does not change): stage 0's folder copied to OUT/portable,

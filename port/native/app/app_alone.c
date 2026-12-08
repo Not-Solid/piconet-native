@@ -1,6 +1,8 @@
 /* app_alone.c: a real race runs alone (app_alone.h): the one place a race start ends everything else, and the census
  * that says so in every log.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

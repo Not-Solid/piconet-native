@@ -3,7 +3,9 @@
 // must have run on its official row, and its checksum must be the official race's. And the last check before a step
 // becomes final (frame.cpp HeldOpenSteps): a step whose session account says "official row" while it ran on another,
 // the fault a desynced game's recording showed on 2026-11-07, stays open and runs again.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "paced_race.h"

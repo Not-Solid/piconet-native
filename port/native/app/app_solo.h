@@ -1,6 +1,8 @@
 /* app_solo.h: a Solo mode that is the game's own, as a plain game in the title's place (app_solo.c): Time Attack
  * (app_timeattack.c), Grand Prix (app_grandprix.c). The visit is one; each mode gives its set-up and its words.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_SOLO_H
 #define APP_SOLO_H
 #include <stdint.h>

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-aurora-linux.sh BUILD: the player's Linux Aurora, BUILD/aurora-present.so (package-linux.sh takes it
 # from a program folder as libaurora-present.so), from this repo's renderer (port/native/render, the CMake project;
 # the same commit as the program) into the build folder BUILD (CMake's, created on the first build; the next
@@ -57,7 +60,7 @@ if [ ! -f "$B/build.ninja" ]; then
     -DFETCHCONTENT_SOURCE_DIR_VULKAN_HEADERS="$VK/Vulkan-Headers" -DFETCHCONTENT_SOURCE_DIR_VMA="$VK/VulkanMemoryAllocator" > "$B/configure.log" 2>&1 \
     || { tail -30 "$B/configure.log"; exit 1; }
 fi
-"${LOCK[@]}" "$NINJA" -C "$B" -j16 gxruntime_aurora_present gxruntime_aurora_present_seeds > "$B/build.log" 2>&1 || { grep -E "error|FAILED" "$B/build.log" | head -30; exit 1; }
+"${LOCK[@]}" "$NINJA" -C "$B" -j16 gxruntime_aurora_present gxruntime_aurora_present_seeds gxruntime_aurora_present_spirv > "$B/build.log" 2>&1 || { grep -E "error|FAILED" "$B/build.log" | head -30; exit 1; }
 tail -1 "$B/build.log"; ls -la "$B/aurora-present.so"
 C=$(find "$FETCH/sdl-build" -maxdepth 3 -name SDL_build_config.h 2>/dev/null | head -1)
 echo "SDL's audio drivers and loaded-by-name libraries ($C):"

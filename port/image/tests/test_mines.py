@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Mines that come back (sites_mines.py), run here as the bytes the image holds against a made-up course: the per-step
 pass's site, with the game's instructions after it as a stand-in that does what the disassembly says of them (a
 hit becomes spent), step after step; and the countdowns' block taken from a made-up heap. No game data."""

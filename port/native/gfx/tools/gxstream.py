@@ -12,7 +12,9 @@
 
 The parser is the command processor's: an opcode byte, then the command's bytes; a draw's vertex bytes from the
 stream's own vertex descriptor (CP 0x50/0x60) and formats (CP 0x70..0x9F). It is the same reading as gfx_dev.c's,
-written again so each checks the other. SPDX-License-Identifier: GPL-3.0-or-later
+written again so each checks the other. SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 from __future__ import annotations
 

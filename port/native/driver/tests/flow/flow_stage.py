@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """THE FLOW WALK (render1-vk169; render1-b6's stage_direct.py, copied): the driver's program is the run folder itself (S10_DIR, no staging, no D: copy: main's 600 MB budget).
 The game never writes into it (the driver's listing check stands); remove() keeps it."""
 import os

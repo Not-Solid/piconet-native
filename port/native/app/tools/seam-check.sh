@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # seam-check.sh EXE|DIR [CASE...]: races started from the menu behind the demo (app_direct.c "A race of the menu's behind
 # the demo") are the same races as their launch texts in a fresh process. One scripted run per landing that touches how a
 # race is set up (land.sh's exact gate covers launch files and the demo only). Headless on Windows as exact-gate.sh's

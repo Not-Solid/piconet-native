@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # build-fast.sh linux|win|both [--to DIR]: the native program, built incrementally (tools/fastbuild.py says how).
 #   linux  OUT/linux/piconet-native        (the same program as app/gen_tree.sh + sim/build.sh + app/build.sh)
 #   win    OUT/win/piconet-native.exe/.pdb (the same as gen_tree.sh + sim/build.sh's x86-64-v3-win + app/build-win.sh)

@@ -27,6 +27,10 @@ namespace aurora::vk {
 // `noDepthWrite` (render1-vk52; null: d's): the colour targets of a draw of it that writes no depth (its z word, pipelines.hpp)
 void tell_pipeline(const void* pipeline, const std::string& text, const gpu::RenderPipelineDescriptor& d,
                    const gpu::FragmentState* noDepthWrite = nullptr) noexcept;
+// (gpu-1 piece 4) THE MOTION TWIN of told pipeline `id` (fzr/gen_pipeline.cpp tell_motion_twin): its id (a name no told text takes),
+// and the twin told beside it (`twin`, after its own tell_pipeline): made ahead with it (make_ahead), drawn by the motion pass
+const void* motion_twin_id(const void* id) noexcept;
+void tell_motion(const void* id, const void* twin) noexcept;
 // (render1-vk13; fzr's makers, any thread) the told pipeline `id` made AHEAD on the backend's makers, for the target formats it was
 // told for (pipelines.hpp); `own`: a text with its own bindings (the engine's batch forms), else the route's (Dev::layout)
 void make_ahead(const void* id, bool own) noexcept;
@@ -42,26 +46,16 @@ bool caches_settled() noexcept;
 std::string pipelines_line() noexcept;
 // (amd-072) the first pipeline of the game's the driver refused, in words (core.hpp pipelines_refused); null: none
 const char* pipelines_refused() noexcept;
-// (amd-072) AURORA_VK_TRY=WORD[,WORD...]: EXPERIMENTS for a GPU whose driver refuses the game's pipelines (AMD's Windows driver on
-// an RX 6650 XT, 2026-11-30), OFF by default, so one build can try each on such a card; never a player's default. The words:
-// dropmod (a stage library's shader module destroyed as soon as its library is made, before the LTO link: the way before 0.7.2;
-// by default the module is kept for the process, as its library is: pipelines.cpp g_keptModules), nolto (links without
-// link-time optimisation: the libraries' own code), nocache (the game's libraries and links made with no VkPipelineCache, as the
-// EFB copies' are), serial (one game library or link made at a time), keepdup (a stage library two makers made: the twin kept, not
-// destroyed), nowave (the texts without the wave's record), nonu (the texture arrays' index without nonuniformEXT), linkfmt (the
-// target's VkPipelineRenderingCreateInfo chained into the link too), stagefmt (the stage libraries made with the target's formats,
-// a library a stage and target, instead of the default 1 colour + depth).
-// (amd-0731, the black screen on the same cards) asamd (the device answers as those Radeons for every answer the code branches on:
-// EDS2 logicOp 0, present id + wait 0, swapchain maintenance 1 0: this PC then runs their path), nolib (every pipeline of the game's
-// and the passes' made whole, no libraries and no link: vk_core.inl monolithic), fifo (plain FIFO present, no mode switched at a
-// present), sdrsafe (the instance without VK_EXT_swapchain_colorspace, so the surface lists sRGB formats only, and an SDR swap chain
-// whatever HDR asks), bgra (the SDR swap chain B8G8R8A8_UNORM where listed: AMD lists R8G8B8A8_UNORM first). One line at the first
-// ask names the words taken
+// (amd-072) AURORA_VK_TRY=WORD[,WORD...]: EXPERIMENTS for a GPU whose driver refuses or misdraws the game's pipelines, OFF by
+// default, so one build can try each on such a card; never a player's default. The words: nocache (the game's pipelines made with
+// no VkPipelineCache, as the EFB copies' are), serial (one game pipeline made at a time), nowave (the texts without the wave's
+// record), nonu (the texture arrays' index without nonuniformEXT); (amd-0731) asamd (the device answers as the reports' Radeons
+// for the answers the code branches on: present id + wait 0, swapchain maintenance 1 0), fifo (plain FIFO present, no mode
+// switched at a present), sdrsafe (the instance without VK_EXT_swapchain_colorspace, so the surface lists sRGB formats only, and
+// an SDR swap chain whatever HDR asks), bgra (the SDR swap chain B8G8R8A8_UNORM where listed: AMD lists R8G8B8A8_UNORM first).
+// (gpu-1 piece 3: the library words dropmod, nolto, keepdup, linkfmt, stagefmt and nolib went with the libraries.) One line at
+// the first ask names the words taken
 bool vk_try(const char* word) noexcept;
-// (amd-3, whole.cpp) the black-screen probe's answer for the picture handed to the present, at the cover's lift (`lift`) and 5 s
-// later: both black -> the next safe level remembered for this GPU and driver from the next start (and said)
-void safe_probe(bool lift, bool pictureBlack) noexcept;
-int safe_level_now() noexcept;  // (amd-3) the made device's safe level (0 before it is made)
 // (gfx/frame.cpp register_draw_type) a custom draw type's label, for the pass census
 void tell_draw_type(uint64_t id, const char* label) noexcept;
 // (the walk, the render worker) a render pass of the frame being walked: the census at the replay frame

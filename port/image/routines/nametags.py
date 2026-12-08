@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Floating name tags, for the mod image (modbuild.py): called in place of the `bl fn_1_C7224` (the HUD) in
 fn_1_37AA8's per-viewport loop (main.rel text 0x37C74) by the image's tag hook, before the HUD itself. The view
 matrix of the viewport is in the locked cache's mtxB there (fn_1_5948 put it there). Picture only: it reads the

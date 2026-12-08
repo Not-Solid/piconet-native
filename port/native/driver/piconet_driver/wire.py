@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The wire of PROTOCOL.md version 1: lines of JSON, the key and its MACs, and the handshake's client side.
 Pure functions and one line reader; shared by the client (conn.py) and the fake game (fake_game.py)."""
 import hashlib

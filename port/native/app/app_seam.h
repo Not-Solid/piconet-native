@@ -11,7 +11,9 @@
  * - the game thread's waits: every lock or wait of ours it sat in since the ask (app_seam_waited: the machine colours,
  *   a dropped race's read, the host units' mutexes when they were held).
  * The game's thread only. Nothing of the game reads any of it.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_SEAM_H
 #define APP_SEAM_H
 #ifdef __cplusplus

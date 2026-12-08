@@ -2,7 +2,9 @@
  * (customize.rel's fn_3_20B3C: the room's stand from init/custom.gma, the game's garage light, the machine on its
  * stand) drawn with main.rel's own functions in our layer, while the race steps on underneath; the build edited live;
  * the followed seat races the build when the Garage is left (the demo only).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_GARAGE_H
 #define MENU_GARAGE_H
 #include <stddef.h>

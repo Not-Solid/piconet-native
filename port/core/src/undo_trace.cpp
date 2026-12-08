@@ -20,7 +20,9 @@
 //     how many of them are late (first seen changing) and how many were written again after a rest, the faults
 //     since the last line, the pages it guards and those watched; when it goes on and off, its counts.
 // With "check", "faithful" and "unfaithful": every restore to a step of a span against the memory kept before it.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "undo_log.h"
 

@@ -6,7 +6,7 @@
  *
  * Memory: a function the C calls with pointers takes the host addresses the memory rule gives it; the words it reads
  * from memory that hold addresses are guest addresses (H() makes them host ones).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ */
 #include "sim_ps.h"
 
 /* ---- the GQRs around a decode (fn_12_A858: save, the decoder's formats, ..., restore) ---- */

@@ -24,7 +24,9 @@
 //     DrawMinimap drew the core's last dots before every present).
 // Picture only: nothing here reads or writes the game (the core read it); the drawing is the menu's overlay's
 // (menu.c menu_overlay, through menu_race_overlay: app_menu.c).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <atomic>
 #include <memory>

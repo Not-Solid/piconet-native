@@ -43,7 +43,8 @@ Aurora build draws it unchanged: no Aurora change was made.
 | `menu_nowplaying.h`, `menu_nowplaying.c` | Now playing: the small piece at the top's middle of every menu page with the track that plays (section "Now playing"). |
 | `menu_trackmap.h`, `menu_trackmap.c` | A course's track in 3D on a card, from its own course file (section "The track on a course card"): Course & Music's COURSE tab. Its tracks read ahead (`trackmap_prepare`, each menu frame: a card has its track from its first frame). The course pick's and the lobby vote's tile (menu_coursepick.h `cpk_tile_draw`) draws it. |
 | `menu_confirm.h`, `menu_confirm.c` | A yes/no question over the menu (section "A yes/no question"): EXIT's, and any page's that asks one. |
-| `menu_online.h`, `menu_online.c` | The online pages (section "Online: Join, the lobby and chat"): the Online page's words, the lobby's data and acts (the page itself: menu_lobby.c), the machine choice, the name tag, the one chat log for the chat box; the view the program fills from the lobby link. |
+| `menu_online.h`, `menu_online.c` | The online pages (section "Online: Join, the lobby and chat"): the Online page's words, the lobby's data and acts (the page itself: menu_lobby.c), the machine choice, the one chat log for the chat box; the view the program fills from the lobby link. |
+| `menu_tags.c` | The name tags over the other racers' machines in a race, drawn first in the HUD's pass (menu.c menu_hud_piece: under the game's HUD and ours), each pixel tested against the world's depth at its anchor's (a wall hides it; a mode's tag at the nearest depth) (app/app_tags.h decides which, where, how big and how strong, and holds every number of the look): a soft dark backing with round corners and a small point, the name in MENU_UI, a mode's word above it; each tag under its flat slot's mark so a picture between moves it with its machine. |
 | `menu_replays.h`, `menu_replays.c` | The Replays page (section "Replays"): the list in groups by date, the tabs, the details, rename, delete, play; the view the program fills (app/app_replays_list.inc). |
 | `menu_replaybar.c` | What is drawn over a replay of the Replays page while it plays (section "Replays"): the scrubber's bar, the race order, the racer card, the course and camera. |
 | `menu_social.h`, `menu_social.c`, `menu_social_test.c` | The chat box (section "The chat box"): one log of Lobby and Global lines in the corner, the name menu, the race's chat above the course map; a made-up lobby for tests. |
@@ -368,10 +369,38 @@ selected on the left still."
   takes `word_at_rest` (menu.c passes `!M.tr_on`). The Garage's fixed word waits for its rows (0.92 x the 1.1 s sweep
   + 0.2 s = 1.21 s), well after the glide lands, so it shows no early second word and is left as is.
 
+## The rows fit the picture (menufit-1, 2026-12-06)
+
+The owner (2026-12-06, a picture of the main page with EXIT focused): "This is too low and gets cut off." The rows
+stand in the page's camera's frame, and the menu's lens fixes the width seen (`TAN_HALF_HFOV` over the aspect), so how
+much of a list the picture's height holds depends on the picture's shape. The main page's seven rows (`rows_low` 2,
+below) hung EXIT's plate 1.44% of the picture's height under its foot at every 16:9 picture: 21 pixels of 1440, 16 of
+1080, 10 of 720 (the tree's rects; a model of these transforms matched every rect not cut to 4 digits). The picture is
+16:9 or 4:3 whatever the window (Options' Aspect ratio; a window of another shape shows it with bars), so every window
+a player has (2560x1440, a Steam Deck's 1280x800, 21:9, a 4:3 screen) showed it; the 4:3 picture held it (EXIT's foot
+at 0.886).
+
+The rule (`menu.c` `rows_fit`, `rows_fit_apply`), for every page laid in rows, whatever its row count:
+- The room: from Now playing's box (`mnp_box`: the top left's, reserved on every screen) to the hint row (y 1030, 52
+  high: every page's), keeping from each the 24 (1080ths of the picture's height) that pieces keep from the hint row
+  (`PIP_BOTTOM`). Every row's plate, as it stands when that row is focused, must lie in it.
+- A list the room holds stays where its page lays it (its `list_at`, gap, `rows_low`): 4:3 and the two-row pages are
+  unchanged. One it does not hold is moved in, along its own up axis, just enough. One taller than the room is also
+  made smaller, about the list's place, until it just fits: the main page at 16:9 (its rows, plate and words about
+  5% smaller; the list from under Now playing to above the hint row).
+- Applied in the list's frame after its scale, so the rows, the plate, the words, the pointer's boxes, the tree's rects
+  and an anchor's start (`row_word_rel`) all follow. A child page's anchor place (`anchor_at`, the number that was the
+  main page's first row's place) is not moved: the chosen word glides there from wherever its row stands, as every row
+  but the first always did.
+- Test: `driver/tests/tree/test_rows_fit.py` (the main page with each row focused, ONLINE, CREATE; the owner's
+  screen, a Deck's window, 21:9, a 4:3 window, the 4:3 picture): rows inside the picture, clear of Now playing and the
+  hints. It failed before (EXIT at 1.0).
+
 ## EXIT (owner 2026-11-15: "we need a quit option", named EXIT)
 
 - The main page's last row, under OPTIONS. The five rows above stay where they stood (`rows_low` 1: EXIT hangs below
-  the list's middle, so SOLO's place and the Solo anchor's are unchanged).
+  the list's middle, so SOLO's place and the Solo anchor's are unchanged). Since CREATE, `rows_low` 2; since
+  2026-12-06 the list is fitted into the picture ("The rows fit the picture"), which moves it when it hangs out.
 - A press asks, with the yes/no question below (owner 2026-11-15: "It should just ask you if you're sure, and then you
   select YES or NO"; the earlier EXIT then EXIT? was "weird"): "EXIT THE GAME?", NO chosen. YES closes the program the
   way the window's close button does (menu_exit_take -> app_menu.c's exit_ask -> app_window_closed: the frame's end in
@@ -1268,7 +1297,7 @@ builds keep their stills (each its own parts: one load each), and the stills sta
 | Part colour: four stock colours per part | engine done (garage_set_part_colour); the rows page still steps all three |
 | Part colour: own paint (colour wheel, brightness) | engine done (per part RGB, on the stand and racing); no editor page yet |
 | Pilot choice (41, FZCAR_SEL) | done (names from .data 0x212A8) |
-| Machine setting (acceleration / top speed) | done (steps of 5) |
+| Machine setting (acceleration / top speed) | done (every whole value 0 to 100) |
 | Machine name from the parts (never typed) | done (fn_1_14FEAC) |
 | Stats view (the parts' grades, weight, the stats sum fn_1_14F6F8) | engine done (garage_stats_of: letters, weight, part grades); the chart fn_1_13EF64 and the page not |
 | Save a build | done (garage-builds.json) |
@@ -2865,7 +2894,7 @@ without one the pages say "No server". net/net_lobby.cpp fills the view (net/REA
   a click: the host starts with START RACE). Actions: Y GARAGE (the Garage, back to the lobby), X WARM-UP (dim, not built), B LEAVE
   (held 0.6 s, the plate fills; the lobby folds and the player lands on Quick Play with that lobby's row hovered).
   Up/down move the focus; A follows the focused racer (the camera's seat changes: a cut, not a swing), L/R step the
-  followed racer; the followed machine has a name tag (place and name).
+  followed racer.
 - The race: at the match start the race path takes over (NETRACE.md), and after it the menu comes back on the
   lobby's page (app_menu.c `s_resume = 3`, `menu_show_lobby`).
 
@@ -3571,6 +3600,55 @@ its own clock'".
   results; the box's missing frames 0 on both games; B's line's time across the load), tests/bugs/test_lobby_hint_click.py,
   tests/tree/test_lobby.py.
 
+### Scrolling, wrapping, WoW's length (chatscroll-1, 2026-12-05)
+
+The owner: "we need this too now: scrollable chat"; "the text box has a very short character limit before the message
+gets cut off, it should just word wrap, and there should be a character limit but not short, what's wow's?". Every
+point is WoW's default chat frame's, read in Blizzard's interface code (Gethe/wow-ui-source, branch live:
+Blizzard_SharedXML/ScrollingMessageFrame.lua, Blizzard_ChatFrameBase/Mainline/ChatFrameOverrides.lua,
+FloatingChatFrame.lua/.xml, ChatFrameEditBox.xml, Blizzard_FrameXML/Bindings_Standard.xml); the notes and pictures:
+fzgx-docs agent_docs/chatscroll-1/NOTES.md.
+
+- **History**: the box scrolls through the newest `HIST` 128 lines it shows (WoW: `SetMaxLines(128)`); the log keeps 400.
+- **Wheel**: over the box (its zone, the lines above it, the bar's column: `H.area`) a notch is one message, up older
+  (WoW's `FloatingChatFrame_OnMouseScroll`: `ScrollUp` / `ScrollDown`); the box takes it whole there (`ms_wheel`, asked
+  first by app_menu.c through `menu_chat_wheel`: no row steps, no list or bar scrolls under it), only with two lines or
+  more kept (WoW's bar shows from two). Anywhere else the wheel is the page's, as before.
+- **Keys** (the line open only: closed, every key is the page's, the rule above): Page Up / Page Down a view less one
+  (WoW's `PageUp`: `GetNumVisibleLines() - 1`), Shift+Page Down to the latest (WoW's Chat Bottom key). In a race the
+  same keys with the line open; the pointer is hidden there, so no wheel.
+- **A pad**: WoW's gamepad mode scrolls the chat it focuses with the right stick. Ours: only while a pad's line is
+  open (its on-screen keyboard: the menu's pages), the C-stick up / down scrolls a message (held: again after 0.4 s,
+  then every 0.15 s); every other button stays the keyboard's. Closed, the pad is the page's.
+- **The place**: the view's foot is a line (`S.anchor`, its seq; 0 the latest), so a line arriving while scrolled up
+  never moves the view (WoW's `AddMessage`: `ScrollUp` when the offset is not 0), nor does a line the race's setting
+  hides (the nearest older one kept is the foot then). Sending or closing the line keeps the place (WoW's edit box
+  never scrolls the frame). One box: the place holds across the lobby, the vote, the machine choice, the load, the
+  race and the results.
+- **Fade**: every scroll shows the lines again for their 6 s + 1 s (WoW's `ResetAllFadeTimes` on each `ScrollByAmount`,
+  `ScrollToBottom`); a line arriving while scrolled up does too (WoW's `ScrollUp` in `AddMessage`). Scrolled or shown
+  again, the box holds as many lines as its zone, else the newest three.
+- **Jump to the latest** (WoW's `ScrollToBottomButton`, flashing while not at the bottom: 0.1 s in, 0.5 s lit, 0.1 s out,
+  0.5 s dark): a small button at the zone's right foot while scrolled up, an arrow to a line; its click returns to the
+  latest. Ours shows only while scrolled up (WoW's also shows, dim, under the pointer at the bottom, where it does
+  nothing). The tree: `chat/latest`.
+- **The bar**: the menu's shared one (`mui_bar`: dragged, paged by a press on the track, the wheel), at the zone's right,
+  in messages; shown while the pointer is over the box, while held, and while scrolled up; in over 0.12 s, out over 1 s
+  (WoW: the frame's `ScrollBar` fades in under the pointer and when the flash starts). The tree: `chat/scroll`.
+- **Never the menu's**: still only a resting line's name, the jump (while shown) and the bar (while shown) take a
+  click; the wheel only over the box.
+- **Length**: 255 bytes of UTF-8 (WoW's chat edit box `visibleBytes="255"`; SendChatMessage's limit), counted in
+  bytes, a character never split: 255 letters of English, 127 of most accented two-byte text, 85 of Japanese or
+  Chinese. (Before: 200 UTF-16 units, the service's `ChatMaxLength`. The service still refuses a line over 200 UTF-16
+  units whole, "bad_text" "1 to 200 characters": nobody gets it, the box shows that reason and gives the words back.)
+- **Wrapping**: a line's words wrap at the zone's width (the first row beside the name, the rest indented 12 under it:
+  WoW's `SetIndentedWordWrap`), a word longer than a row broken inside it; never cut. The first line of the view shows
+  whole even when taller than the zone. The typed line wraps too (`mui_field_draw_wrapped`): it grows upward to hold the
+  whole message and is one row again once sent or closed. The scroll counts messages, whatever their rows (WoW's).
+- **Driver state** `chat`: `kept`, `back`, `lines`, `latest`, `bar` (handbook/driver.md). Log: `menu chat: scrolled N
+  back of M`, `menu chat: back to the latest (its button)`.
+- **Proof**: tests/bugs/test_chat_scroll.py.
+
 ### In races
 
 The owner: "It should just be placed at the right side above the minimap as there's nothing there (and should fade
@@ -4149,8 +4227,8 @@ and switches are as before.
 - Solo -> RACE (menu.c `race_row_*`): its four rows take the element's behaviour (the course and the machine choices
   of many, the laps a stepper 1 to 99, the CPU level a choice of four); the words stay that 3D page's. A on a row
   now takes its next value as everywhere (before: the press only).
-- The Garage's SETTING (menu_garage_ui.c `setting_look`): the slider's behaviour (a step of 5, held it goes on, the
-  bar dragged on the step of 5; Y the default stays the station's); its look stays the game's own panel (BALANCE,
+- The Garage's SETTING (menu_garage_ui.c `setting_look`): the slider's behaviour (a step of 1, held it goes on and then
+  by 3, the bar dragged to any whole value: no steps of 5 since 12-05; Y the default stays the station's); its look stays the game's own panel (BALANCE,
   the curve, the plate on the bar), a designed piece.
 
 - The music picker's Shuffle (a switch) and Repeat (All / One, a choice) (menu_picker.c `setting_*`): the element's
@@ -5073,7 +5151,7 @@ An independent review found the shape of the unseen start wrong. The work is not
   - gfx.h `gfx_background` (and `app_race_background`, app_races.c);
   - app_main.c `app_frame_unshown`, which is inferred after the fact from "no XFB copy since the last app_frame"
     (app_main.c, the `c.xfb_copies == s_copies_seen` line). It is read by the pacing (`app_window_frame`), the sound
-    (app_sound.c `nax_fifo_set_running` and the field's push), frame_times_end and the load log.
+    (app_sound.c `nax_queue_set_running` and the field's push), frame_times_end and the load log.
 
   The course-41 rule is now declared once (exacthaz, 2026-11-16): the facts row `DRAWING_FEEDS_STEP` (port/facts/game.tsv),
   read as `fzgx::DrawingFeedsStep` (game_facts.h: present.cpp, spectator.cpp, frame.cpp, files_match.cpp),
@@ -5520,7 +5598,8 @@ BALANCE. Tracks and Rulesets are not shown until they exist. MODS and BALANCE ar
 contract with the program's app_mods.cpp and app_balance.cpp: the Replays data path).
 
 - **The main page's seven rows.** `ROWS_MAX` 7; the rows are named (`ROW_SOLO` .. `ROW_EXIT`, menu.c) instead of
-  numbers. `rows_low` 2 keeps SOLO where it stood. The X Drive and Y hints' hit ids were the main page's 6 and 7 (a
+  numbers. `rows_low` 2 keeps SOLO where it stood (until 2026-12-06: the list is now fitted into the picture, "The
+  rows fit the picture", and at 16:9 it moves). The X Drive and Y hints' hit ids were the main page's 6 and 7 (a
   seventh row's id is 6): they are now the title view's 6 and 7 (`HINT_PICKER`, `HINT_DRIVE`: the title takes no row
   hits). seam-check.sh's replays and shown cases walk down four rows to REPLAYS (they walked three).
 - **MODS.** Chips Folder..., Import..., Open folder (MC_ADD_FOLDER, MC_ADD_FILE, MC_SHOW); in their line the import

@@ -51,7 +51,9 @@
 // countdown's steps from the recording. The race's first step (Fork) is the bar's first and the first picture; the
 // panel comes down and the pace and sound are given back there. The bar's sound gate is the host's
 // (ScrubBar::heard).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "net_internal.h"
 

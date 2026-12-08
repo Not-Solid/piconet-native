@@ -11,7 +11,9 @@
  * Everything else the boot does (OSInit and the rest of main.dol's init, main.rel's prolog) is the game's own code,
  * run natively.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_BOOT_H
 #define APP_BOOT_H
 #include <stdint.h>

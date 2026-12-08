@@ -6,7 +6,9 @@
  * Two trees: the one being said (C, by the drawing now) and the one read (P, the last finished frame's). A drawing
  * starting (menu_gx_begin) lets go of what C held, so the last drawing of a frame is its tree, as its hit regions are
  * the pointer's. menu_tree_frame finishes C (ids checked, rects, the unnamed regions, its JSON) and swaps them.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "menu_tree.h"
 
 #include <math.h>

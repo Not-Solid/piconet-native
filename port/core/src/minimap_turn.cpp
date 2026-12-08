@@ -1,7 +1,9 @@
 // Turning and tilting our course map's view (fzgx/minimap.h, "Turning and tilting the view"): the camera turned and
 // tilted, the angles stepped within their limits and eased back, and the scale that fits the view's course in the
 // square. Picture only. (Nothing asks for a turn natively: the C-stick does nothing in a race.)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/minimap.h"
 

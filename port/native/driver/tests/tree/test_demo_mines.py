@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The menu's race has mines that come back (the owner, 2026-12-01: "In the menu race mines should respawn"): the demo
 race's block carries the lobby's default rule (sim_demo.c sim_demo_race_block: 200 ms, 12 steps) and takes its
 countdowns' block at its race start (sim_rules_mines.c sim_rule_mines_preload_demo). On Multiplex (course 5, nine

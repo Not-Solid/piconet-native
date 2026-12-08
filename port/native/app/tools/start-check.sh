@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # start-check.sh STAGE CHECK [WARM_AUR]: the start check of a staged menu-dev folder (land.sh's gate "start-check";
 # also land.sh --check). STAGE holds what would be published, as the owner's folder has it (land-lib.sh, "The builds
 # layout"): the start file, and in builds/NAME/ the program, the DLLs, race.win, fonts, bundle and run.cmd (a flat

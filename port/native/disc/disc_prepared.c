@@ -1,6 +1,8 @@
 /* disc_prepared.c: a 0.6.5 launcher's prepared game folder found, looked at, and read as the stock disc
  * (disc_record.h). Nothing is written into it.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "disc_record.h"
 #include "disc_sha256.h"
 #include "disc_text.h"

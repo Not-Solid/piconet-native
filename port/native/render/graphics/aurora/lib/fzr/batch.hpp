@@ -123,15 +123,12 @@ struct BatchItemView {
   uint32_t count = 0, firstIndex = 0, firstSlot = 0, instances = 0, dstAlpha = UINT32_MAX;
   uint32_t z = 0;  // (render1-vk52) BatchItem::z
   int32_t baseVertex = 0;
-  uint32_t vtxAt = 0, vtxBytes = 0, idxAt = 0, idxBytes = 0, vertexStride = 0;
-  // (render1-vk61) BatchItem::vlayout / vtxBase: its baked vertices through the fixed vertex input (geom::layout(vlayout): the
-  // vertex input; the shared vertex buffer bound at vtxBase); 0: none (its text reads no vertex input)
-  uint32_t vtxBase = 0;
-  uint16_t vlayout = 0;
-  bool blendOff = false;  // (render1-vk61) BatchItem::blendOff
+  // (gpu-1 piece 2) no vertex buffer and no vertex input: every text pulls its vertices from storage (a baked list's by its
+  // record's layout descriptor, fzr geom.hpp)
+  uint32_t idxAt = 0, idxBytes = 0;
   bool twin = false;      // (render1-vk110) the HDR HUD's twin of the draw (its pipeline): drawn with the twin's state (vk pipes::twin_of)
   // (render1-vk93) the item's sub-draws (render1-vk96: the walk draws them as ONE indirect draw, in order; the item's own count /
-  // firstIndex / idxAt / vtxBase / firstSlot / instances are unused then); null: none (the item is one draw)
+  // firstIndex / idxAt / firstSlot / instances are unused then); null: none (the item is one draw)
   const BatchSub* subs = nullptr;
   uint32_t nSubs = 0;
   bool table = false;  // its textures through a texture table (pool arrays) rather than a group of its own

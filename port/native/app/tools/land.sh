@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # land.sh: the one way onto native/dev, and with it into D:\FZero\menu-dev (the folder the owner launches and plays).
 #
 #   land.sh BRANCH|COMMIT "what changed"        land it: native/dev and menu-dev move together, to one checked build

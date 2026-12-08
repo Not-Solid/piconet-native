@@ -6,7 +6,9 @@
  * The data path is the online pages' (menu_online.h): a plain-C view of fixed-width types that the program fills
  * (app/app_replays_list.inc reads the folder and the index off the game's thread), the player's acts passed back. The
  * view's rows stay the program's until the next menu_replays_get: the menu reads them only between two gets.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_REPLAYS_H
 #define MENU_REPLAYS_H
 #include <stdint.h>

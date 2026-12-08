@@ -1,6 +1,8 @@
 /* gfx_sdk.c: what the drawing reaches outside the presentation closure and has a plain native meaning (the link's
  * stubs that a race frame calls: build.sh's link.tsv). Each says what the console's does and why this is the same
- * for the drawing. SPDX-License-Identifier: GPL-3.0-or-later */
+ * for the drawing. SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>

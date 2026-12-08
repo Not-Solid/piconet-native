@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // ModePackage.cs (the package written, its hash and share code; the tag/say/results/stats helpers), ModeParams.cs,
 // ModeLevels.cs, ModeMachines.cs's constants, ModeCode.cs (owner: package.cpp, params.cpp, levels.cpp, code.cpp).
 #pragma once

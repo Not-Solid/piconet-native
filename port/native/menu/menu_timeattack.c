@@ -10,7 +10,9 @@
  * START asks the program for the game's own Time Attack (menu_timeattack_start), its value the course's record from the
  * player's save (menu_progress.c), written as the project writes times: 1'45"300.
  * No laps, no CPUs, no rules: the game's Time Attack is three laps alone against the ghost.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 

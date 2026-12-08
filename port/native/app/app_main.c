@@ -34,6 +34,7 @@
  *                    A-B for every copy from A to B (8192 at most)
  *   --stream FILE    the command stream the GPU read (stage 3b's test file)
  *   --wav FILE       the sound as a WAV file too; --mute: no sound device (agent runs)
+ *   --ax-record FILE the mixer's every input and output, list by list (a test recording: app_sound.c)
  *   --trace OUT      also writes OUT.states: the machines' blocks after each step (the core's debug.traceStates);
  *                    with --original-game (no step of ours runs) a line and a row once a game frame, kind G
  *
@@ -93,6 +94,8 @@
  *   --hfr N          high refresh: "Up to N" pictures a second (the launch file's auroraHighRefresh; the core's run ahead,
  *                    port/core/src/runahead.cpp: the largest multiple of 60 at or under N and the window's screen's rate).
  *                    Default with --show 240, without 0; 0: none between, the game's 60
+ *   --rivals-log FILE   tests: every displayed race frame's rivals through rollbacks (port/core/src/rivals.h), for
+ *                    the offline measure of their smoothing
  *   --no-pace        no clock pace for the window's frames (a measuring tool: how fast the program and Aurora go)
  *   --config FILE    the launch file, the runner's own (protocol/launch.toml), read by port/core (app_core.h): the
  *                    picture settings (the screen option, true widescreen's word, Aurora's switches), and with a
@@ -102,7 +105,9 @@
  *                    (port/native/fzmode) and started as the match's game mode, its parameters at their defaults, as the
  *                    launcher would write it compiled; the compiler's errors refuse the start
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -134,6 +139,8 @@
 #include "gfx.h"
 #include "sim_demo.h"
 #include "app_core.h"
+#include "app_sound_render.h"   /* --sound-fx-check, --sound-device-rate */
+#include "app_sound_acou.h"     /* --sound-acoustics */
 #include "app_modes.h"
 #include "app_balance.h"
 #include "app_presets.h"
@@ -166,8 +173,9 @@ extern gfx_config app_gfx_config;
 void app_sound_field(void);
 uint64_t app_sound_lists(void);
 int app_sound_wav(const char *path);
+int app_sound_ax_record(const char *path);
 extern const char *app_sound_library;
-extern int app_sound_muted, app_sound_volume;
+extern int app_sound_muted, app_sound_volume, app_sound_click_test;
 extern const char *app_menu_fonts, *app_menu_script;   /* app_menu.c */
 void ppc_fpenv_enter(void);
 void ppc_fpenv_leave(void);
@@ -220,7 +228,7 @@ int app_show_asked;
 const char *app_show_asked_why = "not decided yet";   /* why app_show_asked is what it is (the start report's pads row) */
 static int s_pace_every_frame;
 
-/* The start hold (app_menu_start at the demo's first gate sets it). The gate's frame hands Aurora the course's lists for
+/* The start hold (app_menu_start at the demo's first gate sets it; Classic's start too, classic-1). The gate's frame hands Aurora the course's lists for
  * the first time (2.9 MB, 4560 list calls decoded: 44 ms) while the pipeline warm-up still compiles; Aurora then took
  * 85 ms over that frame and the next, 3 frames queued behind them and the next was decoded and never drawn (a catch-up
  * at copies 11-13 in about one paced start in three, nativepace 2026-11-15: the fade-in's first pictures). Those
@@ -233,6 +241,32 @@ static int s_pace_every_frame;
  * A start whose gate did not hold restarts from now as before. */
 int app_start_hold;
 void app_window_pace_restart(int field_paced);
+
+/* THE START COVER (app_menu.c "The start's veil"): the picture held black from Aurora's first one (asked before Aurora's start),
+ * the start gate below holding the game until every pipeline is made, and the cover lifted at the first frame drawn whole after
+ * the ask to show (app_menu.c veil_show: the menu's start over the demo race, a demo's first go with no menu, Classic's first
+ * frame with its heaps). Every start that draws the game has it: the demo's (the menu's or not) and Classic's (classic-1; before,
+ * Classic had none, so nothing held its first pictures, the renderer's cover never lifted and nothing it made by a draw was
+ * counted in play). FONTS: the menu's fonts folder, whose font the preparing screen's words are drawn in (nogxG:
+ * AURORA_PREPARE_FONT, named before the library's load; none read: the renderer's own font), and the graphics cache's stamp
+ * decided (app_prepgfx.c) */
+static void start_cover(const char *fonts)
+{
+    void app_menu_veil_start(void);
+    app_menu_veil_start();
+    if (fonts) {
+        static char font[1024];
+        snprintf(font, sizeof font, "%s/SairaSemiCondensed-SemiBold.ttf", fonts);
+#ifdef _WIN32
+        SetEnvironmentVariableA("AURORA_PREPARE_FONT", font);
+        _putenv_s("AURORA_PREPARE_FONT", font);
+#else
+        setenv("AURORA_PREPARE_FONT", font, 1);
+#endif
+    }
+    if (fonts && app_gfx_config.aurora_library)
+        app_prepgfx_decide(app_gfx_config.aurora_data_dir ? app_gfx_config.aurora_data_dir : ".", app_gfx_config.aurora_library);
+}
 
 /* THE START GATE (nogxD2; the owner 2026-11-23, after the first cold start of the build that draws only by fzr: "I could tell
  * that the race was started in the background because the audio started from midway on the renderer. I would prefer if the race
@@ -352,6 +386,8 @@ float app_picture_shape(void) { return app_screen_normal ? 4.0f / 3.0f : 16.0f /
  * sides widen. 0 (Normal, or --no-true-widescreen: the launcher's trueWidescreen false) is every site as the game.
  * Drawing only: the trace is the same either way. */
 static int s_no_true_widescreen;
+/* --rivals-log (app_core.h app_core_rivals_set) */
+static const char *s_rivals_log = "";
 static int s_no_ground_fix;   /* --no-mute-city-ground-fix */
 uint32_t app_true_aspect_word(void) { return app_r32(SIM_IMG_TRUE_ASPECT); }
 
@@ -913,7 +949,7 @@ void app_frame(void)
         }
     }
     /* the window's messages, then the clock's pace (59.94): with a window or with sound, as the recomp's emulator keeps
-     * the console's speed by its clock (CoreTiming::Throttle) and its sound follows the frames (app_sound.c, nax/fifo.h);
+     * the console's speed by its clock (CoreTiming::Throttle) and its sound follows the frames (app_sound.c, nax/queue.h);
      * not for --no-pace, a frame that shows nothing, or a test with neither (as fast as it goes) */
     extern int app_window_width;
     /* (with --lobby too: a race over the relay follows real time, port/core schedule.cpp, as a player's game does) */
@@ -1361,6 +1397,26 @@ static int start(int argc, char **argv);
  *     official server there is PICONET_OFFICIAL_SERVER's (a local server) or none, so no test reaches the real one.
  * PICONET_OFFICIAL_SERVER (a ws:// or wss:// address) stands for the built-in one in both. --lobby URL always wins
  * (the caller asks this only without it). Said in the log; NULL: no server (no network thread). */
+/* (gpu-1 piece 6) the renderer's walk's disc (gfx.h gfx_disc_reader): this start's disc layer, the mods' files laid over the
+ * disc's (app_disc.h app_disc_read_aside, app_disc_source); the walk's own thread. Called by the renderer: SIM_HOSTCALL (gfx.h) */
+static int SIM_HOSTCALL walk_entry(void *user, uint32_t n, char *path, uint32_t size, uint32_t *length, int *dir)
+{
+    const app_disc *d = (const app_disc *)user;
+    if (n == 0 || n >= d->count)
+        return -1;
+    *dir = d->e[n].dir;
+    *length = d->e[n].dir ? 0 : d->e[n].length;
+    return app_disc_name(d, n, path, size);
+}
+static int64_t SIM_HOSTCALL walk_read(void *user, uint32_t n, uint64_t offset, void *buf, uint32_t len)
+{
+    return app_disc_read_aside((const app_disc *)user, n, offset, buf, len);
+}
+static int SIM_HOSTCALL walk_source(void *user, uint32_t n, char *id, uint32_t size)
+{
+    return app_disc_source((const app_disc *)user, n, id, size);
+}
+
 static const char *official_lobby(int player, int word)
 {
     static char chosen[600];
@@ -1532,8 +1588,56 @@ static int start(int argc, char **argv)
             shots = argv[++i];
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc)
             wav = argv[++i];
+        else if (!strcmp(argv[i], "--ax-record") && i + 1 < argc)
+            app_sound_ax_record(argv[++i]);
         else if (!strcmp(argv[i], "--mute"))
             app_sound_muted = 1;
+        else if (!strcmp(argv[i], "--sound-check") && i + 1 < argc) {
+            extern int app_sound_check;   /* app_sound_records.c: the sound's records checked (sound-3) */
+            ++i;
+            app_sound_check = !strcmp(argv[i], "records") ? 1 : !strcmp(argv[i], "control") ? 2 : 0;
+            if (!app_sound_check)
+                app_fail("--sound-check: \"%s\" is not records or control", argv[i]);
+        } else if (!strcmp(argv[i], "--sound-character") && i + 1 < argc) {
+            ++i;   /* (app_sound_render.h: the voices' character, over Options' "Console sound") */
+            app_sound_character_forced = !strcmp(argv[i], "console") ? 1 : !strcmp(argv[i], "clean") ? 0 : -1;
+            if (app_sound_character_forced < 0)
+                app_fail("--sound-character: \"%s\" is not console or clean", argv[i]);
+        } else if (!strcmp(argv[i], "--sound-fx-check"))
+            app_sound_fx_check = 1;   /* (app_sound_render.h: the game's effects against ours, list by list) */
+        else if (!strcmp(argv[i], "--sound-device-rate") && i + 1 < argc) {
+            app_sound_device_rate = atoi(argv[++i]);   /* (app_sound.c device_open: the renderer's stream at this rate) */
+            if (app_sound_device_rate < 22050 || app_sound_device_rate > 192000)
+                app_fail("--sound-device-rate: \"%s\" is not 22050..192000", argv[i]);
+        }
+        else if (!strcmp(argv[i], "--sound-spatial-audio") && i + 1 < argc) {
+            ++i;   /* (app_sound_render.h: over Options' "Spatial audio") */
+            app_sound_spatial_forced = !strcmp(argv[i], "stereo") ? APP_SPATIAL_STEREO
+                                     : !strcmp(argv[i], "headphones") ? APP_SPATIAL_HEADPHONES
+                                     : !strcmp(argv[i], "5.1") ? APP_SPATIAL_51 : !strcmp(argv[i], "7.1") ? APP_SPATIAL_71
+                                     : !strcmp(argv[i], "headphones-noair") ? APP_SPATIAL_VALUES : -1;
+            if (app_sound_spatial_forced < 0)
+                app_fail("--sound-spatial-audio: \"%s\" is not stereo, headphones, 5.1, 7.1 or headphones-noair", argv[i]);
+        } else if (!strcmp(argv[i], "--sound-acoustics") && i + 1 < argc) {
+            ++i;   /* (app_sound_acou.h: the course's baked acoustics, over Options' "Acoustics" for the run) */
+            app_sound_acoustics = !strcmp(argv[i], "on") ? 1 : !strcmp(argv[i], "no-blocking") ? 2
+                                : !strcmp(argv[i], "no-game-reverb") ? 3 : !strcmp(argv[i], "no-open-tail") ? 4
+                                : !strcmp(argv[i], "full") ? 5 : !strcmp(argv[i], "off") ? 0 : -1;
+            app_sound_acoustics_forced = 1;   /* (over Options' "Acoustics" for this run) */
+            if (app_sound_acoustics < 0)
+                app_fail("--sound-acoustics: \"%s\" is not on, full, no-blocking, no-game-reverb, no-open-tail or off", argv[i]);
+        } else if (!strcmp(argv[i], "--sound-acoustics-speed") && i + 1 < argc) {
+            /* (app_sound_acou.h: the acoustics' times divided by N, as if sound went N times faster) */
+            app_sound_acoustics_speed = (float)atof(argv[++i]);
+            if (!(app_sound_acoustics_speed >= 1.0f && app_sound_acoustics_speed <= 16.0f))
+                app_fail("--sound-acoustics-speed: \"%s\" is not a number from 1 to 16", argv[i]);
+        } else if (!strcmp(argv[i], "--sound-device-channels") && i + 1 < argc) {
+            app_sound_device_channels = atoi(argv[++i]);   /* (app_sound.c device_open: the device taken as N channels) */
+            if (app_sound_device_channels < 1 || app_sound_device_channels > 8)
+                app_fail("--sound-device-channels: \"%s\" is not 1..8", argv[i]);
+        }
+        else if (!strcmp(argv[i], "--sound-click-test"))
+            app_sound_click_test = 1;   /* (app_sound.c: a click on each D-pad press, the sound's delay measured) */
         else if (!strcmp(argv[i], "--demo"))
             demo = 1;
         else if (!strcmp(argv[i], "--demo-grid"))
@@ -1556,6 +1660,10 @@ static int start(int argc, char **argv)
             s_pace_every_frame = 1;
         else if (!strcmp(argv[i], "--screen-normal"))
             app_screen_normal = 1;
+        else if (!strcmp(argv[i], "--rivals-log") && i + 1 < argc) {
+            s_rivals_log = argv[++i];   /* (tests: every displayed race frame's rivals, rivals.h) */
+            app_core_rivals_set(s_rivals_log);
+        }
         else if (!strcmp(argv[i], "--hfr") && i + 1 < argc) {
             s_hfr = (long)strtoul(argv[++i], NULL, 0);
         }
@@ -1607,7 +1715,7 @@ static int start(int argc, char **argv)
             i++;   /* (a driver's port: app_driver_start reads it) */
         else {
             fprintf(stderr, "piconet-native [FILE..] --disc DIR [--frames N] [--log] [--dump RAM] [--config FILE [--mode-file FILE]] [--user-dir DIR] [--race-from WIN] [--rows ROWS] "
-                            "[--trace OUT] [--aurora LIB --aurora-data DIR] [--shots PREFIX:N,..] [--stream FILE] [--wav FILE] [--mute] [--show] [--pace-every-frame] [--screen-normal] [--no-true-widescreen] [--no-mute-city-ground-fix] [--hfr N] [--no-pace] [--demo [--demo-grid] "
+                            "[--trace OUT] [--aurora LIB --aurora-data DIR] [--shots PREFIX:N,..] [--stream FILE] [--wav FILE] [--ax-record FILE] [--mute] [--show] [--pace-every-frame] [--screen-normal] [--no-true-widescreen] [--no-mute-city-ground-fix] [--hfr N] [--rivals-log FILE] [--no-pace] [--demo [--demo-grid] "
                             "[--demo-course N] [--demo-courses quickplay|game] [--demo-every-course] [--demo-frames N] [--demo-seed N] [--menu FONTDIR [--menu-script FILE] [--no-title|--title] [--bundle DIR]]] [--lobby URL [--lobby-name NAME] [--lobby-chat TEXT]]\n"
                             "piconet-native [FILE..] [--frames N] [--mute] [--log] [--lobby URL] [--data DIR] [--aurora LIB]: a player's start\n"
                             "piconet-native --version\n");
@@ -1813,6 +1921,9 @@ static int start(int argc, char **argv)
             app_sound_set_mix(st.music_volume, st.effects_volume);   /* Options' Music and Sound Effects Volume */
             void app_sound_set_music(int on);
             app_sound_set_music(st.music_on);   /* Music On / Off (app_music.h) */
+            app_sound_set_character(st.console_sound);    /* Console sound (app_sound_render.h) */
+            app_sound_set_spatial_audio(st.spatial_audio);   /* Spatial audio (app_sound.c: before the device opens) */
+            app_sound_set_acoustics(st.acoustics);   /* Acoustics (app_sound_acou.c; --sound-acoustics over it) */
         }
         const app_core_options *o = app_core_options_get();
         app_screen_normal = !o->widescreen;
@@ -1892,26 +2003,18 @@ static int start(int argc, char **argv)
     app_disc_mark(&app_the_disc, "the boot's files read");
     app_start_why(NULL);
     {
-        /* (render1 step 3) the renderer's disc walk (lib/fzr/disc_walk.cpp) reads the disc image's own file table, named
-         * by AURORA_FZR_DISC once, after Aurora loads at GXInit: the disc this start opened is named for it here, so the
-         * walk runs with no word by hand: an image, or a game folder (render1-a3r7, main 2026-11-25: the walk reads a folder's
-         * sys/fst.bin + files/ too; before, a folder disc named none and a player with one got no walk and no seed). A word
-         * given is kept; AURORA_FZR_DISC=0 names none (the walk off: the measuring runs' "no walk") */
+        /* (render1 step 3; gpu-1 piece 6) the renderer's disc walk (lib/fzr/disc_walk.cpp) reads the disc this start opened through
+         * THIS disc layer (app_disc_read_aside: the mods' files the next block lays over the disc's are read as the game reads
+         * them, so a mod's models are prepared before the cover lifts), told to the renderer at its start (gfx_disc_reader_set,
+         * aurora_present_disc_reader): an image or a game folder alike. AURORA_FZR_DISC=0: none told (the walk off: the measuring
+         * runs' "no walk") */
         const char *w = getenv("AURORA_FZR_DISC");
         const int off = w && !strcmp(w, "0");
-        if (!w || off) {
-            const char *v = off ? NULL : app_the_disc.root;
-#ifdef _WIN32
-            SetEnvironmentVariableA("AURORA_FZR_DISC", v);
-            _putenv_s("AURORA_FZR_DISC", v ? v : "");
-#else
-            if (v)
-                setenv("AURORA_FZR_DISC", v, 1);
-            else
-                unsetenv("AURORA_FZR_DISC");
-#endif
-            app_report("disc", "the walk", "%s", v ? v : "AURORA_FZR_DISC=0: none named (the walk off)");
+        if (!off) {
+            const gfx_disc_reader r = {&app_the_disc, app_the_disc.count, app_build_commit(), walk_entry, walk_read, walk_source};
+            gfx_disc_reader_set(&r);
         }
+        app_report("disc", "the walk", "%s", off ? "AURORA_FZR_DISC=0: none told (the walk off)" : "the disc layer told (mods' files laid over)");
     }
     {
         /* app_create.c: the files of the mods that are on over the disc's, from here on. Classic (app_original.h) lays
@@ -2029,31 +2132,24 @@ static int start(int argc, char **argv)
             static char first[32];
             snprintf(first, sizeof first, "course %u", app_demo_first_course());
             app_gfx_config.pipelines_first = first;
-            /* the start's veil (app_menu.c "The start's veil"): the picture held black from Aurora's first one until the
-             * menu's first frame over the demo race is drawn whole. (render1-vk21, main's ruling 11-26: the cover holds until
-             * every pipeline told ahead is made) EVERY demo start has it, the menu's or not: a demo race with no menu (a test's
-             * --race-from --demo) had no cover and no start gate, so the engine's sets and the disc walk were told and made in
-             * its play (the Vega: 731 of 905 made after its race showed, the makers on 4 of its 8 threads for ~90 s) */
-            void app_menu_veil_start(void);
-            app_menu_veil_start();
-            if (app_menu_fonts) {
-                /* (nogxG) the preparing screen's words are drawn by the renderer in the menu's font: its file, named before
-                 * the library's load (AURORA_PREPARE_FONT; none read: the renderer's own font) */
-                static char font[1024];
-                snprintf(font, sizeof font, "%s/SairaSemiCondensed-SemiBold.ttf", app_menu_fonts);
-#ifdef _WIN32
-                SetEnvironmentVariableA("AURORA_PREPARE_FONT", font);
-                _putenv_s("AURORA_PREPARE_FONT", font);
-#else
-                setenv("AURORA_PREPARE_FONT", font, 1);
-#endif
-            }
-            if (app_menu_fonts && app_gfx_config.aurora_library)
-                app_prepgfx_decide(app_gfx_config.aurora_data_dir ? app_gfx_config.aurora_data_dir : ".", app_gfx_config.aurora_library);
+            /* (render1-vk21, main's ruling 11-26: the cover holds until every pipeline told ahead is made) EVERY demo start has
+             * it, the menu's or not: a demo race with no menu (a test's --race-from --demo) had no cover and no start gate, so
+             * the engine's sets and the disc walk were told and made in its play (the Vega: 731 of 905 made after its race
+             * showed, the makers on 4 of its 8 threads for ~90 s) */
+            start_cover(app_menu_fonts);
             /* the window as the demo starts from, put back after each race from the menu (app_direct.c) */
             void app_direct_demo_saved(void);
             app_direct_demo_saved();
         }
+    }
+    if (app_original_on) {
+        /* (classic-1) Classic's start has the same cover as every start: held from Aurora's first picture, the start gate at
+         * the original game's first frame with its heaps (app_original.c app_original_frame -> app_menu_start), lifted at the
+         * first frame drawn whole after it. The preparing screen's words in the menu's font, the program's own (a player's
+         * start's fonts folder; none there: the renderer's own font). Before, a Classic start had no cover and no gate */
+        static char fonts[1100];
+        snprintf(fonts, sizeof fonts, "%s/fonts", app_paths_program_dir());
+        start_cover(fonts);
     }
     {
         /* a race from the menu without --bundle: the program's own image (fzgx Host::OwnImage, app_core.cpp), "" */
@@ -2131,6 +2227,7 @@ static int start(int argc, char **argv)
         if (app_tv_begin() != 0)   /* (Piconet TV: its key to the link, or no start: app_tv.h) */
             return 1;
         app_lobby_pack_judge = app_core_pack_refusal;   /* (a match start's stat pack judged by the race's own reader) */
+        app_lobby_rolling_lines = app_core_rolling_lines;   /* (the hello: the rolling start on the racing lines) */
         app_lobby_attention = app_sound_attention;      /* (the lobby's moments: a tone and the window's flash) */
         if (app_lobby_start_with(lobby, lobby_name, (app_menu_fonts || lobby_script) && !lobby_queue) != 0)
             return 1;

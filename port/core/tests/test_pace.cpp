@@ -1,7 +1,9 @@
 // When a race's steps run: the time sync against a host that paces the game as the emulator does and a relay that
 // keeps and closes inputs as the real one does, in time this test moves itself (TestHost::time), so nothing here
 // depends on how busy the computer is.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "paced_race.h"

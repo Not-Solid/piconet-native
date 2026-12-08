@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """PROPOSED land gate (not in land-gates.txt): the start check as a player asserts the start report (the review of
 2026-11-20, "Start check as a player"). One hidden start with APP_TEST_START_AS_PLAYER=1 (a player's decisions, the
 window hidden); every unit says a row, and no decision of a player's start is cut by the hidden switch:

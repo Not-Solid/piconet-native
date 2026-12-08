@@ -15,7 +15,9 @@
  * the machines' table .data 0x28060, the pilots' .data 0x212A8, a part's own fn_1_14EA74).
  * Everything the loaders allocate goes to presentation memory (menu_pres.h): the game's heaps are never touched, so the
  * race behind steps on byte for byte as without the Garage. One stand: the machine being edited (the game shows four).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,6 +81,8 @@ extern void fn_1_987D0(uint32_t address);
 extern void fn_1_A7294(void *objects, uint32_t count);
 extern void fn_1_A744C(void *objects, uint32_t count);
 extern void fn_1_A7728(void *object);
+extern void fn_1_A75DC(void *object, void *colour);
+extern uint32_t fn_80077D40(void *textures);
 extern void fn_1_2277C(void *car, void *desc);
 extern void fn_1_C489C(void *car);
 extern void fn_1_14F6F8(void *body, void *cockpit, void *booster, void *out);
@@ -1592,6 +1596,49 @@ static void loan_end(uint32_t obj, int cut)
     W.ending[k] = 1, W.held[k] = cut, W.ending_at[k] = gfx_fence();
 }
 
+/* The pilot in a stock colour's texture, as the game's own colour change does it (stcoli.c fn_1_38CF4, the machine
+ * select between two races: the car's colour moved by fn_1_81408, then fn_1_A75DC(car, N)): driver.c fn_1_A75DC reads
+ * <pilot>_100_cvN.tpl (colour 0: <pilot>_100.tpl) from the disc into a buffer of its own (fn_80071484: a copy, never an
+ * archive's file in place), copies it over the texture of each of the pilot's three models (+0x394) and frees it. The
+ * race's set-up does the same once from the seat's colour bit (fn_1_A744C, car +0x3B8 % 4), which the live swap and
+ * the demo's own set-up leave at colour 0 (the stock colour is put on the machine's texture after its load: core's
+ * paint), so the pilot kept colour 0's texture whatever colour was chosen (face-2). Own paint is colour 0's: the game
+ * knows no own paint, and a race gives such a seat no colour bit (app_direct.c app_seats_list). The buffer is
+ * presentation memory's (the race's lease), freed at once; the pilot's texture is told to the renderer, which drew the
+ * old one. Run on the swap's stack with the locked cache put back (swap_call). Picture only: no step reads it. */
+#define PILOT_TEXTURES 0x108u             /* a pilot model's texture set (fn_1_A75DC: +8 the file, its +8 texture 0) */
+/* on the stack the caller is on (the swap's: swap_model) */
+static void pilot_texture(uint32_t obj, int colour)
+{
+    pres_enter();
+    fn_1_A75DC(sim_host(obj), (void *)(intptr_t)(colour & 3));
+    pres_leave();
+    for (uint32_t k = 0; k < 3; k++) {
+        const uint32_t model = sim_g32(obj + CAR_PILOTS + 4 * k);
+        const uint32_t set = model ? sim_g32(model + PILOT_TEXTURES) : 0, file = set ? sim_g32(set + 8) : 0;
+        if (file)
+            gfx_mem_written(file + sim_g32(file + 8), fn_80077D40(sim_host(set)));
+    }
+}
+struct pilot_call { uint32_t obj; int colour; };
+static void pilot_call(void *p)
+{
+    const struct pilot_call *c = (const struct pilot_call *)p;
+    static uint8_t lc[LOCKED_CACHE_SIZE];
+    memcpy(lc, sim_host(LOCKED_CACHE), sizeof lc);
+    pilot_texture(c->obj, c->colour);
+    memcpy(sim_host(LOCKED_CACHE), lc, sizeof lc);
+}
+/* from the menu's frame: on the swap's stack; 0 done, -1 no pilot (or no stack) */
+static int pilot_colour(uint32_t obj, int colour)
+{
+    if (!W.stack || !sim_g32(obj + CAR_PILOTS))
+        return -1;
+    struct pilot_call c = {obj, colour};
+    sim_call_on_stack(sim_host(W.stack + SWAP_STACK - 64), pilot_call, &c);
+    return 0;
+}
+
 /* the loan's models given back (in the Garage's instance), as the race's teardown frees a car object's (fn_1_85688) */
 static void loan_free_in(void *arg)
 {
@@ -1784,10 +1831,13 @@ static void swap_model(int seat, const garage_build *b)
             done = app_core_car_paint(racer.at, b->machine, racer.main, racer.variant,
                                       b->stock_colour < 0 ? b->stock_paint | 0xFFu : 0,
                                       b->stock_colour < 0 ? -1 : b->stock_colour & 3);
-        fprintf(stderr, "garage: swap: %s %X on seat %d's %s copy %d at %08X: %s\n",
+        /* the pilot's texture of the stock colour (fn_1_A744C above gave it colour 0's, the entry's bit) */
+        const int pilot = b->stock_colour > 0 && sim_g32(obj + CAR_PILOTS) ? (pilot_texture(obj, b->stock_colour), 0) : -1;
+        fprintf(stderr, "garage: swap: %s %X on seat %d's %s copy %d at %08X: %s; the pilot in colour %d's texture%s\n",
                 b->stock_colour < 0 ? "own paint" : "stock colour",
                 b->stock_colour < 0 ? b->stock_paint >> 8 : (uint32_t)(b->stock_colour & 3), seat,
-                racer.main ? "main" : "opponent", racer.variant, racer.at, done == 0 ? "painted" : "not painted");
+                racer.main ? "main" : "opponent", racer.variant, racer.at, done == 0 ? "painted" : "not painted",
+                pilot == 0 ? b->stock_colour & 3 : 0, pilot == 0 || b->stock_colour <= 0 ? "" : " (no pilot: not set)");
     }
     shadow_again(seat, obj);
     fprintf(stderr, "garage: swap: seat %d's car object loaded anew (id %u, entry %08X %08X %08X, %d burner records "
@@ -2392,10 +2442,13 @@ static int seat_paint(const garage_build *b, const char *when)
     if (car_copy_find(obj, b->machine, &c) == 0)
         done = app_core_car_paint(c.at, b->machine, c.main, c.variant, b->stock_colour < 0 ? b->stock_paint | 0xFFu : 0,
                                   b->stock_colour < 0 ? -1 : b->stock_colour & 3);
+    /* the pilot's texture of the colour (own paint: colour 0's), the set-up's colour 0 or the colour before replaced */
+    const int pilot = b->stock_colour > 0 ? b->stock_colour & 3 : 0, piloted = pilot_colour(obj, pilot);
     char name[64];
-    fprintf(stderr, "garage: the followed seat's %s in its %s %X in this race: %s%s\n", garage_name(b, name, sizeof name),
-            b->stock_colour < 0 ? "paint" : "stock colour", b->stock_colour < 0 ? b->stock_paint >> 8 : (uint32_t)b->stock_colour,
-            done == 0 ? "painted" : "not painted", when);
+    fprintf(stderr, "garage: the followed seat's %s in its %s %X in this race: %s, the pilot in colour %d's texture%s%s\n",
+            garage_name(b, name, sizeof name), b->stock_colour < 0 ? "paint" : "stock colour",
+            b->stock_colour < 0 ? b->stock_paint >> 8 : (uint32_t)b->stock_colour, done == 0 ? "painted" : "not painted",
+            pilot, piloted == 0 ? "" : " (no pilot: not set)", when);
     return done;
 }
 

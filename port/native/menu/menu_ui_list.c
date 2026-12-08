@@ -1,7 +1,9 @@
 /* menu_ui_list.c: scrolling and the chat history (menu_ui.h). A list keeps its rows' heights as running tops, so a
  * frame finds its first visible row by a binary search and draws only the rows in view: a list of thousands costs
  * what its visible rows cost (memory launcher-never-blocks: the UI never drops a frame).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

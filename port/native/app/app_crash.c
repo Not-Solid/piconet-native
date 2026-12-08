@@ -53,7 +53,9 @@
  * default: a write to host address 8 on the game's thread), "thread" (the same write on a thread of its own), "trap"
  * (an integer division by zero on the game's thread), "nested" (the hook itself faults once on the crashed thread),
  * "heaplock" (Windows: another thread holds the process heap's lock for good when the game's thread faults).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #if !defined(_WIN32)
 #define _GNU_SOURCE 1   /* (pipe2) */
 #endif

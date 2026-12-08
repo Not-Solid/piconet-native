@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Builds the mod bundle the Dolphin fork carries (dolphin-fzgx Data/Sys/fzgx/): the same files for every race, so
 nothing but the fork runs at race time (the race's own values come from the match file, which the fork writes into
 mod memory: memmap.RACE, memmap.NAMES and the seat routines' slot 'FZSI').

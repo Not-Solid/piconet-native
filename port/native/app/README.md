@@ -413,17 +413,19 @@ pause shows for negative crash codes too).
 ## Input (`app_input.c`, native/input, 2026-11-14)
 
 One module for every reader of input: the game's PAD reads (app_pad.c), the start menu (app_menu.c,
-`app_input_menu_buttons`) and rumble. Ported, not re-solved; the sources are the recomp's Dolphin
-(`forks/recompcore`, here `~/projects/integ-061/recompcore`), the runner (`port/moderngekko`), the core (`port/core`)
+`app_input_menu_buttons`) and rumble. It reads the files the launcher writes and must read a player's pad exactly as
+the recomp did. The parts cut out in cut-input (2026-12-06) were written fresh (clean-input-1) from fzgx-docs
+`agent_docs/licence-clean/cut/SPEC-input.md` and the measured vectors (`vectors/input`, every row checked by
+`vectors/input/check.sh`); the adapter's USB layout from SDL's `SDL_hidapi_gamecube.c` (zlib). Other sources: the runner (`port/moderngekko`), the core (`port/core`)
 and the launcher (`launcher/`).
 
 | Piece | From | Here |
 |---|---|---|
 | ports | Dolphin.ini `[Core] SIDeviceN` (6 controller, 12 adapter, 0 none; SIDevice0 default 6), `AdapterRumbleN`; the launcher's FirstStart when no settings (the adapter if a controller sits on it, else the first SDL gamepad with the standard layout, else the keyboard) | `read_settings`, `first_start` |
-| mapping | GCPadNew.ini `[GCPadN]` as ControllerSettings.cs writes it; GCPadEmu::GetInput (buttons, MixedTriggers, the octagon gate, ReshapableInput's calibration, center, notches, modifier, dead zone, MapFloat); ExpressionParser.cpp's language (backtick controls, DEVICE:Name, ! - + * / % < > & ^ \| , parentheses; a text that fails to parse is one bareword) | `app_input_map.c` |
-| devices | Dolphin's SDL backend names (Button S/E/W/N and A/B/X/Y, Pad N/S/W/E, Shoulder L/R, Left/Right X/Y +-, Trigger L/R, the plain joystick's Button i, Axis i+-, Hat i N/E/S/W; Motor, Motor L, Motor R), SDL/N/Name with N counted per name; DInput's keyboard (NamedKeys.h names, the combined Shift/Ctrl/Alt), counted only while the window has focus; SDL's hints as SDL.cpp sets them, controllers counting while the window is behind (BackgroundInput) | `update_devices`, `app_window_key` |
-| adapter | GCAdapter.cpp: the scan every half second while a port wants it (the launcher's helper lets go as a game starts; the game keeps trying), 0x13, the 37-byte payloads, a new controller's origin, the rumble packet (none for wireless); over SDL's hidapi (SDL3.dll's own libusb backend), SDL's GameCube driver off while ours | `app_input_adapter.c` |
-| SDK | SI's GetData and analog modes, the origin (UpdateOrigin, X+Y+Start for three seconds), SPEC2_MakeStatus, PADClamp, PADControlMotor's SI command | `app_pad.c` |
+| mapping | GCPadNew.ini `[GCPadN]` as ControllerSettings.cs writes it, applied to the devices' inputs (SPEC-input.md "The mapping") | `app_input_map.c` |
+| devices | SDL's joysticks and gamepads by the names the launcher writes (SDL/N/Name), and the window's keyboard (DInput/0/Keyboard Mouse), counted only while the window has focus; controllers counting while the window is behind (SPEC-input.md "Device names", "SDL's settings") | `update_devices`, `app_window_key` |
+| adapter | the scan every half second while a port wants it (the launcher's helper lets go as a game starts; the game keeps trying), the adapter's USB reports and rumble (SPEC-input.md "The GameCube adapter"); over SDL's hidapi (SDL3.dll's own libusb backend), SDL's GameCube driver off while ours | `app_input_adapter.c` |
+| SDK | the serial words and the origin (SPEC-input.md "The serial words", "The origin"), the decomp's UpdateOrigin, SPEC2_MakeStatus, PADClamp, PADControlMotor's SI command | `app_pad_words.c`, `app_pad.c` |
 | rumble | the core's RumbleAllowed (rumble.cpp: the option, not spectating, not a replay), RumbleWanted's seat rule (no rumble in the native sessions: the demo's AI-driven seat, the playbacks; none once over the line); the image's rumble sites: seatport.py's 18 port reads and its lookup, sites.py `rumble` (mute.py) | `app_input_motor`, `sim/rule-sites-rumble.tsv`, `sim/sim_rules_rumble.c` |
 | input delay | none: 0 in every native race (2026-11-15, no Input delay row: rollback covers it). The race texts' `match.delay` 0 (`app_core.cpp` `NO_ADDED_DELAY`; a launch file's not taken); the image slot +44 0 outside a session (standin.py: the capture lands that many steps on) | `app_core.cpp`, `app_direct.c` |
 | controller options | the core's boot::WriteControllerOptions reads the save from Host::CardFolder: `<user>/GC/USA/Card A` or Dolphin.ini's `GCIFolderAPathOverride` | `app_core.cpp` ArenaHost |
@@ -474,8 +476,7 @@ ports (field 13): 1 pad, 2 none, 3 none, 4 none` (with `FZGX_PAD2`: `2 pad`).
 **The controller helper** (`--controllers USER_FOLDER`, `app_input_helper.c`): the runner's controllers.cpp
 RunControllerHelper on this module, the same commands and lines (Launcher.Core ControllerHelper.cs and
 ControllerMessages.cs drive it unchanged): devices, ports, adapter, then ready once the device list has stood still;
-watch, capture (Dolphin's InputDetector: the first input to rise 0.55 above its rest, its parent-most name, the
-mapping window's expression), rumble (50 to 1000 ms), reload, adapter (only then is the adapter looked for, and only
+watch, capture (SPEC-input.md "The capture"), rumble (50 to 1000 ms), reload, adapter (only then is the adapter looked for, and only
 while a port is set to it); a line that is no command is a problem; it ends with status 0 when its input closes. It
 loads the SDL3.dll beside the program itself (no Aurora), reads the keyboard in the background (DInput's
 DISCL_BACKGROUND), and has no rumble gate (no race). Checked 2026-11-14 on Windows with `scratchpad/input/helper_drive.py`
@@ -483,8 +484,8 @@ DISCL_BACKGROUND), and has no rumble gate (no race). Checked 2026-11-14 on Windo
 button captured as `Button N`, its stick as `Left X+`; the keyboard with nothing pressed, an unknown device and a
 listening replaced each say null; `hello` and an empty line are problems; with port 2 set to the adapter and
 SDL_JOYSTICK_HIDAPI_GAMECUBE=0 the adapter line says error "not opened: SDL_JOYSTICK_HIDAPI_GAMECUBE=0"; the program
-is gone 0.5 s after its input closes. A port the settings leave unset (no [GCPadN]) reads with Dolphin's own default mapping
-(GCPad::LoadDefaults, `app_input_layout_dolphin`), in the helper and in a game, as the recomp; a section with no
+is gone 0.5 s after its input closes. A port the settings leave unset (no [GCPadN]) reads with the default mapping
+(`app_input_layout_dolphin`, SPEC-input.md "A port with no section"), in the helper and in a game, as the recomp; a section with no
 Device names none (""). Unlike the runner there are no XInput or WGI devices (SDL's only, as in a game here).
 
 **The pointer** (`app_input_pointer`, app_input.h): for menugx's hit regions. The mouse from the window (app_window.c:
@@ -1731,7 +1732,7 @@ pulls, as WASAPI's period).
   replays followed in the first 100 ms; in the owner's start the menu's set-up then held the frames 7.5 s. Now the
   game's sound reaches the device only from the menu's start (app_sound_begin; at once without a menu), as the recomp
   has the course's load muted (LiftLoadPace). The device stays open but paused until the start hold is over, then starts
-  with 40 ms queued (SOUND_START_GRANULES: half the fifo's target, Dolphin's own steady point). After: the first
+  with 40 ms queued (then; since clean-fifo-1 the device starts once the sound's queue holds its target, 80 ms). After: the first
   sound in the feed's first 8 ms, and no gap, replay or jump in the first 3.5 s (queue 6 to 15 granules).
 - End, before: the device went on pulling through the drawing's teardown (100-250 ms). The fifo, still running,
   replayed its last granules (gap fill, fading) and the process's end cut it mid-sound (last 10 ms at peak 1116).
@@ -2550,11 +2551,11 @@ buttons wait for accounts.
 | `app_os.c` | OS: the virtual clock, the arena words (`__OSArenaLo/Hi`) as OSInit sets them, threads recorded and never run, interrupts, the page-table map/protect of the machine table, the asm-only init helpers (fn_800071B8 the hashed page table's allocation, fn_80005E0C, mathutil_init) |
 | `app_dvd.c` | DVD over `app_disc`: the game's own file blocks, reads done at once with the callback before the call returns |
 | `app_hw.c` | VI (the frame hook), CARD (no card), GX null renderer (getters answer where the game uses the answer) |
-| `app_pad.c` | the SDK's PAD and SI over the input module: SI's GetData and origin, PADRead/PADClamp/PADSetAnalogMode as the SDK does them, PADControlMotor's SI command to the motor (section "Input") |
+| `app_pad.c` | the SDK's PAD and SI over the input module: the serial words and origin, PADRead/PADClamp/PADSetAnalogMode as the SDK does them, PADControlMotor's SI command to the motor (section "Input") |
 | `app_input.c`, `app_input.h` | the one input module (section "Input"): the ports from the player's settings, SDL's controllers, the keyboard, the tests' pads, rumble, the menu's buttons |
 | `app_cursor.c`, `app_cursor.h`, `cursors/`, `tools/mkcursors.py` | Piconet's cursor set: the images and hotspots (`cursors/`), made into C data at build time (`mkcursors.py`), the kinds' images, the size for a DPI, an HCURSOR from an image (section "Input", "The pointer's look"); app_window.c shows them |
-| `app_input_map.c` | a port's mapping as Dolphin applies it: GCPadNew.ini's controls, the expression language, the sticks' gate, calibration and dead zone, the triggers, the motor |
-| `app_input_adapter.c` | the GameCube adapter (057e:0337) as Dolphin's GCAdapter.cpp reads it, over SDL's hidapi |
+| `app_input_map.c` | a port's mapping: GCPadNew.ini's controls applied to the devices (SPEC-input.md "The mapping") |
+| `app_input_adapter.c` | the GameCube adapter (057e:0337) over SDL's hidapi |
 | `app_sound.c` | ARAM beside the arena (16 MiB, console byte order), AR/ARQ as copies, the AI DMA callback ticked by the frame loop, DSP task start |
 | `app_hfr.c` | high refresh: sites_hfr's site, the poses of two real steps, Aurora's redraw requests at the screen's rate |
 | `app_direct.c` | the image's direct.py in C: when the game asks for the title, the race block's race is set up and MD_GAME asked for |
@@ -2571,9 +2572,9 @@ demo race and shows the start menu over it:
    the DSP mails with the resume mail 0xCDD10003, the AI callback at 0x801A69A4), to SDL3 from aurora-present
    (one SDL: dlsym on the loaded library) and `--wav FILE`. The clock paces the program (59.94, app_window_frame,
    with a window or with sound), as the recomp's emulator keeps the console's speed (CoreTiming::Throttle); the
-   sound follows the frames through Dolphin's MixerFifo ported (audio nax/fifo.h: pushed as made, never waiting;
-   SDL's stream callback pulls on the device thread through app_core.cpp's thunk; over 80 ms the pull jumps back half
-   a queue, empty it replays the last granules, fading). Until 2026-11-14 the speakers paced it (sound_out waited
+   sound follows the frames through the sound's queue (audio nax/queue.h, our own since clean-fifo-1: pushed as made,
+   never waiting; SDL's stream callback pulls on the device thread through app_core.cpp's thunk; a small rate trim
+   holds 80 ms, crossfaded pieces bridge a stall or trim a long queue: handbook/app.md "The sound's queue"). Until 2026-11-14 the speakers paced it (sound_out waited
    while 60 ms were queued), which gave the frames the device's bursts. APP_SOUND_LOG=1: the queue each second.
    APP_PACE_JITTER_MS=N (a test): paced frames up to N ms late at random.
 2. **Equal to the recomp from the boot**: f2 (`--race-from nsim-a1-1 --rows f2.rows`) booted natively has every
@@ -2682,8 +2683,8 @@ came from retail's .data. Natively the C's labels are the dispatch.
   asmgraph.entry_name). 15729eaa's 13 multi-symbol units have no TU, so its tree is unchanged by this. (2) Rows on
   those units name the unit's file now (src/rel/main_rel/font/fn_1_49794.c for fn_1_499BC's rows, and so on).
   (3) fn_1_20A5C has matching C: it left stage 1 (names.py STAGE1_DECLS, ppc_rel.h, ppc_stcoli.c) as fn_1_163BC
-  and fn_1_15578 did at 15729eaa (ppc/test's t_stc still calls stage 1's: to be built from a native object, as
-  build.sh:104 does for those two). (4) The split writes a unit of several functions as one .s with `.rel FN,
+  and fn_1_15578 did at 15729eaa (ppc/test's t_stc still called stage 1's; that harness was removed on 2026-12-07,
+  native/mpl-2). (4) The split writes a unit of several functions as one .s with `.rel FN,
   .L_ADDR` jump tables: tools/jtcheck.py reads both forms.
 - Rows (1375 -> 1219): 156 dropped, each because the decomp covers it: 113 relabel rows (fn_80028164, fn_1_847A8,
   fn_1_49794/fn_1_499BC, fn_1_AD264, fn_1_AECCC, fn_1_B03CC; app-sites fn_1_106DB4): their switches match retail's
@@ -2748,7 +2749,9 @@ commits: "devices: natural C" rewrites of the SDK, the math library split into o
   machine are drawn), and is back in the default draw (sim_demo_attract_course_ready says 1 for every course;
   `--demo-every-course` stays for a course that cannot run). Seed 0x47 draws 5, 26, 7, 11, 13, 16, 8: with the menu,
   `--demo-frames 2500`, 15210 steps headless with no stop.
-- **Proven bit-exact (native/asmproof, 2026-11-14): fn_80078538, fn_80078884, fn_80078944.** ppc/test's t_skin runs
+- **Proven bit-exact (native/asmproof, 2026-11-14): fn_80078538, fn_80078884, fn_80078944.** (The harness and the
+  capture named here, ppc/test and GFX_ASM_CAPTURE, were removed on 2026-12-07 for the licence change-over,
+  native/mpl-2: the result stands, the run cannot be repeated from the tree.) ppc/test's t_skin ran
   each routine's recompiled code (the 0.6.5 module's chunks 80078538/84/944, DolRecomp's bodies of the very
   instructions, with the module's own psq/paired-single code and gather pipe) and gfx_asm.c's C on the same memory,
   and compares every byte: the vertex records, the locked cache from 0xE0003800 to 0xE0004200 (a refill at a ring
@@ -2786,8 +2789,8 @@ commits: "devices: natural C" rewrites of the SDK, the math library split into o
   decode, in step (field 1450 + 30k = native decode 28 + 30k, k = 0..11), and the decoder's 16 KiB work buffer after
   it is equal too; the only bytes that differ are 18 of the heap cell's padding between texture and work buffer
   (uninitialised in both; native's zero). **Not exercised by any run yet, so not proven: fn_8003B010, fn_8003BD78,
-  fn_8003B9AC, fn_8003BB30** (the decoder's modes 1 and 2 and the other chroma layout); a t_skin-style harness against
-  the recomp's chunks would prove them. Other checks: `--exact` practice countdown against native/picture 5735cf18:
+  fn_8003B9AC, fn_8003BB30** (the decoder's modes 1 and 2 and the other chroma layout); recomp RAM dumps against
+  native decodes would prove them (the t_skin-style harness is gone, 2026-12-07). Other checks: `--exact` practice countdown against native/picture 5735cf18:
   only the monitors' pixels differ (from copy 888); `--exact` menu demo 1500 frames: all 1391 pictures equal; the demo
   trace and states (2282 steps) equal.
 - **Still to prove (for the next agent whose run reaches them): fn_8003B010, fn_8003BD78, fn_8003B9AC, fn_8003BB30**
@@ -2795,8 +2798,8 @@ commits: "devices: natural C" rewrites of the SDK, the math library split into o
   start movie decodes through fn_1_151AF0 mode 0 (fn_8003CE74), which uses fn_8003AB08 and fn_8003BCE4 only. The
   others belong to modes 1 and 2 (fn_8003CBB0: fn_8003B010; fn_8003C6D0: fn_8003B9AC, fn_8003BB30) and to
   fn_8003CE74's other chroma layout (fn_8003BD78). When a caller shows up (a stage background, a menu picture),
-  prove the routine the same way: recomp RAM dumps against native decodes of the same JPEG, or a t_skin-style harness
-  against the module's recompiled chunk.
+  prove the routine the same way: recomp RAM dumps against native decodes of the same JPEG (the t_skin-style
+  harness against the module's recompiled chunk was removed on 2026-12-07).
 - **Launch-file races in the picture checks (nativepicture, 2026-11-14).** The start movie's decoder made 7899862b
   and 1c260428 close at step 1 on integrate2's f2 launch file. In fn_8003B8A8's Huffman lookup,
   `((u8 *)(value + base[i]))[table]`, the sum is 0 for a length's first code, and the cast was SIM_P (0 -> NULL), so
@@ -2808,7 +2811,7 @@ commits: "devices: natural C" rewrites of the SDK, the math library split into o
   D:/FZero/sitesport2/modes/scoreax-win.json`, with --exact against the previous build); the demo trace. The
   monitors were proven again after the fix: 12 of 12 recomp textures equal to native decodes. (plain.json stops at
   OSLinkFixed headless in every build: it is a title start, not a race.)
-- t_stc links again: its fn_1_163BC and fn_1_15578 tests take the generated units' objects of a native build
+- t_stc links again (ppc/test, removed on 2026-12-07): its fn_1_163BC and fn_1_15578 tests take the generated units' objects of a native build
   (build.sh's STC_OBJS, a fast build's linux/tree), with the generated prototypes (fn_1_15578's eighth and ninth
   arguments guest addresses; linked -no-pie, the objects are -fno-pic). 200000 cases each: 0 differences (the guard
   build links the same two objects, so only its stage 1 part differs).
@@ -3066,7 +3069,7 @@ What players hear in a race now matches the recomp's DSP dump (Dolphin's DSP HLE
 spectrum. It is not sample-equal; what remains is at the end.
 - **The AI's clock** (1bf0dcb5): Dolphin's rates. The AID interrupt comes every 2,427,840 CPU ticks (20 DMA blocks of
   121,392) against a VI field of 8,108,100, so there are 3.3396 lists a field at 32028.47 Hz (app_sound.c,
-  app_sound_field). Before, native ran 200 lists a second (32000 Hz). The WAV, the fifo's input rate and the voice
+  app_sound_field). Before, native ran 200 lists a second (32000 Hz). The WAV, the sound queue's input rate and the voice
   log use the same rate.
 - **The race's sound commands** (c1ef405a). The sound.c functions the step and the frame call are taken into the app
   closure, and fn_80067344 is in the tree (simset.py APP_TAKE_FUNCTIONS). mute.py's and othersound.py's routines are

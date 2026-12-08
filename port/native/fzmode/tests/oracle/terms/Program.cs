@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The C# reference for the C++ port's match start and terms (port/native/fzmode tests/terms_dump.cpp prints the same):
 //   termsoracle FILE... | termsoracle --stdin-list < paths
 // For each file that compiles: LapsFor, and over a spread of parameter and team vectors ValuesRefusal, Start().ToJson(),

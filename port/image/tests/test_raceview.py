@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A racer's view change in a race of ours (raceview.py), run here as the bytes the image holds against made-up
 input rows: the helpers the four patched words of fn_1_ABAC call, and fn_1_ABAC's last instructions as a stand-in
 that does what the disassembly says of them (the view's change and its limits). Also what test_spectator.py shares:

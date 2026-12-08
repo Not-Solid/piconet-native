@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """lobbywords.py: the lobby's words and clocks have one source (menu/menu_lobby_words.h; render1-vk140).
 
   python3 -I port/native/tools/lobbywords.py --gate    exit 1 when a lobby screen goes around the record:

@@ -6,7 +6,9 @@
 // collected is held whole.
 // The archive is somebody else's file: every size, offset and count is checked against the file or the header before it
 // is used, and no allocation follows an unchecked header number.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "archive_raw.h"
 
 #include <cstdio>

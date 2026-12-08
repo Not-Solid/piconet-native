@@ -7,7 +7,9 @@
  * here, said in every build: a rest with nobody owning the pad (no load, no race handing back) for more than LIMBO_FRAMES
  * is a FAILURE (a state the player cannot act in); the ways a shown race ended are counted by their kind (the world
  * change's way back, the game's own hand-back: the one named exception), every 3600 frames and at the end.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>

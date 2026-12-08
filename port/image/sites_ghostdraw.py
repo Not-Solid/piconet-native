@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """`seat.look = ghost`, as Time Attack draws its ghosts, and the mode part GHOST_GAP, Time Attack's live gap (piconet-docs
 research/game-modes/vocabulary.md section 5). Drawing only: nothing a step reads is written here. sites.py calls add().
 

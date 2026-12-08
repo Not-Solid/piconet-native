@@ -5,7 +5,9 @@
  * declaration replaced (build.sh writes it with sed; the same include guard, so sim_mem.h itself is then skipped). The
  * bench places its one arena there (main.c wraps the reserve). HOTBENCH_NO_LOW_TESTS also drops the low-page tests (form
  * b2: exact only on an input where form (a) never took one; main.c counts them). Never part of the game's build.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef HOTBENCH_FIXED_BIAS_H
 #define HOTBENCH_FIXED_BIAS_H
 #include <stdint.h>

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A build's own run may make a half-made part again (scripts/release-build.sh): AGAIN=1 for
 port/build/build-module.sh; PROFILE=none builds a module without a profile. Its dry runs in a made-up work folder:
 nothing is built and no game is started. (The profile's training, runs/profile.sh, is the gates': their tests.)"""

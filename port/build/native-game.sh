@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # native-game.sh [OUT]: the game folder the native form boots: the extracted
 # game with the executable's words of the bundle's patch list written into a copy of main.dol. Default OUT:
 # <work>/port/game-native. `sys` is copied (four small files and the executable), `files` is a link to the extracted

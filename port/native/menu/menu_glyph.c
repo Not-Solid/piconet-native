@@ -1,7 +1,9 @@
 /* menu_glyph.c: the button glyphs (menu_glyph.h): the pictures the program names for an action (app_input.c), drawn
  * at the size they are shown (menu_art_image: made at that size), in the flat 1080ths or in a page's plane; a key
  * with no picture its name in a white key, as every hint was drawn before.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

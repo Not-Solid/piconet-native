@@ -43,6 +43,7 @@ come for free, since both feed the same Aurora.
 | `gfx_aurora.c` | aurora-present loaded at run time (`gfx_aurora_start`), the frame hand-over (`gfx_aurora_frame`), waits (`gfx_aurora_wait_drawn`, `gfx_aurora_behind`), the retire queue (`gfx_fence`, `gfx_retire`), high-refresh sends (`gfx_redraw_send`, `_host`, `_layer_send`), settings, preparation and pipeline build |
 | `gfx_sdk.c` | SDK pieces the drawing reaches with a plain native meaning (`OSGetTime`, interrupts, `OSPanic`) and weak stand-ins |
 | `gfx_asm.c` | Asm-only drawing functions in C from their assembly (`WriteLightObjPS`, `fn_80078538`, `fn_80078884`, ...). The model for any asm-only function |
+| `gfx_fzr_world.c`, `gfx_fzr_world.h` | The held course's game side: the piece, the per-route STATE templates, the held view and sort records ("The held course") |
 | `gfx_internal.h`, `portable_devices.h` | Internal calls; routes every device store of the tree through `vsim_*` |
 | `gfx-sites.tsv` | 60 site rows for units only the presentation closure has (GXLoadTexObj, HUD-span switches on fn_1_D27B8, fn_1_15C36C, fn_1_C6F8C, fn_1_4FD64, ...) |
 | `gen_tree.sh`, `build.sh` | The renderer-only tree and the test program `gfxrun` (the native program's build is `port/native/build-fast.sh` / `app/build-win.sh`, which compile `GFX_SRC` too) |
@@ -994,7 +995,15 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   lists, the stitched pair) into ONE vertex pool (the lists' GX vertex bytes as they are, what `material.cpp`'s fetch reads) and
   ONE index pool (uint32 triangles, the GX path's own), with a stable id a mesh (`geom::find` by what the MESH op carries,
   `by_id`), freed with its file; pools and tables grow, nothing is keyed by a name. Models with skinned or effect vertices
-  (attributes 8, 0x10) are counted, not converted. Nothing draws with it yet (the model engine takes it next). `[fzr] geom:` line
+  (attributes 8, 0x10) are counted, not converted. A STITCHED model's (attribute 4: each vertex names a matrix slot 1..8 by its PNMTXIDX)
+  slots are what the game's uploads LEAVE in them (worm-1, `sticky_bones.hpp`): the model's table (fn_80078C28), then mesh after
+  mesh its own table (fn_80078BC4 at fn_800789D8's start) and its stitched pair's; an entry 0xFF loads nothing, so the slot keeps
+  the bone the mesh before loaded. `Mesh::bones[1]` / `[2]` hold the result per mesh and `bones_of` (models_draw.cpp) binds them.
+  Before worm-1 a 0xFF fell back to the MODEL's table: on the disc 13 of the worm's 28 lists (Sand Ocean's WORM_SKL0, courses 25
+  and 26) and 2-20 lists of every close-up pilot (chara/*_500, *_1000 and the story hands) drew parts on another bone. Each
+  stitched list's named slots are kept (`List::slots`); a list naming a slot that holds no bone of its model (at the load) or one
+  the palette lacks (at the draw) is counted and THE HELD CHECK fails on it (`[fzr] geom:` line: stitched lists, of them naming a
+  slot with no bone). Nothing draws with it yet (the model engine takes it next). `[fzr] geom:` line
   with `AURORA_PART_STATS` (files, models, meshes, bytes, loads, frees, the stream thread's load time), `AURORA_FZR_GEOM_LOG=1` a
   line a file. `AURORA_FZR_GEOM=check`: rows at the mesh draw fn_800789D8 tell each mesh drawn (op MESH) and every GX draw between
   is compared with the mesh's conversion, vertex bytes byte for byte (`gfx::staged_verts`) (`[fzr] geom check: N meshes compared,
@@ -1083,7 +1092,8 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   target layout's forms were made with nothing held: the cover is the start's alone). Now, where fzr alone draws, the
   presenter's change of MSAA / the motion target (`aurora_present.cpp` apply_settings) first asks `fzr::layout_ahead(scene
   now, scene then)`: every core pipeline known for the scene's layout is queued for the new one, the route is asked for the
-  new layout and for the same without its motion attachment (`imm::layout_ahead`: its kept, stock and met forms and the sets
+  new layout (gpu-1 piece 4: the motion target is no attachment of the scene's layout any more, so Motion Blur on or off is the
+  same layout and changes no pipeline; `imm::layout_ahead`: its kept, stock and met forms and the sets
   told ahead, taken at its next flush on the stream thread), and the change is made when `fzr::layout_ahead_waiting()` is 0:
   the picture stays as it was meanwhile, no cover, no ring, nothing waits in a frame. Bound 90 s (`FZR_LAYOUT_WAIT_AT_MOST`),
   then the change anyway, said with `!!!`. Lines: `[fzr-core] A LAYOUT AHEAD: target ...`, `[fzr-imm] A LAYOUT AHEAD: ...`,
@@ -1213,7 +1223,7 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   Additive materials
   are drawn; a vertex-coloured mesh whose alpha channel takes its register is drawn. As the
   GX path: each layer's LOD bias, the 7/12 pixel centre, fog by the GX fog the game set, the fixed destination alpha written
-  exactly (GXSetDstAlpha: Replace by the draw, else the alpha marks; the machines' road shadow reads it). Not bit for bit
+  exactly (GXSetDstAlpha: Replace by the draw, else dual-source blending; the machines' road shadow reads it). Not bit for bit
   (floats): judged by the picture check. Open: Mute City's frame-350 blur tile inside the boost trail (not the keys, the
   matrices before, the previous projection, the order or the reflections), bump layers (emboss), indirect draws, draws with two or more TEV stages past the material, skinned models (attribute 8), and draws that
   write no depth (`_NODEPTH=1` draws them) stay on the GX path. Other test switch: `_TRACE=N`.
@@ -1241,6 +1251,141 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   The tap is the thread's that began it (`__thread`): a race on another thread (the course switch's, beside the
   Garage's thread) never reads into it. One tap for the process faulted at a null call when that race read a list
   as the Garage's thread ended its tap (2026-11-19, native/fault-pc0).
+
+## The held course (world-s2, stage 1 of "the renderer holds the course")
+
+The course loop fn_1_9BBE4 (its main call from fn_1_9CC6C) no longer draws the course: the renderer holds it and draws it per
+view (fzgx-docs `research/renderer-held-course.md`; game side `gfx/gfx_fzr_world.c` + `gfx_fzr_world.h`, rows `app/app-sites.tsv`
+"world-s2"; renderer side Aurora `lib/fzr/world.hpp/.cpp` and `models_draw.cpp` `world_*`, `part_models.cpp` `held_places`).
+
+- **Held**: a placement whose scene object's models are all drawn from rows (no model with attrs & 0x1C: skinned, stitched,
+  rewritten vertices). The rest (skinned objects with their own route fn_1_9D3E8, and the flares' ray query fn_1_15578 inside it)
+  stay in the loop as before. The loop keeps the per-viewer evaluation for every placement (course 41 needs it) and the shown test;
+  a held placement then leaves it (`gfx_world_held`), its world matrix made by the game's own calls from identity when its pose
+  moved (`gfx_world_pose_due` / `gfx_world_pose`). Nothing the step reads is written.
+- **Records** (run records 11..14, always the large form; `gfx_fzr_world.h`): PIECE (told when a race's first loop runs where its
+  stream is drawn, again at the 30th view and every 600th: a run the renderer had no room for loses its records; and at a race's first
+  view in front after views behind: a course switch's coming race tells it behind, where its frames reach no renderer), DROP, FRAME (the
+  placements and mesh headers that changed, and a 64th of them again each view), HELD view / sort point / end. A piece's owner
+  is its race's own number (`s_owner`, SIM_INST: W's address is every race's, the section is copied in and out), so the race
+  behind a course switch tells its piece beside the shown race's; the same owner's next piece replaces its last. The log says
+  each piece told (`[gfx] (world-s2) a piece told`) and its first three views (`[fzr] (world-s2) piece N's view`).
+- **Per view** the renderer does what the loop did after the evaluation: the content tests with the view's group mask (the game's
+  word for its view), lap bits, hidden; the matrix (bob, billboard, far clamp); the level-of-detail rules fn_1_79C88 / 79E54 /
+  7A240 ported once; the mine's model and fade; the frustum fn_1_54F5C with the game's planes; the route (two passes, the track's
+  destination alpha 128, the one-material run, the sky, the sorted path fn_1_55210 / fn_1_553C4).
+- **Material state (approach b)**: `gfx_world_begin`, before the loop, runs the game's setters once per route signature (light
+  hook, destination alpha, depth write) and writes each state as a STATE record (`gfx_fzr_state_template`); the settings block
+  is put back after. The renderer sets the per-placement words by the game's rules: the scroll matrices and switches
+  (fn_1_5616C), the scene colour (fn_80074C74), the scene alpha (fn_80077B04).
+- **Translucent order**: a queued draw keeps its DrawOrdSys bucket (fn_1_5448C / fn_1_54448 with the table in force) and its
+  place among the queued nodes (the node allocator's place at its turn); the walk (`gfx_world_walk` in fn_1_547F8) writes a sort
+  point before each queued node (its bucket as an index in the whole table at BurnerState +0x68, as the held view's buckets
+  are: a view's table, DrawOrdSys +0x30, is a part of it), so the renderer draws a held translucent mesh where the game's queue would have (the farther
+  bucket first; in a bucket, the later queued first); `gfx_world_walk_end` the rest.
+- **The region mask from a view's inputs** (world-s3): `world::region_mask(piece, Region, eye, venue, course)` is fn_1_9C724's
+  rule: the trigger volumes holding the place (fn_1_1FC98) | Big Blue's water by the eye's height | the groups given | the track
+  node's group. The game's own view carries what fn_1_9C724 used, read where it uses it: a site at its end (`app-sites.tsv`
+  "world-s3") hands its place (guest-endian bytes), group and stored totals to `gfx_world_region_seen`; the menu's extra groups
+  join by `gfx_world_region_more`. On these inputs the function gives the game's word on 100.00% of views (whole laps, 26
+  courses). The main view still draws with the game's word. A view with no node of its own holds group 0x7FFFFFFF (every group:
+  covering; the place alone does not tell the game's node: a rule by the nearest checkpoints covered 92% of views on course 21).
+  The check runs with AURORA_PART_STATS: `[fzr] (world-s3) THE REGION MASK course N: views, the same, covering, placements its
+  mask passes, the game's, every group's`.
+- **Other views** (world-s3, stage 2 "a list of views"): a host sets the frame's other views on the game thread
+  (`gfx_world_more`, gfx.h `gfx_world_more_view`: camera = the piece's last held view times `move` (world -> world), its own
+  region inputs, level-of-detail factor `lod`, a rectangle or the whole picture). Each is written after the sorted pass's end
+  (WH_MORE), in a run of its own; the renderer draws it from the held piece with its own VIEW record (the lights carried into its
+  camera, its viewport and scissor), opaque then its queued meshes far to near. A rectangle is cleared first by the stream thread
+  (part_models.cpp `push_clear_rect`). No other view: nothing written, nothing drawn. Test switch `APP_TEST_VIEW=x,y,w[,deg]` (a
+  rectangle at x, y, width w as shares of the picture, the camera turned deg about the followed machine). Line: `[fzr] (world-s3)
+  THE OTHER VIEWS a frame: ...`. What another view does not show: effects (burners, sparks, trails, the road shadow and decals),
+  anything outside the held course; machines since world-s4 (below).
+- **Machines for any view** (world-s4, stage 3). The game poses a machine and only the game can: its pose depends on its level
+  of detail (car +0x3BA), read by the pilot, the 41 part callbacks and the custom assembly. So the game's rules stay whole and run
+  per view, and the renderer keeps the poses and draws them per view:
+  - **Level of detail per view** (`gfx_machines_lod`, a site row wrapping SetAllCarLOD fn_1_8DD54's body): after the game's own
+    run, the body runs again for each other view with mtxB = the game's camera times the view's move and fn_1_84644's camera taken
+    by the move (`gfx_machine_view_cam`). The rule's memory (.bss 0x6D980 / 0x6D9A0) is kept per view in gfx. Every word it
+    writes is put back (+0x3BA, the memory, .data 0x1FFE0, mtxA / mtxB). Only with one viewport, the race drawn, no calibration.
+  - **CarDisp poses for every view** (site rows on fn_1_84860): `gfx_machine_need` runs fn_1_54E34 under each other view's
+    camera; the draw block loops once per distinct detail a view sees the machine at (`gfx_machine_pose`), the game's view's last,
+    +0x3BA set to the posed detail and set back after. The pilot is posed once a frame (`gfx_machine_pilot_once`). The road
+    shadow is drawn only when the game's view draws the machine. A pose another view needs is bracketed by WH_POSE .. WH_POSE_END.
+    With no other view nothing is written and the loop runs once: the stream is the one before.
+  - **The renderer keeps and draws them** (models_draw.cpp `pose_open`, `pose_row`, `more_machines`): rows inside a pose are
+    kept for the frame by (layer, seat, detail), a stitched row with its palette. A pose only another view needs is not drawn in
+    the game's view. WH_MORE lists the machines a view sees (seat | detail << 8). The view draws them after the course's opaque
+    through K = B move B^-1 on matrix 0, the normal matrix, mtxA and the palette, with the VIEW record each row names carried into
+    the view (`more_view`). The scene load's anchor is never kept aside for another view.
+  - **Not covered**: a wreck (flags 0x200000) is posed for the game's view only: its draw takes a node of DrawOrdSys's pool and
+    queues it into the game's view's sorted walk (fn_1_55210), so a pose for another view would draw it in the game's view
+    (counted: "wrecks not shown"). The followed machine faded near the camera (fn_1_86A2C: only under ~4.1 units, never at the
+    chase camera) also takes the sorted path. The detail factor `lod` of a rectangle view is not applied to machines.
+  - **Lines**: renderer `[fzr] (world-s4) THE MACHINES FOR OTHER VIEWS a frame: ...` (AURORA_PART_STATS); game thread `gfx:
+    (world-s4) THE MACHINES FOR OTHER VIEWS over N frames with them: ...` every 1800 such frames, with the game thread's cost (the
+    rule again, the view tests, the poses only other views need) under GFX_ROW_TSC=1. APP_TEST_VIEW's value must be under 16
+    characters (the start's latch reads it into 16 bytes; a longer one leaves the view off): `0.6,0.1,0.3,180`.
+- **Rows**: each mesh of a drawn model a row as the game thread's (`world_rows`: numbers from kNumbers on, STATE versions from
+  0xC000), so entries, preparing, motion ("before"), slots and the scene load's anchor are the row path's own. Object slots:
+  a held placement that has moved asks `sim_object_slot` each view (game thread).
+- **Line**: `[fzr] (world-s2) THE HELD COURSE a frame: ...` (views, placements tested / shown / with a model / drawn, rows, queued
+  rows drawn at the walk, left out, pieces, THE REGION MASK same / covering %).
+- **Test**: `tests/fzr_world_unit` (store add / replace / drop, a freed race's drop, frame changes, content tests, frustum, level of detail,
+  queued meshes, bucket, region mask): `g++ -std=c++17 -I lib lib/fzr/world.cpp tests/fzr_world_unit/fzr_world_unit.cpp`.
+  Looks and costs (measurements, not gates; driver `tests/perf/`): `test_world_crops.py` (the menu race's same frames on a list of
+  courses under the held clock, for two builds side by side; the scene load's pictures too), `test_world_classic.py` (Classic: the
+  title's own demo race, or Story's chapter N, default 5 = course 41, reached as a player reaches it), `test_world_cost.py` (30
+  machines at the owner's settings: GPU passes, pictures between, the game thread's drawing parts; the demo's draw seeded, so two
+  builds race the same races; `WORLD_VIEW` gives either test APP_TEST_VIEW). A race freed (`gfx_world_race_free`) keeps its
+  piece's id (process-wide, locked); the next shown race's view writes the DROPs, so a piece goes with its race (world-s3; the
+  renderer's age rule is deleted).
+- **Known differences from the loop** (by design, noted): a placement without scroll gets slot 0's switch off and keeps the
+  template's TEXMTX7..9 switches (the loop left them as the placement before set them); the one-material run and the scene
+  object 0x20 route draw with the model's own first mesh's material and the placement's own state; bob and billboard angles by
+  the C library's sine and atan2, not the game's tables; value_38 (DrawOrdSys +0x38, the queued meshes' bucket offset) follows
+  the loop's order from its value at the loop's start (`gfx_world_begin`), set by the held placements' routes only: a placement
+  left in the loop (skinned) neither sets it for the held ones nor sees what a held two-pass placement would have set.
+
+## The rows' tables and THE HELD CHECK
+
+- **Versions** (`gfx_fzr_geom.c` head comment): the game thread writes a STATE (a model's set-up words), a VIEW (projection,
+  viewport, scissor, the lights, the fog) and the immediate rows' SHAPE / VALUES / PROGRAM / TEX records by version, 1, 2, .. in
+  the frame (they start again at each frame mark), each before the first row that names it and again only when its bytes
+  changed. A model row names (STATE | VIEW << 16), an immediate row VALUES | VIEW << 16. The render worker keeps each kind's
+  records of the frame by layer (`models_draw.cpp` run(): `tab.states`, `tab.views`, `tab.tex`, ...) and CLEARS EACH TABLE AT
+  ITS OWN VERSION 1 (shopfix-1). Before, the first STATE cleared the VIEWs too: since render1-vk102 an immediate row writes the
+  VIEW in force, so a frame opening with the game's 2D (VIEW 1) and drawing its first model under the same view (STATE 1, no
+  new VIEW) lost that VIEW, and every model row of the frame was dropped ("no state") with every immediate row after it ("no
+  view", then counted nowhere). Seen in Classic: the F-ZERO SHOP's machine page (5.109: 21 empty cells, 528 rows a frame), in
+  every 0.7 release since render1-vk102. The held course's own VIEWs (from 0xC000) go at the first STATE, with its store.
+- **THE HELD CHECK** (render1-vk171; `models_draw.cpp` held_check, every build): `[fzr] THE HELD CHECK (render1-vk171) WHEN:
+  PASS|FAILURE: ...` a second after each cut, every second while anything is dropped and every 600 frames. FAILURE: model
+  files told and not held, rows dropped (no kit, no entry, no state, a list row's no kit, an immediate row's no view; by
+  race), immediate rows' textures not bound. A "no state" drop names the record missing (a model row's STATE or VIEW, an
+  immediate row's VIEW) and the first such row (its layer, the versions it named, the table sizes, its mark). Not a failure,
+  said when any: the rows drawn by less than their records ask (`Entry::plainWhy`, `hookNotPorted`): no texture stage by the
+  mesh's flag 0x80, by the game's simple switch (lbl_801A6D58, the game's own choice), every layer's texture object 0 in the
+  kit's records, and a material hook (lbl_801A6D40) not ported (its stages left out), the first named.
+  `driver/tests/flow/test_flow.py` and `tests/bugs/test_classic_shop_machines.py` fail on its FAILURE.
+- **The file a drawn model is in** (`gfx_fzr_given.c` file_of, THE WATCH BY WHAT IS DRAWN, render1-vk151): a drawn model stamps
+  its file drawn and a told file not drawn for two frames has its read set compared at its first draw. The file is the one whose
+  header is the nearest at or below the model ONLY IF it holds the model (`file_holds`: the header's range or one of its read
+  set's ranges), else the file whose read set holds it (shopfix-1). The select screens' and Customize's loader lays a file's
+  header AFTER its models, so before, the nearest header below was another file's: the true file was never stamped drawn, its
+  read set never compared again once told, and the texture objects the game writes into its layer records after the copy were
+  never seen: the kit kept texture object 0 in every layer and drew the shop's custom parts with no texture stage (mesh colours
+  only). The held line's "every layer's texture object 0" counts such rows; `gfx: (shopfix-1) the models' rows of meshes with
+  layers ...` at the end counts the game's own records at the draw for the same question (all objects 0 / one set).
+- **A file's copy at its first draw** (shopfix-1; `sim_rules_geom.c` sim_geom_pending / sim_geom_tell_drawn): the game binds a
+  file's layers to their textures after its set-up, in the same frame (a race's start: its machines' parts to their paint and
+  common files). A file of the shown race (or the presentation part) whose copy is still due is told, its copy taken, only where
+  a draw is coming on that thread: a model's entry (sim_rule_geom_model), a race's frame going in (sim_geom_race_drawn), the
+  held course's frame (gfx_fzr_world.c); or after its frame start took the copy (sim_geom_checked). A load's or a free's
+  telling no longer takes it, so the copy is the file as drawn, never set up again at its first draw (a race start set 46-185
+  files up again, 6-24 ms of one frame). The watch's tables count frames from 1 (`gv_race::frame`): a file's `drawn` 0 is
+  "never", and a table made inside a frame (by its files' copies) had frame 0, so a race's first frame compared nothing at the
+  first draw and drew the files the game bound after the copy with no texture for that frame.
 
 ## Two races, layers, the course switch
 
@@ -1306,10 +1451,29 @@ that one thread (`port/native/sim/sim_inst.h`); per-race device state is `SIM_IN
   build copies it beside the library, a landing ships the one of the commit it builds (land-lib.sh FZR_LISTS; land.sh 2b), a
   package and a release the runtime's. Dawn's pipeline seed (`initial_pipeline_cache.db`) and its shader table are deleted with
   Dawn. A new seed only when `gx::PipelineConfig` changes (its size or `GXPipelineConfigVersion`: the file is then unread).
+  (gpu-1 piece 5) Beside it, `fzr_spirv.bin`: THE SHIPPED SPIR-V of the seed's stages (lib/vk/spirv_pack.hpp), made by the
+  renderer's build after the library (render/tools/fzr_spirv_pack: the seed told through the start's own path on the scene
+  layouts the settings make, no device), shipped the same way (FZR_LISTS); a stage is found by its whole source (128-bit XXH3),
+  so the pack never gives a stage the wrong SPIR-V; what it lacks (the disc walk's forms, a mod's) is compiled at the first
+  start and kept in the player's `vk_spirv.bin`. The start's MADE AHEAD line counts "from the shipped SPIR-V".
+  (gpu-seed-1) The file is read PER CALLER (`imm_seed_expand::per_caller`; the seed's README): a family is told only the states its
+  own drawers can set, never every family x every state; the log's `[fzr-imm] THE SEED PER CALLER` line gives the keys. A draw the
+  seed missed is made in play and said: `[fzr] imm forms: ... NOT IN THE SEED (made in play) N`, the lift line's route jobs made
+  after the lift, `[vk] pipelines: ... made by a draw N`. Each must be 0 in a sweep.
+  (gpu-2) THE SEED's TWO HALVES (lib/fzr/imm_seed.hpp; the seed's README). The committed records hold only what no model file
+  gives: the code-set forms and the named drawers' records (348 records). The renderer's build runs the rule over them and ships
+  the told keys beside the program (`fzr_imm_told.bin`, made by fzr_spirv_pack), which the first frame reads as they are
+  (`[fzr-imm] THE SEED (gpu-2: ...): N keys read in X ms`): the start never expands. Every model mesh's record comes from THE DISC
+  WALK (disc_walk.cpp imm_record: the walk's list keys as the game's GX state holds them, the neutral K2 / K3 post stages cut,
+  with the Per-pixel lighting form), mods included. The walk's thread runs the rule over the records plus its own and keeps the
+  keys it adds with its result (`fzr_walk.bin`, format 2, keyed on both seed files too): `[fzr-walk] (gpu-2) THE SEED's WALK
+  PART`. The seed is COMPLETE when that part is told; the cover waits for it. A form asked before then is made in front and judged
+  when the seed completes. The lift line ends with `the immediate forms NOT IN THE SEED (made in play) N`, which land-lib.sh's
+  seed check reads (0, or the landing fails).
 - **The start's veil** (Aurora `aurora_present_veil`, AURORA_FEATURE_VEIL, lib/gfx/frame.cpp `veil`; native `gfx_veil`, app_menu.c
   "The start's veil"): the presented picture held black from Aurora's first one (the present's blit left out, its clear alone)
-  while every frame is still decoded and drawn, so each draw's pipeline is asked for; once the menu is on over the demo race the
-  host asks to show and Aurora shows from the first true frame handed over after the ask and drawn whole (pipeline_cache `take_frame_draws`: the render
+  while every frame is still decoded and drawn, so each draw's pipeline is asked for; once the menu is on over the demo race (a
+  demo with no menu: its first go; Classic: the original game's first frame with its heaps, classic-1) the host asks to show and Aurora shows from the first true frame handed over after the ask and drawn whole (pipeline_cache `take_frame_draws`: the render
   worker's count of a true frame's draws and those left out), its pictures between with it; after VEIL_CAP_S (5 s) the host
   shows it whole or not. One `[veil]` line per change (`AURORA_VEIL_LOG=1`: each held frame's count); the host's `app: start:
   the picture shown N ms after the menu came on`. Test shots read the display copy: they show the frame under the veil.
@@ -1526,7 +1690,7 @@ Draw classes (Aurora `redraw.cpp` `classify`, from each draw's own data):
   host's N", which must stay 0). Inside it the game's own marks are not told (`sim_rule_mark_host`): a game draw
   site the host calls (the Garage cells) keeps the host's mark. gfx/README.md "The host's drawing in the pictures
   between".
-- Orthographic (HUD): none, except a name tag over a moving machine, shifted on screen, and a flat part (next).
+- Orthographic (HUD): none, except a flat part (next); natively the name tags are the host's own flat slots (below).
 - `AURORA_TAG_FLAT` mark with a slot told (flat parts, below): that slot's correction, a flat draw by the mark alone.
 - Identity position matrix (trails, flames, sparks) all within 10 of one machine: that machine's; else the camera's,
   vertices near a machine moved by its move (full within 3, none at 8).
@@ -1765,6 +1929,15 @@ parts" has the measure, the reasons and the numbers.
 - Other switches: `APP_TEST_FLAT_LOG=1` (each part's packets), `APP_FLAT_PARTS=0` (off). Aurora's check reads the
   slots' draws: end line "redraw flat parts: ... moved otherwise W of M".
 - Needs an Aurora with `AURORA_FEATURE_FLAT_SLOTS` (524288); without it nothing is told and the parts step as before.
+- The name tags (`app/app_tags.h`, drawn by `menu/menu_tags.c` in the HUD's own host piece right after the post point:
+  `gfx_set_hud_piece`, under the game's HUD and ours; each pixel depth-tested against the world at its anchor's depth, LEQUAL,
+  never written; a mode's tag at the nearest depth) take the slots from the top, given before the game's own parts take theirs
+  from the bottom (`app_tags_slots_held`): each tag's draws carry `AURORA_TAG_FLAT` with its slot inside the host's scope
+  (`gfx_fzr_geom.c` imm_motion: a host draw of kind 10 is a flat slot's), and at the request (`app_core.cpp` Redraw,
+  `app_tags_between`) each slot is told the shift of its anchor: the anchor moved by the camera's correction and its
+  machine's own move in that picture, through the view's projection, and an ordinary tag's depth row moved to its anchor's
+  depth there (menu's flat 2D: depth = ClipDepthScale x (z - P23)). One view only (no pictures between in split screen).
+  Driver state `tags.between` holds each tag's place in the last request's pictures.
 
 ## Custom textures (Dolphin's texture packs)
 
@@ -1831,6 +2004,26 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
   `PiconetNative`, exe `Piconet.exe` in installed copies. Measured 2026-12-02 (OBS 32.0.2, RTX 4090, HDR desktop;
   agent_docs/obs-win-1/STATE.md): hooked in every mode and through every swap chain remaking; HDR10 needs the source's
   RGB10A2 space Rec. 2100 (PQ); BitBlt is black; WGC needs Force SDR on an HDR desktop.
+- **Without present wait (a Radeon's log; amdlog-1, 2026-12-06)**: AMD's Windows driver on RX 5000 / 6000 has no
+  `VK_KHR_present_wait`, so `lib/vk/pace.cpp` has no latency wait there (FIFO's 3 images may queue two presents behind the
+  screen). Logged only, on such a device only (`lib/vk/present.cpp` NoWaitLog; nothing waits on it, no image count, mode or
+  present changes; a device with present wait prints none of it):
+  - At each swap chain, after `[vk-present] swap chain N`: `no present wait on this device: the surface's image count least
+    L, most M (we made K, MODE); composite alpha offered/taken; transform now/offered; usage offered` (the driver's surface).
+  - Every 10 s: `[vk-present] no present wait, the last 10 s: N acquires (MODE): the acquire call p50 / most; X handed back an
+    image not yet free; Y still not free at the next acquire; Z with no fence to look; P presents: the present call p50 /
+    most; F acquires found no image`. Each acquire gets a fence that is only LOOKED AT (timeout 0) just after the acquire and at
+    each later acquire, never waited on.
+  - Reading it: acquire calls of about a refresh less the frame's work, with X near 0 = the driver blocks in the acquire until
+    the presentation engine lets an image go: it FLIPS and FIFO holds us. Acquire calls near 0 with X near N = it hands the
+    image back early and the frame's GPU work waits for it in the queue (seen in `[vk-pace]`'s true frames' GPU done after the
+    tail's submit and "late by 2 ms", printed while pictures between are drawn). Acquire calls near 0 with X near 0 = the
+    image was free at once: the driver COPIES (composes), or the queue never filled. Y = images still held a whole frame
+    later: the queue ran deep. A present call of a refresh or more = the driver blocks in the present instead. Not had
+    without changing behaviour: the moment a picture reaches the screen (that is present wait itself), and the GPU done time
+    at 60 (its empty submit runs only with pictures between).
+  - Ask a Radeon player for `%LOCALAPPDATA%\Piconet\Logs\piconet.log` as a file after a Piconet practice race at Up to 240 and
+    one at 60 with VSync on. agent_docs/amdpace-1/STATE.md has the measurements behind this.
 
 ## Invariants
 
@@ -1880,9 +2073,10 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   folders, shots only by the renderer's capture, few of them.
 - **Which GPU drew** (lib/vk/vk_core.inl `make_device`, the choice lib/vk/gpu_choice.hpp `choose_gpu`, hotfix-071c): every
   device is checked against the requirements' one list (lib/vk/requirements.hpp `req::first_unmet` over plain facts, filled
-  by vk_core.inl `first_unmet`; 15: amd-072 added the resources a stage >= 8,256, the table's layout's stage total; amd-0731
-  the EDS3 blend states and the vertex input state every draw sets with no fallback, a null call on a device without them
-  before; intel-1 moved the three texture rows to the UPDATE-AFTER-BIND limits and added descriptorBindingSampledImage-
+  by vk_core.inl `first_unmet`; 13: amd-072 added the resources a stage >= 8,256, the table's layout's stage total; gpu-1
+  piece 1 replaced the EDS3 blend row by dual-source blending (dualSrcBlend, maxFragmentDualSrcAttachments >= 1), piece 2
+  deleted the vertex input row (VK_EXT_vertex_input_dynamic_state: no draw sets a vertex input any more), piece 3 the
+  graphics pipeline libraries row (every pipeline whole); intel-1 moved the three texture rows to the UPDATE-AFTER-BIND limits and added descriptorBindingSampledImage-
   UpdateAfterBind: "The texture table and the device's limits" below), one line each:
   `[vk]: GPU N: NAME (KIND, api, driver): can present to the window; meets the requirements` (or `lacks WHAT`), then
   `[vk]: using GPU N (NAME): WHY`. The game takes a discrete GPU that presents and meets the list, else an integrated one,
@@ -1911,7 +2105,7 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   samplers, 5 storage buffers, 1 dynamic uniform buffer (Intel plain: 64 / 200 / 16); Dev::layout 8 sampled images + 8
   samplers + 3 storage buffers; the passes (copies, scene load, motion blur, filter, present, ring) at most 3 samplers, 2
   storage images, 2 storage buffers a stage; push sets at most 5 descriptors (32). Not made in that run: RT's layouts.
-- **A pipeline the driver refused** (amd-072; an AMD RX 6650 XT's Windows driver at the first start): a library or link of the
+- **A pipeline the driver refused** (amd-072; an AMD RX 6650 XT's Windows driver at the first start): a pipeline of the
   game's that `vkCreateGraphicsPipelines` refuses no longer ends the process from the maker thread (VKCHECK's exit 3): the entry
   fails, `[vk] pipelines: REFUSED BY THE DRIVER (N): WHAT of text H: vkCreateGraphicsPipelines returned R (NAME)` once a refusal,
   and the first one's words go to the host (lib/vk/pipelines.cpp `refused`, Aurora `aurora_present_pipelines_refused`, native
@@ -1919,68 +2113,87 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   program ends at that frame's end by its one end path (the hang bound armed; exit 70) with the last resort's message:
   `Piconet can't start: the graphics card's driver could not make the game's graphics pipelines (...)`. No other way of drawing.
   (app_fail from inside the gate's turn left Aurora's stop waiting on its thread with no bound: never end the program mid-gate.)
-  `AURORA_TEST_PIPELINE_FAIL=1` counts the first link of a told form as refused (the driver not asked): the message's test.
+  `AURORA_TEST_PIPELINE_FAIL=1` counts the first pipeline of a told form as refused (the driver not asked): the message's test.
   `AURORA_VK_TRY=WORD,...` (vk.hpp `vk_try`; OFF by default, never a player's default): experiments for a driver that refuses
-  them, one build trying each on such a card: `dropmod` (a stage library's shader module destroyed as soon as its library is
-  made: the way before 0.7.2), `nolto`, `nocache`, `serial`, `keepdup`, `nowave`, `nonu`,
-  `linkfmt` (the target's rendering info chained into the link), `stagefmt` (stage libraries made with the target's formats);
-  (amd-0731, the black screen on the same cards) `asamd` (make_device answers as those Radeons for every answer the code
-  branches on: EDS2 logicOp 0, present id + wait 0, swapchain maintenance 1 0; this PC then runs their lists, state calls and
-  present path; its own line `[vk]: AURORA_VK_TRY asamd: ...`), `nolib` (every game, clear and pass pipeline made whole by
-  vk_core.inl `monolithic`, no library and no link; a refusal said as `a whole pipeline (nolib)`), `fifo` (plain FIFO, no present
+  or misdraws them, one build trying each on such a card: `nocache`, `serial`, `nowave`, `nonu`; (amd-0731, the black screen on
+  the same cards) `asamd` (make_device answers as those Radeons for the answers the code branches on: present id + wait 0,
+  swapchain maintenance 1 0; its own line `[vk]: AURORA_VK_TRY asamd: ...`), `fifo` (plain FIFO, no present
   mode switched; `[vk-present] swap chain ... FIFO`), `sdrsafe` (no VK_EXT_swapchain_colorspace on the instance: the surface lists
-  sRGB only, and the swap chain is SDR whatever HDR asks). Not built: a "no EDS3" word (the blend is set per draw as data: without
-  EDS3 every blend would need its own pipeline, a pipeline key of the blend state: not an experiment's size).
+  sRGB only, and the swap chain is SDR whatever HDR asks).
   `bgra` (the SDR swap chain B8G8R8A8_UNORM where listed: AMD's driver lists R8G8B8A8_UNORM first). An ordinary window instead
   of Borderless needs no word: Alt+Enter or Options > DISPLAY, or `APP_WINDOW_MODE=1` at the start.
-  One `[vk] AURORA_VK_TRY` line names the words taken (no line by default). Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
+  One `[vk] AURORA_VK_TRY` line names the words taken (no line by default). (gpu-1 piece 3 deleted the library words `dropmod`,
+  `nolto`, `keepdup`, `linkfmt`, `stagefmt` and `nolib`: said as unknown now.) Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
   net and gfx only, and its check refuses a row the scanned tree does not read. (The EFB copies AMD made are made with their modules alive until the link
   and no VkPipelineCache: lib/gx/post_vk.cpp `graphics`.)
-- **The safe level** (amd-3; lib/vk/whole.cpp, `Dev::level`, `Dev::whole`): level 0 = four graphics pipeline libraries and an
-  LTO link (the normal way); level 1 = every pipeline (the game's, the EFB clear's, the passes') made WHOLE (vk_core.inl
-  `monolithic`: no library, no link, the libraries' extensions not enabled, the start not needing them); `kTop` the highest level
-  built. A start's level: `AURORA_VK_LEVEL=N` (forced); else `AURORA_VK_PIPELINES=whole` (1) / `=libraries` (0 where the device
-  has libraries); else `AURORA_VK_TRY=nolib` (1); else THE BASE: 1 on a device without VK_EXT_graphics_pipeline_library (AMDVLK
-  on Vega: the game starts there), 1 on AMD's proprietary driver (THE VENDOR RULE, main's call 2026-12-02: every Radeon on
-  Windows that reported was black with libraries; `AURORA_VK_TRY=asamd` takes it too), else 0; raised to the level REMEMBERED
-  for this GPU and driver version in the renderer's data folder's `vk_safe_level.txt` (lines `vendor:device driverVersion LEVEL
-  name`). THE CLIMB: the black-screen probe's picture (below) ALL BLACK at the cover's lift AND 5 s later remembers the level one
-  higher and says `[vk-probe] THE PICTURE IS BLACK ... at safe level N ...: the next start takes safe level N+1 (start the game
-  again)`; at kTop it says `AT THE TOP SAFE LEVEL` and changes nothing; never lowered by itself (delete the file to start over).
-  No remake in the running session (the made pipelines are held by the walk's recipes). `AURORA_TEST_PROBE_BLACK=1` takes both
-  probes as black (the climb's test). One line a start: `[vk]: PIPELINES: safe level N, libraries|WHOLE (...): why (driver id,
-  name, info, version; graphicsPipelineLibraryIndependentInterpolationDecoration)`.
-  Cost of level 1 (amd-3, cold, the menu over the demo race): Vega 11 RADV lifted at 25.3 s vs 23.1 s with libraries, a frame's
-  GPU time equal (1.30 vs 1.34 ms); RTX 4090 56.0 s vs 31.4 s (NVIDIA's compiler; the driver's own cache cold both); pictures equal.
-  Level 2 (`Dev::blendDyn` false): whole, and the colour blend's ENABLE and EQUATION static in every pipeline (not in dynFO, never
-  set by vkCmdSet*: set_state, emit, draw_clear, post_vk set_blend); the write mask stays dynamic at every level. A pipeline is a
-  (text, targets, own, blend) Key; `pipes::blend_key` hashes the blend (mask taken as 0xF) and keeps it for the making. Ahead
-  (pipes::ahead) a recipe is made with the blends its draws can take: the told targets', the depth-less draw's (attNoZ), each
-  also with the first target's blending off where `pipes::identity_blend` holds (the drawer's blendOff); the clear with blending
-  off on every target (no blend-less pipeline is made: vk.cpp resolve takes the told blend's for the draw's layout). vk.cpp emit
-  binds the draw's (text, targets, blend) pipeline, made at the draw if it was not made ahead (counted as a draw's; the first 40
-  a session logged `[vk] (amd-3) level 2: a blend made at a draw ...`: the ahead list's misses). Cost (amd-3, cold, the menu
-  over the demo race): Vega 11 RADV 8101 pipelines (778 at levels 0/1), lifted at 47.1 s (25.4 s level 1, 22.9 s level 0), 0
-  made in play; AMDVLK 2023.Q3.3 (LLPC) lifted at 286 s (45 s level 1); pictures equal to level 0's within the run-to-run noise. post_vk `graphics`/`fullscreen` take the pass's static blend (the scene load's lay: CONSTANT_COLOR over
-  ONE_MINUS_CONSTANT_COLOR). Levels 0 and 1 keep Key::blend 0: their pipelines and pictures as before. Why: yuzu blacklisted
-  EDS3 blend on AMD's Windows driver (its PR 10946), DXVK never makes blend dynamic, and AMD's XGL decides dual-source blending
-  at a pipeline's making from its static blend (with the blend dynamic, `dualSourceBlendEnable` false at the making).
+- **Every pipeline is made whole** (gpu-1 piece 3; replaced amd-3's safe level, its ladder and THE CLIMB): the game's, the EFB
+  clear's and the passes' pipelines are made by vk_core.inl `monolithic` on every card (no graphics pipeline library, no link,
+  the libraries' extensions never enabled and not required). Deleted with it: lib/vk/whole.cpp (`vk_safe_level.txt`, the vendor
+  rule, the black picture's climb), `AURORA_VK_LEVEL`, `AURORA_VK_PIPELINES`, `AURORA_TEST_PROBE_BLACK`, Dev::level / whole. The
+  black-screen probe's lines stay (a diagnosis). One line a start: `[vk]: PIPELINES: every pipeline made whole (...driver id,
+  name, info, version)`. Cost measured before (amd-3, cold, the menu over the demo race, whole against libraries): Vega 11 RADV
+  lifted at 25.3 s vs 23.1 s, a frame's GPU time equal (1.30 vs 1.34 ms); RTX 4090 56.0 s vs 31.4 s (NVIDIA's compiler; the
+  driver's own cache cold both); pictures equal. A warm start takes them from the driver's cache (vk_pipeline_cache.bin).
+- **The blend is the pipeline's, on every card** (gpu-1 piece 1; replaced the amd-3 level 2 and the EDS3 blend of levels 0/1;
+  no extended dynamic state 2 or 3 is enabled). A pipeline is a (text, targets + SAMPLE COUNT, own, blend) Key (pipelines.cpp
+  `formats_key`, `blend_key`: every target's enable, equation and write mask; the equation zeroed when blending is off).
+  THE ONE U STATE: every family form on a layout of one colour target (any sample count, alpha coverage too) gets the BlendData
+  text (gen_pipeline.cpp `blend_data`) and, where the GX equation is one U takes (form_key.hpp (6) `u_codes`: source ZERO / ONE /
+  SA / ISA x destination ZERO / ONE / SA / ISA / SC / ISC, the screen IDC/ONE, the logic ops COPY / INVCOPY / SET / CLEAR / NOOP,
+  any fixed alpha, any write mask), the one dual-source state: colour (ONE, ONE_MINUS_SRC1_COLOR), alpha (ONE,
+  ONE_MINUS_SRC1_ALPHA), mask RGBA; out = S0 + D x (1 - S1), S0 / S1 from the record's Data.y blend word (form_key `blend_word`,
+  gen_source.cpp's BlendData output). forms.cpp `make` folds such a form's blend (form_key `fold_blend`) so its draws share one
+  pipeline. Any other equation (DC/ONE, IDA/DA, logic INV, ...) is the GX equation's own factors, static (dual-source remapped).
+  A layout of two colour targets (Motion Blur's motion target) keeps the GX equations static (VUID-09239: no dual source there).
+  VARIANTS made ahead (pipes::ahead): the told blend (`Recipe::bk`), the depth-less draw's (`bkNoZ`, attNoZ), the HDR HUD twin's
+  (`bkTwin`: MIN on RGB, alpha kept, the same text; only for an RGBA16F target and a text with gen_twin), and every clear blend
+  of the formats (`pipes::clear_blends`: target 0's mask RGB / A / RGBA / none x the rest's). vk.cpp `draw_item` binds the
+  variant; a variant not made ahead is made at the draw (THE LIFT CHECK FAILURE line). post_vk `graphics`/`fullscreen` take the
+  pass's static blend and sample count (the scene load's lay: CONSTANT_COLOR over ONE_MINUS_CONSTANT_COLOR, its constant the
+  one dynamic blend value, `set_blend_constant`). Why: yuzu blacklisted EDS3 blend on AMD's Windows driver (its PR 10946), DXVK
+  never makes blend dynamic, AMD's XGL decides dual-source blending at a pipeline's making from its static blend, and RX 400/500
+  and Intel drivers lack EDS3 blend.
 - **What is dynamic, and the static state rule** (amd-0731; AMD Radeons on Windows: "Preparing graphics", then a black screen,
   no crash). lib/vk/vk_core.inl make_device: the lists Dev::dynVI/dynPR/dynFS/dynFO are the same on every device that meets the
-  requirements (the core 1.3 states, VERTEX_INPUT, the EDS3 colour blend enable / equation / write mask and the sample count).
+  requirements (the core 1.3 states, the blend constants; the colour blend and the sample count are static, the pipeline's; gpu-1 piece 2:
+  no vertex input state, every pipeline's vertex input is empty: THE VERTICES ARE PULLED, below).
   NEVER dynamic, their features not enabled: the logic op (enable and op), the sample mask, alpha to coverage: no draw uses them
   (GX logic ops are blends; the alpha compare by coverage writes gl_SampleMask). Before, a device with EDS2 logicOp 0 and EDS3
   logicOpEnable 1 (the reports' RX 6650 XT / 6800 XT, AMD's driver) was the only one made with the op's enable dynamic and the op
   itself static CLEAR (a zeroed create info): spec-valid, but on a driver that takes the static op where the enable is dynamic,
   every colour write is zeros. THE STATIC STATE RULE (vk_core.inl States, output.cpp, ring.cpp): every static value equals what
-  set_state sets at a pass's start (blend off ONE/ZERO/ADD, mask 0xF, logic op off + COPY, 1 sample, mask all ones, no coverage,
+  set_state sets at a pass's start (logic op off + COPY, sample mask all ones, no coverage,
   depth/stencil tests off with ALWAYS/KEEP/0xFF, CCW, fill); viewport/scissor counts 0 (required with the *_WITH_COUNT states).
-  set_state sets every listed state, the blend's for the pass's colour targets. Every draw of a library pipeline follows set_state
+  set_state sets every listed state. Every draw of a dynamic-state pipeline follows set_state
   in its own command buffer and rendering (walk_pass, post_vk begin_draw; the recorded pieces are secondaries, a pass inside one);
   the static pipelines (output's blit/PQ, the ring) are bound only in the tail, where the one later dynamic pipeline (the colour
   filter) goes through begin_draw. A changed list or static value changes every pipeline's driver cache key: the first start after
   it makes all pipelines again (the SPIR-V cache stays; the old entries stay in vk_pipeline_cache.bin, unread). The log:
   `[vk]: dynamic states by name: vertex input: ...; ...; static: logic op (off, COPY), sample mask (all), alpha to coverage (off)`.
+- **The motion has a pass of its own** (gpu-1 piece 4; replaced the scene layout's second colour target and the alpha marks):
+  the scene's layout is ONE colour target and a Depth32Float depth, Motion Blur on or off (gfx/frame.cpp
+  `scene_render_target_layout_at`; `screen::scene_depth_format`). After each EFB pass, while the motion target is kept
+  (`screen::g_graphicsConfig.motion`), vk.cpp `motion_pass` draws the pass's SURFACE draws again into the motion target alone
+  (RG16Float at the scene's samples) over the pass's final depth, loaded and never written: a surface is the old target's rule,
+  a draw that writes its colour and either its depth or, unblended, its whole colour (the z word's motion class, fzr
+  form_key.hpp (7) bits 10-11; a draw with no z word: its recipe's state). A draw that wrote its depth passes where it is as
+  near as that depth or nearer, with 2 units of bias toward the viewer (its twin's vertex stage is not its colour text's one
+  SPIR-V); a draw that wrote none keeps its own test. The pass's clears that clear the depth clear the motion there (as
+  `clears_with_depth` did); the motion pass clears where its pass clears its depth. Each draw's pipeline there is its form's
+  MOTION TWIN (fzr/gen_pipeline.cpp `tell_motion_twin`; `GenForm::MotionOnly`): the same Program, class, head and record, a
+  fragment that writes the motion alone (its discards kept: the alpha compare, the coverage mask), told with every form on a
+  scene layout while `AURORA_MBLUR=1` (the host may turn Motion Blur on at any time) and made ahead with it (`pipes::ahead`,
+  `Recipe::motion`). Lines: `the motion pass (gpu-1 piece 4): passes, draws, depth clears, surface draws with no twin` in
+  `[vk] walk`; the GPU time by pass names its segment "the motion pass". The colour texts write no motion. The alpha marks
+  (the stencil beside the depth) were unreached and are deleted (gpu-1 piece 5: the fill, the marking state, the clear's marked fill).
+- **The vertices are pulled** (gpu-1 piece 2; replaced render1-vk61's vertex input): every text reads its vertices from
+  storage (`vbuf`, set 3: the shared vertex buffer), no draw binds a vertex buffer or sets a vertex input. The baked models'
+  lists (fzr geom.hpp "THE BAKED VERTICES": converted once into a little-endian stream, 15 locations per layout) keep their
+  bake; each layout's DESCRIPTOR (geom `descriptor`: the stride, each location's format and place) is put once in the vertex
+  buffer (kit.cpp `layout_place`, never retired), a baked list's record head word 0 names its byte place, and the baked text
+  (gen_source.cpp `vertex_helpers_in`) reads the 15 inputs by it at gl_VertexIndex (the sub-draw's vertex offset included),
+  each integer turned into its value as a float as the SCALED fetch did (the SCALED formats' probe and the bake's float steps
+  are gone: one stream for every card). The draw key of the models (models_draw.cpp Key) no longer holds the layout.
 - **The black-screen probe** (amd-0731; lib/vk/frame_tail.cpp `probe_*`, asked by fzr batch.cpp at the cover's lift through
   `vk::probe_ask`): at the next presented frame with a picture, and again 5 s later (and once at 90 s after the first frame when
   no lift came), 8 x 8 single pixels of the picture handed to the tail (`finished_picture`: the display copy, or with an identity
@@ -1993,11 +2206,6 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   state, driver); picture right and window black = the tail's blit (output.cpp, a plain pipeline) or later; both right and the
   screen black = the presentation (family B: the swap chain, the compositor). The player's F12 (`gfx_screenshot`) reads the same
   `finished_picture` (efb_readback.cpp `after_submit_vk`): it proves the picture, never the tail or the present.
-- **A stage library's shader module is kept** (0.7.2, shipped blind as the likely step around AMD's Windows driver crashing in
-  our LTO links: amd-072 "driver side" 1): lib/vk/pipelines.cpp `stage_library` keeps the module (`g_keptModules`) as long as
-  its library, i.e. for the process, as the EFB copies keep theirs past the link; a twin library let go takes its module with
-  it. Never destroyed: the device, the libraries, the links and the VkPipelineCache are never destroyed either, and the detached
-  makers may be linking at any shutdown. `AURORA_VK_TRY=dropmod` is the old way.
 - **Picture check on Windows**: `port/native/app/tools/wincheck.sh EXE|DIR [--frames N] [--shots RANGE]` (lockstep
   by default; `--exact` = blocking draws + picture sums + background loads whole + no graphics preparation
   (APP_PREPGFX=0: the "Preparing graphics NN%" plate shows how far the compile threads got, and is drawn whenever the

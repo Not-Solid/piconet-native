@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """CREATE and its pages: the CREATE rows, MODS (its chips, its list, a file the player put in the Mods folder shown as
 waiting, imported from the page: the program's answer in the tree, nothing left in the folder), BALANCE (the built-in
 packs, a .fzstats the player put in the Balance folder listed by its file and removed from the page: the file is gone

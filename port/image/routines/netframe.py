@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The netcode's frame routine, for the mod image (modbuild.py): called in place of the `bl fn_1_407C` (simulation
 manager) in fn_1_37AA8 (main.rel offset 0x37C14) by the image's trampoline. Control block at memmap.CONTROL (0x81810000):
   +0 park target race frame (test harness: if the race clock .bss 0x50A4 equals it, park until it changes; 0 none)

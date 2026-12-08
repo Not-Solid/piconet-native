@@ -3,7 +3,9 @@
 // entry the block's say word names; the race stands while its pause word is set. A `resume after`'s steps left are
 // the practice's countdown figure (fzgx/panel.h Counting: 3, 2, 1 over its length), except in a practice, whose own
 // rewind owns the figure. Nothing is written into the game.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/mode_say.h"
 

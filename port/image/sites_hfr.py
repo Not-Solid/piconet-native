@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Pictures between two steps, for a display faster than the game (high refresh rate; sites.py calls add() after the
 cameras' words). Native form only: the fork's image does not have it.
 

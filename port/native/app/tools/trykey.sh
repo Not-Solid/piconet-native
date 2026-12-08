@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # trykey.sh RUNDIR: the try folder's counters from RUNDIR/log.txt (trycheck.sh's): the bar is 0 FAILURE after the cover, 0 not
 # drawn, 0 items left out after the cover, no WAITED > 50 ms, a clean quit, GX reads 0, THE MARK CHECK PASS (with High refresh); and the cover's lift, the run's last
 # pipeline make and its count, the long frames > 50 ms after the first shown frame (GONE: the cover's lift; the GX path: its veil);

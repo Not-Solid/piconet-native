@@ -3,7 +3,9 @@
  * part to its glyph and action, the ACTIONS list with Layout Default / Alternative / Custom, Reset, the live test) and
  * the GameCube controller's page (the game's own controls). The pictures are made by app/tools/mkpads.py
  * (menu/art/pads, menu_pads.inc); the program answers for the ports (app/app_input_ctl.inc over app_input.c).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_CTL_H
 #define MENU_CTL_H
 #include <stdint.h>

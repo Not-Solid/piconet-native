@@ -9,7 +9,9 @@
 // no thread list; a walk of this process's threads only at 10 s, 30 s and when the others' kernel time is high; the
 // line says its own cost); at
 // the start ~1,000 faults on a scratch page (a few ms here); each frame two system calls for the long frame line.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "app_kdiag.h"
 
 #include <algorithm>

@@ -18,7 +18,9 @@
  * The draw (the owner's rule of 2026-10-14: "the roll happens on the cards, the winner widens, no separate strip"): the
  * highlight hops along the cards as the draw's pointer runs and slows (menu_online.c's CourseDraw run, 2.8 s), lands on
  * the drawn card, whose tile and name then grow while the others fade (320 ms); a Random card shows its course then.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

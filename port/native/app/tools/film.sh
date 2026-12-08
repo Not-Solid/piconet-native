@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # film.sh NAME EXE|DIR AURORA_DIR DATA_WIN FRAMES FIRST_FRAME LAST_FRAME FIRST_COPY LAST_COPY [HOLD_MS] [-- program args]
 # A film of a stretch of a run: every true picture and every picture between of copies FIRST_COPY..LAST_COPY, in
 # order, from one lockstep run (no window, hidden, muted; the menu's clock a field a frame, so two runs give the same

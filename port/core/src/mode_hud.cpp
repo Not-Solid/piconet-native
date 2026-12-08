@@ -1,6 +1,8 @@
 // A game mode's displays (mode_hud.h): the display words into the block's display page, and the drawing's passes
 // that read it once a frame.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "mode_hud.h"
 #include "mode_gap.h"
@@ -14,7 +16,7 @@
 #include "mode.h"
 #include "out_test.h"
 #include "rollback.h"
-#include "util.h"
+#include "helpers.h"
 
 namespace fzgx::mode::hud
 {

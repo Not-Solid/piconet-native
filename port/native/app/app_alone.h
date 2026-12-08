@@ -29,7 +29,9 @@
  *                                                              past its GO (or at its hand-back, before a GO)
  *   alone: BROKEN: WHAT: ...                                   whenever something lives that may not, each new case
  * tools/seam-check.sh and seam-online.sh want the first of every race and none of the second.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_ALONE_H
 #define APP_ALONE_H
 #ifdef __cplusplus

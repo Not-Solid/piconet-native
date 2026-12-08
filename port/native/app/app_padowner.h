@@ -5,7 +5,9 @@
  * into the game's pad is the game's or the spectator's share only, so the core's spectator, practice and course map read
  * no more than that), the pause menus' claims (app_pause.c), the replay bar (app_replays.c), the drive, the sheet over it
  * and the spectate column (menu.c, menu_lobby.c through the weak hooks in menu.h), the hints they draw.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_PADOWNER_H
 #define APP_PADOWNER_H
 

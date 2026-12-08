@@ -36,7 +36,9 @@ Out: a line a frame, one summary line, exit 0 PASS / 1 FAIL / 2 nothing to compa
 (default: NEW's run folder /piccheck, or NEW/piccheck): heat-COPY.png a frame that is not equal (NEW in grey at a third
 of its light; differences within the bound in blue, beyond it yellow to red by size; failing tiles boxed red, the 4 worst
 others white), piccheck.csv (the numbers) and result.txt (the lines printed). Needs only PIL (no numpy in WSL).
-SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-License-Identifier: MPL-2.0
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 from __future__ import annotations
 

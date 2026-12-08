@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # lib.sh (sourced by the scripts of port/setup and port/build): reads pins.tsv, the table of repository paths, tools
 # and the hashes of what the disc gives, into shell variables of the rows' names. The source trees' pins are not
 # here: forks/upstream.tsv is their one table. Where the shared work folder is, is not here either:

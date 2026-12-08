@@ -12,7 +12,9 @@
  * arrows_t (59) is SUPER ARROW's (19), arrowm_t (58) Mrs. ARROW's (20), arbingordon_t THE SKULL's (15), sharock_t
  * PHOENIX's (40). A saved choice names the file, so a name here changes no playlist's sound.
  * The groups: the course themes (with the classic themes), the pilots' themes, the menus' and modes' tracks, the story's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <string.h>
 #include "menu_music.h"
 

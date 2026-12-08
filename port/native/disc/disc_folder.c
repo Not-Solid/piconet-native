@@ -1,6 +1,8 @@
 /* disc_folder.c: a prepared game folder as a source (disc_source.h). Read only: the words the launcher's
  * preparation wrote are put back to their stock values in the bytes read, never in the folder.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "disc_source.h"
 
 #include <stdint.h>

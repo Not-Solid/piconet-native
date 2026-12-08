@@ -29,7 +29,9 @@
  * In a plain start (the mode word 0) every site is the game's own. Nothing here writes what a step reads but what the
  * image writes too (hudstate's port-0 bits and part mask, the results slot 0, as frame_hud.py).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_facts.h"
 #include "sim_image.h"
 

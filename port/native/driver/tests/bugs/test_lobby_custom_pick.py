@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A custom build chosen on the lobby's MACHINE sheet races as that custom, not as its pilot's stock machine (a player's
 report on 0.7.33: "selecting a custom machine doesnt work, makes you go into a race with the pilots vehicle").
 

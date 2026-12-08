@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """ramdiff.py A.ram B.ram [--skip LO:HI ...] [--max N]: every byte two main-memory images (24 MiB, console byte order)
 differ in, as ranges with the place each starts in.
 

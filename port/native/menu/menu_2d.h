@@ -2,7 +2,9 @@
  * fixed to the view: the Garage's stations' helpers (menu_garage_ui.c, where they are defined) for the other 2D pages
  * (menu_options.c). Between menu_gx_begin and menu_gx_end, in both of the menu's passes (the words' backing mask, then
  * the picture): words draw in both, shapes in the picture's only.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_2D_H
 #define MENU_2D_H
 #include <stdint.h>

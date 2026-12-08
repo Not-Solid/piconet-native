@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The patch list of the native form (build.py calls add() once): a routine for every site of the game's code where
 the fork had a Gecko code, and the list's entry for it. Every routine tests the mode word first and in a plain start
 does what the instruction it replaced did. In today's order: the mode machine's start with the race's boot routine,

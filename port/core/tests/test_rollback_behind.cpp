@@ -1,7 +1,9 @@
 // Tests of the undo log's packing behind (undo_behind.cpp, Rollback::PackBehind): the older units packed on the
 // packer's thread and unpacked again, byte for byte; a move that asks first (Fetch) and the safety net of a restore
 // that does not; the window's refill; what a jump, the final steps, a stop and a log's end do to units with the packer.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <map>
 

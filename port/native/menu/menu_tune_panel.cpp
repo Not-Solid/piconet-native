@@ -3,7 +3,9 @@
 // and draws the triangles it gives back into the game's picture (menu_gx.c). Nothing here calls the program's own
 // functions (on Windows they take SysV's convention); the panel's two functions are called through SIM_HOSTCALL
 // pointers, one struct pointer each.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "menu_imgui_config.h"   // ImGui's switches, the same in every unit that includes imgui.h
 #include <stddef.h>
 #include <stdint.h>

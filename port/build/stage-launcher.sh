@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # stage-launcher.sh [OUT]: a development copy of the launcher with the recompiled game beside it, where the launcher
 # looks for it (Launcher.Core RecompLaunch.Resolve): OUT/recomp/moderngekko-run.exe with its Sys folder, the native
 # module, OUT/recomp/game, the extracted disc, OUT/recomp/fzgx, the mod bundle a race needs, and OUT/recomp/Fonts,

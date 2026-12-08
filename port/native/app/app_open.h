@@ -12,7 +12,9 @@
  * looked up by window class or title: a program on another data folder (an agent's test with its own --data beside the
  * owner's game) has another H and never reaches it. Without --data there is no hand-over at all (the paths are this
  * program's own). Elsewhere than Windows: the queue only.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_OPEN_H
 #define APP_OPEN_H
 #ifdef __cplusplus

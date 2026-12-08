@@ -18,7 +18,9 @@
  * (sim_fntab_module): the _prolog's address in the header, the handlers it stores, the tables of its .data the game
  * relocated all reach the native functions. OSUnlink takes the module out of the list, the table and the sections.
  * A module with no generated code (another id) is refused: the game's loader then panics with the module's name.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <string.h>
 
 #include "app_rt.h"

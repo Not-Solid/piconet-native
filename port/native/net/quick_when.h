@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The Quick Play page's facts from the server's status that are worked out, not copied (menu_quick.c; net_lobby.cpp
 // fills the page's lobbies with them): YOU RACE IN and the vote's seconds (When), and whether this game can join a
 // lobby (Joinable). Apart from net_lobby.cpp so its tests (tests/test_quick_when.cpp) reach them without the link.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # blurcmp.py OLD_SHOW.png NEW_SHOW.png x0,y0,x1,y1 [LONG] [SHORT]: AURORA_MBLUR_SHOW=1 pictures (blue = blur length / a tile)
 # compared in a box: pixels "old long (>= LONG), ours short (< SHORT)" and the other way (class4, fzr batch 6; PIL only)
 import sys

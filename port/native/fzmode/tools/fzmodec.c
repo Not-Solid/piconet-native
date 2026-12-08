@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /* fzmodec: the fzmode compiler's command line, through the C entry point alone (include/fzmode.h). Prints, for each
  * file, the block the C# oracle prints (tests/gate.sh compares the two):
  *   == FILE / errors N / E ... / warnings N / W ... / budget B / hash H / share S / package HEX

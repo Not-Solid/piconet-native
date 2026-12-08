@@ -13,7 +13,9 @@
  *                       voice's own volume sent again on its way out
  *   slide, slide_next   fn_1_A3C78: the volume before the sound 0x0F, and its voice loop's next voice
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 #define OS_SCALE 131u     /* / 256 = 0.51 (othersound.py SCALE) */

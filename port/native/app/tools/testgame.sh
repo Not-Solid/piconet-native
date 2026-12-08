@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # testgame.sh: a test game staged, slotted and started the way wincheck.sh does it (testgame-lib.sh, shared), for the
 # driver's client (port/native/driver/piconet_driver/start.py; handbook/driver.md). Two steps, so the client can hold the
 # game's process by its exact PID:

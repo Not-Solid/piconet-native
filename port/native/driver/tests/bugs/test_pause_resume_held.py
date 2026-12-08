@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A held accelerator through the pause's resume (a player's report on 0.7.33: "When unpausing during a race, if you
 hold the A button before the pause countdown is finished, it will not buffer the A press input").
 A practice race (PRACTICE's Race), paused at rest on the grid's line after GO, CONTINUE, and A held before the

@@ -6,7 +6,9 @@
  * reads the arena through app_g (guest address -> host bytes, big-endian as the console's). A pointer outside the
  * window (a string literal of the native program) is used as it is (app_hostp).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_RT_H
 #define APP_RT_H
 #include <stdint.h>

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // Record rules CASES OUT: the launcher's custom lobbies' rules code (Launcher.App 0.6.5: CustomRules, ModeParamRow,
 // HostRuleRows, LobbyRulesEditor, CustomLobbiesViewModel) over make_rules.py's cases (rules.cases): each case line, then
 // '>' lines of what the C# answers, which test_rules holds ../../custom_rules.cpp to. A row is written as Describe says.

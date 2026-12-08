@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # The core's checks, run by port/check.sh. The recomp port's host-side core (port/core): its
 # tests run against plain memory (no game, no emulator). Its addresses are the facts table's (port/facts/check.sh).
 set -euo pipefail

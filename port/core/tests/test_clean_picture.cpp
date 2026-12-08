@@ -1,7 +1,9 @@
 // The clean picture (clean_picture.h, a game mode's `hud clean`): the protocol's clean vector sets the window's flag
 // HUD_CLEAN; with the flag, a frame's part writes the names' first bytes and the mode tags 0 and every viewport's CHECK
 // gap 0.0 (none); without it, it writes nothing.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <bit>
 #include <fstream>

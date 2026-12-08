@@ -24,6 +24,7 @@
 #include <vector>
 
 #include <aurora/gpu.hpp>
+#include "sticky_bones.hpp"
 
 namespace aurora::fzr::geom {
 struct List {
@@ -35,6 +36,7 @@ struct List {
   uint8_t prim = 0, fmt = 0;  // GXPrimitive and GXVtxFmt of its first draw command
   uint8_t which = 0;          // 0 the first list (fn_80078D60: the front side), 1 the second (the back), 2 and 3 the stitched pair
   uint8_t mixed = 0;          // 1: its draw commands are not all of one primitive kind and format (the GX path never retains such)
+  uint16_t slots = 0;         // (worm-1) a stitched mesh's: the position matrix slots its vertices name (bit s: PNMTXIDX / 3 == s)
 };
 struct Mesh {
   uint32_t id = 0;       // stable from the file's load to its free (by_id); given again afterwards with another `gen`
@@ -54,7 +56,9 @@ struct Mesh {
   float centre[3] = {0, 0, 0};  // the model's bounding sphere (model +8, +0x14)
   float radius = 0;
   // (render1-vk87) a stitched model's matrix slots 1..8 (0xFF: not loaded): [0] the model's (+0x28, fn_80078C28's upload), [1] the
-  // mesh's for its two lists (+0x20, fn_80078BC4), [2] the stitched pair's (its header's first 8 bytes)
+  // bone in each slot while the mesh's two lists draw, [2] while the stitched pair's draw. (worm-1) [1] and [2] are what the slots
+  // HOLD there, not the tables' bytes: GX keeps a matrix slot until it is loaded again and a table's 0xFF loads nothing, so a slot
+  // the mesh's table leaves out holds what the mesh before it loaded (sticky_bones, in the game's draw order)
   uint8_t bones[3][8] = {};
   List list[4];
 };
@@ -97,19 +101,21 @@ Pools pools() noexcept;
 
 // ---- THE BAKED VERTICES (render1-vk61; what-made-it-run.md 3.1, 5.2) ----
 // A list's GX vertex bytes are converted ONCE (models.cpp route_span: at the list's first draw, kept by content, for every model
-// whatever loaded it: the course, a machine, a custom track, a mod) into a native stream the GPU's fixed vertex input reads
+// whatever loaded it: the course, a machine, a custom track, a mod) into a native stream the baked text pulls from storage
 // (gen_source.cpp vertex_helpers_in; gx GenForm::VertexIn): a vertex is, in GX attribute order, each attribute the draw's vertex
 // format has (its form: the draw's ShaderConfig attrs, the very words its record's Program carries as V words) at a 4-byte
 // aligned place, its components as the list holds them, little-endian:
 // - position, normal (NBT: binormal and tangent after it), coordinates: f32 as they are; u16 / s16 as 16-bit integers (2 or 4,
-//   the 4th 0), u8 / s8 as 4 bytes; the fetch hands the shader each integer's value as a float (the SCALED formats: exact),
-//   or, where the device lacks those formats, the bake writes that same float (set_scaled). The fraction bits' scale, the count's
-//   zeroes and the defaults stay the text's: the V word's, the same arithmetic the storage decode did
+//   the 4th 0), u8 / s8 as 4 bytes; the text's pull turns each integer into its value as a float (exact, as the SCALED fetch
+//   did before gpu-1 piece 2). The fraction bits' scale, the count's zeroes and the defaults stay the text's: the V word's, the
+//   same arithmetic the storage decode did
 // - a colour: its 2-4 bytes as the list holds them, in a u32 (fam_clr decodes them by the V word, as before)
 // - the matrix indices: 12 bytes, byte 0 PNMTXIDX, byte n + 1 TEXnMTXIDX (stitched meshes: the vertices stay, the bones move)
-// THE LAYOUT (the draw's vertex input, set by the walk: vk.cpp emit): the stride and the 15 locations' format and place; a location
-// the mesh lacks reads its vertex's first word (the text keeps that attribute's default by its V word). Interned once (ids 1..;
-// 0 none), read by id on any thread.
+// THE LAYOUT (gpu-1 piece 2: PULLED, no vertex input): the stride and the 15 locations' format and place; a location the mesh
+// lacks reads its vertex's first word (the text keeps that attribute's default by its V word). Interned once (ids 1..; 0 none),
+// read by id on any thread. Its DESCRIPTOR (`descriptor`: word 0 the stride, then location L's (format << 8 | place) in the
+// 16-bit half (L + 1) & 1 of word (L + 1) / 2) is put once in the vertex buffer (kit.cpp layout_place); a baked list's record
+// head word 0 names its byte place, and the baked text reads its inputs from `vbuf` by it (gen_source.cpp vertex_helpers_in).
 enum class VFmt : uint8_t { None, F32x1, F32x2, F32x3, U8x4, S8x4, U16x2, S16x2, U16x4, S16x4, U32x1, U32x3 };
 constexpr uint32_t kVertexInputs = 15;  // (0 position, 1-3 normal / binormal / tangent, 4-5 colours, 6-13 coordinates, 14 indices)
 struct VertexLayout {
@@ -129,7 +135,10 @@ uint16_t bake_layout(const AttrForm* attrs, uint32_t stride) noexcept;
 // `n` vertices of `stride` bytes at `src` baked by layout `id` (bake_layout's for the same attrs and stride), appended to `out`
 void bake(const uint8_t* src, uint32_t n, uint32_t stride, const AttrForm* attrs, uint16_t id, std::vector<uint8_t>& out) noexcept;
 const VertexLayout* layout(uint16_t id) noexcept;  // (null: 0 or unknown)
-void set_scaled(bool on) noexcept;  // (the device's start, before any bake: the SCALED formats taken for vertex input)
+constexpr uint32_t kDescriptorWords = 8;
+void descriptor(uint16_t id, uint32_t out[kDescriptorWords]) noexcept;  // (zeros for an unknown id)
+
+// (worm-1) THE STICKY SLOTS: sticky_bones.hpp (the walk's rule for Mesh::bones)
 
 struct Stats {
   uint64_t files = 0, models = 0, meshes = 0, lists = 0;  // loaded now
@@ -141,6 +150,9 @@ struct Stats {
   double loadMs = 0, maxLoadMs = 0;                        // the stream thread's time in loads: the sum, and the longest one
   double parseMs = 0, kitMs = 0;                           // (render1-vk167) of loadMs: the lists parsed, the kits made (kit::file_loaded)
   uint64_t noCopy = 0, outside = 0;                        // (render1-vk133) loads told with no copy (not decoded); reads outside a copy
+  // (worm-1) stitched lists loaded now whose vertices name a matrix slot that holds no bone of their model (no table loaded it, or a
+  // bone past the model's count): drawn with matrix 0 there, not as the game draws them (THE HELD CHECK fails on a load of one)
+  uint64_t stitchedLists = 0, stitchedNoBone = 0;
 };
 Stats stats() noexcept;
 bool on() noexcept;

@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // aurora_present (gxruntime/aurora_present.h): Aurora on a thread of its own, fed the retail command stream by an
 // emulator that keeps running the game's GPU, its pictures read back for the emulator to show.
 
@@ -7,6 +9,7 @@
 #include <cstring>
 #include "../../graphics/aurora/lib/fzr/rec.hpp"
 #include "../../graphics/aurora/lib/fzr/batch.hpp"  // (nogx11: the cover, the layout ahead)
+#include "../../graphics/aurora/lib/fzr/disc_walk.hpp"  // (gpu-1 piece 6: the host's disc layer for the walk)
 #include "../../graphics/aurora/lib/fzr/tlist.hpp"
 #include "../../graphics/aurora/lib/fzr/kit.hpp"   // (render1-vk138: THE RECEIPTS, aurora_present_given_held)
 #include "../../graphics/aurora/lib/fzr/stagecpu.hpp"  // (nogxW, P5: THE TYPED FRAME LIST)
@@ -84,6 +87,7 @@
 
 #if defined(__linux__)
 #include <cerrno>
+#include <dlfcn.h>
 #include <csignal>
 #include <ctime>
 #include <execinfo.h>
@@ -2170,7 +2174,7 @@ void apply_settings(std::uint64_t copy) {
     s_msaa_change = {.on = true, .to = want, .motion = wantMotion, .began = now};
     // (nogxF: fzr's forms for the new layout, before the switch)
     const auto from = aurora::gfx::scene_render_target_layout();
-    const auto to = aurora::gfx::scene_render_target_layout_at(want, aurora::screen::scene_motion_at(want, wantMotion));
+    const auto to = aurora::gfx::scene_render_target_layout_at(want);  // (gpu-1 piece 4: the motion is no target of the scene's layout)
     layout_cover_begin(copy, from, to);  // (render1 step 3 P5 part 2: before the ask, so the ring counts its jobs)
     aurora::fzr::layout_ahead(from, to);
   }
@@ -4003,6 +4007,42 @@ uint64_t aurora_present_screenshot_done(int* ok) {
   if (ok != nullptr)
     *ok = player_shot::done_ok.load(std::memory_order_relaxed);
   return number;
+}
+
+// (gpu-1 piece 6) the walk's disc: the host's reader, with this library's own file (path, size, time written) beside the host's build
+// in the kept result's key (lib/fzr/disc_walk.cpp kept_key: a rebuilt library walks again)
+void aurora_present_disc_reader(const AuroraDiscReader* reader) {
+  if (reader == nullptr || reader->entry == nullptr || reader->read == nullptr)
+    return;
+  aurora::fzr::disc_walk::Reader r;
+  r.user = reader->user, r.count = reader->count, r.entry = reader->entry, r.read = reader->read, r.source = reader->source;
+  r.build = reader->build != nullptr ? reader->build : "";
+  std::string self;
+#ifdef _WIN32
+  HMODULE module = nullptr;
+  wchar_t path[1024] = L"";
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(&aurora_present_disc_reader), &module) &&
+      module != nullptr && GetModuleFileNameW(module, path, 1024) != 0) {
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    if (GetFileAttributesExW(path, GetFileExInfoStandard, &a))
+      self = std::to_string(static_cast<uint64_t>(a.nFileSizeHigh) << 32 | a.nFileSizeLow) + " " +
+             std::to_string(static_cast<uint64_t>(a.ftLastWriteTime.dwHighDateTime) << 32 | a.ftLastWriteTime.dwLowDateTime);
+    char narrow[3072];
+    if (WideCharToMultiByte(CP_UTF8, 0, path, -1, narrow, sizeof narrow, nullptr, nullptr) > 0)
+      self = std::string(narrow) + " " + self;
+  }
+#else
+  Dl_info info{};
+  if (dladdr(reinterpret_cast<const void*>(&aurora_present_disc_reader), &info) != 0 && info.dli_fname != nullptr) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(info.dli_fname, ec);
+    const auto when = std::filesystem::last_write_time(info.dli_fname, ec);
+    self = std::string(info.dli_fname) + " " + std::to_string(size) + " " + std::to_string(when.time_since_epoch().count());
+  }
+#endif
+  r.build += " | renderer " + (self.empty() ? std::string("(its file unknown)") : self);
+  aurora::fzr::disc_walk::set_reader(r);
 }
 
 void aurora_present_texture_packs(const AuroraTexturePacks* packs) {

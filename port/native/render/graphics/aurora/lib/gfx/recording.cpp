@@ -121,7 +121,7 @@ void set_efb_targets(RenderPass& pass) {
       screen::g_graphicsConfig.msaaSamples > 1 ? screen::g_frameBufferResolved.texture : screen::g_frameBuffer.texture;
   pass.copySourceView =
       screen::g_graphicsConfig.msaaSamples > 1 ? screen::g_frameBufferResolved.view : screen::g_frameBuffer.view;
-  pass.copySourceDepthView = screen::g_depthOnlyView ? screen::g_depthOnlyView : screen::g_depthBuffer.view;
+  pass.copySourceDepthView = screen::g_depthBuffer.view;
   if (screen::g_graphicsConfig.normalBuffer) {
     pass.copySourceNormalTexture = screen::g_normalBuffer.texture;
   }
@@ -398,29 +398,12 @@ bool check_recording(const char* name) {
   return true;
 }
 
-// The alpha marks (recording.hpp alpha_marks_gx_draw; gx/pipeline.hpp alpha_mark): the pass with marks pending and their fixed
-// alpha (UINT32_MAX: none), and whether the draw being pushed has been told (a GX draw, or the fill itself)
-struct AlphaMarks {
-  uint32_t pass = UINT32_MAX;
-  uint32_t alpha = UINT32_MAX;
-  bool told = false;
-  std::atomic<uint64_t> fills{0}, marking{0};  // (counts, read by the motion blur's log line on another thread)
-} s_alphaMarks;
-
 void push_command(CommandType type, const Command::Data& data) {
   if (g_recorder.currentRenderPass == UINT32_MAX)
     UNLIKELY {
       Log.warn("Dropping command {}", static_cast<int>(type));
-      s_alphaMarks.told = false;  // (a draw left out is no draw: the next one is asked afresh)
       return;
     }
-  if (type == CommandType::Draw || type == CommandType::CustomDraw) {
-    // (a draw the marks were not told of: filled first, whatever it does)
-    if (s_alphaMarks.told)
-      s_alphaMarks.told = false;
-    else if (s_alphaMarks.alpha != UINT32_MAX)
-      alpha_marks_fill();
-  }
   auto& renderPass = current_render_passes()[g_recorder.currentRenderPass];
   AURORA_ASSERT(!renderPass.sealed, "Attempted to append command {} to sealed render pass {}",
                 static_cast<int>(type), g_recorder.currentRenderPass);
@@ -593,9 +576,6 @@ void suspend_efb() {
   AURORA_ASSERT(!g_recorder.inOffscreen, "suspend_efb called while offscreen rendering is active");
   AURORA_ASSERT(!g_recorder.suspendedEfbPass, "suspend_efb called with an EFB pass already suspended");
 
-  // (the alpha marks: filled before the EFB's pass is left, whether it ends here or is set aside and taken up again under
-  // another number: the marks are kept by the pass's number, which the offscreen pass takes meanwhile)
-  alpha_marks_fill();
   auto& currentPass = current_render_passes()[g_recorder.currentRenderPass];
   if (!currentPass.has_consumer()) {
     g_recorder.suspendedEfbPass = std::move(currentPass);
@@ -694,9 +674,6 @@ void restore_efb() {
 
 
 void enqueue_pass(FramePacket& frame, uint32_t passIndex) {
-  // (the alpha marks: none outlives its pass; what ends the pass, a copy, a task, the frame, finds the alpha written)
-  if (s_alphaMarks.alpha != UINT32_MAX && passIndex == g_recorder.currentRenderPass)
-    alpha_marks_fill();
   seal_pass(frame, passIndex);
   frame.ops.emplace_back(capture_frame_op(frame, FrameOpType::RenderPass, passIndex));
 }
@@ -773,7 +750,6 @@ void begin_recording(FramePacket& packet, size_t frameSlot) {
   g_recorder.drawCallCount = 0;
   g_recorder.mergedDrawCallCount = 0;
   g_recorder.suspendedEfbPass.reset();
-  s_alphaMarks.pass = s_alphaMarks.alpha = UINT32_MAX, s_alphaMarks.told = false;
   s_sortRun.pass = UINT32_MAX, s_sortRun.keys.clear();
 
   current_render_passes().emplace_back();
@@ -1391,47 +1367,7 @@ bool push_encoder_task(EncoderTaskId type, const void* payload, size_t payloadSi
 
 template <>
 void push_draw_command(gx::DrawData data) {
-  s_alphaMarks.told = true;  // (alpha_marks_gx_draw, by its caller just before)
   push_draw_command(make_draw_command(DrawEncoder::Gx, data));
-}
-
-void alpha_marks_gx_draw(uint8_t bits, uint32_t alpha) noexcept {
-  using namespace gx::alpha_mark_bits;
-  const bool pending = s_alphaMarks.alpha != UINT32_MAX && s_alphaMarks.pass == g_recorder.currentRenderPass;
-  if (pending && ((bits & Fills) != 0 || ((bits & (Marks | Fixed)) != 0 && alpha != s_alphaMarks.alpha)))
-    alpha_marks_fill();
-  if ((bits & Marks) != 0 && g_recorder.currentRenderPass != UINT32_MAX) {
-    s_alphaMarks.pass = g_recorder.currentRenderPass;
-    s_alphaMarks.alpha = alpha;
-    s_alphaMarks.marking.fetch_add(1, std::memory_order_relaxed);
-  }
-}
-
-void alpha_marks_told() noexcept { s_alphaMarks.told = true; }
-
-void alpha_marks_fill() noexcept {
-  if (s_alphaMarks.alpha == UINT32_MAX)
-    return;
-  const uint32_t alpha = s_alphaMarks.alpha;
-  const bool here = s_alphaMarks.pass == g_recorder.currentRenderPass && g_recorder.currentRenderPass != UINT32_MAX;
-  s_alphaMarks.alpha = UINT32_MAX;
-  if (!here)
-    return;  // (its pass is gone: enqueue_pass filled it, or the frame ended)
-  const auto& size = current_render_passes()[g_recorder.currentRenderPass].colorAttachments[SceneColorAttachmentIndex].size;
-  s_alphaMarks.told = true;  // (the fill's own draw)
-  s_alphaMarks.fills.fetch_add(1, std::memory_order_relaxed);
-  // the fixed alpha as the alpha draw wrote it (gx/pipeline.cpp render: the same division), by the shader with the blender off
-  push_draw_command(clear::DrawData{
-      .pipeline = pipeline_ref(clear::PipelineConfig{.clearColor = false, .clearAlpha = true, .clearDepth = false, .marked = 1}),
-      .color = gpu::Color{0.f, 0.f, 0.f, static_cast<float>(alpha) / 255.f},
-      .depth = 0.f,
-      .rect = {0, 0, static_cast<int32_t>(size.width), static_cast<int32_t>(size.height)},
-      .marked = true,
-      .clearAlpha = true,
-  });
-  // (the clear draw sets the whole target's viewport and its own scissor: the pass's back)
-  push_command(CommandType::SetViewport, Command::Data{.setViewport = g_recorder.cachedViewport});
-  push_command(CommandType::SetScissor, Command::Data{.setScissor = g_recorder.cachedScissor});
 }
 
 namespace {
@@ -1439,9 +1375,6 @@ std::atomic_bool s_drawsBlocking{false};  // (set_draws_blocking: the host's set
 }  // namespace
 void set_draws_blocking(bool on) noexcept { s_drawsBlocking.store(on, std::memory_order_relaxed); }
 bool draws_blocking() noexcept { return s_drawsBlocking.load(std::memory_order_relaxed); }
-void alpha_mark_counts(uint64_t out[2]) noexcept {
-  out[0] = s_alphaMarks.fills.load(std::memory_order_relaxed), out[1] = s_alphaMarks.marking.load(std::memory_order_relaxed);
-}
 
 
 template <>
@@ -1485,9 +1418,7 @@ void finish() {
     auto& frame = current_frame_packet();
     frame.uniforms.append_zeroes(gx::MaxUniformSize);
     const uint32_t at = g_recorder.currentRenderPass;
-    // (what lands in the pass at its end lands first: a part's open batch, the alpha marks' fill: enqueue_pass's own order)
-    if (s_alphaMarks.alpha != UINT32_MAX)
-      alpha_marks_fill();
+    // (what lands in the pass at its end lands first: a part's open batch: enqueue_pass's own order)
     auto& passes = current_render_passes();
     if (trailing_dead(passes, at)) {
       passes.pop_back();

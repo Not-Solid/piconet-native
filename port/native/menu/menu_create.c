@@ -30,7 +30,9 @@
  *
  * MENU_CREATE_TEST=1: the hooks are this file's own made-up lists (8 mods, 5 packs) when the program set none, so the
  * pages can be seen and driven in a hidden run.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1286,7 +1288,7 @@ static void card_picture(const mc_mod *m, float px0, float py0, float px1, float
     m2_tx((px0 + px1) / 2, (py0 + py1) / 2, MENU_UI, m->initial[0] ? m->initial : "M", 48, 2, with_a(TC(MENU_FAINT), e));
 }
 /* a mod's card: its picture, its name (an arrow where it has a tree), its tags, then at its right end the focused
- * card's Stat pack or Show pack, its switch, the focused card's up and down and Remove (or Remove and Keep) */
+ * card's Stat pack or Show pack, the focused card's up and down and Remove (or Remove and Keep), and last its switch */
 static void draw_card(int line, float y, float a, float e)
 {
     const mc_mod *m = mod_at(line);
@@ -1309,8 +1311,24 @@ static void draw_card(int line, float y, float a, float e)
     }
     const float px0 = x0 + 16, py0 = my - PIC_H / 2, px1 = px0 + PIC_W, py1 = py0 + PIC_H;
     card_picture(m, px0, py0, px1, py1, a, e);
-    /* the right end, right to left */
+    /* the right end, right to left: the switch first, so it stands at the same place on every card whether the card
+     * is focused or not (a player's report: the switch moved left under the pointer as Remove and the arrows came up
+     * at its right); then the focused card's Remove (or Remove and Keep) and its up and down, at the switch's left */
     float cur = x1 - 8;
+    /* the switch (setting rows' look) */
+    msr_look lk;
+    memset(&lk, 0, sizeof lk);
+    lk.kind = MSR_SWITCH, lk.on = m->on;
+    const msr_place pl = {x0, x1, my, x0, cur - 76, cur};
+    msr_draw(&pl, NULL, &lk, focused, 0, -1, a, NULL);
+    m2_group(0, 1, a);
+    if (ids)
+        m2_hit(HM_TICK + line, cur - 84, my - 28, cur + 8, my + 28);
+    if (MT_ON) {
+        mt_node_("switch", MT_SWITCH, NULL, ids ? HM_TICK + line : 0, MT_IF(m->on, MT_CHECKED), m->on ? "On" : "Off");
+        m2_tree_rect(cur - 84, my - 28, cur + 8, my + 28);
+    }
+    cur -= 76 + 24;
     if (focused && l->sure) {
         cur = button(cur, my, "Keep", HM_KEEP, BT_SECONDARY, 1, 0, a) - 12;
         cur = button(cur, my, "Remove", HM_SURE, BT_DANGER, 1, 1, a) - 20;
@@ -1334,20 +1352,6 @@ static void draw_card(int line, float y, float a, float e)
         }
         cur -= 8;
     }
-    /* the switch (setting rows' look) */
-    msr_look lk;
-    memset(&lk, 0, sizeof lk);
-    lk.kind = MSR_SWITCH, lk.on = m->on;
-    const msr_place pl = {x0, x1, my, x0, cur - 76, cur};
-    msr_draw(&pl, NULL, &lk, focused, 0, -1, a, NULL);
-    m2_group(0, 1, a);
-    if (ids)
-        m2_hit(HM_TICK + line, cur - 84, my - 28, cur + 8, my + 28);
-    if (MT_ON) {
-        mt_node_("switch", MT_SWITCH, NULL, ids ? HM_TICK + line : 0, MT_IF(m->on, MT_CHECKED), m->on ? "On" : "Off");
-        m2_tree_rect(cur - 84, my - 28, cur + 8, my + 28);
-    }
-    cur -= 76 + 24;
     if (focused && (m->pack[0] || m->can_pack))
         cur = button(cur, my, m->pack[0] ? "Show pack" : "Stat pack", HM_PACK, BT_SECONDARY, 1, 0, a) - 20;
     /* the name, the arrow of its tree; the tags under them */

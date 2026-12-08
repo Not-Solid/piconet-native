@@ -4,6 +4,7 @@
 #include "../fzr/batch.hpp"
 #include "../fzr/geom.hpp"  // (render1-vk61: the baked vertices' layouts)
 #include "../fzr/models.hpp"  // (render1-vk86: the baked models' markers)
+#include "../fzr/form_key.hpp"  // (gpu-1 piece 4: the z word's motion class)
 #include "../gfx/clear.hpp"
 #include "../gfx/encoding.hpp"
 #include "../gfx/frame.hpp"
@@ -313,11 +314,10 @@ uint64_t replay_at() {
 }
 
 struct PassCounts {
-  uint32_t batches = 0, items = 0, itemsDrawn = 0, itemsWithInput = 0, itemNoPipe = 0, itemNotMade = 0, itemVertexInput = 0, itemNoSet = 0;
+  uint32_t batches = 0, items = 0, itemsDrawn = 0, itemNoPipe = 0, itemNotMade = 0, itemNoSet = 0;
   uint32_t itemNoIndirect = 0;           // (render1-vk96: items of sub-draws past the walk's indirect room: not drawn)
   uint32_t gxClears = 0, gxClearsDrawn = 0, gxOther = 0;  // (render1-vk13: the GX path's own draws by kind)
   uint32_t stateSet = 0, stateKept = 0;  // (render1-vk61: the draws' state commands recorded / left out as unchanged: emit's Emit)
-  uint32_t blendOff = 0;                 // (render1-vk61: items drawn with blending off, their blend an identity)
   uint32_t drawsRecorded = 0;            // (amd-0731: every draw command recorded by emit: the black-screen probe's count)
   uint32_t other = 0, gx = 0, made = 0, failed = 0, texts = 0, madeCovered = 0;
   double makeMs = 0, coveredMs = 0;
@@ -420,6 +420,8 @@ struct WalkCounts {
   uint32_t passes = 0, passesDrawn = 0, passesLeft = 0, depthOnly = 0, copies = 0, copiesDone = 0, tasks = 0, posts = 0, readbacks = 0;
   uint32_t groups = 0, firstDraws = 0, barriers = 0;  // (render1-vk54: the depth first's groups, their depth-first draws, the barriers)
   uint32_t resolves = 0, resolvesLeft = 0;  // (render1-vk79, D2: the MSAA pass ends' resolves made / left out: nothing reads them)
+  // (gpu-1 piece 4) THE MOTION PASS: its passes, draws, clears replayed, and surface draws with no twin made (not drawn there)
+  uint32_t motionPasses = 0, motionDraws = 0, motionClears = 0, motionNoTwin = 0;
   PassCounts n;
 };
 // (render1-vk13) THE WALK's CPU BY PHASE (ms a frame): the frame's data staged, the frame's start (sets, the command buffer, the
@@ -575,6 +577,7 @@ struct Walk {
   gpu_passes::Stamps* st = nullptr;  // (render1-vk24: the time by pass, when on)
   hidden::Count* count = nullptr;     // (render1-vk54: the overdraw count, when on)
   std::vector<Op> ops;                // (render1-vk54: the pass being walked, its draws resolved; their classes, the depth first)
+  std::vector<Op> mops;               // (gpu-1 piece 4: the pass's motion pass: its surface draws on their twins, its depth clears)
   std::vector<hidden::Cls> cls;
   std::vector<uint16_t> written;
   std::vector<hidden::Why> why;
@@ -745,6 +748,10 @@ struct PassRec {
   VkPipeline last = VK_NULL_HANDLE;
   // (render1-vk54) the pass's draws resolved (struct Op, below), the viewport and scissor each draws under, the overdraw count
   std::vector<Op>* ops = nullptr;
+  // (gpu-1 piece 4) THE MOTION PASS's list (null: none for this pass) and its target's formats (the motion target alone, the depth)
+  std::vector<Op>* mops = nullptr;
+  Formats fm;
+  WalkCounts* wc = nullptr;
   // (render1-vk56) DIRECT: the depth first off and no count: each draw recorded as it is resolved (no list, no class): the
   // walk's CPU as before the list (Windows, the 4090: +0.25 ms a frame with every pass listed first)
   bool direct = false;
@@ -798,7 +805,6 @@ struct Op {
   const char* seg = nullptr;   // (the GPU time's segment)
   gfx::clear::DrawData cl{};   // (Clear)
   fzr::BatchItemView iv{};     // (Item)
-  bool blendOff = false;       // (render1-vk61: its blend an identity (identity_blend), drawn with blending off)
   const sets::Layout* l = nullptr;
   VkDescriptorSet ss[4]{};
   uint32_t offset = 0;
@@ -813,8 +819,15 @@ struct DrawKept {
   const pipes::Recipe* tw = nullptr;  // (render1-vk110: its HDR HUD twin's state, pipes::twin_of(rc), at the first twin drawn)
   uint64_t fk = 0;
   VkPipeline p = VK_NULL_HANDLE;
+  // (gpu-1 piece 1) its other static blends' pipelines (Recipe::bkNoZ: a draw that writes no depth where the targets' masks follow
+  // it; Recipe::bkTwin: the HDR HUD twin), resolved at their first draw (null: not yet)
+  VkPipeline pNoZ = VK_NULL_HANDLE, pTw = VK_NULL_HANDLE;
   const sets::Layout* l = nullptr;
   bool failed = false;
+  // (gpu-1 piece 4) its motion twin's pipeline and layout on the motion pass's formats, resolved at its first surface draw
+  bool mTried = false;
+  VkPipeline pM = VK_NULL_HANDLE;
+  const sets::Layout* lM = nullptr;
 };
 std::deque<DrawKept> g_drawKept;
 // (a miss) the pipeline of `rc` for formats `f` made now on this thread, or waited for; counted as the look counted it before
@@ -850,8 +863,8 @@ DrawKept* resolve(DrawKept* k, const void* id, const Formats& f, uint64_t fk, bo
   const pipes::Recipe* rc = id != nullptr ? pipes::recipe(id) : nullptr;
   if (rc == nullptr)
     return nullptr;
-  // ((amd-3) level 2: the told blend's pipeline, as made ahead (pipes::ahead: no blend-less one); its layout is every blend's)
-  const uint64_t bk = !g.d.blendDyn && f.count != 0 ? pipes::blend_key(rc->att, std::min<uint32_t>(f.count, 4)) : 0;
+  // (gpu-1 piece 1) the told blend's pipeline, as made ahead (pipes::ahead); its layout is every blend's
+  const uint64_t bk = rc->bk;
   pipes::Made m = pipes::made(*rc, f, own, bk);
   if (!m.tried) {
     make_now(rc, f, own, n, frameId, index, label, bk);
@@ -860,11 +873,70 @@ DrawKept* resolve(DrawKept* k, const void* id, const Formats& f, uint64_t fk, bo
   if (k == nullptr)
     k = &g_drawKept.emplace_back();
   k->id = id, k->rc = rc, k->tw = nullptr, k->fk = fk, k->p = m.pipeline, k->l = m.layout, k->failed = m.pipeline == VK_NULL_HANDLE || (own && m.layout == nullptr);
+  k->pNoZ = k->pTw = VK_NULL_HANDLE;
+  k->mTried = false, k->pM = VK_NULL_HANDLE, k->lM = nullptr;
   return k;
 }
+// (gpu-1 piece 1) the pipeline of recipe `rc`'s static blend `bk` (made ahead; else made now, counted as a draw's)
+VkPipeline variant(const pipes::Recipe& rc, uint64_t bk, const Formats& f, bool own, PassCounts& n, uint64_t frameId, uint32_t index,
+                   const char* label) {
+  pipes::Made m = pipes::made(rc, f, own, bk);
+  if (!m.tried) {
+    make_now(&rc, f, own, n, frameId, index, label, bk);
+    m = pipes::made(rc, f, own, bk);
+  }
+  return m.pipeline;
+}
 
+// (gpu-1 piece 4) THE MOTION PASS's DRAW of a pass's draw `o` (its kept handles `k`): where the draw is a surface of the motion
+// target (the old rule, the z word's motion class: fzr form_key.hpp (7); a draw with no z word: its recipe's own state), its twin's
+// pipeline (made ahead with it: pipes::ahead) on the twin's layout and sets, listed for the pass's motion pass (motion_pass)
+void motion_op(PassRec& r, DrawKept& k, const Op& o) {
+  const pipes::Recipe& rc = *o.rc;
+  bool written, colour, unblended;
+  if ((o.z & 1u) != 0) {
+    written = rc.depth && (o.z & 2u) != 0 && (o.z & 4u) != 0;
+    colour = (o.z & fzr::form_key::kZMotionColour) != 0, unblended = (o.z & fzr::form_key::kZMotionUnblended) != 0;
+  } else {
+    written = rc.depth && rc.depthWrite;
+    colour = (rc.att[0].mask & 7u) != 0, unblended = rc.att[0].blend == VK_FALSE;
+  }
+  if (!colour || (!written && !unblended))
+    return;
+  if (!k.mTried) {
+    k.mTried = true;
+    if (const pipes::Recipe* twin = rc.motion != nullptr ? pipes::recipe(rc.motion) : nullptr) {
+      pipes::Made m = pipes::made(*twin, r.fm, true, twin->bk);
+      if (!m.tried) {
+        make_now(twin, r.fm, true, *r.n, r.frameId, r.index, "motion twin", twin->bk);
+        m = pipes::made(*twin, r.fm, true, twin->bk);
+      }
+      k.pM = m.pipeline, k.lM = m.layout;
+    }
+  }
+  if (k.pM == VK_NULL_HANDLE || k.lM == nullptr) {
+    ++r.wc->motionNoTwin;
+    return;
+  }
+  Op m = o;
+  m.p = k.pM, m.l = k.lM, m.seg = "the motion pass";
+  const sets::Layout& l = *k.lM;
+  for (uint32_t s = 0; s < 4; ++s)
+    m.ss[s] = VK_NULL_HANDLE;
+  for (uint32_t s = 0; s < l.sets; ++s) {
+    if (l.shape[s] == 0)
+      continue;
+    m.ss[s] = ((l.table >> s) & 1u) != 0 ? table::set(g.d, l.set[s])
+                                         : sets::set_for(g.d, l, s, s == 0 ? fzr::core_vk_set() : o.iv.sets[s - 1]);
+    if (m.ss[s] == VK_NULL_HANDLE) {
+      ++r.wc->motionNoTwin;
+      return;
+    }
+  }
+  r.mops->push_back(m);
+}
 void op_class(PassRec& r, Op& o) {
-  o.cls = hidden::classify(*o.rc, o.z, r.f.count, r.depth, r.stencil, o.written, o.why, o.blendOff);
+  o.cls = hidden::classify(*o.rc, o.z, r.f.count, r.depth, r.stencil, o.written, o.why);
 }
 void put(PassRec& r, Op& o);  // (below emit: recorded now (DIRECT) or listed for record_ops)
 void draw_item(void* user, const fzr::BatchItemView& v) {
@@ -882,23 +954,30 @@ void draw_item(void* user, const fzr::BatchItemView& v) {
   }
   // (render1-vk110) an HDR HUD twin: the draw's pipeline, the twin's state (fzr imm_forms.hpp)
   const pipes::Recipe* rc = !v.twin ? k->rc : k->tw != nullptr ? k->tw : (k->tw = pipes::twin_of(*k->rc));
-  if (v.vtxBytes != 0 && rc->vtxAttrs == 0) {  // (a vertex buffer bound but no vertex input told: not drawn)
-    ++r.n->itemVertexInput;
-    return;
-  }
   if (k->failed) {
     ++r.n->itemNotMade;
     return;
   }
   const sets::Layout& l = *k->l;
+  // (gpu-1 piece 1) THE DRAW's STATIC BLEND picks its pipeline: the twin's, a depth-less draw's (its targets' masks follow the depth
+  // write: Recipe::attNoZ), else the told one
+  VkPipeline p = k->p;
+  const bool noZ = rc->zMasks && (v.z & 1u) != 0 && (v.z & 4u) == 0;
+  if (v.twin) {
+    if (k->pTw == VK_NULL_HANDLE)
+      k->pTw = variant(*k->rc, k->rc->bkTwin, r.f, true, *r.n, r.frameId, r.index, r.pass->label.c_str());
+    p = k->pTw;
+  } else if (noZ) {
+    if (k->pNoZ == VK_NULL_HANDLE)
+      k->pNoZ = variant(*k->rc, k->rc->bkNoZ, r.f, true, *r.n, r.frameId, r.index, r.pass->label.c_str());
+    p = k->pNoZ;
+  }
+  if (p == VK_NULL_HANDLE) {
+    ++r.n->itemNotMade;
+    return;
+  }
   Op o;
-  o.kind = Op::Item, o.rc = rc, o.p = k->p, o.l = &l, o.iv = v, o.z = v.z, o.vp = r.vp, o.sc = r.sc;
-  // (render1-vk79, D7: any target count and the class's own pipeline, attachment 0's, where attachment 0 is 8-bit: of RGBA16F (HDR)
-  // the 4090 rounds a blended write (ONE, ZERO) and a plain one differently in the last bit (a held-clock pair at HDR + MSAA 4 +
-  // Motion Blur: ~5% of the pixels 1/255 apart), so a float target keeps the base's rule: dual source, one target)
-  const bool unorm = r.f.color[0] != VK_FORMAT_R16G16B16A16_SFLOAT;
-  o.blendOff = v.blendOff && (unorm || r.f.count == 1) && pipes::identity_blend(pipes::draw_z(*rc, v.z).att[0], unorm);
-  r.n->blendOff += o.blendOff;
+  o.kind = Op::Item, o.rc = rc, o.p = p, o.l = &l, o.iv = v, o.z = v.z, o.vp = r.vp, o.sc = r.sc;
   for (uint32_t s = 0; s < l.sets; ++s) {
     if (l.shape[s] == 0)
       continue;
@@ -911,9 +990,9 @@ void draw_item(void* user, const fzr::BatchItemView& v) {
   }
   o.offset = r.record * fzr::kRecordBytesVk;
   o.seg = fzr::name(static_cast<fzr::Part>(v.part));
-  if (rc->vtxAttrs != 0)
-    ++r.n->itemsWithInput;
   ++r.n->itemsDrawn;
+  if (r.mops != nullptr && !v.twin)
+    motion_op(r, *k, o);
   put(r, o);
 }
 // (render1-vk86, stage 1 rule 6) A MARKER's DRAW (fzr models.hpp view): an item drawn under its own viewport, scissor and camera
@@ -965,11 +1044,10 @@ void write_frame_data(const gfx::detail::FramePacket& frame, const uint8_t* unif
   put(g.records, g.recordsCap, frame.uniforms, uniforms);
 }
 
-// ---- (render1-vk13) THE EFB CLEAR's DRAW (gfx/clear.hpp: a clear of a rectangle, or of the colour / the alpha alone; the alpha
-// marks' fill): our own small text, one pipeline a target's formats (every state dynamic): a full-target triangle at the clear's
+// ---- (render1-vk13) THE EFB CLEAR's DRAW (gfx/clear.hpp: a clear of a rectangle, or of the colour / the alpha alone): our own
+// small text, one pipeline a target's formats (every state dynamic): a full-target triangle at the clear's
 // depth (the viewport's), in its rectangle (the scissor), the colour (a push constant) into the scene colour by its write mask,
-// zero into the targets that clear with the depth, the depth written when it clears it, the stencil marks zeroed (the marked
-// fill: only where marked) ----
+// zero into the targets that clear with the depth, the depth written when it clears it, a stencil beside the depth zeroed ----
 // (render1-vk54) its viewport and scissor worked out where the walk resolves the pass (clear_view): the draws after it are drawn
 // under them until the pass sets its own
 void clear_view(const gfx::clear::DrawData& cl, uint32_t w, uint32_t h, VkViewport& vp, VkRect2D& r) {
@@ -980,25 +1058,19 @@ void clear_view(const gfx::clear::DrawData& cl, uint32_t w, uint32_t h, VkViewpo
 }
 bool draw_clear(VkCommandBuffer cb, const gfx::detail::RenderPass& pass, const Formats& f, bool depthTarget, bool stencilTarget,
                 const gfx::clear::DrawData& cl, const VkViewport& vp, const VkRect2D& r) {
-  // (amd-3) safe level 2: the clear's blend (off) is its pipeline's own; its masks stay dynamic (below)
-  VkColorComponentFlags masks[4]{};
+  // (gpu-1 piece 1) the clear's blend (off) and write masks are its pipeline's own: one a mask variant (pipes::clear_blends, told
+  // ahead with the target's formats: render1-vk25)
+  pipes::Att at[4];
   for (uint32_t i = 0; i < f.count && i < 4; ++i)
-    masks[i] = i == 0 ? (cl.clearColor ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT : 0u) |
-                            (cl.clearAlpha ? VK_COLOR_COMPONENT_A_BIT : 0u)
-                      : cl.clearDepth && clears_with_depth(pass.colorAttachments[i].semantic) ? 0xFu : 0u;
-  uint64_t bk = 0;
-  if (!g.d.blendDyn && f.count != 0) {
-    pipes::Att at[4];
-    for (uint32_t i = 0; i < f.count && i < 4; ++i)
-      at[i].blend = VK_FALSE;
-    bk = pipes::blend_key(at, std::min<uint32_t>(f.count, 4));
-  }
-  const pipes::Clear c = f.count != 0 ? pipes::clear(f, bk) : pipes::Clear{};  // (told ahead with the target's formats: render1-vk25)
+    at[i].blend = VK_FALSE, at[i].mask = i == 0 ? (cl.clearColor ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT : 0u) |
+                                                      (cl.clearAlpha ? VK_COLOR_COMPONENT_A_BIT : 0u)
+                                                : cl.clearDepth && clears_with_depth(pass.colorAttachments[i].semantic) ? 0xFu : 0u;
+  const pipes::Clear c = f.count != 0 ? pipes::clear(f, pipes::blend_key(at, std::min<uint32_t>(f.count, 4))) : pipes::Clear{};
   if (c.pipeline == VK_NULL_HANDLE)
     return false;
   vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, c.pipeline);
-  const float color[4] = {cl.marked ? 0.f : static_cast<float>(cl.color.r), cl.marked ? 0.f : static_cast<float>(cl.color.g),
-                          cl.marked ? 0.f : static_cast<float>(cl.color.b), static_cast<float>(cl.color.a)};
+  const float color[4] = {static_cast<float>(cl.color.r), static_cast<float>(cl.color.g), static_cast<float>(cl.color.b),
+                          static_cast<float>(cl.color.a)};
   vkCmdPushConstants(cb, c.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16, color);
   vkCmdSetCullMode(cb, VK_CULL_MODE_NONE);
   vkCmdSetPrimitiveTopology(cb, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
@@ -1008,17 +1080,7 @@ bool draw_clear(VkCommandBuffer cb, const gfx::detail::RenderPass& pass, const F
   vkCmdSetDepthCompareOp(cb, VK_COMPARE_OP_ALWAYS);
   vkCmdSetStencilTestEnable(cb, stencilTarget ? VK_TRUE : VK_FALSE);
   vkCmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_AND_BACK, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO,
-                    cl.marked ? VK_COMPARE_OP_NOT_EQUAL : VK_COMPARE_OP_ALWAYS);
-  VkBool32 en[4]{};
-  VkColorBlendEquationEXT eq[4];
-  for (uint32_t i = 0; i < f.count; ++i)
-    eq[i] = {VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD};
-  if (g.d.blendDyn) {
-    vkCmdSetColorBlendEnableEXT(cb, 0, f.count, en);
-    vkCmdSetColorBlendEquationEXT(cb, 0, f.count, eq);
-  }
-  vkCmdSetColorWriteMaskEXT(cb, 0, f.count, masks);
-  vkCmdSetVertexInputEXT(cb, 0, nullptr, 0, nullptr);
+                    VK_COMPARE_OP_ALWAYS);
   vkCmdSetViewportWithCount(cb, 1, &vp);
   vkCmdSetScissorWithCount(cb, 1, &r);
   vkCmdDraw(cb, 3, 1, 0, 0);
@@ -1028,7 +1090,11 @@ bool draw_clear(VkCommandBuffer cb, const gfx::detail::RenderPass& pass, const F
 
 // ---- (render1-vk54) THE PASS's DRAWS RECORDED (hidden.hpp): `how` Normal as the game draws it; Depth the First class's depth
 // alone (no colour written); Equal its colour where its depth is the nearest (compare EQUAL, no depth written) ----
-enum class How : uint8_t { Normal, Depth, Equal };
+// (gpu-1 piece 4) Motion: the motion pass's draw on its twin (motion_pass): the draw's own state over the pass's final depth, never
+// written; a draw that wrote its depth there passes where it is as near as that depth or nearer (2 units of bias toward the viewer:
+// its twin's vertex stage is not its colour text's one SPIR-V); its clears clear the motion alone
+enum class How : uint8_t { Normal, Depth, Equal, Motion };
+bool motion_clear(VkCommandBuffer cb, const Formats& f, const VkViewport& vp, const VkRect2D& r);
 // (render1-vk61, step 3 (b): THE PER-DRAW COST) THE DRAW STATE KEPT: what the command buffer holds now (every pipeline of the walk has
 // these states dynamic: vk_core.inl's dynAll), so a draw records only what differs from what the draw before it left: every draw
 // draws under exactly the state it drew under before (the same picture by construction). Nothing is kept across an EFB clear
@@ -1044,9 +1110,6 @@ struct Dyn {
   float bias[3] = {0, 0, 0};
   VkCompareOp compare = VK_COMPARE_OP_ALWAYS;
   VkStencilOp stencilPass = VK_STENCIL_OP_KEEP;
-  VkBool32 en[4] = {};
-  VkColorBlendEquationEXT eq[4] = {};
-  VkColorComponentFlags mask[4] = {};
   float bc[4] = {0, 0, 0, 0};
 };
 struct Emit {
@@ -1059,53 +1122,9 @@ struct Emit {
   VkDescriptorSet sets[4]{};
   uint32_t offset0 = 0;
   Dyn d;
-  uint64_t input = 0;  // (the vertex input: 1 << 32 | a baked layout, or a recipe's address; 0 none kept)
-  VkDeviceSize vbAt = ~VkDeviceSize{0}, ibAt = ~VkDeviceSize{0};
+  VkDeviceSize ibAt = ~VkDeviceSize{0};
   VkIndexType ibType = VK_INDEX_TYPE_MAX_ENUM;
 };
-// (render1-vk61) THE BAKED VERTICES' INPUT (fzr geom.hpp "THE BAKED VERTICES"): a layout's 15 locations as the walk sets them,
-// made once a layout on the render worker (the layouts are made once, on the stream thread, and never change)
-VkFormat baked_format(fzr::geom::VFmt f) noexcept {
-  using fzr::geom::VFmt;
-  switch (f) {
-  case VFmt::F32x1: return VK_FORMAT_R32_SFLOAT;
-  case VFmt::F32x2: return VK_FORMAT_R32G32_SFLOAT;
-  case VFmt::F32x3: return VK_FORMAT_R32G32B32_SFLOAT;
-  case VFmt::U8x4: return VK_FORMAT_R8G8B8A8_USCALED;
-  case VFmt::S8x4: return VK_FORMAT_R8G8B8A8_SSCALED;
-  case VFmt::U16x2: return VK_FORMAT_R16G16_USCALED;
-  case VFmt::S16x2: return VK_FORMAT_R16G16_SSCALED;
-  case VFmt::U16x4: return VK_FORMAT_R16G16B16A16_USCALED;
-  case VFmt::S16x4: return VK_FORMAT_R16G16B16A16_SSCALED;
-  case VFmt::U32x1: return VK_FORMAT_R32_UINT;
-  case VFmt::U32x3: return VK_FORMAT_R32G32B32_UINT;
-  default: return VK_FORMAT_UNDEFINED;
-  }
-}
-bool set_baked_input(VkCommandBuffer cb, uint16_t id) noexcept {
-  struct Made {
-    bool made = false;
-    VkVertexInputBindingDescription2EXT b{VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT};
-    VkVertexInputAttributeDescription2EXT a[fzr::geom::kVertexInputs];
-  };
-  static std::vector<Made> s_made;
-  if (id >= s_made.size())
-    s_made.resize(id + 64u);
-  Made& m = s_made[id];
-  if (!m.made) {
-    const fzr::geom::VertexLayout* L = fzr::geom::layout(id);
-    if (L == nullptr)
-      return false;
-    m.b.binding = 0, m.b.stride = L->stride, m.b.inputRate = VK_VERTEX_INPUT_RATE_VERTEX, m.b.divisor = 1;
-    for (uint32_t i = 0; i < fzr::geom::kVertexInputs; ++i) {
-      m.a[i] = VkVertexInputAttributeDescription2EXT{VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT};
-      m.a[i].location = i, m.a[i].binding = 0, m.a[i].format = baked_format(L->at[i].f), m.a[i].offset = L->at[i].off;
-    }
-    m.made = true;
-  }
-  vkCmdSetVertexInputEXT(cb, 1, &m.b, fzr::geom::kVertexInputs, m.a);
-  return true;
-}
 void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o, How how, hidden::Cls cls, hidden::Why why) {
   VkCommandBuffer cb = r.cb;
   if (std::memcmp(&o.vp, &e.vp, sizeof e.vp) != 0)
@@ -1114,55 +1133,36 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
     vkCmdSetScissorWithCount(cb, 1, &o.sc), e.sc = o.sc;
   if (r.st != nullptr)
     seg_to(r, how == How::Depth ? "(the depth first)" : o.seg), seg_draw(r, o.kind == Op::Clear ? VK_NULL_HANDLE : o.p);
+  if (o.kind == Op::Clear && how == How::Motion) {
+    if (motion_clear(cb, r.f, o.vp, o.sc))
+      ++r.wc->motionClears;
+    e.known = false, e.setLayout = VK_NULL_HANDLE, e.ibAt = ~VkDeviceSize{0};
+    e.vp = o.vp, e.sc = o.sc;
+    return;
+  }
   if (o.kind == Op::Clear) {
     if (draw_clear(cb, pass, r.f, r.depth, r.stencil, o.cl, o.vp, o.sc))
       ++r.n->gxClearsDrawn;
-    e.known = false, e.setLayout = VK_NULL_HANDLE, e.input = 0, e.vbAt = e.ibAt = ~VkDeviceSize{0};  // (render1-vk61: its own state recorded)
+    e.known = false, e.setLayout = VK_NULL_HANDLE, e.ibAt = ~VkDeviceSize{0};  // (render1-vk61: its own state recorded)
     e.vp = o.vp, e.sc = o.sc;
     return;
   }
   const pipes::Recipe& rc = *o.rc;
-  const bool baked = o.kind == Op::Item && o.iv.vlayout != 0;  // (render1-vk61: the item's baked vertices, its own vertex input)
-  if (baked && fzr::geom::layout(o.iv.vlayout) == nullptr) {
-    ++r.n->itemVertexInput;  // (a layout not known: not drawn, counted with the items whose vertex input is missing)
-    return;
-  }
   // (render1-vk61) the state kept: each command recorded only where it changes what the command buffer holds (Emit, Dyn)
   uint32_t& kept = r.n->stateKept;
   uint32_t& set = r.n->stateSet;
-  // (amd-3) SAFE LEVEL 2: the draw's blend (the same values the dynamic path sets below) is its pipeline's own: the pipeline of
-  // (text, targets, blend), made here if it was not made ahead (counted as a draw's)
+  // (gpu-1 piece 1) the draw's pipeline holds its static blend (draw_item chose it); the depth first's depth-only draws (an instrument,
+  // AURORA_VK_DEPTH_FIRST: hidden.hpp) take the told one with no colour written, made here at its first such draw
   VkPipeline pipe = o.p;
-  if (!g.d.blendDyn && r.f.count != 0) {
-    const pipes::DrawZ dz0 = pipes::draw_z(rc, o.z);
+  if (how == How::Depth && r.f.count != 0) {
     pipes::Att at[4];
     for (uint32_t i = 0; i < r.f.count && i < 4; ++i)
-      at[i] = dz0.att[i];  // (the write mask: dynamic, set below)
-    if (o.blendOff)
-      at[0].blend = VK_FALSE;
-    const uint64_t bk = pipes::blend_key(at, std::min<uint32_t>(r.f.count, 4));
-    pipes::Made m = pipes::made(rc, r.f, true, bk);
-    if (!m.tried) {
-      static std::atomic<int> s_said{0};
-      if (s_said.fetch_add(1) < 40)  // ((amd-3) which blends the ahead list misses: the first 40 a session)
-        std::fprintf(stderr, "[vk] (amd-3) level 2: a blend made at a draw (frame %llu pass %u): text %016llx, %u target(s), z %08x, "
-                     "blendOff %d, zMasks %d; target 0: blend %u eq %d %d %d / %d %d %d; told: blend %u eq %d %d %d\n",
-                     static_cast<unsigned long long>(r.frameId), static_cast<unsigned>(r.index), static_cast<unsigned long long>(rc.text),
-                     r.f.count, o.z, o.blendOff ? 1 : 0, rc.zMasks ? 1 : 0, at[0].blend, at[0].eq.srcColorBlendFactor,
-                     at[0].eq.dstColorBlendFactor, at[0].eq.colorBlendOp, at[0].eq.srcAlphaBlendFactor, at[0].eq.dstAlphaBlendFactor,
-                     at[0].eq.alphaBlendOp, rc.att[0].blend, rc.att[0].eq.srcColorBlendFactor, rc.att[0].eq.dstColorBlendFactor,
-                     rc.att[0].eq.colorBlendOp);
-      const double t0 = now_ms();
-      uint32_t made = 0, failed = 0;
-      pipes::make({&rc}, r.f, true, made, failed, bk);
-      count_made(made, failed, now_ms() - t0, r.f, *r.n, r.frameId, r.index, r.pass->label.c_str());
-      m = pipes::made(rc, r.f, true, bk);
-    }
-    if (m.pipeline == VK_NULL_HANDLE) {
+      at[i] = pipes::Att{.blend = VK_FALSE, .mask = 0};
+    pipe = variant(rc, pipes::blend_key(at, std::min<uint32_t>(r.f.count, 4)), r.f, true, *r.n, r.frameId, r.index, r.pass->label.c_str());
+    if (pipe == VK_NULL_HANDLE) {
       ++r.n->itemNotMade;
       return;
     }
-    pipe = m.pipeline;
   }
   if (!e.known || e.pipe != pipe)
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe), e.pipe = pipe, ++set;
@@ -1203,14 +1203,16 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
     d.test = test ? VK_TRUE : VK_FALSE;
     d.write = (!zw ? r.depth && rc.depthWrite : test && dz.depthWrite) ? VK_TRUE : VK_FALSE;
     d.compare = !zw ? rc.compare : dz.compare;
-    const bool mark = r.stencil && rc.stencilMark;
-    d.stencil = mark ? VK_TRUE : VK_FALSE, d.stencilPass = mark ? VK_STENCIL_OP_INCREMENT_AND_CLAMP : VK_STENCIL_OP_KEEP;
-    for (uint32_t i = 0; i < r.f.count && i < 4; ++i)
-      d.en[i] = dz.att[i].blend, d.eq[i] = dz.att[i].eq, d.mask[i] = how == How::Depth ? 0u : dz.att[i].mask;
-    if (o.blendOff)
-      d.en[0] = VK_FALSE;
+    d.stencil = VK_FALSE, d.stencilPass = VK_STENCIL_OP_KEEP;  // (gpu-1 piece 5: no draw marks a stencil: the alpha marks are deleted)
     if (how == How::Equal)
       d.compare = VK_COMPARE_OP_EQUAL, d.write = VK_FALSE;
+    if (how == How::Motion) {
+      if (d.write) {
+        d.compare = gx::UseReversedZ ? VK_COMPARE_OP_GREATER_OR_EQUAL : VK_COMPARE_OP_LESS_OR_EQUAL;
+        d.biasOn = VK_TRUE, d.bias[0] += gx::UseReversedZ ? 2.f : -2.f;
+      }
+      d.write = VK_FALSE, d.stencil = VK_FALSE, d.stencilPass = VK_STENCIL_OP_KEEP;
+    }
     const uint32_t da = o.iv.dstAlpha;
     d.bc[3] = da != UINT32_MAX ? static_cast<float>(da) / 255.f : 0.f;
   }
@@ -1234,37 +1236,13 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
   put_if(k.stencilPass != d.stencilPass, [&] {
     vkCmdSetStencilOp(cb, VK_STENCIL_FACE_FRONT_AND_BACK, VK_STENCIL_OP_KEEP, d.stencilPass, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS);
   });
-  if (r.f.count != 0) {
-    const size_t n = std::min<uint32_t>(r.f.count, 4);
-    if (g.d.blendDyn) {  // ((amd-3) level 2: the enable and equation are the pipeline's own, above)
-      put_if(std::memcmp(k.en, d.en, n * sizeof d.en[0]) != 0, [&] { vkCmdSetColorBlendEnableEXT(cb, 0, r.f.count, d.en); });
-      put_if(std::memcmp(k.eq, d.eq, n * sizeof d.eq[0]) != 0, [&] { vkCmdSetColorBlendEquationEXT(cb, 0, r.f.count, d.eq); });
-    }
-    put_if(std::memcmp(k.mask, d.mask, n * sizeof d.mask[0]) != 0, [&] { vkCmdSetColorWriteMaskEXT(cb, 0, r.f.count, d.mask); });
-  }
   put_if(std::memcmp(k.bc, d.bc, sizeof d.bc) != 0, [&] { vkCmdSetBlendConstants(cb, d.bc); });
   e.d = d;
-  const uint64_t input = baked ? uint64_t{1} << 32 | o.iv.vlayout : reinterpret_cast<uint64_t>(&rc);
-  put_if(e.input != input, [&] {
-    if (baked)
-      set_baked_input(cb, o.iv.vlayout);
-    else
-      pipes::set_vertex_input(cb, rc);
-  });
-  e.input = input;
   e.known = true;
   ++r.n->drawsRecorded;
   const bool counted = hidden::draw_begin(r.count, cb, cls, why, how == How::Depth);
   {
     const auto& v = o.iv;
-    if (baked || rc.vtxAttrs != 0) {
-      const VkDeviceSize at = baked ? v.vtxBase : v.vtxAt;
-      put_if(e.vbAt != at, [&] {
-        const VkBuffer vb = gxbuf::vertices();
-        vkCmdBindVertexBuffers(cb, 0, 1, &vb, &at);
-      });
-      e.vbAt = at;
-    }
     if (v.subs != nullptr) {  // (render1-vk96: one draw of several meshes: ONE indirect draw of its sub-draws, both buffers at 0)
       const VkDeviceSize at = ind::put(v.subs, v.nSubs, r.tinyOne);
       if (at == UINT64_MAX) {
@@ -1380,6 +1358,94 @@ void record_ops(Walk& wk, PassRec& r, const gfx::detail::RenderPass& pass) {
   }
 }
 
+// (gpu-1 piece 4) A CLEAR OF THE MOTION TARGET ALONE (the motion pass's replay of its pass's clears that clear the depth: the motion
+// target cleared with the depth, gfx clears_with_depth): no motion where the depth was cleared; the depth left as it is
+bool motion_clear(VkCommandBuffer cb, const Formats& f, const VkViewport& vp, const VkRect2D& r) {
+  pipes::Att at[1];
+  at[0].blend = VK_FALSE, at[0].mask = 0xFu;
+  const pipes::Clear c = pipes::clear(f, pipes::blend_key(at, 1));  // (told ahead with the twins' formats: pipes::ahead clear_blends)
+  if (c.pipeline == VK_NULL_HANDLE)
+    return false;
+  vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, c.pipeline);
+  const float zero[4] = {0.f, 0.f, 0.f, 0.f};
+  vkCmdPushConstants(cb, c.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16, zero);
+  vkCmdSetCullMode(cb, VK_CULL_MODE_NONE);
+  vkCmdSetPrimitiveTopology(cb, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+  vkCmdSetDepthBiasEnable(cb, VK_FALSE);
+  vkCmdSetDepthTestEnable(cb, VK_FALSE);
+  vkCmdSetDepthWriteEnable(cb, VK_FALSE);
+  vkCmdSetDepthCompareOp(cb, VK_COMPARE_OP_ALWAYS);
+  vkCmdSetStencilTestEnable(cb, VK_FALSE);
+  vkCmdSetViewportWithCount(cb, 1, &vp);
+  vkCmdSetScissorWithCount(cb, 1, &r);
+  vkCmdDraw(cb, 3, 1, 0, 0);
+  return true;
+}
+// (gpu-1 piece 4) every attachment write before it seen by every attachment access after it (the motion pass reads the depth its
+// colour pass wrote; the next pass writes the depth the motion pass read; the motion target's passes one after another)
+void attachments_settle(VkCommandBuffer cb) {
+  VkMemoryBarrier2 mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+  mb.srcStageMask = mb.dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT |
+                                      VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+  mb.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+  mb.dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+  VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+  di.memoryBarrierCount = 1, di.pMemoryBarriers = &mb;
+  vkCmdPipelineBarrier2(cb, &di);
+}
+// (gpu-1 piece 4) THE MOTION PASS of an EFB pass (Motion Blur's motion target kept): after the colour pass, the motion target alone
+// (cleared where the pass clears its depth, else as it was) over the pass's depth (loaded, never written): the pass's surface draws
+// on their twins and its depth clears, in the pass's order (rec.mops). The same picture's motion as the old second target's: a
+// surface's motion where it is the nearest drawn, blended in by its share; recorded in the pass's piece (a picture between runs it
+// again with its own patched records)
+void motion_pass(Walk& wk, PassRec& rec, const gfx::detail::RenderPass& pass, Target& mt, Target& depth, uint32_t w, uint32_t h) {
+  VkCommandBuffer cb = rec.cb;
+  attachments_settle(cb);
+  if (mt.layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+    const Move mv{mt.img.i, mt.aspect, mt.layout, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    barriers(cb, &mv, 1);
+    mt.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  }
+  VkRenderingAttachmentInfo ca{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+  ca.imageView = mt.img.v, ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  ca.loadOp = pass.hasDepth && pass.clearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+  ca.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+  ca.clearValue.color = {{0.f, 0.f, 0.f, 0.f}};
+  VkRenderingAttachmentInfo dsa{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+  dsa.imageView = depth.img.v, dsa.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+  dsa.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, dsa.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+  VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
+  ri.renderArea = {{0, 0}, {w, h}}, ri.layerCount = 1;
+  ri.colorAttachmentCount = 1, ri.pColorAttachments = &ca;
+  ri.pDepthAttachment = &dsa;
+  if (has_stencil(rec.fm.depth))
+    ri.pStencilAttachment = &dsa;
+  vkCmdBeginRendering(cb, &ri);
+  set_state(g.d, cb, w, h, 1);
+  vkCmdSetViewportWithCount(cb, 1, &rec.vp0);
+  vkCmdSetScissorWithCount(cb, 1, &rec.sc0);
+  PassRec mr;
+  mr.cb = cb, mr.f = rec.fm, mr.depth = true, mr.stencil = false, mr.n = rec.n, mr.wc = rec.wc;
+  mr.st = rec.st, mr.passKey = rec.passKey, mr.tinyOne = rec.tinyOne, mr.fk = pipes::formats_key(rec.fm), mr.frameId = rec.frameId;
+  mr.index = rec.index, mr.pass = rec.pass, mr.direct = true;
+  Emit e;
+  e.vp = rec.vp0, e.sc = rec.sc0;
+  for (const Op& o : wk.mops) {
+    emit(mr, e, pass, o, How::Motion, o.cls, o.why);
+    if (o.kind == Op::Item)
+      ++wk.c.motionDraws;
+  }
+  vkCmdEndRendering(cb);
+  if (mr.st != nullptr) {
+    if (mr.seg == nullptr)
+      mr.seg = "the motion pass (no draws: load / store)";
+    seg_close(mr);
+  }
+  attachments_settle(cb);
+  ++wk.c.motionPasses;
+}
+
 // (render1-vk148) THE PASSES LEFT OUT of a frame, named: a frame that leaves out more than 2 says which (their labels, why: not sealed,
 // or nothing reads them: an offscreen pass with no copy out of it, an empty EFB pass before a task), its first 24 such frames
 std::string g_leftNames;
@@ -1417,6 +1483,7 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
     f.color[i] = format_of_wgpu(static_cast<uint32_t>(pass.colorAttachments[i].format));
   f.depth = pass.depthStencilView ? format_of_wgpu(static_cast<uint32_t>(pass.depthStencilFormat)) : VK_FORMAT_UNDEFINED;
   const uint32_t w = pass.colorAttachments[0].size.width, h = pass.colorAttachments[0].size.height, samples = std::max(pass.msaaSamples, 1u);
+  f.samples = samples;  // (gpu-1 piece 1: the pipelines' own sample count)
   Target* colors[4]{};
   Target* resolves[4]{};
   // (render1-vk79, D2) an EFB pass resolves its MSAA colour at its end only when that resolve is read: by its copies (a colour
@@ -1498,8 +1565,6 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
   }
   vkCmdBeginRendering(cb, &ri);
   set_state(g.d, cb, w, h, f.count);  // (every dynamic state once, the blend's for every colour target; the draws set theirs)
-  if (samples > 1)  // ((amd-0731) the sample mask is static: all ones)
-    vkCmdSetRasterizationSamplesEXT(cb, static_cast<VkSampleCountFlagBits>(samples));
   // (render1-vk54) the viewports and scissors as the draws are resolved: each draw carries the ones it is drawn under (an EFB
   // clear's own stay until the pass sets its next, as before); AURORA_VK_TINY: scaled into a 16 x 9 corner (an instrument)
   const bool tiny = hidden::tiny() && depth != nullptr;
@@ -1534,6 +1599,17 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
     rec.count = wk.count, hidden::count_pass(wk.count, rec.passKey, static_cast<uint64_t>(w) * h);
   wk.ops.clear();
   rec.ops = &wk.ops;
+  rec.wc = &wk.c;
+  // (gpu-1 piece 4) THE MOTION PASS of an EFB pass while Motion Blur's motion target is kept (its own target, the scene's samples)
+  Target* motionT = nullptr;
+  if (intoEfb && depth != nullptr && f.count == 1 && screen::g_graphicsConfig.motion && !screen::g_graphicsConfig.gbuffer &&
+      screen::g_motionBuffer.view) {
+    Formats fm;
+    fm.count = 1, fm.color[0] = format_of_wgpu(static_cast<uint32_t>(screen::MotionOnlyFormat)), fm.depth = f.depth, fm.samples = samples;
+    motionT = target_for(screen::g_motionBuffer.view.Get(), fm.color[0], w, h, samples, false, frameId);
+    if (motionT != nullptr)
+      wk.mops.clear(), rec.mops = &wk.mops, rec.fm = fm;
+  }
   Emit em;
   em.vp = rec.vp0, em.sc = rec.sc0;
   rec.em = &em, rec.pass = &pass, rec.direct = rec.count == nullptr && (!rec.depth || (hidden::mode() == 0 && !hidden::sort_test()));
@@ -1567,6 +1643,11 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
         o.sc = rec.sc;
       }
       rec.vp = o.vp, rec.sc = o.sc;  // (the draws after it: under the clear's, as before)
+      if (rec.mops != nullptr && o.cl.clearDepth) {  // (gpu-1 piece 4: the motion target cleared with the depth)
+        Op mo = o;
+        mo.seg = "the motion pass";
+        rec.mops->push_back(mo);
+      }
       put(rec, o);
       continue;
     }
@@ -1597,6 +1678,8 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
       rec.seg = "(no draws: load / store)";
     seg_close(rec);
   }
+  if (rec.mops != nullptr && ((pass.hasDepth && pass.clearDepth) || !wk.mops.empty()))
+    motion_pass(wk, rec, pass, *motionT, *depth, w, h);
   lap(PRoute);
   ++wk.c.passesDrawn;
   // ---- the pass's end: the hooks before the display copy (the XFB pass), then its copies ----
@@ -1719,16 +1802,17 @@ void say(const WalkCounts& c, uint64_t frameId, const char* why) {
   const PassCounts& n = c.n;
   std::fprintf(stderr,
                "[vk] walk (%s): frame %llu: passes %u (drawn %u, left out %u, depth-only not yet %u), copies %u (done %u), encoder tasks %u "
-               "(posts %u), readbacks %u; batch draws %u, items %u: drawn %u (%u "
-               "with vertex input), no pipeline %u, not made %u, vertex input untold %u, no set %u, no indirect room %u; not on the backend yet: custom %u, GX "
+               "(posts %u), readbacks %u; batch draws %u, items %u: drawn %u, "
+               "no pipeline %u, not made %u, no set %u, no indirect room %u; not on the backend yet: custom %u, GX "
                "%u (of them EFB clears %u, drawn %u; other %u); the depth first (mode %u): groups %u, "
-               "depth-first draws %u, barriers %u; state commands recorded %u, kept (unchanged) %u; items drawn with blending off %u; MSAA "
-               "resolves at pass ends %u (left out: nothing reads them %u), pictures resolved again at the display copy %llu\n",
+               "depth-first draws %u, barriers %u; state commands recorded %u, kept (unchanged) %u; MSAA "
+               "resolves at pass ends %u (left out: nothing reads them %u), pictures resolved again at the display copy %llu; the motion pass "
+               "(gpu-1 piece 4): passes %u, draws %u, depth clears %u, surface draws with no twin %u\n",
                why, (unsigned long long)frameId, c.passes, c.passesDrawn, c.passesLeft, c.depthOnly, c.copies, c.copiesDone, c.tasks, c.posts,
-               c.readbacks, n.batches, n.items, n.itemsDrawn, n.itemsWithInput, n.itemNoPipe,
-               n.itemNotMade, n.itemVertexInput, n.itemNoSet, n.itemNoIndirect, n.other, n.gx, n.gxClears, n.gxClearsDrawn, n.gxOther,
-               hidden::mode(), c.groups, c.firstDraws, c.barriers, n.stateSet, n.stateKept, n.blendOff, c.resolves, c.resolvesLeft,
-               (unsigned long long)g_resolvesAgain);
+               c.readbacks, n.batches, n.items, n.itemsDrawn, n.itemNoPipe,
+               n.itemNotMade, n.itemNoSet, n.itemNoIndirect, n.other, n.gx, n.gxClears, n.gxClearsDrawn, n.gxOther,
+               hidden::mode(), c.groups, c.firstDraws, c.barriers, n.stateSet, n.stateKept, c.resolves, c.resolvesLeft,
+               (unsigned long long)g_resolvesAgain, c.motionPasses, c.motionDraws, c.motionClears, c.motionNoTwin);
   const sets::Counts sc = sets::counts();
   const tex::Counts tc = tex::counts();
   const Totals& t = g_totals;
@@ -1943,16 +2027,21 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
     di.memoryBarrierCount = 1, di.pMemoryBarriers = &m;
     vkCmdPipelineBarrier2(wk.cb, &di);
   }
+  // (passes-1) the head's GPU time by its parts (AURORA_GPU_PASSES only: a mark is nothing without it): its rows "frame head | ..."
+  gpu_passes::mark(wk.st, wk.cb, "frame head", "head 1: the barrier (the work submitted before it done)");
   upload::record(wk.cb);  // (every buffer write staged since the frame before: first)
+  gpu_passes::mark(wk.st, wk.cb, "frame head", "head 2: staged buffer writes");
   if (tex::waiting(frame.frameId)) {
     tex::flush(frame.frameId, wk.cb);
     retire(tex::flushed_later());  // (the uploads' staging and the textures let go: once this frame is done)
   }
+  gpu_passes::mark(wk.st, wk.cb, "frame head", "head 3: texture uploads");
   if (!between) {  // (render1-vk77, E5: the work told for this true frame's head, after its uploads: the texture pool's copies)
     for (auto& fn : g_headWork)
       fn(wk.cb);
     g_headWork.clear();
   }
+  gpu_passes::mark(wk.st, wk.cb, "frame head", "head 4: the texture pool's copies");
   {
     static hidden::Count* const s_count = hidden::make_count(g.d);  // (render1-vk54: the overdraw count, AURORA_VK_OVERDRAW=1)
     wk.count = s_count;
@@ -1960,7 +2049,7 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   }
   if (!between && g_direct.view != nullptr && !has_display_copy(frame))
     keep_picture(wk.cb);
-  gpu_passes::mark(wk.st, wk.cb, "frame head", "barrier + staged writes + texture uploads");
+  gpu_passes::mark(wk.st, wk.cb, "frame head", "head 5: the overdraw count, a kept picture");
   wk.ph[PBegin] += now_ms() - tq;
   if (reuse) {
     // ---- (render1-vk53) the true frame's pieces again: each recorded one from the layouts it was recorded from, each live one run ----

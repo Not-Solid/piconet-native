@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # bmatch.py A.png B.png x,y[;x,y...] [R] [S]: the screen motion of the patch at (x,y) (side 2R) from picture A to picture B, by
 # block matching (sum of absolute differences over +-S px); class4, fzr batch 6; class5: the search by PIL crops (any S: a
 # pad passing under the camera moves hundreds of pixels a frame); PIL only

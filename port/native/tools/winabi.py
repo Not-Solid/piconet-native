@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """winabi.py: the Windows build's calls behave as the Linux (SysV) build's calls do.
 
   winabi.py sig SYSV.ll OUT.sig          a unit's SysV signatures (its define and declare lines, and the functions

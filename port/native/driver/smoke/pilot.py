@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's pilot (smoke/test_lap.py, smoke/test_online.py): a race driven through the pad as a player's thumb
 would, from what the player sees: A held, the stick steering toward a point of a line ahead of the machine (pure
 pursuit on `race.pos` seen from above, the heading from the machine's own last move, the stick's sense measured once at

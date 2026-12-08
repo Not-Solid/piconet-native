@@ -14,7 +14,9 @@
  *   GENERAL   Show inputs and its picture; ADVANCED a pad's own settings (dead zones, response curve, Slide at, the
  *             accelerator's curve, its Rumble and strength) beside the LIVE pictures; the GameCube page's Rumble too
  * Drawn in the flat 1080ths (menu_2d.h); the rows are the setting rows (menu_setrow.h); the glyphs menu_glyph.h's.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

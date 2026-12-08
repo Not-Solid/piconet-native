@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The name tags (nametags.py), run here as the bytes the image holds against a made-up race seen from seat 0: which
 seats get a tag (player seats only, none for a CPU, a seat the AI drives, a finished one, one too far), how many
 (the closest few), how they fade in and out (never a pop: a new tag, one the overlap rule let back, one back on screen,

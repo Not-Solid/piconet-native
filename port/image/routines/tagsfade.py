@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """How a name tag (nametags.py) fades: it never pops in or out.
 
 A seat's tag state (memmap.TAGS +0x10 + 16 x seat, +0 the fade) moves by a fixed step a drawn frame: up by

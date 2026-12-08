@@ -87,6 +87,9 @@ OUT/tables/crossings.tsv      calls that leave the set (sound, drawing, SDK, hos
 OUT/tables/address-taken.tsv  functions outside the set whose address a member takes (task and callback
                               registrations the walk does not follow): where to look for sim code the seeds miss
 OUT/tables/diff.tsv           diffcheck.py's line classes per file
+OUT/tables/calltypes.tsv      calls whose float or result types disagree with the definition (calltypes.py): cast,
+                              flagged, listed
+OUT/tables/results.tsv        reads of a result the callee never sets, each with its verdict (calls-known.tsv)
 OUT/tables/signatures.tsv     functions whose declarations disagree across units where it changes values natively:
                               a float that is a double, an integer or missing elsewhere; a call through `f()`
                               to a float parameter; a pointer that is a 32-bit integer elsewhere (signatures.py)
@@ -143,6 +146,7 @@ Type passes (`astpass.py`): clang parses each unit and the pass reads its tree.
 | fma | `a*b + c` where retail fused it -> `ppc_fmadds(a, b, c)` and the seven siblings; a site of pasted tokens (`p##z*p##s + p##w`) is marked in the `#define`'s text when that text's sites match the tree's, use by use |
 | fctiwz | float -> integer of 32 bits or less -> `ppc_fctiwz(x)` |
 | fp2unsigned | float -> unsigned 32 (retail calls its runtime's `__cvt_fp2unsigned`) -> `ppc_cvt_fp2unsigned(x)` |
+| prototype | a call sending a float as a double, or reading a char or short result wider, through a cast of the callee to the definition's float and result types (calltypes.py, "Call types" below) |
 | shift | `x << n`, `x >> n` (and `<<=`, `>>=`) on 32-bit integers with a count that is not a constant -> `ppc_slw`/`ppc_srw`/`ppc_sraw` (stage 1's; a count's low 6 bits, 32..63 shift every bit out); a signed left shift keeps its type, `((int)ppc_slw(x, n))`. The assembly's slw/srw/sraw counts are listed, not matched: MWCC unrolls loops and spells 64-bit shifts with them |
 
 ## The memory rule (`memrule.py`, `macros.py`)
@@ -295,9 +299,35 @@ matrix entries' prototypes are stage 1's: the decomp's units declare some entrie
 in a register, or reads a result the C never names, is not mechanical: it needs a decision per site.
 
 `tables/signatures.tsv` is the same question between the decomp's own units: a function whose declarations
-disagree on a float, or that is called through `f()` with one, computes other values natively. The float and
-`noproto` rows are settled (site overrides, above); the `width` rows (a pointer in one declaration, a 32-bit
-integer in another: 145 at 5ccb4540) are settled by the memory rule's class mem-signature. Two units' static helpers of one name are not compared.
+disagree on a float, or that is called through `f()` with one, computes other values natively. Its rows are a list,
+not a check. The float and `noproto` rows were settled at 5ccb4540 (site overrides, above), and the README said so
+until 2026-12-05; new rows came with the d81aab3f0 pin and nothing stopped the generator on them: fn_1_85F90 sent
+the start set-up fn_1_23500 its speed through `extern void fn_1_23500();`, so Story's chapters 4 to 6 placed their
+machines at speed 0 (fzgx-docs research/unprototyped-calls.md). The calls are now held to their definitions by
+`calltypes.py` (below). The `width` rows (a pointer in one declaration, a 32-bit integer in another: 145 at
+5ccb4540) are settled by the memory rule's class mem-signature, which also gives a written-out prototype the
+definition's float parameters and narrow result. Two units' static helpers of one name are not compared.
+
+### Call types (`calltypes.py`, `calls-known.tsv`)
+
+Every direct call to a function the tree defines is held to the definition, register by register (integers and
+pointers r3.., floats f1.., as both native ABIs fill their two banks), after the memory rule's mem-signature has
+rewritten the prototypes the units write out:
+
+- **class prototype.** A float the call sends as a double (no prototype, or the `...` of a variadic declaration),
+  where the definition reads a float, and a char or short result read as a wider integer: the call is made through a
+  cast of the callee, `((void (*)(void *, float))fn_1_23500)(obj, a)`, in the call's own argument order with its own
+  integer and pointer types, only the floats and the result the definition's. A promoted float is exact, so the
+  cast passes what the Gekko's callee reads; a true double sent to a float parameter is flagged, never cast. At
+  d81aab3f0: 14 float calls (5 callers) and 8 results read wider (the Linux build read their upper bits; Windows'
+  winabi.py extended them); every call is a row of `tables/calltypes.tsv`.
+- **The gate.** The generator stops on a call the rule cannot settle (`flag`: a true double, an unspellable type;
+  `missing`: a float register the definition reads and the call does not fill, where arity.py does not take it)
+  and on a read of a result the callee never sets (a void definition, a `return;`, a fall off its end: clang's
+  -Wreturn-type; followed through `return f();`), unless `calls-known.tsv` gives its verdict. `tables/results.tsv`
+  lists the reads. Where the asm says what the console's caller gets, the repair is a site row (fn_80013428,
+  fn_12_A7B0, fn_12_2FA90, fn_12_354BC at d81aab3f0); the result rows marked `baseline` were in the tree when the gate
+  came and are listed, not read off the asm.
 
 ## Tests
 

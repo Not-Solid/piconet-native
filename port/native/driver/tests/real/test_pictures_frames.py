@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """PROTOCOL.md `shot`: one frame per picture, kept or not. Under the held clock the same test gives the same reply
 frames and equal trees with --pictures step, fail and off (three games, one at a time)."""
 import json

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The smoke test's part e, one online race: a lobby server of this PC's own (piconet_driver/lobby.py: never
 play.piconet.live or Fly), CPUs filling the lobby so that a lone player gets a race (the server's --cpu-fill always,
 one voter enough), reached with the player's start word --lobby; ONLINE > QUICK PLAY > JOIN, READY, the machine

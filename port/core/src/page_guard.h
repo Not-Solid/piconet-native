@@ -9,7 +9,9 @@
 // reads and sets atomic bits of fixed arrays and calls the system's page protection, nothing else.
 // Other handlers of the same faults (the emulator's own, for its JIT's fast memory) are chained, whichever was
 // installed first: a fault that is not on a page this guard protects goes on to them untouched.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

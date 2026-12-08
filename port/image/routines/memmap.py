@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The mod's memory: the fork's RAM above the game's 24 MiB (0x81800000 on; dolphin-fzgx maps it for the mod and
 never tells the game). One place for every address the builders and the harness use."""
 import importlib.util
@@ -74,6 +77,13 @@ MODE_MOVES = MODE_ENGINE + 0xA80         # a seat's move: +0 1 push, 2 velocity;
 MODE_MOVE = 16
 MODE_ROLL_SAVE = MODE_ENGINE + 0xE40     # a seat's steering (+0 M+0x1FC, +4 M+0x1F8) before the rule hook
 MODE_ROLL = 8
+# a seat's spot for the rolling start's one placing (mode.h ROLL_SPOTS, in the team page's tail): +0 the course
+# distance, +4 the place across the road as a fraction of its width (floats); read by the native mode point
+# (sim_rules_mode.c roll_place) for a seat whose record has MODE_ROLL_PLACE
+MODE_ROLL_SPOTS = 0x4F10
+MODE_ROLL_SPOT = 8
+MODE_ROLL_PLACE = 256                    # a seat record's flag: the mode point puts the machine at its spot (mode.h ROLL_PLACE)
+assert MODE_ROLL_SPOTS + 30 * MODE_ROLL_SPOT <= MODE_ENGINE
 MODE_STATS = 0x6400                      # a seat's stat record (mode.h STATS): +0 the changed stats' bits, +4 their values
 MODE_STAT = 0x60                         # (+0x54 damage's amount this run)
 MODE_STAT_DAMAGE = 0x54
@@ -104,7 +114,7 @@ assert MODE_ROLL_SAVE + 30 * MODE_ROLL <= MODE_BLOCK and MODE_MOVES + 30 * MODE_
 # (racers - 1), +16 laps, +20 race type (6 laps, 3 free run), +24 the DOL generator's value up to the race (SHUFFLE),
 # +28 the per-race CPU seed; +32 the 30 seats' machines (bytes, seat 0 first); +64 the start grid's word (1: the race
 # names its grid, sites_grid.py; 0: the game's own sort, every recording made before it), +68 the grid (30 bytes, the
-# seat of each slot, pole first); +98 and +99 unused, +100 the rubber band (RACE_RUBBER_BAND_ON, below), +104 the simulation's own generator (RACE_SIM_GENERATOR, below), +108 wrecks slide before a restore (RACE_WRECK_SLIDE, below), +112 a row may stand its step (RACE_STANDS, below), +116 to +256 unused; the race's rules: +256 the CPU level (0-3), +260 boost from the start (the fork
+# seat of each slot, pole first); +98 and +99 unused, +100 the rubber band (RACE_RUBBER_BAND_ON, below), +104 the simulation's own generator (RACE_SIM_GENERATOR, below), +108 wrecks slide before a restore (RACE_WRECK_SLIDE, below), +112 a row may stand its step (RACE_STANDS, below), +116 the rolling start on the racing lines (RACE_ROLLING_LINES, below), +120 to +256 unused; the race's rules: +256 the CPU level (0-3), +260 boost from the start (the fork
 # sets rule flag 0x10 through control block +520), +264 restore (words), +268 every seat's machine setting (30 bytes,
 # 0 acceleration to 100 top speed; standin.py), +300 the steps after the first finish at which the race ends for
 # everyone (a word; 0: no such end; raceend.py); +304 the race's flow (a word: 1, a machine is out by the game's own
@@ -142,6 +152,12 @@ assert RACE_SIM_GENERATOR + 4 <= RACE_WRECK_SLIDE and RACE_WRECK_SLIDE + 4 <= RA
 RACE_STANDS = _facts.RACE_STANDS
 STAND_MARK = _facts.STAND_MARK
 assert RACE_WRECK_SLIDE + 4 <= RACE_STANDS and RACE_STANDS + 4 <= RACE_CPULEVEL
+# +116 a mode's rolling start runs up to the grid on the racing lines (a word: 1, every practice from this build and a
+# race whose match start says rollingLines; 0, the roll from the grid spots, every recording made before; the core reads
+# a replay's from its header's "rollingLines" and alone reads the word: mode.cpp RollLines, which asks the native mode
+# point's roll_place, port/native/sim/sim_rules_mode.c, for the placing). The image does not read it (the recomp's debt)
+RACE_ROLLING_LINES = _facts.RACE_ROLLING_LINES
+assert RACE_STANDS + 4 <= RACE_ROLLING_LINES and RACE_ROLLING_LINES + 4 <= RACE_CPULEVEL
 # The seats' custom machines (garage-built: three parts and a pilot; sites_custom.py): 30 entries of 32 bytes, seat
 # order. +0 a word, not 0 when the seat races its own parts (0xC0000000: a garage record's "used, parts" bits); +4,
 # +12, +20 the body's, cockpit's and booster's part id (bytes: 0-24, 25-49, 50-74) and +8, +16, +24 each part's

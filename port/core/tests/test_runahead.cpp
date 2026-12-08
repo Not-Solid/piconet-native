@@ -1,7 +1,9 @@
 // High refresh with no step ahead (runahead.cpp, AURORA_RUNAHEAD_AFTER, on by default with AURORA_REDRAW): the tick runs nothing of the
 // game's, the request leaves at DRAW_ASK = 1 with the poses after the true step and the command stream's position the tick
 // saw; none when no step ran since the tick (a pause, a held frame) or when the race's guards no longer hold there.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "net_internal.h"

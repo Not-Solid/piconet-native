@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The spectator's manual shots (frame_spectate.py), against test_spectator.py's made-up game: a shot is set up in
 the step of its choice, and no shot is ever set up with a variant its type does not have, whatever the game's own
 TV task does with the type (its pick of type 1 or 3 on some sections, a shot's own change of type). The TV task's

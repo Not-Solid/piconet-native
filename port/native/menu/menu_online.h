@@ -4,7 +4,9 @@
  * only: the link is C++ and, on Windows, of another calling convention and integer widths than the menu's units, so
  * nothing here is a long or a pointer the two sides would read differently. The program fills a view each frame and
  * passes the player's acts back (menu_online_get / menu_online_act, set by app_menu.c).
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_ONLINE_H
 #define MENU_ONLINE_H
 #include <stdint.h>

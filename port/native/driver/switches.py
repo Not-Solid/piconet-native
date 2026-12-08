@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """switches.py: the program's test switches, gathered from the source so the list in SWITCHES.md cannot rot.
 
   python3 -I port/native/driver/switches.py            the table's skeleton: every name, where it is read (file and

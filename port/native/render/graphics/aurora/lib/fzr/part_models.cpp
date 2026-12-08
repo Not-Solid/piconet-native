@@ -10,6 +10,7 @@
 #include "fzr.hpp"
 #include "models.hpp"
 #include "stream.hpp"
+#include "world.hpp"
 #include "kit.hpp"
 #include "gma.hpp"
 #include "models_entry.hpp"
@@ -23,6 +24,7 @@
 
 #include <aurora/gfx.hpp>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <unordered_map>
@@ -128,9 +130,48 @@ void tex_answers(uint8_t* q, uint32_t body) noexcept {
   (void)material::vk_sampler_set(page);  // (render1-vk114: a page a TEX record grew gets its set now, as a kit's and a hook's do)
   std::memcpy(q + 8, &places, 4), std::memcpy(q + 12, &page, 4);
 }
+// (world-s2) THE HELD COURSE's hook places: a held view names, for each hooked template (its STATE, met before it in the layer's
+// table), the meshes of the held placements under that hook: their places made as a row of theirs would make them (below)
+void held_places(std::vector<HookedState>& tab, const uint8_t* q, uint32_t body) noexcept {
+  world::HeldView v;
+  std::memcpy(&v, q, sizeof v);
+  if (v.sub != world::kView || v.nTpl > 64)
+    return;
+  const size_t keys = sizeof v + size_t{v.nTpl} * sizeof(world::Tpl) + size_t{v.nSlot} * sizeof(world::Slot) + size_t{v.nS} * sizeof(world::SRun);
+  if (keys + size_t{v.nHook} * sizeof(world::HookKey) > body)
+    return;
+  for (uint32_t i = 0; i < v.nHook; ++i) {
+    world::HookKey k;
+    std::memcpy(&k, q + keys + size_t{i} * sizeof k, sizeof k);
+    if (k.tpl >= v.nTpl)
+      continue;
+    world::Tpl t;
+    std::memcpy(&t, q + sizeof v + size_t{k.tpl} * sizeof t, sizeof t);
+    if (t.ver == 0 || t.ver > tab.size() || tab[t.ver - 1].shape == 0)
+      continue;
+    const HookedState& h = tab[t.ver - 1];
+    const uint64_t matKey = uint64_t{k.keyLo} | uint64_t{k.keyHi} << 32, key = models::places_key(matKey, h.shape);
+    if (!g_placesDone.insert(key).second)
+      continue;
+    if (const kit::MeshKit* mat = kit::mesh_of(matKey)) {
+      models::Row r;
+      r.key = r.matKey = matKey, r.flags = k.flags, r.model[0] = k.model0;
+      const models::HookView hv = models::hook_of(h.words.data());
+      gma::Out out;
+      if (gma::program_from_gma(mat->rec, mat->layerIndex, models::values_of(h.words.data(), r, mat->code), out))
+        kit::hook_places(key, *mat, hv.tex, hv.nTex, out.texObj);
+    }
+  }
+}
 // the run's records the tail names; `first` / `last`: the run's first and last VIEW (have: one met). `out`: the frame's own copy of
 // the run (render1-vk104: the TEX records' answers written there; null: none, no room)
-void hooks_of(uint32_t layer, const uint8_t* p, uint8_t* out, uint32_t size, LayerTarget& first, LayerTarget& last) noexcept {
+// (world-s3) the run's other view with a rectangle (world.hpp HeldMore, kMoreRect): it is the run's whole (gfx_fzr_world.c flushes around
+// it); its rectangle is cleared (colour, alpha, depth) before the run's marker
+struct MoreRect {
+  bool have = false;
+  float rect[4] = {};
+};
+void hooks_of(uint32_t layer, const uint8_t* p, uint8_t* out, uint32_t size, LayerTarget& first, LayerTarget& last, MoreRect& more) noexcept {
   const uint32_t* list = nullptr;
   uint32_t count = 0;
   const uint32_t records = models::run_tail(p, size, list, count);
@@ -144,6 +185,19 @@ void hooks_of(uint32_t layer, const uint8_t* p, uint8_t* out, uint32_t size, Lay
       continue;
     uint16_t n;
     std::memcpy(&n, p + at + 2, 2);
+    if (n == 0 && p[at] == world::kHeld && uint64_t{at} + 8 <= records) {  // (world-s2) a held view: its hooked templates' meshes' places
+      uint32_t big;
+      std::memcpy(&big, p + at + 4, 4);
+      if (big >= 8 + sizeof(world::HeldView) && at + big <= records)
+        held_places(tab, p + at + 8, big - 8);
+      if (big >= 8 + sizeof(world::HeldMore) && at + big <= records) {
+        world::HeldMore mo;
+        std::memcpy(&mo, p + at + 8, sizeof mo);
+        if (mo.sub == world::kMore && (mo.flags & world::kMoreRect) != 0)
+          more.have = true, std::memcpy(more.rect, mo.rect, sizeof more.rect);
+      }
+      continue;
+    }
     if (n < 4 || at + n > records)
       continue;
     const uint8_t kind = p[at];
@@ -213,8 +267,9 @@ void packet(uint8_t op, const uint8_t* data, uint32_t size) noexcept {
   const uint32_t layer = stream::layer_now();
   models::imm_patterns();  // (render1-vk104: the immediate rows' index patterns, made once)
   LayerTarget first, last;
+  MoreRect more;
   const auto r = gfx::push_storage(data, size);
-  hooks_of(layer, data, r.size != 0 ? gfx::storage_bytes(r) : nullptr, size, first, last);
+  hooks_of(layer, data, r.size != 0 ? gfx::storage_bytes(r) : nullptr, size, first, last, more);
   if (first.have)
     g_targets[layer] = first;  // (the marker's screen block: the run's first view; the run's last stays in force after it)
   if (r.size == 0) {
@@ -243,6 +298,11 @@ void packet(uint8_t op, const uint8_t* data, uint32_t size) noexcept {
   if (g_type == gfx::InvalidDrawType)
     g_type = gfx::register_draw_type({.label = "fzr models"});
   const gx::fifo::HoldDrain hold;  // (from inside the stream: no drain of it)
+  if (more.have && !gx::fifo::g_drawingOff) {  // (world-s3) another view's rectangle cleared first: black, the far depth
+    const gfx::ClipRect logical{static_cast<int32_t>(std::lround(more.rect[0])), static_cast<int32_t>(std::lround(more.rect[1])),
+                                static_cast<int32_t>(std::lround(more.rect[2])), static_cast<int32_t>(std::lround(more.rect[3]))};
+    gfx::push_clear_rect(gx::map_logical_scissor(logical), true, true, true, {0.f, 0.f, 0.f, 1.f}, gx::UseReversedZ ? 0.f : 1.f);
+  }
   if (!gfx::push_custom_draw(g_type, &m, sizeof m))
     ++g_noRoom;
 }

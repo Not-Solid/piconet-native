@@ -14,7 +14,9 @@
  * The last two start and stop loops on edges, against what they told the sound chip last (memory the undo log does not
  * hold): a muted run neither sends nor remembers, so the first unmuted run finds the edges (mute.py).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 #include "sim_lanes.h"
 #include "sim_arena.h"   /* (sim_on_worker) */

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The ends that come from outside the test, on the real program: a runner killed with SIGKILL mid-test (the game ends by
 itself when its connection drops: its PID checked gone), a runner stopped with Ctrl+C (it ends its game by PID and
 says so), and a build without the driver's game side (a clear message). Each starts one game at a time, through a

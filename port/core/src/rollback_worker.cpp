@@ -1,6 +1,8 @@
 // The deep-rollback worker, stage S1 (fzgx/rollback_worker.h): W, its log, the job's start in the frame's hook, the
 // context's own network hook, and the comparison with the game thread's steps at the hook of the frame's step.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "fzgx/rollback_worker.h"
 
@@ -27,6 +29,7 @@
 #include "internal.h"
 #include "mode.h"
 #include "net_internal.h"
+#include "rivals.h"
 #include "rollback_worker_guard.h"
 #include "rollback_worker_kept.h"
 #include "rollback_worker_pace.h"
@@ -861,6 +864,7 @@ bool HookThreaded()
     std::this_thread::sleep_for(std::chrono::microseconds(debug.worker_delay_us));  // (tests, "delayUs": a slow PC's worker)
   if (t > 0)
     Rollback::KeepChecksum(gw, t - 1, Rollback::Checksum(gw));
+  net::RivalsKeepOnWorker(gw, t_slot);  // (the rivals' confirmed picture: W's state before step t, rivals.h)
   net::WorkerTrace traced = t > 0 ? net::TraceOnWorker(gw, t - 1) : net::WorkerTrace{};
   std::unique_lock lock(a.m);
   if (a.ended)
@@ -2046,6 +2050,7 @@ void AdoptJob(int k, Guest& g, Session& s, u32 step, bool clean, bool through)
       const Timed timed{"TakeOver"};
       s.rollback.TakeOver(g, x.log, gw, from, step, &keep);
     }
+    net::RivalsAdopted(k, from, step);  // (the states W's steps left, as the checksums: rivals.h)
     if (const Rule::View after = ReadView(g, step); before.ok && after.ok && before.follow == after.follow)
     {
       s_r.jump_pos.push_back(Distance(before.pos, after.pos));

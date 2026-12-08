@@ -15,7 +15,9 @@
  * sim_trail_locked: `rgb` RRGGBB held to the level, its hue kept (whole numbers: holding it again gives the same); 0
  * for a colour with no hue (a grey, black, white): the game's own.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_TRAIL_H
 #define SIM_TRAIL_H
 #include <stdint.h>

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """gen_courses.py PROTOCOL OUT.h: Quick Play's courses as the demo's course list (sim_demo.h, "the demo's courses"), a C
 header, from the protocol the server and the launcher are built from (PROTOCOL: the protocol repository's folder, the
 runner's external/protocol):

@@ -3,7 +3,9 @@
  * COURSE (the course picker), MACHINE (the machine picker; the Garage's build), GHOST (the fastest stored ghost of the
  * course, each other one, the staff ghost, none), EXPORT GHOST (the chosen ghost as a .gci for Dolphin or a console),
  * START with the course's record.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_TIMEATTACK_H
 #define MENU_TIMEATTACK_H
 #include <stdint.h>

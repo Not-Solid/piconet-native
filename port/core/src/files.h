@@ -2,7 +2,9 @@
 // bundle (BundleFiles), and a machine's stock texture files from the disc. The readers are files_*.cpp, and no
 // other file of the core opens or parses a file: what comes from outside is checked there, in its range or refused,
 // and the rest of the core takes it as it is. The formats: protocol/formats.md.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 
@@ -88,6 +90,24 @@ static_assert(RACE_SIM_GENERATOR + 4 <= RACE_WRECK_SLIDE && RACE_WRECK_SLIDE + 4
 // stood: no pad gives the mark); every relay race is 0, so no row from the relay stands a race.
 constexpr u32 RACE_STANDS = 112;
 static_assert(RACE_WRECK_SLIDE + 4 <= RACE_STANDS && RACE_STANDS + 4 <= RACE_CPULEVEL);
+// a mode's rolling start runs up to the grid on the racing lines: a word, 1 the pack starts behind its grid spots by
+// the distance the countdown covers, each seat on one of the course's four CPU lines by its grid place, and reaches
+// them at GO (the core's mode.cpp RollLines, the native mode point's roll_place), 0 it rolls from the grid spots, the
+// CPU drivers in their grid columns first. A mode with start_gap rolls from its spots whatever the word (mode.cpp
+// RollsOnLines). A practice is 1 (RollingLinesHere); a race over the relay is its match start's "setup.rollingLines",
+// which the coordinator writes only when every racer's game said it has the start (none: 0, the start every game of
+// 0.7 has); a replay's is its header's "rollingLines" (none: 0, every recording made before it, which plays as it was
+// raced). 2 is a test's alone (Host::RollingLinesWithoutRunUp, FZGX_TEST_ROLL_NO_RUNUP=1): the same start, placed at the
+// grid spots with no run-up; its recording says true and plays as 2 only under the same switch.
+constexpr u32 RACE_ROLLING_LINES = 116;
+static_assert(RACE_STANDS + 4 <= RACE_ROLLING_LINES && RACE_ROLLING_LINES + 4 <= RACE_CPULEVEL);
+// Whether this game races the rolling start on the racing lines where its race allows it (practice, and its hello to
+// the coordinator): Host::RollingLines, true but under the native program's test switch FZGX_TEST_NO_ROLLING_LINES=1
+// (a game told it lacks the start: the mixed race's test, and the exact gate's races with the word off).
+bool RollingLinesHere();
+// The race word for a race that rolls on the lines (`on`) or not: 0, 1, or 2 under the host's test-only
+// RollingLinesWithoutRunUp.
+u32 RollingLinesWord(bool on);
 constexpr const char* GAME_ID = "GFZE01";  // the disc this core is for (NTSC-U)
 // What a race can be made of. A match is the coordinator's word and a replay is a file somebody sent: their numbers
 // go to the game's own set-up routines, which check nothing (a machine or a course the disc does not hold, a seat
@@ -228,6 +248,9 @@ std::optional<std::string> BoostLengthRefusalOver(const Guest& g, const StatPack
 bool HasSeatPacks(const Match& m);
 // Whether a race starts on the coordinator's grid (setup.grid, RACE_GRID_ON): a replay of it is version 7.
 bool HasGrid(const Match& m);
+// The race's word said at the end of its practice, match or replay line: ", the rolling start on the racing lines"
+// when it is 1, nothing when 0 (so a race with the word off logs as before).
+const char* RollingLinesSaid(const Match& m);
 // Whether a race is 0.4.0's set-up, a replay of which is version 7: a start grid, or no rubber band
 // (RACE_RUBBER_BAND_ON 0: every race and practice from 0.4.0).
 bool OfVersion7(const Match& m);

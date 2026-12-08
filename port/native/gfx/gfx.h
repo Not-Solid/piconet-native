@@ -16,11 +16,14 @@
  *
  * Every call runs on the arena's sim stack in the race's float mode, as the step does. Single thread: call them from
  * the thread that runs the step.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef GFX_H
 #define GFX_H
 #include <stdint.h>
 #include "sim_arena.h"
+#include "sim_os.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -143,6 +146,9 @@ typedef struct gfx_picture_settings {
 } gfx_picture_settings;
 #define GFX_RAYS_AS_STARTED 0xFFFFFFFFu
 int gfx_aurora_settings(gfx_picture_settings *settings);
+/* (passes-1) how many times the picture's settings were told changed (gfx_aurora_settings with other values than the last): a
+ * drawing kept from picture to picture (menu_gx.c's backing) is made again after a change */
+uint64_t gfx_aurora_settings_serial(void);
 /* Motion Blur told to Aurora (aurora_present_motion_blur; gfx_set_motion_blur calls it): on, the scene's passes keep each
  * pixel's motion for the blur; off, they have no motion target and a picture costs what it does without the blur. Before
  * Aurora's start it is the start's switch (AURORA_MBLUR_TARGET=0: off from the first frame, no pipeline made twice); while
@@ -232,6 +238,19 @@ uint64_t gfx_screenshot_done(int *ok);
  * that holds GFZE01\), "" off; game_id: the disc's; dump_utf8: Dump Textures' folder (Dolphin's Dump/Textures/GFZE01), ""
  * none. Kept, and told to Aurora now or at its start; the same words again do nothing. */
 void gfx_texture_packs(const char *root_utf8, const char *game_id, const char *dump_utf8);
+/* (gpu-1 piece 6) THE DISC THE RENDERER's PREPARATION WALK READS: the host's own disc layer (app_disc.c: the mods' files laid over
+ * the disc's), told to Aurora before its start (aurora_present.h AuroraDiscReader, the same members); none told: no walk. Before
+ * gfx's start (kept, told at it). The callbacks are called on the walk's thread, by the renderer: their definitions are marked
+ * SIM_HOSTCALL (sim_os.h: a convention named, so tools/winabi.py leaves them Windows'; aurora_present.h AURORA_DISC_CALL). */
+typedef struct gfx_disc_reader {
+    void *user;
+    uint32_t count;
+    const char *build;
+    int (SIM_HOSTCALL *entry)(void *user, uint32_t n, char *path, uint32_t size, uint32_t *length, int *dir);
+    int64_t (SIM_HOSTCALL *read)(void *user, uint32_t n, uint64_t offset, void *buf, uint32_t len);
+    int (SIM_HOSTCALL *source)(void *user, uint32_t n, char *id, uint32_t size);
+} gfx_disc_reader;
+void gfx_disc_reader_set(const gfx_disc_reader *reader);
 typedef struct gfx_texture_pack_state {
     int state;                 /* -1 this Aurora has none, 0 off, 1 looking for the files, 2 on */
     unsigned files, folders;   /* replacement files found, the pack folders read */
@@ -409,6 +428,24 @@ typedef struct gfx_redraw_views {
     gfx_redraw_layer screen[GFX_REDRAW_SCREENS - 1];
 } gfx_redraw_views;
 void gfx_redraw_views_send(const gfx_redraw_views *views);
+/* (world-s3) THE OTHER VIEWS of the held course (gfx_fzr_world.c; handbook/gfx.md "The held course", "Other views"): this frame's,
+ * set by a host on the game thread before the frame's drawing ends (presentation only, copied; at most 4; set again each frame).
+ * Each is drawn from the held course after the sorted pass of the shown race's frame: its camera the last held view's times `move`
+ * (world -> world, 3x4 rows: the view sees move x the world), its region mask worked out by the renderer from `region`
+ * (gfx_fzr_world.h WRegion: all, or the place, the groups held, the track node), its picture `rect` (flags 1: logical EFB
+ * units, cleared first; the main view's lens), its detail as for a picture 1 / lod as tall. `view` names it, from 1 */
+typedef struct gfx_world_more_view {
+    uint32_t view, flags;
+    float move[12];
+    struct { int32_t index; float pos[3]; uint32_t mode, group; } region;
+    float rect[4], lod;
+} gfx_world_more_view;
+void gfx_world_more(const gfx_world_more_view *v, uint32_t n);
+/* (world-s3) THE GAME's REGION INPUTS, where fn_1_9C724 uses them (its site, app-sites.tsv): the place it tests the trigger
+ * volumes at (`pos`: the game's own bytes), its group and stored totals, the mask before them (0x80000000 alone: every group).
+ * gfx_world_region_more: groups the native program adds to the mask after it (menu.c menu_view_groups) */
+void gfx_world_region_seen(const void *pos, uint32_t group, uint32_t stored, uint32_t mask);
+void gfx_world_region_more(uint32_t groups);
 /* The command stream's place at the last copy to the display handed to Aurora: the write-gather bursts the GPU had read
  * when it read the copy, in bytes (the recomp's FrameRedraw::ReadPosition at the XFB copy x 32; gfx_aurora.c). */
 uint64_t gfx_copy_position(void);
@@ -444,6 +481,12 @@ int gfx_hud_hidden(void);
  * app_hud.c's end line: FAILURE). */
 void gfx_hud_end(void);
 void gfx_hud_row(void);
+/* THE HUD's OWN HOST PIECE (tags-2): `piece` draws once a frame right after the shown race's post point (gfx_run_post_point: the
+ * world, its motion blur and the scene load done), FIRST in the HUD's pass: under the game's HUD (its 2D, drawn after) and under
+ * the host's overlay, inside the scene load's hold (the HUD's share fades it as the HUD). The host's scope and view mark around it,
+ * its draws straight to the GPU as the overlay's; the game's marks told again after it; its rows are the HUD's own for THE CHECK.
+ * One user: the name tags (menu/menu.c menu_hud_piece, app/app_tags.h) */
+void gfx_set_hud_piece(void (*piece)(void));
 void gfx_hud_check_counts(unsigned long long *rows, unsigned long long *open);
 /* Motion Blur (Options' GRAPHICS row, settings.json "motionBlur", OFF by default since 2026-11-22; app/OPTIONS.md): the program's one motion
  * blur, game-wide: the menu's flights, the Garage, the drive and races all get the same one. Aurora's (aurora/mblur

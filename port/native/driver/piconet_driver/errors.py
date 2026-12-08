@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The driver's failures. Every message is written for an agent that has only that message and the trace: what was
 asked, what was there instead, and where the trace is (the runner adds the trace's folder to every failure)."""
 

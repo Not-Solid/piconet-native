@@ -28,7 +28,9 @@
 // The story parts' values (show_distance, show_objects) are in page 7's tail (STORY, below): the record is full. So are
 // hud_move's places, map_char's characters, show_score's and show_text's records, in page 7's head (MOVES, MAP_CHARS, SCORES, TEXTS).
 // The danger zone's display reads the race side's state (mode.h DANGER: its count, as story chapter 6's).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

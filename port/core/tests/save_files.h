@@ -2,7 +2,9 @@
 // a race's frame tick): options the game's screens can write, and a save file made of them. Every save here is made
 // by the test: a file of zeros with a directory entry, a version, six blocks of options and the checksum the game
 // would write. No byte of a game's save.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

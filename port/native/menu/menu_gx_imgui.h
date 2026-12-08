@@ -9,7 +9,9 @@
  *   emulator's sampler to point and back.
  * - A list is laid out in a display's pixels and lands on a rectangle of the EFB (menu_gx_ui_list.dest).
  * The C part (the test page's call) is plain data; the C++ part needs imgui.h first.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_GX_IMGUI_H
 #define MENU_GX_IMGUI_H
 #include "menu_gx.h"

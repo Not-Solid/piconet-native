@@ -5,7 +5,9 @@
  * Colours go in as the game's own drawing editor puts a pixel (customize.rel fn_3_14794): alpha 0xE0 or more opaque
  * 5:5:5, else 3:4:4:4. What the canvas shows is what the file keeps. The outer ring of texels (rows and columns 0 and
  * 63) is always clear, as the game's editor keeps it (fn_3_16FD0): the tools draw on 1..62.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_EMBLEM_CANVAS_H
 #define MENU_EMBLEM_CANVAS_H
 #include <stdint.h>

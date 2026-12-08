@@ -1,13 +1,12 @@
 // vk_bench (render1-vk1; tests/vk_bench/CMakeLists.txt says what and why). A TEST PROGRAM ONLY: no game, no window, never wired
 // into the game. Phases, each timed (wall ms, and the per-unit sum over the worker threads):
-//   seed     the shipped seed beside the program, expanded as the game does (imm_seed::all: families x states)
+//   seed     the shipped seed's records beside the program, told as the build's pack tells them (imm_seed::told_of: per caller)
 //   keys     every seed key as the immediate route makes it (imm_forms.cpp make_gx -> forms.cpp make -> gen_pipeline.cpp
 //            create_pipeline_text): the form key, the head, the Program / Class / Fixed, the pipeline key; the pipelines today
 //   emit     the generator's text once per distinct text (GLSL, gen_source.cpp) and its two stages (fzr::text::stages)
 //   spirv    glslang: each distinct stage source to SPIR-V (warm: from this program's SPIR-V cache)
-//   vi / pre / frag / out   the graphics pipeline libraries, each made once per distinct part (warm: the VkPipelineCache)
-//   link     every combination the game would draw, fast-linked (no LINK_TIME_OPTIMIZATION); and once per today's pipeline
-// Usage: vk_bench --cache DIR [--threads N] [--gpu N] [--dump DIR] [--no-device] [--draw-cost] [--per-key-links 0|1] [--lto 0|1]
+//   whole    every combination the game would draw, made whole (gpu-1 piece 3: the game's one way; warm: the VkPipelineCache)
+// Usage: vk_bench --cache DIR [--threads N] [--gpu N] [--dump DIR] [--no-device] [--draw-cost] [--forms] [--units 0|1]
 #include "fzr/form_key.hpp"
 #include "fzr/forms.hpp"
 #include "fzr/gen.hpp"
@@ -208,7 +207,7 @@ Keys collect_keys(const std::vector<gx::PipelineConfig>& seed, const gfx::Render
     tk.head = fzr::imm_forms::head_text(s.maps, s.headVec4, arrays, lines);
     fzr::text::Fixed fx;
     fzr::forms::parts_of(config, ask, tk.program, tk.cls, fx);
-    if (fzr::form_key::is_family(config.shaderConfig) && gx::blend_data(config, target, ask) && fzr::form_key::blend_class(config) >= 0) {
+    if (fzr::form_key::is_family(config.shaderConfig) && gx::blend_data(config, target, ask) && fzr::form_key::u_covers(config)) {
       gx::PipelineConfig f = config;
       fzr::form_key::fold_blend(f);
       fx.blendMode = static_cast<uint8_t>(f.blendMode), fx.blendSrc = static_cast<uint8_t>(f.blendFacSrc);
@@ -358,7 +357,7 @@ int main(int argc, char** argv) {
   std::filesystem::path cache, dump;
   unsigned threads = 4;
   int gpu = -1;
-  bool device = true, drawCost = false, forms = false, perKeyLinks = true, ltoAll = false, monoAll = false, libsOn = true, unitLines = false;
+  bool device = true, drawCost = false, forms = false, unitLines = false;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     const auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string{}; };
@@ -376,16 +375,8 @@ int main(int argc, char** argv) {
       drawCost = true;
     else if (a == "--forms")
       forms = true;
-    else if (a == "--lto")
-      ltoAll = next() != "0";
-    else if (a == "--mono")
-      monoAll = next() != "0";
     else if (a == "--units")
       unitLines = next() != "0";
-    else if (a == "--libs")
-      libsOn = next() != "0";
-    else if (a == "--per-key-links")
-      perKeyLinks = next() != "0";
     else {
       std::fprintf(stderr, "vk_bench: unknown argument %s\n", a.c_str());
       return 2;
@@ -407,7 +398,12 @@ int main(int argc, char** argv) {
   // (the device's uniform alignment the forms' blocks are rounded to: WebGPU's 256, the game's on both PCs)
   gfx::detail::resources().limits.minUniformBufferOffsetAlignment = 256;
   double t0 = now_ms(), c0 = cpu_ms();
-  const std::vector<gx::PipelineConfig>& seed = fzr::imm_seed::all();
+  std::vector<gx::PipelineConfig> seed;  // (gpu-2: the rule over the records beside the program, as the build's pack runs it)
+  {
+    const std::vector<uint32_t>* who = nullptr;
+    const std::vector<gx::PipelineConfig>& records = fzr::imm_seed::records(&who);
+    fzr::imm_seed::told_of(records, *who, seed);
+  }
   row({"seed", seed.size(), seed.size(), now_ms() - t0, now_ms() - t0, cpu_ms() - c0});
   if (seed.empty()) {
     std::fprintf(stderr, "vk_bench: no seed beside the program (fzr_imm_seed.bin)\n");
@@ -562,5 +558,5 @@ int main(int argc, char** argv) {
     std::printf("vk_bench: (no device) total %.1f ms\n", now_ms() - tStart);
     return 0;
   }
-  return run_device(keys, mods, cache, threads, gpu, drawCost, perKeyLinks, ltoAll, monoAll, libsOn, unitLines, tStart, forms);
+  return run_device(keys, mods, cache, threads, gpu, drawCost, unitLines, tStart, forms);
 }

@@ -1,7 +1,9 @@
 // The game's and the mod's addresses, offsets and masks for the core's sources, by their names: the facts table
 // (port/facts/game.tsv; generated: port/facts/generated/facts.h, which fzgx/guest.h includes). No game address is
 // typed in this folder as a number. This file is the two short names the core's sources say them by.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

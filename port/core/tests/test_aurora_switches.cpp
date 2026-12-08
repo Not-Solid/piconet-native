@@ -1,7 +1,9 @@
 // Tests of the Aurora switches a start's launch file brings (fzgx/aurora_switches.h; the adapter's aurora.cpp sets
 // them): each player's key into its switches, a set brought with a key leaving the start's own switches alone, and the
 // log line.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "fzgx/aurora_switches.h"

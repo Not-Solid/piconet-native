@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """True widescreen (sites.py calls add() before its entry table): the race view at the game's Wide Screen without
 the game's cut of the vertical view. Native form only: the fork's image does not have it. For the picture only.
 

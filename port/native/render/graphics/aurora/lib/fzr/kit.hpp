@@ -32,7 +32,9 @@ struct List {
   Mesh m;                  // the baked vertices and the indices (normal order, then turned) in the retained regions
   uint32_t count = 0;      // indices of one winding (the turned ones follow at index `count`)
   uint16_t layout = 0;     // geom::layout id of the baked vertices
+  uint32_t lay = 0;        // (gpu-1 piece 2) the layout's descriptor's byte place in the vertex buffer (its record's head word 0)
   uint8_t which = 0;       // geom List::which (0 the front list, 1 the back, 2 / 3 the stitched pair)
+  uint16_t slots = 0;      // (worm-1) geom List::slots: a stitched list's matrix slots its vertices name
   // (render1-vk96) where a draw finds it with both buffers bound at 0: its first index (16-bit) and its first vertex
   uint32_t first = 0;
   int32_t vertexOffset = 0;

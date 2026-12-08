@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The leader's gap popup starts in the step (race-map rollback G1; port/facts/rollback-state.tsv `leader-gap-pending`).
 
 When second place crosses a lap line, the lap event fn_1_327F8 only sets a pending flag (fn_1_15E434, .bss 0x8FE7C).

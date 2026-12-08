@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # package.sh BUILD OUT [options]: the Windows package of the native program, as Velopack packs it (Setup.exe, the full
 # package and its feed file, and the portable zip PACKID-CHANNEL-Portable.zip: Velopack's `.portable`, Update.exe and
 # the stub at its top, the package's files in `current`; unzipped anywhere it keeps every file of the player's in that

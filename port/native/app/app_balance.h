@@ -10,7 +10,9 @@
  * and the list never changes inside a frame. count/get/find are the main thread's.
  * Every text a view gives stays at its address for the program's life (a race's set-up keeps stats_json across
  * frames), also after its file left the list.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef APP_BALANCE_H
 #define APP_BALANCE_H
 #ifdef __cplusplus

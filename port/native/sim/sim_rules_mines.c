@@ -8,7 +8,9 @@
  * (the lap list's drawing: only fn_1_CB028 reads the count; its count-down in the step is the frame routine's,
  * frame_replay.py `lapscroll`, so sim_frame.c's).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "sim_image.h"
 
 /* ---- the course and the machines (main.rel's .bss, pinned) ---- */

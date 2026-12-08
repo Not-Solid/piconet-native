@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # exact-gate.sh EXE|DIR [--record]: the landing's exactness gate (land.sh runs it on the build it lands).
 #
 # Each case in exact-gate.tsv (beside this script) is raced by EXE on Windows, headless (no Aurora, no window), muted,

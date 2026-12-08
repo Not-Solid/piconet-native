@@ -35,7 +35,7 @@ The arena stays big-endian and every load and store swaps (`sim_ld32` and the re
    in host order it would have to be swapped field by field, which needs the type of every byte of 24 MiB:
    course data, heap blocks and `.bss` of types the decomp does not know (`unk_` offsets, byte arrays read as
    words). Stage 1's harness already had to keep a per-byte field-size map for the few structures it tests
-   (`test/harness.h`, `fmap`); for a whole race there is no such map.
+   (`fmap` in its test harness, ppc/test, removed 2026-12-07); for a whole race there is no such map.
 2. **The disc formats stop being a risk** (study 6.1, risk 2). The course file, racing lines, collision trees and
    machine data are big-endian structures the game relocates in place (`fn_1_13B98`, `fn_1_13A28`). With a
    big-endian arena the game's own loader code, compiled natively, reads them as it does on the console. No

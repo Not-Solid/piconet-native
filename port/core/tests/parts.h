@@ -2,7 +2,9 @@
 // cases, the launcher's sources): FZGX_PROTOCOL_DIR and FZGX_LAUNCHER_DIR are the checkouts' folders from port/core,
 // which run.sh takes from port/setup/pins.tsv (REPO_PROTOCOL, REPO_LAUNCHER: this repository's root today; on the
 // split only those rows change). The tests run from port/core.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #pragma once
 

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Music On / Off (app/app_music.h app_music_set; settings.json "musicOn"): one setting, separate from Music volume,
 reached from four places: Options' SOUND row (options/sound/music), the pause menu's MUSIC (pause/music, a switch; the
 menu stays up), the replay viewer's Music (its hint: START on a pad, M on the keyboard) and the M key anywhere (never

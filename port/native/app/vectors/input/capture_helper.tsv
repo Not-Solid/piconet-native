@@ -1,0 +1,41 @@
+# MEASUREMENTS of the old program's outputs (rel-073 8aa350c2), black-box test data: the controller helper's
+# capture ("press to set", {"do":"capture"}) over scripted inputs of a fake device. Recorded by cut-1's harness.
+# Each case: a row naming it, then the helper's line(s) it printed ({"is":"captured",...}). Ticks are the helper's
+# reads (8 ms apart in the real helper); 'before' = the inputs as the capture started. SDL axes -32768..32767.
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Button E","expression":"`Button E`"}
+Button E pressed at tick 3	SDL/0/Fake Pad	said at tick 3
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Button N","expression":"`Button N`"}
+Button S held at the start, let go at 2, pressed at 4; Button N at 7	SDL/0/Fake Pad	said at tick 7
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Left X-","expression":"`Left X-`"}
+Left X to -16000 (1), -18000 (3), -18100 (5)	SDL/0/Fake Pad	said at tick 5
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Left Y-","expression":"`Left Y-`"}
+Left Y to 30000 (down)	SDL/0/Fake Pad	said at tick 2
+Left Y held at -30000 at the start, then to +30000 at 2	SDL/0/Fake Pad	said at tick -1
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":null,"expression":null}
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Trigger L","expression":"`Trigger L`"}
+Trigger L to 18000 (1), 18100 (3)	SDL/0/Fake Pad	said at tick 3
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Trigger L","expression":"`Trigger L`"}
+Trigger L resting at 5000, to 23000 (2), 23200 (4)	SDL/0/Fake Pad	said at tick 4
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Button S","expression":"`Button S`"}
+Button E and Button S together at 2	SDL/0/Fake Pad	said at tick 2
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":"Start","expression":"Start"}
+Start and Right X+ together at 2	SDL/0/Fake Pad	said at tick 2
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"Shift","expression":"Shift"}
+keyboard LSHIFT at 1	DInput/0/Keyboard Mouse	said at tick 1
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"Ctrl","expression":"Ctrl"}
+keyboard RCONTROL at 1	DInput/0/Keyboard Mouse	said at tick 1
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"RETURN","expression":"RETURN"}
+keyboard RETURN at 1	DInput/0/Keyboard Mouse	said at tick 1
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"1","expression":"`1`"}
+keyboard 1 at 1	DInput/0/Keyboard Mouse	said at tick 1
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"F5","expression":"`F5`"}
+keyboard F5 at 1	DInput/0/Keyboard Mouse	said at tick 1
+{"is":"captured","id":7,"device":"DInput/0/Keyboard Mouse","input":"A","expression":"A"}
+keyboard A at 1	DInput/0/Keyboard Mouse	said at tick 1
+joystick (no SDL layout): nothing (Button 5 stays up)	SDL/0/Fake Stick	said at tick -1
+{"is":"captured","id":7,"device":"SDL/0/Fake Stick","input":null,"expression":null}
+{"is":"captured","id":7,"device":"SDL/0/Gone","input":null,"expression":null}
+a device not plugged in	SDL/0/Gone	said at tick 0
+{"is":"captured","id":7,"device":"SDL/0/Fake Pad","input":null,"expression":null}
+nothing pressed, the wait (500 ms asked) over	SDL/0/Fake Pad	said at tick 11
+nothing pressed, the wait asked 100 ms (the helper's least is 500)	SDL/0/Fake Pad	said at tick -1

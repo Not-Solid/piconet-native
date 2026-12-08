@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // aurora_present: Aurora as a presenter beside an emulator that keeps running the game's GPU (Dolphin's video
 // thread). A shared library with a C interface, loaded by the emulator at run time, so that the emulator's own
 // build never links Dawn or Aurora.
@@ -421,6 +423,33 @@ typedef struct AuroraTexturePackState {
   uint64_t dumped;          // textures dumped
 } AuroraTexturePackState;
 AURORA_PRESENT_API void aurora_present_texture_pack_state(AuroraTexturePackState* out);
+// (gpu-1 piece 6) THE DISC THE PREPARATION WALK READS (lib/fzr/disc_walk.cpp): the host's own disc layer, the mods' files laid
+// over the disc's, so a mod's models are walked and their forms made before the cover lifts like the disc's. Told once, before
+// aurora_present_start; none told: no walk. The callbacks are called on the walk's own thread; `user` is passed back.
+// `build`: the host's build (a part of the walk's kept result's key, with this library's own file: lib/fzr/disc_walk.cpp).
+// The callbacks take __vectorcall on Windows x64 (AURORA_DISC_CALL): the host program's own functions take SysV's convention there
+// (its tools/winabi.py) unless their definition names one, and for these integer and pointer arguments __vectorcall's registers
+// are Windows' own (RCX, RDX, R8, R9, then the stack); the host marks its definitions SIM_HOSTCALL (sim_os.h), the same word
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+#define AURORA_DISC_CALL __vectorcall
+#else
+#define AURORA_DISC_CALL
+#endif
+typedef struct AuroraDiscReader {
+  void* user;
+  uint32_t count;     // the disc table's entries (entry 0 the root)
+  const char* build;  // UTF-8, copied
+  // entry n: its path under files/ as the table spells it ('/' between) into path (size bytes), its length (a mod's file's where
+  // one is laid over it), and 1 in *dir for a directory. 0, or -1 (no such entry)
+  int (AURORA_DISC_CALL* entry)(void* user, uint32_t n, char* path, uint32_t size, uint32_t* length, int* dir);
+  // len bytes at offset of entry n (a mod's file where one is laid over it) into buf: the bytes read (short only at the end), or -1
+  int64_t (AURORA_DISC_CALL* read)(void* user, uint32_t n, uint64_t offset, void* buf, uint32_t len);
+  // what entry n's bytes are read from, as one line (UTF-8) into id (size bytes): "mod <host path> <size> <time written>" for a
+  // mod's file, "file <host path> <size> <time written>" for a game folder's file, "image <path> <size> <time written>" for a
+  // disc image. 0, or -1 (unknown: the walk keeps no result)
+  int (AURORA_DISC_CALL* source)(void* user, uint32_t n, char* id, uint32_t size);
+} AuroraDiscReader;
+AURORA_PRESENT_API void aurora_present_disc_reader(const AuroraDiscReader* reader);
 // Ends Aurora's thread (it finishes the frame it is on, drops the rest) and shuts Aurora down.
 AURORA_PRESENT_API void aurora_present_stop(void);
 // (render1-vk138, no-late-reads.md "THE RECEIPTS") WHAT THE RENDERER HOLDS of what the host gave it (lib/fzr/kit.cpp's store), written

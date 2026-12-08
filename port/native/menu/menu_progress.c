@@ -17,7 +17,9 @@
  * Every read and change is the game's own function, run with the record's block in the block's own place
  * (with_block): the arena's bytes of spline.c's .bss (0x7F0A0..0x84454) and the generator's word are saved first and
  * put back after, so the running race never sees the record.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

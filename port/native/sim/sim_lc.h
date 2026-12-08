@@ -1,7 +1,9 @@
 /* sim_lc.h: the locked cache's record as the tracked units' inline path (sim_mem.h sim_lc_access) and per-machine
  * rollback's lane (port/native/app/app_partial.cpp) both see it: the batch's buffer of the scratch, and a nibble a word
  * of it (bit i its byte i) for the bytes written and for the bytes read before written.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef SIM_LC_H
 #define SIM_LC_H
 #include <stdint.h>

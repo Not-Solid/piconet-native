@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """manifest.py: what a build was made from, written into the build's own output folder as build-manifest.json.
 
   manifest.py recompiler WORK                      -> WORK/work/dolrecomp-port/build-manifest.json

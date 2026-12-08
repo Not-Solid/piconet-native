@@ -2,7 +2,8 @@
  *
  * Retail wrote these in paired-single assembly; no C exists for them. Each function here is named
  * ppc_mtx_<the decomp's symbol> and gives, for the same inputs, the same bits as the recompiled game's body
- * (test/t_mtx.c). mtxA and mtxB are the two matrices in the locked cache (ppc_mem.h); a matrix is float[3][4].
+ * (proven by the former ppc/test harness, removed 2026-12-07; now the exact gate and APP_MTX=check). mtxA and mtxB
+ * are the two matrices in the locked cache (ppc_mem.h); a matrix is float[3][4].
  * Memory follows the memory rule (ppc_mem.h): matrices and vectors, wherever the pointers lead, are big-endian.
  *
  * Arguments the assembly narrows itself (frsp) are double here, so that a caller holding a double passes it

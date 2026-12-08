@@ -4,7 +4,9 @@
  * APPDIR as the runtime gives them, the XDG folders pointed inside it), and the cases that are none of them.
  *   clang -I port/native/app port/native/app/tools/paths_portable_test.c port/native/app/app_paths.c -o T && T DIR
  * The test copies itself into DIR's folders and runs each copy (the layout is found from the program's own folder).
- * DIR: a new folder (left there). Linux only. SPDX-License-Identifier: GPL-3.0-or-later */
+ * DIR: a new folder (left there). Linux only. SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

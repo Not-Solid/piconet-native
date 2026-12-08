@@ -4,7 +4,9 @@
 //   test_archives zip ARCHIVE     a real zip: every entry unpacked (so every CRC checked), a sample against `unzip -p`
 //   test_archives 7z ARCHIVE DIR  a real 7z: every entry against the files it was unpacked to earlier under DIR
 //   test_archives bigmake FILE    a 7z with one 384 MiB solid block; bigread FILE last|all reads it (peak memory)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "archive_raw.h"
 
 #include <sys/resource.h>

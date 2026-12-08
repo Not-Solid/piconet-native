@@ -2,7 +2,9 @@
  * Windows (BCrypt, the CNG primitive provider: SHA-NI where the processor has it); on Linux mbed TLS's (the
  * vendored copy Dolphin carries, MBEDTLS_DIR: the library the Linux TLS build uses too). No implementation of our own.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef DISC_SHA256_H
 #define DISC_SHA256_H
 #include <stddef.h>

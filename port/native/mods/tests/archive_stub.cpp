@@ -1,6 +1,8 @@
 // archive_stub.cpp: the zip and 7z readers (archive_raw.h) as "not readable", for the tests until archive_zip.cpp and
 // archive_7z.cpp are in src/ (tests/run.sh links this file only when they are not).
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #include "archive_raw.h"
 
 namespace mods::raw

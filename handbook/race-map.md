@@ -121,7 +121,9 @@ image: frame_hud.py, frame_spectate.py, frame_specwatch.py, raceend.py):
   menu (the overlay is the menu's).
 - The game's place icons (1ST, 2ND, 3RD over the leaders' machines, fn_1_12999C) are left out over the racer the HUD
   follows, racing, watching and in a replay (rankicons.py: sim_rules_picture.c `sim_rule_icon_port`).
-- Not yet native: the watcher's pace behind live online (Host::SetPace is empty).
+- The watcher's pace behind live online: Host::SetPace is empty natively, so the core keeps the watch's speed itself
+  (spectate.cpp WatchersSteps, since dd8d16dd: a frame of no step below speed 1, two official steps above it) for
+  the race shown; a race run in the background (app_race_background: Host::FrameCanStand false) keeps one step a frame.
 
 ### 2.3 The step: every simulation task in run order
 

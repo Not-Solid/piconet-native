@@ -4,8 +4,9 @@
 // - The loader is opened at run time (open_loader); every entry point below is a pointer in aurora::vk, fetched by name
 //   (core_types.inl's lists: VKB_FNS global, VKB_IFNS instance, VKB_DFNS device, VKB_XFNS extensions). Include this header,
 //   never <vulkan/vulkan.h> with prototypes: VK_NO_PROTOTYPES is the build's.
-// - make_device: Vulkan 1.3 (dynamic rendering, sync2), graphics pipeline libraries, EDS2 / EDS3, vertex-input dynamic state,
-//   demote; every pipeline state is dynamic (Dev::dynAll), so a pipeline is made per shader pair and target formats only. Its one
+// - make_device: Vulkan 1.3 (dynamic rendering, sync2), whole pipelines (no libraries), no vertex input (pulled), dual-source
+//   blending, demote; the core 1.3 states are dynamic (Dev::dynAll), the colour blend, write masks and sample count each pipeline's
+//   own (gpu-1 piece 1), so a pipeline is made per shader pair, target formats and blend state. Its one
 //   pipeline layout (Dev::layout: set 0 = 2 storage buffers, set 1 = 1 storage buffer, set 2 = 8 x (sampled image, sampler)) is
 //   the generator's texts'. A device without them ends the process with a line (exit 4): there is no fallback here.
 // - Memory: host_buffer / image are plain vkAllocateMemory (one allocation an object: few objects); texture_image and
@@ -44,24 +45,13 @@ Dev make_device(int gpu, VkInstance instance = VK_NULL_HANDLE, VkSurfaceKHR surf
 // for the start's message; null when the device met them all or none was made yet. make_device then returns an empty Dev.
 const char* unmet_requirement() noexcept;
 
-// ---- pipelines: libraries and their links (state all dynamic) ----
+// ---- pipelines: every one made whole (gpu-1 piece 3: no graphics pipeline libraries) ----
 VkShaderModule module_of(const Dev& d, const std::vector<uint32_t>& spirv);
-// One library of `part` (VK_GRAPHICS_PIPELINE_LIBRARY_*_BIT_EXT): `module` is the vertex stage for PRE_RASTERIZATION, the fragment
-// stage for FRAGMENT_SHADER, null for the two interface parts; `retain` keeps what an LTO link needs; `formats`: the target's
-// (fragment shader / output parts)
-VkPipeline library(const Dev& d, VkPipelineCache cache, VkGraphicsPipelineLibraryFlagsEXT part, VkShaderModule module, bool retain,
-                   const Formats& formats = {}, VkPipelineLayout layout = VK_NULL_HANDLE,  // (layout null: Dev::layout)
-                   VkResult* failed = nullptr);  // (amd-072: null, a refusal ends the process; else written there, null returned)
-// The four libraries {vertex input, pre-raster, fragment shader, fragment output} linked; lto: link-time optimised (drawn after
-// the cover), else a fast link (a fallback only); `failed` as library's; `rendering` (amd-072, an experiment: AURORA_VK_TRY's linkfmt)
-// the target's formats chained into the link as its VkPipelineRenderingCreateInfo (null: none, as before)
-VkPipeline link(const Dev& d, VkPipelineCache cache, const VkPipeline libs[4], bool lto, VkPipelineLayout layout = VK_NULL_HANDLE,
-                VkResult* failed = nullptr, const Formats* rendering = nullptr);
-// One whole pipeline (no libraries) for the target's `formats`, the libraries' static state and every listed state dynamic; `failed`
-// as library's (amd-0731: AURORA_VK_TRY's nolib, the game's and the passes' pipelines made so)
+// One whole pipeline for the target's `formats` (and sample count): the static state, `blend` (the static blend of each target;
+// null: off) and every listed state dynamic; `failed` (amd-072): null, a refusal ends the process; else written there, null returned
 VkPipeline monolithic(const Dev& d, VkPipelineCache cache, VkShaderModule vs, VkShaderModule fs, VkPipelineLayout layout = VK_NULL_HANDLE,
                       const Formats& formats = {}, VkResult* failed = nullptr,
-                      const VkPipelineColorBlendAttachmentState* blend = nullptr);  // ((amd-3) level 2's static blend; null: off)
+                      const VkPipelineColorBlendAttachmentState* blend = nullptr);  // (gpu-1: the static blend of each target; null: off)
 VkPipeline compute_pipeline(const Dev& d, VkPipelineCache cache, VkShaderModule cs, VkPipelineLayout layout);
 // GLSL (the generator's, fzr/text.hpp stages, or a pass's own) to SPIR-V 1.6 for Vulkan 1.3; empty with `error` set when it does
 // not compile
@@ -137,7 +127,7 @@ void barrier_counts(uint64_t& calls, uint64_t& images) noexcept;
 // (render1-vk24) SEVERAL images' layout changes in ONE barrier, as barrier() each (core_types.inl Move): the GPU waits once
 // for all of them (each barrier is a wait and a cache flush: ~12-14 us on the 4090, measured by gpu_passes), not once an image
 void barriers(VkCommandBuffer cb, const Move* moves, uint32_t n);
-// Every dynamic state set once (a w x h viewport and scissor, no depth, no blend for `colors` colour targets): a pass's start; its
-// draws set their own (amd-0731: every state of Dev's lists, at the States' static values)
+// Every dynamic state set once (a w x h viewport and scissor, no depth): a pass's start; its draws set their own (amd-0731: every
+// state of Dev's lists, at the States' static values; gpu-1: the blend is each pipeline's own, `colors` unread)
 void set_state(const Dev& d, VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_t colors = 1);
 }  // namespace aurora::vk

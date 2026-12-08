@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # run.sh OUT           the lobby client's C++ (port/native/net) built into OUT and held to the launcher's C#, over the
 #                      vectors here: test_checks (the checks of what a coordinator sends, vectors/checks.tsv.xz) and
 #                      test_session (the Quick Play session, vectors/sessions.tsv), test_mask (the chat's Hide swear

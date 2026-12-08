@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """The mark on the top six portraits (sites_faces.py), run here as the bytes the image holds against a made-up camera
 block: at fn_1_C8294's read of a row's mark, r0 is 0 for the row of the racer the HUD follows and -1 for the others on
 the race's board, the local seat's row on the results page, and the game's own word in a plain start. It writes

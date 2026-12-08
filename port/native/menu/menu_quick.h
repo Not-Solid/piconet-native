@@ -1,7 +1,9 @@
 /* menu_quick.h: Online -> QUICK PLAY (menu_quick.c; README.md "Quick Play"), the owner's layout B2-a: a flat page as
  * Custom lobbies' is: the hero card (the lobby ANY LOBBY names, its live race in the picture) and OTHER LOBBIES, a
  * table that scrolls. Every fact is the link's (menu_online.h); a place with nothing from the server stays blank.
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #ifndef MENU_QUICK_H
 #define MENU_QUICK_H
 #include <stdint.h>

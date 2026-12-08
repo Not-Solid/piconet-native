@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """GARAGE, as a player goes through it: the SHOWROOM's shelves and a machine used, the PAINT, SETTING and EMBLEM
 stations, the WORKSHOP's parts and pilots and a custom saved, an emblem put on the machine and placed, one drawn and
 saved, the import folder. Every node found by id (a machine by its number, a custom by its place in the builds' file, a
@@ -118,6 +121,11 @@ def test_stations_paint_and_setting(game):
     x0, y0, x1, y1 = bal.node()['rect']
     game.mouse.click(x0 + (x1 - x0) * 0.25, (y0 + y1) / 2)
     game.wait(until={'not': {'node': {'id': 'garage/setting/balance'}, 'value': before}})
+    game.wait(still=20)
+    # every whole value can be set (no steps of 5): one press to the right is one more
+    was = int(bal.node()['value'])
+    game.pad().press('dright')
+    expect(bal).value(str(was + 1))
     game.wait(still=20)
     setting = bal.node()['value']
     no_unnamed(game)

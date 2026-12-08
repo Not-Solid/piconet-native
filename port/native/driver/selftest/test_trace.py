@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Traces and the runner: a failing test's trace explains the failure alone (its step, tree, log and picture), the
 HTML page is one self-contained file, and the runner's -k, START, SHARE, results file and exit status."""
 import json

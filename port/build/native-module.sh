@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # native-module.sh NAME [--profile-generate PATTERN]: the native module of the native form
 # into <work>/work/cg-NAME and <work>/work/mod-cg-NAME: the CMake superbuild's target `module`
 # (CMakeLists.txt at the checkout's root, the preset windows; the recipe is port/build/cmake/PortModule.cmake). Its

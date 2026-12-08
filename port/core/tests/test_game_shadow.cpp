@@ -1,7 +1,9 @@
 // The game's drop shadow with rays on (game_shadow.h): bit 0x4 of each machine's CarShadow record is cleared, the rest
 // of the record and the records past the race's machines are left alone; rays off, and before main.rel is linked,
 // nothing is written.
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+// distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "harness.h"
 #include "game_shadow.h"

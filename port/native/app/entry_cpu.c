@@ -19,7 +19,9 @@
  * Also here, as they must be readable from every unit (a host function to all): the build's commit and the line that
  * names the build (app_version.h), and the words that make a player's start (entry_cpu.h).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <stddef.h>
 #include <string.h>
 #if defined(_WIN32)
@@ -104,7 +106,10 @@ static int env_on(const char *name)
  * switches taken as not set), the window stays hidden (app_start_no_show_env) and no real controller is opened
  * (app_main.c app_show_asked): the player's path proved without a shown window. */
 static int s_latched, s_hidden, s_no_show, s_as_player, s_aurora_at_start, s_test_log;
+static int s_test_no_rolling_lines, s_test_roll_no_runup;   /* (the rolling start's two test switches: app_core.cpp) */
 static int s_test_screen_hz;   /* APP_TEST_SCREEN_HZ (app_start_test_screen_hz: app_window*.c app_window_screen_hz) */
+static int s_test_view_on, s_test_view[4];   /* APP_TEST_VIEW (app_start_test_view: gfx_fzr_world.c): x, y, w, deg in thousandths */
+static int s_test_tags;        /* APP_TEST_TAGS (app_start_test_tags: app_tags.c): 1 "0", 2 "all", 3 "probe", 4 "cover", 5 "names" */
 static int s_start_gate_off, s_veil_making_cap_ms;    /* APP_START_GATE=0 (app_main.c start_gate) / APP_VEIL_MAKING_CAP (app_menu.c veil_frame) */
 static unsigned s_test_scan_vid, s_test_scan_pid;   /* APP_TEST_ADAPTER_SCAN (app_start_test_adapter_scan: app_input_adapter.c) */
 /* The driver's one-time key (PICONET_DRIVER_KEY: app_driver.c, PROTOCOL.md "Connection"), latched here with the hidden
@@ -211,6 +216,8 @@ static void latch(void)
     s_aurora_at_start = aurora;
     s_hidden = (aurora || s_no_show) && !s_as_player;
     s_test_log = s_as_player || env_on("APP_TEST_START_LOG");
+    s_test_no_rolling_lines = env_on("FZGX_TEST_NO_ROLLING_LINES");
+    s_test_roll_no_runup = env_on("FZGX_TEST_ROLL_NO_RUNUP");
     {
         char v[16];
         s_start_gate_off = env_text("APP_START_GATE", v, sizeof v) && v[0] == '0';
@@ -219,6 +226,41 @@ static void latch(void)
         if (env_text("APP_TEST_SCREEN_HZ", v, sizeof v))
             for (const char *c = v; *c >= '0' && *c <= '9' && s_test_screen_hz < 1000; c++)
                 s_test_screen_hz = s_test_screen_hz * 10 + (*c - '0');
+        s_test_tags = !env_text("APP_TEST_TAGS", v, sizeof v) ? 0 : v[0] == '0' && !v[1] ? 1
+                    : v[0] == 'a' && v[1] == 'l' && v[2] == 'l' && !v[3] ? 2
+                    : v[0] == 'p' && v[1] == 'r' && v[2] == 'o' && v[3] == 'b' && v[4] == 'e' && !v[5] ? 3
+                    : v[0] == 'c' && v[1] == 'o' && v[2] == 'v' && v[3] == 'e' && v[4] == 'r' && !v[5] ? 4
+                    : v[0] == 'n' && v[1] == 'a' && v[2] == 'm' && v[3] == 'e' && v[4] == 's' && !v[5] ? 5 : 0;
+        s_test_view_on = 0;   /* (four numbers, commas between: decimals by hand, a minus on the last) */
+        if (env_text("APP_TEST_VIEW", v, sizeof v)) {
+            int k = 0, neg = 0, frac = -1, n = 0, bad = 0;
+            for (const char *c = v;; c++) {
+                if (*c == ',' || !*c) {
+                    while (frac >= 0 && frac < 3)
+                        n *= 10, frac++;
+                    if (frac < 0)
+                        n *= 1000;
+                    if (k < 4)
+                        s_test_view[k++] = neg ? -n : n;
+                    n = 0, neg = 0, frac = -1;
+                    if (!*c)
+                        break;
+                } else if (*c == '-' && n == 0 && frac < 0)
+                    neg = 1;
+                else if (*c == '.' && frac < 0)
+                    frac = 0;
+                else if (*c >= '0' && *c <= '9') {
+                    if (frac < 3)
+                        n = n * 10 + (*c - '0');
+                    if (frac >= 0 && frac < 3)
+                        frac++;
+                } else
+                    bad = 1;
+            }
+            s_test_view_on = !bad && k >= 3 && s_test_view[2] > 0;
+            if (k < 4)
+                s_test_view[3] = 0;
+        }
         s_test_scan_vid = s_test_scan_pid = 0;   /* (vvvv:pppp in hex; the real adapter's 057e:0337 is never taken) */
         if (env_text("APP_TEST_ADAPTER_SCAN", v, sizeof v)) {   /* (by hand: no C library this early) */
             unsigned id[2] = {0, 0};
@@ -244,9 +286,19 @@ int app_start_no_show_env(void) { return latch(), s_no_show; }
 int app_start_test_as_player(void) { return latch(), s_as_player; }
 int app_start_aurora_hidden_at_start(void) { return latch(), s_aurora_at_start; }
 int app_start_test_log(void) { return latch(), s_test_log; }
+int app_start_test_no_rolling_lines(void) { return latch(), s_test_no_rolling_lines; }
+int app_start_test_roll_no_runup(void) { return latch(), s_test_roll_no_runup; }
 int app_start_gate_off(void) { return latch(), s_start_gate_off; }
 int app_start_veil_making_cap_ms(void) { return latch(), s_veil_making_cap_ms; }
 int app_start_test_screen_hz(void) { return latch(), s_test_screen_hz > 0 && s_test_screen_hz < 1000 ? s_test_screen_hz : 0; }
+int app_start_test_tags(void) { return latch(), s_test_tags; }
+int app_start_test_view(float out[4])
+{
+    latch();
+    for (int k = 0; k < 4; k++)
+        out[k] = (float)s_test_view[k] / 1000.f;
+    return s_test_view_on;
+}
 int app_start_test_adapter_scan(unsigned *vid, unsigned *pid)
 {
     latch();
