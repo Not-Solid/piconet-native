@@ -13,7 +13,8 @@
 #          lib/velopack_libc_linux_x64_gnu.so of the release the program compiled against), shipped as velopack_libc.so.
 #   OUT    a new folder: OUT/Piconet.AppDir (what the AppImage holds, before vpk adds Velopack's two files), OUT/feed
 #          (what vpk made: PACKID-CHANNEL.AppImage, PACKID-VERSION-CHANNEL-full.nupkg, releases.CHANNEL.json, ...),
-#          OUT/files.txt (the AppDir's file list), OUT/imports.txt (imports-check-linux.sh's verdict), OUT/vpk.log
+#          OUT/files.txt (the AppDir's file list), OUT/imports.txt (imports-check-linux.sh's verdict), OUT/vpk.log,
+#          OUT/symbols (BUILD's piconet-native.debug and libaurora-present.so.debug when there: kept, never packed)
 #   --version V      the package's version; default APP_VERSION from app/app_version.h
 #   --pack-id ID     Velopack's pack id; default Piconet.Test (throwaway). The real one only by name (the release's)
 #   --channel C      Velopack's channel; default test-native-linux (throwaway). Linux needs a channel of its own: a feed
@@ -79,6 +80,11 @@ cp -p "$BUILD/fzr_imm_seed.bin" "$BIN/fzr_imm_seed.bin"   # (the renderer's seed
 cp -p "$BUILD/fzr_spirv.bin" "$BIN/fzr_spirv.bin"         # (gpu-1 piece 5: its shipped SPIR-V, read beside the program too)
 cp -p "$BUILD/fzr_imm_told.bin" "$BIN/fzr_imm_told.bin"   # (gpu-2: the seed's told keys, read beside the program at the start)
 cp -p "$VSO" "$BIN/velopack_libc.so"
+# the symbol files (release-stage.sh's NAME.debug: the program and the renderer whole, with their debug data), kept
+# beside the package for reading crash reports, never in it (as package.sh keeps the pdbs)
+for f in piconet-native.debug libaurora-present.so.debug; do
+  [ ! -f "$BUILD/$f" ] || { mkdir -p "$OUT/symbols" && cp -p "$BUILD/$f" "$OUT/symbols/"; } || die "keep $f in $OUT/symbols"
+done
 cp -p "$BUILD"/fonts/* "$BIN/fonts/"
 cp -p "$repo/LICENSE" "$AD/usr/share/doc/piconet/LICENSE.txt"
 cp -p "$repo/THIRD-PARTY-NOTICES.md" "$AD/usr/share/doc/piconet/THIRD-PARTY-NOTICES.md"

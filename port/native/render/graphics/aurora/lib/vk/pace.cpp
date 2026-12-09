@@ -2,6 +2,7 @@
 #include "pace.hpp"
 #include "present.hpp"
 #include "present_fns.hpp"
+#include "lost.hpp"  // (lost-1)
 #include "../gfx/frame.hpp"  // (render1-vk77: pictures_between_asked)
 
 #include <aurora/gfx.hpp>
@@ -68,7 +69,12 @@ void watch_thread() {
       w.items.pop_front();
     }
     // (asleep until the GPU has done the frame; the device idle at shutdown signals every one)
-    while (vkWaitForFences(w.dev, 1, &it.fence, VK_TRUE, 1'000'000'000ull) == VK_TIMEOUT) {
+    for (;;) {
+      const VkResult r = vkWaitForFences(w.dev, 1, &it.fence, VK_TRUE, 1'000'000'000ull);
+      if (r == VK_ERROR_DEVICE_LOST)  // (lost-1: this watch may be the first to see a lost device: said, this thread parked)
+        lost::failed("vkWaitForFences(w.dev, 1, &it.fence, VK_TRUE, 1'000'000'000ull)", r, __FILE__, __LINE__, "the frame-done watch");
+      if (r != VK_TIMEOUT)
+        break;
       std::lock_guard lock{w.lock};
       if (w.quit)
         break;

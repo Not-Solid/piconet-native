@@ -281,6 +281,7 @@ bool closed() noexcept { return g_closed; }
 
 const char* unmet_requirement() noexcept { return vk::unmet_requirement(); }
 const char* pipelines_refused() noexcept { return vk::pipelines_refused(); }
+const char* device_failure(int* lost) noexcept { return vk::device_failure(lost); }  // (lost-1)
 
 bool start(const Config& config) noexcept {
   g_config = config;

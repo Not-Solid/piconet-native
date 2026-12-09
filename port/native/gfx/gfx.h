@@ -613,6 +613,10 @@ int gfx_idle_frame(void);
  * then the first refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for a link on <GPU>").
  * app_main.c start_gate stops the start with the player's message on it */
 const char *gfx_pipelines_refused(void);
+/* (lost-1) NULL until a Vulkan call of the renderer failed after its start (Aurora's aurora_present_device_failed, any thread; above
+ * all a lost device, VK_ERROR_DEVICE_LOST: the renderer has stopped for the run); then that failure in words, and *lost (may be
+ * NULL) 1 for a lost device. app_main.c ends the program at the frame's end with the player's message on it */
+const char *gfx_device_failed(int *lost);
 
 /* The EFB's render target size and the logical frame buffer it stands for (render width, height, logical width,
  * height) as Aurora's last frame began (aurora_present_render_size): 0 when unknown (no frame yet, or an Aurora without

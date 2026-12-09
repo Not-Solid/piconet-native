@@ -5,6 +5,7 @@
 #include "../fzr/geom.hpp"  // (render1-vk61: the baked vertices' layouts)
 #include "../fzr/models.hpp"  // (render1-vk86: the baked models' markers)
 #include "../fzr/form_key.hpp"  // (gpu-1 piece 4: the z word's motion class)
+#include "../fzr/stagecpu.hpp"  // (amd-5: the time stamp counter, the batch phase's parts)
 #include "../gfx/clear.hpp"
 #include "../gfx/encoding.hpp"
 #include "../gfx/frame.hpp"
@@ -20,6 +21,7 @@
 #include "frame_tail.hpp"
 #include "gpu_passes.hpp"
 #include "hidden.hpp"
+#include "lost.hpp"  // (lost-1: a failed call, a lost device)
 #include "gx_buffers.hpp"
 #include "pipelines.hpp"
 #include "sets.hpp"
@@ -43,6 +45,7 @@
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace aurora::screen {
@@ -50,13 +53,12 @@ void* host_window() noexcept;  // dawn/BackendBinding.cpp: the host's own window
 }
 namespace aurora::vk {
 namespace {
-#define VKCHECK(x)                                                                                \
-  do {                                                                                            \
-    const VkResult r_ = (x);                                                                      \
-    if (r_ != VK_SUCCESS) {                                                                       \
-      std::fprintf(stderr, "[vk] %s failed: %d (line %d)\n", #x, static_cast<int>(r_), __LINE__); \
-      std::exit(3);                                                                               \
-    }                                                                                             \
+// (lost-1) a failed call: said, kept for the host, the renderer stopped for the run (lost.hpp); never exit
+#define VKCHECK(x)                                          \
+  do {                                                      \
+    const VkResult r_ = (x);                                \
+    if (r_ != VK_SUCCESS)                                   \
+      lost::failed(#x, r_, __FILE__, __LINE__);             \
   } while (0)
 
 double now_ms() {
@@ -86,7 +88,8 @@ constexpr uint32_t kRegions = 8, kCommands = 16384;
 Buf g_buf{};
 uint32_t g_region = kRegions - 1, g_at = 0;
 uint64_t g_full = 0, g_commands = 0, g_draws = 0;
-void walk_start() noexcept { g_region = (g_region + 1) % kRegions, g_at = 0; }
+uint32_t g_walkDraws = 0, g_walkMost = 0, g_walkFull = 0;  // (lost-1: this walk's indirect draws, the most commands in one, no room)
+void walk_start() noexcept { g_region = (g_region + 1) % kRegions, g_at = 0, g_walkDraws = g_walkMost = g_walkFull = 0; }
 // the commands' place in the buffer (they are copied there); UINT64_MAX: no room
 VkDeviceSize put(const fzr::BatchSub* s, uint32_t n, bool tinyOne) noexcept {
   if (g_buf.b == VK_NULL_HANDLE) {
@@ -95,7 +98,7 @@ VkDeviceSize put(const fzr::BatchSub* s, uint32_t n, bool tinyOne) noexcept {
       return UINT64_MAX;
   }
   if (n > kCommands - g_at)
-    return ++g_full, UINT64_MAX;
+    return ++g_full, ++g_walkFull, UINT64_MAX;
   const VkDeviceSize at = (VkDeviceSize{g_region} * kCommands + g_at) * sizeof(fzr::BatchSub);
   auto* d = reinterpret_cast<fzr::BatchSub*>(static_cast<uint8_t*>(g_buf.p) + at);
   std::memcpy(d, s, size_t{n} * sizeof(fzr::BatchSub));
@@ -103,6 +106,7 @@ VkDeviceSize put(const fzr::BatchSub* s, uint32_t n, bool tinyOne) noexcept {
     for (uint32_t i = 0; i < n; ++i)
       d[i].count = std::min<uint32_t>(d[i].count, 3), d[i].instances = std::min<uint32_t>(d[i].instances, 1);
   g_at += n, g_commands += n, ++g_draws;
+  ++g_walkDraws, g_walkMost = std::max(g_walkMost, n);
   return at;
 }
 }  // namespace ind
@@ -122,6 +126,12 @@ uint32_t g_slotAt = 0;
 std::mutex g_retireLock;
 std::vector<std::function<void()>> g_retireNext;   // (told since the last TRUE frame's submit: go with the next one, render1-vk53)
 std::vector<std::function<void()>> g_retireFrame;  // (render1-vk53, retire_frame: go with the next submit, true or between)
+// (amd-5) TOLD DURING A TRUE FRAME's OWN WALK: what that walk's recorded pieces may bind (a texture table version made and replaced
+// inside the walk, a kept spare written again) is run again by its pictures between, so it goes with the NEXT true frame's submit,
+// not with this one's (before: freed once this frame was done, while its pictures between still bound it: vkFreeDescriptorSets on
+// a set a pending command buffer used)
+std::vector<std::function<void()>> g_retireWalk;
+bool g_inTrueWalk = false;  // (under g_retireLock)
 
 // THE BACKEND's DEVICE, made once at its first use on whichever thread asks first (device(), a replay, a texture told): with the
 // window's surface when there is a window (vk3's tail::make_window_device), else headless
@@ -141,10 +151,11 @@ bool start() {
     g.d = Dev{};
     return false;
   }
-  g.cmds = make_commands(g.d);
+  lost::device_made(g.d);  // (lost-1: the device a lost device's faults are asked of)
+  g.cmds = make_commands(g.d, "the backend's own waited submit (the start's stand-ins, a picture written)");
   // (render1-vk13) the frames in flight: each slot's command pool + fence, its route sets' pool, its two GPU timestamps
   for (Slot& s : g_slots) {
-    s.cmds = make_commands(g.d);
+    s.cmds = make_commands(g.d, "the frame's commands (frame_end: the walk's one command buffer)");
     VkQueryPoolCreateInfo qc{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
     qc.queryType = VK_QUERY_TYPE_TIMESTAMP, qc.queryCount = 2;
     VKCHECK(vkCreateQueryPool(g.d.dev, &qc, nullptr, &s.times));
@@ -319,9 +330,19 @@ struct PassCounts {
   uint32_t gxClears = 0, gxClearsDrawn = 0, gxOther = 0;  // (render1-vk13: the GX path's own draws by kind)
   uint32_t stateSet = 0, stateKept = 0;  // (render1-vk61: the draws' state commands recorded / left out as unchanged: emit's Emit)
   uint32_t drawsRecorded = 0;            // (amd-0731: every draw command recorded by emit: the black-screen probe's count)
+  uint32_t firstBound = 0;               // (lost-1: the items' pipelines bound for the first time in the run, said at a failure)
   uint32_t other = 0, gx = 0, made = 0, failed = 0, texts = 0, madeCovered = 0;
   double makeMs = 0, coveredMs = 0;
 };
+// (amd-5) THE BATCH PHASE's PARTS, a true walk's (the render worker's; read for a LONG frame's line): ticks of the time stamp counter
+// in the draws' recording (emit: the vkCmd calls), in first binds of a pipeline, in a draw's pipeline looked up anew (resolve, its
+// lock and the made table), counts; the texture table's and the kept sets' own counts are taken around the walk (table / sets
+// counts). Cheap: a counter read a draw
+struct BatchCost {
+  uint64_t emitTicks = 0, firstBindTicks = 0, resolveTicks = 0, slowTicks = 0;
+  uint32_t emits = 0, firstBinds = 0, resolves = 0, slowMs = 0;
+};
+BatchCost g_bc;
 // ---- (render1-vk10) THE WHOLE-FRAME WALK: every op of the frame's packet in order on one command buffer, each pass on its OWN
 // persistent targets (the pass's attachment views name them), its draws in command order (the route's on Dev::layout: set 0 the
 // vertices and the storage, set 1 the records, set 2 the draw's texture group; the batch items on their own layouts, sets.hpp:
@@ -563,6 +584,7 @@ KindTimes g_kinds[3];
 
 struct Walk {
   double ph[PCount]{};
+  bool between = false;  // (amd-5: a picture between's walk)
   const gfx::detail::FramePacket* frame = nullptr;
   VkCommandBuffer cb = VK_NULL_HANDLE;
   WalkCounts c;
@@ -945,8 +967,10 @@ void draw_item(void* user, const fzr::BatchItemView& v) {
   // (render1-vk77, C3) the item's kept handles (its snapshot's slot), resolved at its first draw for this target
   DrawKept* k = static_cast<DrawKept*>(*v.kept);
   if (k == nullptr || k->id != v.vkPipeline || k->fk != r.fk) {
+    const uint64_t k0 = fzr::stagecpu::tsc();
     k = v.vkPipeline != nullptr ? resolve(k, v.vkPipeline, r.f, r.fk, true, *r.n, r.frameId, r.index, r.pass->label.c_str()) : nullptr;
     *v.kept = k;
+    g_bc.resolveTicks += fzr::stagecpu::tsc() - k0, ++g_bc.resolves;  // (amd-5)
   }
   if (k == nullptr) {
     ++r.n->itemNoPipe;
@@ -1164,8 +1188,14 @@ void emit(PassRec& r, Emit& e, const gfx::detail::RenderPass& pass, const Op& o,
       return;
     }
   }
-  if (!e.known || e.pipe != pipe)
+  if (!e.known || e.pipe != pipe) {
+    static std::unordered_set<VkPipeline> s_boundEver;  // (lost-1: the render worker's walk alone)
+    const bool first = s_boundEver.insert(pipe).second;
+    const uint64_t k0 = first ? fzr::stagecpu::tsc() : 0;
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe), e.pipe = pipe, ++set;
+    if (first)
+      ++r.n->firstBound, ++g_bc.firstBinds, g_bc.firstBindTicks += fzr::stagecpu::tsc() - k0;  // (amd-5: its time)
+  }
   else
     ++kept;
   {
@@ -1280,7 +1310,9 @@ double g_itemEmitMs = 0;
 void put(PassRec& r, Op& o) {
   if (r.direct) {
     const double t0 = g_itemClock && o.kind == Op::Item ? now_ms() : 0;
+    const uint64_t k0 = fzr::stagecpu::tsc();
     emit(r, *r.em, *r.pass, o, How::Normal, o.cls, o.why);
+    g_bc.emitTicks += fzr::stagecpu::tsc() - k0, ++g_bc.emits;  // (amd-5)
     if (t0 != 0)
       g_itemEmitMs += now_ms() - t0;
     return;
@@ -1461,6 +1493,11 @@ void left_say(uint64_t frameId, uint32_t left, uint32_t passes) {
                  g_leftNames.c_str());
   }
   g_leftNames.clear();
+}
+// (amd-5) AURORA_VK_TRY slowbatch=N: N ms of a true walk's batch phase slept (a test of a slow PC's walk; 0: off)
+uint32_t slow_batch_ms() noexcept {
+  static const uint32_t ms = vk_try("slowbatch") ? static_cast<uint32_t>(std::min<uint64_t>(vk_try_value("slowbatch"), 10000)) : 0;
+  return ms;
 }
 void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
   using namespace gfx::detail;
@@ -1655,6 +1692,14 @@ void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
       continue;
     const auto& cd = c.data.customDraw;
     lap(PRoute);
+    if (const uint32_t slow = slow_batch_ms(); slow != 0 && g_bc.slowMs < slow && !wk.between) {
+      // (amd-5) AURORA_VK_TRY slowbatch=N (a test): a true walk's batch phase held N ms, an eighth at each marker (so textures
+      // come ready inside the walk, as on a slow PC); its own time is left out of the line's parts
+      const uint32_t ms = std::min<uint32_t>(slow - g_bc.slowMs, std::max<uint32_t>(slow / 8, 1));
+      const uint64_t k0 = fzr::stagecpu::tsc();
+      std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+      g_bc.slowMs += ms, g_bc.slowTicks += fzr::stagecpu::tsc() - k0;
+    }
     {  // (render1-vk86) a baked models' marker: its draws, the pass's viewport, scissor and record as they were after them
       const VkViewport vp = rec.vp;
       const VkRect2D sc = rec.sc;
@@ -1950,7 +1995,7 @@ void retire(std::function<void()> fn) noexcept {
     return;
   }
   std::lock_guard lock{g_retireLock};
-  g_retireNext.push_back(std::move(fn));
+  (g_inTrueWalk ? g_retireWalk : g_retireNext).push_back(std::move(fn));
 }
 void retire_frame(std::function<void()> fn) noexcept {
   if (!fn)
@@ -1968,11 +2013,18 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   if (!start())
     return;
   const double t0 = now_ms();
+  lost::frame_now(frame.frameId);  // (lost-1: the frame a failure on any thread is said with)
+  const tex::Counts texAtStart = tex::totals();  // (lost-1: what this frame made, said at a failed submit)
   // ---- (render1-vk13) this slot's frame before (kInFlight frames ago) done: its GPU time read, what it referenced let go ----
   Slot& slot = g_slots[g_slotAt];
   double gpuMs = -1;
   if (slot.used) {
-    fence_wait(g.d, slot.cmds);
+    {
+      const lost::Doing waiting{slot.frameId};  // (lost-1: a failure here is that frame's: its fence)
+      const lost::Scope scope{waiting};
+      fence_wait(g.d, slot.cmds);
+      lost::done(slot.frameId);
+    }
     uint64_t ts[2]{};
     if (vkGetQueryPoolResults(g.d.dev, slot.times, 0, 2, sizeof ts, ts, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && ts[1] >= ts[0]) {
       gpuMs = static_cast<double>(ts[1] - ts[0]) * g.d.props.limits.timestampPeriod / 1e6;
@@ -1992,10 +2044,19 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   const bool reuse = between && g_rec.reusable && g_rec.frameId == frame.frameId && frame.uniforms.size() <= g.recordsCap &&
                      !frame.uniforms.empty();
   Recording own;
-  if (!between)
+  if (!between) {
     recording_let_go(g_rec, false);
+    std::lock_guard lock{g_retireLock};
+    g_inTrueWalk = true;  // (amd-5: from here to its submit, what is retired waits for the next true frame)
+  }
   Walk wk;
   wk.frame = &frame;
+  wk.between = between;
+  // (amd-5) the batch phase's parts: this walk's own counts from here (a picture between on the recorded commands has none)
+  g_bc = BatchCost{};
+  const table::Counts tableAt = table::counts();
+  const sets::Counts setsAt = sets::counts();
+  const uint64_t tick0 = fzr::stagecpu::tsc();
   wk.rec = reuse || !between ? &g_rec : &own;
   double tq = now_ms();
   if (reuse) {
@@ -2153,13 +2214,48 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
       for (auto& fn : g_retireNext)
         slot.retire.push_back(std::move(fn));
       g_retireNext.clear();
+      g_retireNext.swap(g_retireWalk);  // (amd-5: this walk's own, with the next true frame)
+      g_inTrueWalk = false;
     }
     for (auto& fn : g_retireFrame)
       slot.retire.push_back(std::move(fn));
     g_retireFrame.clear();
   }
   const double ts0 = now_ms();
-  submit(g.d, slot.cmds, wk.cb, {}, {}, false);  // (not waited: frames in flight)
+  {
+    // (lost-1) what this submit holds, said if it fails (lost.hpp): the walk's counts, the items' indirect draws, the textures this
+    // frame made and uploaded; AURORA_VK_TRY lost: this submit answers VK_ERROR_DEVICE_LOST (the proof of the lost device's end)
+    struct Held {
+      const Walk* wk;
+      uint64_t frame;
+      const char* kind;
+      tex::Counts at;
+    } held{&wk, frame.frameId, !between ? "a true frame" : reuse ? "a picture between on the true frame's recorded commands" : "a picture between walked whole", texAtStart};
+    lost::Doing doing{frame.frameId};
+    doing.user = &held;
+    doing.lose = lost::test_due(frame.frameId, !between);
+    doing.say = [](const void* u) {
+      const Held& h = *static_cast<const Held*>(u);
+      const tex::Counts now = tex::totals();
+      std::fprintf(stderr, "[vk] the failed submit held: frame %llu, %s; the items' indirect draws in this walk %u (commands %u, the most "
+                   "in one %u, left out for no room %u; the device's maxDrawIndirectCount %u); textures made this frame %llu, uploads "
+                   "%llu (%.2f MiB); since the start: textures %llu, uploads %llu (%.1f MiB), indirect draws %llu\n",
+                   static_cast<unsigned long long>(h.frame), h.kind, ind::g_walkDraws, ind::g_at, ind::g_walkMost, ind::g_walkFull,
+                   g.d.props.limits.maxDrawIndirectCount, static_cast<unsigned long long>(now.textures - h.at.textures),
+                   static_cast<unsigned long long>(now.uploads - h.at.uploads), (now.uploadBytes - h.at.uploadBytes) / 1048576.0,
+                   static_cast<unsigned long long>(now.textures), static_cast<unsigned long long>(now.uploads), now.uploadBytes / 1048576.0,
+                   static_cast<unsigned long long>(ind::g_draws));
+      say(h.wk->c, h.frame, "the frame whose submit failed");
+    };
+    const lost::Scope scope{doing};
+    submit(g.d, slot.cmds, wk.cb, {}, {}, false);  // (not waited: frames in flight)
+    const tex::Counts now = tex::totals();
+    lost::Sent s;
+    s.frame = frame.frameId, s.kind = held.kind, s.draws = wk.c.n.drawsRecorded, s.indirect = ind::g_walkDraws, s.commands = ind::g_at;
+    s.most = ind::g_walkMost, s.firstBound = reuse ? 0 : wk.c.n.firstBound, s.passes = wk.c.passes, s.made = reuse ? 0 : wk.c.n.made;
+    s.textures = now.textures - texAtStart.textures, s.uploads = now.uploads - texAtStart.uploads;
+    lost::sent(s);
+  }
   slot.used = true, slot.frameId = frame.frameId, slot.kind = !between ? 0u : reuse ? 1u : 2u;
   g_slotAt = (g_slotAt + 1) % kInFlight;
   const double t1 = now_ms();
@@ -2170,12 +2266,39 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   t.waitMs += waitMs, t.waitMax = std::max(t.waitMax, waitMs), t.submitMs += t1 - ts0;
   for (uint32_t p = 0; p < PCount; ++p)
     t.ph[p] += wk.ph[p];
-  if (cpuMs > 25) {  // (a long frame: its phases, the first 12)
-    static uint32_t s_long = 0;
-    if (s_long++ < 12)
-      std::fprintf(stderr, "[vk] walk: frame %llu LONG: CPU %.1f ms: data %.1f, start %.1f, route %.1f, batch %.1f, ends %.1f, again %.1f\n",
+  if (cpuMs > 25) {  // (a long frame: its phases; amd-5: the first 24, then at most one a second, the ones not said counted)
+    static uint32_t s_long = 0, s_unsaid = 0;
+    static double s_saidAt = 0;
+    if (s_long < 24 || t1 - s_saidAt >= 1000) {
+      ++s_long, s_saidAt = t1;
+      std::fprintf(stderr, "[vk] walk: frame %llu LONG: CPU %.1f ms: data %.1f, start %.1f, route %.1f, batch %.1f, ends %.1f, again %.1f%s\n",
                    (unsigned long long)frame.frameId, cpuMs, wk.ph[PData], wk.ph[PBegin], wk.ph[PRoute], wk.ph[PItems], wk.ph[PEnd],
-                   wk.ph[PReuse]);
+                   wk.ph[PReuse], s_unsaid != 0 ? (" (amd-5: " + std::to_string(s_unsaid) + " long frames not said since the line before)").c_str() : "");
+      s_unsaid = 0;
+      // (amd-5) WHERE THE BATCH PHASE's TIME WENT: the texture table's versions (sets allocated, written, copied: the driver's
+      // vkAllocateDescriptorSets / vkUpdateDescriptorSets), the kept sets made, the pipelines bound for the first time in the run,
+      // the draws' pipelines looked up anew, the draws recorded (the vkCmd calls), the rest (the models' records, our lookups)
+      const table::Counts tn = table::counts();
+      const sets::Counts sn = sets::counts();
+      const double tickMs = ts0 - t0 > 0 && fzr::stagecpu::tsc() > tick0 ? (now_ms() - t0) / static_cast<double>(fzr::stagecpu::tsc() - tick0) : 0;
+      const double tv = tn.versionMs - tableAt.versionMs, sm = sn.makeMs - setsAt.makeMs;
+      const double em = g_bc.emitTicks * tickMs, fb = g_bc.firstBindTicks * tickMs, rs = g_bc.resolveTicks * tickMs, sl = g_bc.slowTicks * tickMs;
+      std::fprintf(stderr, "[vk] walk: frame %llu LONG (amd-5), the batch phase's %.1f ms: the texture table %.1f ms in %llu versions (%llu "
+                   "spares written again, %llu sets allocated in %.1f ms, %llu pools made; %llu descriptors written in %llu writes, %llu "
+                   "copied; vkUpdateDescriptorSets %.1f ms); kept sets made %llu in %.1f ms; pipelines bound for the first time in the run "
+                   "%u in %.2f ms; draws' pipelines looked up anew %u in %.2f ms; draws recorded %u in %.1f ms (state commands %u, indirect "
+                   "draws %u); %s%.1f ms the rest (the models' rows, our lookups); the table's spares %zu\n",
+                   (unsigned long long)frame.frameId, wk.ph[PItems], tv, (unsigned long long)(tn.versions - tableAt.versions),
+                   (unsigned long long)(tn.spares - tableAt.spares), (unsigned long long)(tn.allocated - tableAt.allocated),
+                   tn.allocMs - tableAt.allocMs, (unsigned long long)(tn.pools - tableAt.pools), (unsigned long long)(tn.written - tableAt.written),
+                   (unsigned long long)(tn.writes - tableAt.writes), (unsigned long long)(tn.copied - tableAt.copied), tn.updateMs - tableAt.updateMs,
+                   (unsigned long long)(sn.setsMade - setsAt.setsMade), sm, g_bc.firstBinds, fb, g_bc.resolves, rs, g_bc.emits, em,
+                   wk.c.n.stateSet, ind::g_walkDraws,
+                   g_bc.slowMs != 0 ? ("slept " + std::to_string(g_bc.slowMs) + " ms (AURORA_VK_TRY slowbatch), ").c_str() : "",
+                   std::max(0.0, wk.ph[PItems] - tv - sm - em - rs - sl), table::spares_now());
+    } else {
+      ++s_unsaid;
+    }
   }
   if (gpuMs >= 0)
     ++t.gpuFrames, t.gpuMs += gpuMs, t.gpuMax = std::max(t.gpuMax, gpuMs);
@@ -2200,6 +2323,25 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
     write_picture(frame.frameId, out != nullptr && *out != 0 ? out : "vk-replay.png");
   } else if (t.frames % 600 == 0) {
     say(wk.c, frame.frameId, "every 600 frames");
+  }
+  {  // (amd-5) THE TEXTURE TABLE's VERSIONS since the start, every 600 frames: what each costs on this driver
+    static uint64_t s_most = 0, s_atStart = 0;
+    const table::Counts tn = table::counts();
+    if (!between) {
+      s_most = std::max<uint64_t>(s_most, tn.versions - s_atStart);
+      s_atStart = tn.versions;
+    }
+    if (t.frames % 600 == 0) {
+      std::fprintf(stderr, "[vk] (amd-5) the texture table since the start: %llu versions (the most in one true walk %llu; %llu from spares, "
+                   "%llu sets allocated in %.1f ms, %llu pools), %llu descriptors written in %llu writes, %llu copied, "
+                   "vkUpdateDescriptorSets %.1f ms, the versions in all %.1f ms (%.3f ms each); spares kept %zu, freed past the bound %llu; "
+                   "the way: %s\n",
+                   (unsigned long long)tn.versions, (unsigned long long)s_most, (unsigned long long)tn.spares, (unsigned long long)tn.allocated,
+                   tn.allocMs, (unsigned long long)tn.pools, (unsigned long long)tn.written, (unsigned long long)tn.writes,
+                   (unsigned long long)tn.copied, tn.updateMs, tn.versionMs, tn.versions != 0 ? tn.versionMs / static_cast<double>(tn.versions) : 0.0,
+                   table::spares_now(), (unsigned long long)tn.sparesFreed,
+                   vk_try("tablecopy") ? "copied whole (AURORA_VK_TRY tablecopy)" : "written where they differ (no descriptor copied)");
+    }
   }
 }
 

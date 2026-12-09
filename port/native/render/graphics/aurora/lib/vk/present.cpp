@@ -1,6 +1,7 @@
 // render1-vk3: the window and its present on Vulkan directly (present.hpp says what and why).
 #include "present.hpp"
 #include "present_fns.hpp"
+#include "lost.hpp"  // (lost-1)
 #include "vk.hpp"  // (amd-0731: vk_try's fifo)
 
 #include <algorithm>
@@ -618,6 +619,8 @@ bool acquire(Frame& f) {
     const VkFence fence = look ? nw_take() : VK_NULL_HANDLE;
     const auto a0 = look ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const VkResult r = g_fns.vkAcquireNextImageKHR(g_dev.dev, g_chain.swapchain, AcquireTimeoutNs, sem, fence, &index);
+    if (r == VK_ERROR_DEVICE_LOST)  // (lost-1: said, the renderer stopped for the run; lost.hpp)
+      lost::failed("vkAcquireNextImageKHR", r, __FILE__, __LINE__, "the swap chain's acquire");
     if (look) {
       NoWaitLog& n = g_nw;
       n.acquireMs.push_back(nw_ms(a0, std::chrono::steady_clock::now()));
@@ -699,6 +702,8 @@ VkResult present(Frame& f) {
   const bool look = !g_dev.presentWait;  // (amdlog-1: the present call timed, logged only)
   const auto p0 = look ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
   const VkResult r = vk::present(g_dev, info);  // (the one queue lock every submit takes)
+  if (r == VK_ERROR_DEVICE_LOST)  // (lost-1: said after the queue lock; lost.hpp)
+    lost::failed("vkQueuePresentKHR", r, __FILE__, __LINE__, "the present");
   if (look)
     g_nw.presentMs.push_back(nw_ms(p0, std::chrono::steady_clock::now()));
   if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR)

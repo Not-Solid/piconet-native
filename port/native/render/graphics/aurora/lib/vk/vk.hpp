@@ -46,6 +46,8 @@ bool caches_settled() noexcept;
 std::string pipelines_line() noexcept;
 // (amd-072) the first pipeline of the game's the driver refused, in words (core.hpp pipelines_refused); null: none
 const char* pipelines_refused() noexcept;
+// (lost-1) the first failed Vulkan call after the start in words, null before (core.hpp device_failure; lost.hpp failure_words)
+const char* device_failure(int* lost) noexcept;
 // (amd-072) AURORA_VK_TRY=WORD[,WORD...]: EXPERIMENTS for a GPU whose driver refuses or misdraws the game's pipelines, OFF by
 // default, so one build can try each on such a card; never a player's default. The words: nocache (the game's pipelines made with
 // no VkPipelineCache, as the EFB copies' are), serial (one game pipeline made at a time), nowave (the texts without the wave's
@@ -56,6 +58,11 @@ const char* pipelines_refused() noexcept;
 // (gpu-1 piece 3: the library words dropmod, nolto, keepdup, linkfmt, stagefmt and nolib went with the libraries.) One line at
 // the first ask names the words taken
 bool vk_try(const char* word) noexcept;
+// (lost-1) a word's number (WORD=N; 0: none given or the word not taken). lost / lost=N: a true frame's submit answers
+// VK_ERROR_DEVICE_LOST (the word alone: the third after the cover's lift; N: frame N's), the proof of the lost device's end (lost.hpp);
+// robust: robust buffer and image access enabled where the device has them (a lost device that goes away with it was an
+// out-of-bounds read)
+uint64_t vk_try_value(const char* word) noexcept;
 // (gfx/frame.cpp register_draw_type) a custom draw type's label, for the pass census
 void tell_draw_type(uint64_t id, const char* label) noexcept;
 // (the walk, the render worker) a render pass of the frame being walked: the census at the replay frame

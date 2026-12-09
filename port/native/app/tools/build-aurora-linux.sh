@@ -37,13 +37,15 @@ LOCKS=${BUILD_LOCKS-$HOME/projects/mode-notes}
 LOCK=()
 if [ -n "$LOCKS" ]; then mkdir -p "$LOCKS"; LOCK=(flock -s "$LOCKS/game240.lock" flock -s -o "$LOCKS/heavy.lock"); fi
 echo "build-aurora-linux: $(git -C "$R" log --oneline -1 2>/dev/null || echo "$R") into $B"
-if [ ! -f "$B/build.ninja" ]; then
-  # ccache when it is installed (~/.local/bin/ccache; settings in ~/.config/ccache/ccache.conf): only a NEW build folder takes it
-  CCL=(); [ -x "$HOME/.local/bin/ccache" ] && CCL=(-DCMAKE_C_COMPILER_LAUNCHER="$HOME/.local/bin/ccache" -DCMAKE_CXX_COMPILER_LAUNCHER="$HOME/.local/bin/ccache")
-  "${LOCK[@]}" "$CMAKE" -S "$R" -B "$B" -G Ninja "${CCL[@]}" -DCMAKE_MAKE_PROGRAM="$NINJA" \
+# What the build writes must not hold the building user's name (handbook/app.md "Private names in shipped files"):
+# every compile maps the home folder to `home`, then this tree's renderer to `render` and the build folder to
+# `render-build` (clang takes the last map that matches): __FILE__ and the debug data (the release stage strips the
+# debug data from the shipped library and keeps the whole one beside the package: release-stage.sh)
+PFX="-ffile-prefix-map=$HOME=home -ffile-prefix-map=$R=render -ffile-prefix-map=$B=render-build"
+CONF=(-DCMAKE_MAKE_PROGRAM="$NINJA" \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=$L/clang -DCMAKE_CXX_COMPILER=$L/clang++ \
     -DCMAKE_AR=$L/llvm-ar -DCMAKE_RANLIB=$L/llvm-ranlib -DCMAKE_LINKER=$L/ld.lld \
-    "-DCMAKE_C_FLAGS=-msse4.1" "-DCMAKE_CXX_FLAGS=-msse4.1" -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -g1" -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g1" \
+    "-DCMAKE_C_FLAGS=-msse4.1 $PFX" "-DCMAKE_CXX_FLAGS=-msse4.1 $PFX" -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -g1" -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g1" \
     "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-Bsymbolic" -DCMAKE_SKIP_RPATH=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     \
     -DAURORA_SDL3_PROVIDER=vendor -DAURORA_SDL3_LINKAGE=static \
@@ -57,11 +59,26 @@ if [ ! -f "$B/build.ninja" ]; then
     -DFETCHCONTENT_SOURCE_DIR_PNG=$SRC/png -DFETCHCONTENT_SOURCE_DIR_SDL="$SDL_SRC" \
     -DFETCHCONTENT_SOURCE_DIR_XXHASH=$SRC/xxhash \
     -DFETCHCONTENT_SOURCE_DIR_ZLIB=$SRC/zlib -DFETCHCONTENT_SOURCE_DIR_GLSLANG="$VK/glslang/glslang" \
-    -DFETCHCONTENT_SOURCE_DIR_VULKAN_HEADERS="$VK/Vulkan-Headers" -DFETCHCONTENT_SOURCE_DIR_VMA="$VK/VulkanMemoryAllocator" > "$B/configure.log" 2>&1 \
+    -DFETCHCONTENT_SOURCE_DIR_VULKAN_HEADERS="$VK/Vulkan-Headers" -DFETCHCONTENT_SOURCE_DIR_VMA="$VK/VulkanMemoryAllocator")
+# An existing build folder keeps the options it was configured with (CMake's cache): the options' digest is kept in
+# BUILD/piconet-configure.sha256, and a folder whose digest is missing or another is configured again, said here, so
+# that a changed option (such as the maps above) never stays out of a build silently.
+SIG=$(printf '%s\n' "${CONF[@]}" | sha256sum | cut -c1-64)
+NEW=; [ -f "$B/build.ninja" ] || NEW=1
+if [ -z "$NEW" ] && [ "$(cat "$B/piconet-configure.sha256" 2>/dev/null)" != "$SIG" ]; then
+  echo "build-aurora-linux: $B was configured with other options than this script's (piconet-configure.sha256 missing or another): configuring it again"
+  NEW=again
+fi
+if [ -n "$NEW" ]; then
+  # ccache when it is installed (~/.local/bin/ccache; settings in ~/.config/ccache/ccache.conf): only a NEW build folder takes it
+  CCL=(); [ -x "$HOME/.local/bin/ccache" ] && CCL=(-DCMAKE_C_COMPILER_LAUNCHER="$HOME/.local/bin/ccache" -DCMAKE_CXX_COMPILER_LAUNCHER="$HOME/.local/bin/ccache")
+  : > "$B/piconet-configure.sha256"   # (emptied first: a configure that fails leaves no digest)
+  "${LOCK[@]}" "$CMAKE" -S "$R" -B "$B" -G Ninja "${CCL[@]}" "${CONF[@]}" > "$B/configure.log" 2>&1 \
     || { tail -30 "$B/configure.log"; exit 1; }
+  echo "$SIG" > "$B/piconet-configure.sha256"
 fi
 "${LOCK[@]}" "$NINJA" -C "$B" -j16 gxruntime_aurora_present gxruntime_aurora_present_seeds gxruntime_aurora_present_spirv > "$B/build.log" 2>&1 || { grep -E "error|FAILED" "$B/build.log" | head -30; exit 1; }
-tail -1 "$B/build.log"; ls -la "$B/aurora-present.so"
+tail -1 "$B/build.log"; stat -c '%s bytes, %y: %n' "$B/aurora-present.so"   # (not ls -l: its owner column is the user's name)
 C=$(find "$FETCH/sdl-build" -maxdepth 3 -name SDL_build_config.h 2>/dev/null | head -1)
 echo "SDL's audio drivers and loaded-by-name libraries ($C):"
 [ -z "$C" ] || grep -E 'define SDL_AUDIO_DRIVER_|define SDL_(UDEV|LIBUSB)_DYNAMIC|define HAVE_(DBUS_DBUS|IBUS_IBUS)_H' "$C"

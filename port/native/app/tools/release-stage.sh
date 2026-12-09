@@ -27,7 +27,10 @@
 #       holds; the program's own build stamp is COMMIT's first 12 with no "+changes"; the seed's bytes are COMMIT's
 #       seed (git show). --pack: DIR is a package's files (package.sh's pack/: the program as Piconet.exe; or
 #       package-linux.sh's Piconet.AppDir/usr/bin) and FILE the stage's manifest kept beside the package (release.sh:
-#       OUT/staged-from-SYSTEM.txt); the pdbs are not looked for there.
+#       OUT/staged-from-SYSTEM.txt); the symbol files (pdbs, Linux's .debug) are not looked for there.
+#       Last, names-scan.py over DIR (its symbol files left out): a file holding the building user's names or home
+#       path is REFUSED (handbook/app.md "Private names in shipped files").
+#       Linux's stage: the program and the renderer stripped of their debug data, kept whole as NAME.debug beside them.
 # Why a manifest and not the renderer's own stamp: aurora-present carries no build stamp (only the program does:
 # tools/fastbuild.py build_stamp); the manifest is written by the step that built it, from the clean commit, and every
 # later step checks the files against it, so a renderer, seed or program dropped in from another build is refused.
@@ -48,7 +51,7 @@ files_of() {   # SYSTEM: sets PROG REND BUILT THIRD
   case $1 in
     win) PROG=piconet-native.exe; REND=aurora-present.dll; BUILT="$PROG $REND $SEED $TOLD $SPV piconet-native.pdb aurora-present.pdb"
          THIRD="$(for f in $DLLS; do [ "$f" = "$REND" ] || echo "$f"; done) $VC_DLLS $VELOPACK_DLL";;
-    linux) PROG=piconet-native; REND=libaurora-present.so; BUILT="$PROG $REND $SEED $TOLD $SPV"; THIRD=;;
+    linux) PROG=piconet-native; REND=libaurora-present.so; BUILT="$PROG $REND $SEED $TOLD $SPV $PROG.debug $REND.debug"; THIRD=;;
     *) die "win or linux, not $1";;
   esac
 }
@@ -107,6 +110,17 @@ build)
   [ "$RB/$TOLD" -nt "$out" ] || die "$RB/$TOLD is older than $out: not made from this build's renderer"
   cp -p "$out" "$D/$REND" && cp -p "$RB/$SEED" "$D/$SEED" && cp -p "$RB/$TOLD" "$D/$TOLD" && cp -p "$RB/$SPV" "$D/$SPV" || die "copy the renderer"
   [ "$SYS" != win ] || [ ! -f "$RB/aurora-present.pdb" ] || cp -p "$RB/aurora-present.pdb" "$D/" || die "copy the renderer's pdb"
+  if [ "$SYS" = linux ]; then
+    # Linux ships no debug data, as Windows ships no pdb: the program and the renderer are stripped of it (their code,
+    # symbols and unwind tables as built: a crash line's offsets are the same) and kept whole beside them as NAME.debug,
+    # which package-linux.sh puts in OUT/symbols, never in the AppImage (addr2line -e NAME.debug reads a crash's
+    # addresses). Why: the debug data is where a build's absolute paths live, so a folder no prefix map covers (a
+    # library built elsewhere) cannot reach a player through it. handbook/app.md "Private names in shipped files"
+    OBJCOPY=${LLVM_BIN:-$HOME/linux-build/tools/LLVM-20.1.8-Linux-X64/bin}/llvm-objcopy
+    for f in $PROG $REND; do
+      cp -p "$D/$f" "$D/$f.debug" && "$OBJCOPY" --strip-debug "$D/$f" || die "strip $f's debug data ($OBJCOPY)"
+    done
+  fi
   if [ "$SYS" = win ]; then
     for f in $DLLS; do [ "$f" = "$REND" ] || cp -p "$RT/$f" "$D/" || die "copy $f"; done
     for f in $VC_DLLS; do s=$(vc_dll "$RT" "$f"); [ -n "$s" ] || die "no $f"; cp -p "$s" "$D/$f" || die "copy $f"; done
@@ -144,7 +158,7 @@ check)
   while read -r kind sum f; do
     case $kind in built|runtime) ;; *) continue;; esac
     if [ "$kind" = runtime ]; then in_list "$f" "$THIRD" || refuse "$M takes $f from a runtime folder: a runtime gives only the third-party libraries ($(echo $THIRD))"; fi
-    case $f in *.pdb) [ -z "$PACK" ] || continue;; esac
+    case $f in *.pdb|*.debug) [ -z "$PACK" ] || continue;; esac
     g=$D/$(name_in "$f")
     if [ ! -f "$g" ]; then echo "release-stage: REFUSED: $g is not there ($M lists it)" >&2; bad=1
     elif [ "$(md5 "$g")" != "$sum" ]; then echo "release-stage: REFUSED: $g is not the file the stage made ($kind, MD5 $(md5 "$g") where $M says $sum): another build's file was put in its place" >&2; bad=1; fi
@@ -154,6 +168,12 @@ check)
   [ "$st" = "${C:0:12}" ] || refuse "the program's build stamp is \"${st:-none}\", not ${C:0:12} with no changes"
   [ "$(md5 "$D/$SEED")" = "$(git -C "$repo" show "$C:$SEED_PATH" | md5sum | cut -d' ' -f1)" ] ||
     refuse "$D/$SEED is not the seed of ${C:0:12} ($SEED_PATH)"
+  # no file that goes into a package holds the building user's names or home path (names-scan.py: the names from this
+  # run's environment, never from the repository; the symbol files, .pdb and .debug, are kept beside a package, never
+  # in it, and are left out here). handbook/app.md "Private names in shipped files"
+  nscan=$(python3 -I "$here/names-scan.py" --quiet --leave-out-symbols "$D" 2>&1); nrc=$?
+  echo "$nscan" | grep -E '^names-scan: (REFUSED|[0-9])' | sed 's/^/    /' >&2
+  [ "$nrc" = 0 ] || refuse "$D holds the building user's name or home path (names-scan.py, above: the file and the count; the names are never printed)"
   say "$SYS $([ -n "$PACK" ] && echo package || echo stage) $D: the files of ${C:0:12}: program stamp $st, $REND $(md5 "$D/$REND" | cut -c1-8) and $SEED $(md5 "$D/$SEED" | cut -c1-8) as built from the commit ($(grep -c '^runtime ' "$M") third-party libraries as staged)"
   ;;
 *) die "release-stage.sh build win|linux DIR [--runtime RT] | check win|linux DIR COMMIT [--pack] [--manifest FILE]";;

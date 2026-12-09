@@ -95,8 +95,9 @@ struct Commands {
   // command buffer back to its start but never frees it, so one made at every begin stayed in the pool for the run (with the
   // driver's memory it had recorded into): +72 KB of commit a submit on the 4090, 4.3 MB/s at 60, 16.5 at 240
   VkCommandBuffer cb = VK_NULL_HANDLE;
+  const char* what = "a submit";  // (lost-1) its kind in words, named at a failed submit or fence wait (lost.hpp)
 };
-Commands make_commands(const Dev& d);
+Commands make_commands(const Dev& d, const char* what = "a submit");
 VkCommandBuffer begin(const Dev& d, Commands& c);  // (the pool reset: one command buffer in flight a Commands)
 // `cb` ended and submitted (vkQueueSubmit2) under THE QUEUE LOCK, waiting on `waits` (e.g. the swapchain's acquire semaphore at
 // COLOR_ATTACHMENT_OUTPUT | TRANSFER) and signalling `signals` (e.g. the image's present semaphore) and the Commands' fence;

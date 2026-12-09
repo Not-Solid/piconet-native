@@ -89,6 +89,7 @@ static struct {
     int (SIM_HOSTCALL *idle_frame)(void);        /* optional: aurora_present_idle_frame (gfx.h gfx_idle_frame) */
     int (SIM_HOSTCALL *prepare_waiting)(void);   /* optional: aurora_present_prepare_waiting */
     const char *(SIM_HOSTCALL *pipes_refused)(void);   /* optional: aurora_present_pipelines_refused (amd-072) */
+    const char *(SIM_HOSTCALL *device_failed)(int *);   /* optional: aurora_present_device_failed (lost-1) */
     uint64_t frames;
     /* high refresh (optional exports) */
     void (SIM_HOSTCALL *frame_at)(uint64_t);
@@ -222,6 +223,7 @@ int gfx_aurora_start(const void *config)
     *(void **)&s.idle_frame = dlsym(s.lib, "aurora_present_idle_frame");
     *(void **)&s.prepare_waiting = dlsym(s.lib, "aurora_present_prepare_waiting");
     *(void **)&s.pipes_refused = dlsym(s.lib, "aurora_present_pipelines_refused");
+    *(void **)&s.device_failed = dlsym(s.lib, "aurora_present_device_failed");
     *(void **)&s.sl_extent = dlsym(s.lib, "aurora_present_scene_load_extent");
     if (s_veil_asked && s.veil)
         s.veil(1);   /* (gfx_veil(1) before the start: held from Aurora's first picture) */
@@ -1023,4 +1025,5 @@ int gfx_idle_frame(void)
 }
 int gfx_prepare_waiting(void) { return s.lib && s.prepare_waiting ? s.prepare_waiting() : 0; }
 const char *gfx_pipelines_refused(void) { return s.lib && s.pipes_refused ? s.pipes_refused() : NULL; }
+const char *gfx_device_failed(int *lost) { return s.lib && s.device_failed ? s.device_failed(lost) : NULL; }
 int gfx_render_size(uint32_t out[4]) { return s.render_size && s.render_size(out) ? 1 : 0; }

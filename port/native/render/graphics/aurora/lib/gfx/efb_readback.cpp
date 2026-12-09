@@ -134,7 +134,7 @@ bool after_submit_vk() {
     return true;
   }
   const uint32_t w = pic.extent.width, h = pic.extent.height, bytesPerRow = w * (halves ? 8u : 4u);
-  static vk::Commands commands = vk::make_commands(d);  // (the render worker's)
+  static vk::Commands commands = vk::make_commands(d, "an EFB readback (waited)");  // (the render worker's)
   vk::Buf buf = vk::host_buffer(d, static_cast<VkDeviceSize>(bytesPerRow) * h, true);
   VkCommandBuffer cb = vk::begin(d, commands);
   vk::barrier(cb, pic.img.i, VK_IMAGE_ASPECT_COLOR_BIT, pic.layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -186,7 +186,7 @@ void async_step() {
   Async& a = g_async;
   if (a.want == 0)
     return;
-  static vk::Commands commands = vk::make_commands(d);  // (its own: never waited by a frame, so never the test shots')
+  static vk::Commands commands = vk::make_commands(d, "an asynchronous EFB readback");  // (its own: never waited by a frame, so never the test shots')
   if (a.handed) {  // (the asker done with the bytes: the buffer let go)
     const int state = g_asyncState.load(std::memory_order_acquire);
     if (state == 1 || (state == 2 && vk::vkWaitForFences(d.dev, 1, &commands.fence, VK_TRUE, 0) == VK_SUCCESS)) {

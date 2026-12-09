@@ -32,6 +32,10 @@ const char* unmet_requirement() noexcept;
 // refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for a link on <GPU>"); null before.
 // Any thread
 const char* pipelines_refused() noexcept;
+// (lost-1) once a Vulkan call failed after the start (above all VK_ERROR_DEVICE_LOST: lib/vk/lost.hpp): that first failure in words
+// ("vkQueueSubmit2 returned VK_ERROR_DEVICE_LOST (-4) on <GPU>, frame N, M ms after the cover's lift"); null before. `lost` (may be
+// null): 1 for a lost device. Any thread
+const char* device_failure(int* lost) noexcept;
 void next_frame() noexcept;
 bool closed() noexcept;  // a close was asked (SDL's quit, or the window's close): no frame is begun after it
 void stop() noexcept;

@@ -98,6 +98,10 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
 - Every log's first line is the build line; `--version` prints it and the commit: `Piconet 0.7.0 (build 39d8434c6b26,
   Windows x86-64-v3)`. `app_version.h`: `APP_NAME`, `APP_VERSION`, `APP_LINE`, `APP_ENGINE`; the commit stamped by
   `tools/fastbuild.py` `build_stamp` into `gen/app_build.g.h` (`+changes` for an edited tree).
+- The renderer's try words (amd-5; handbook/gfx.md "A pipeline the driver refused"): `--vk-try WORDS` on the command line,
+  a file `vk-try.txt` beside settings.json and AURORA_VK_TRY at the start, joined by `vk_try_start` (`app_main.c`, right
+  after `app_open_start`) and set as AURORA_VK_TRY for Aurora; near the log's top `start: try words: WORDS|none: ...` with
+  where each came from. For a player's test, the file is the way that cannot fail silently: the line says what was read.
 - Last resort: `app_last_resort` (`app_start.c`), one short message a run for main's refusals, `app_fail`'s stops and a
   crash (`app_start_why` sets the words, e.g. "Piconet can't start: no F-Zero GX disc is chosen yet."; a crash:
   "Piconet stopped because of an error.") and where the log is. A box only when `app_start_no_box` (`entry_cpu.c`) gives

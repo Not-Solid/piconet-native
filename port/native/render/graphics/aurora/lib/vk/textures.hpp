@@ -80,4 +80,6 @@ struct Counts {
   uint64_t textures = 0, ready = 0, samplers = 0, groups = 0, uploads = 0, uploadBytes = 0, skipped = 0;
 };
 Counts counts() noexcept;
+// (lost-1) the counters alone (`ready` 0: not walked), cheap enough for every frame: what a frame made, at a failed submit
+Counts totals() noexcept;
 }  // namespace aurora::vk::tex

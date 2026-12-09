@@ -50,6 +50,9 @@ int app_start_test_view(float out[4]);
  * as at a player's first start, against that VID:PID (one that does not exist): HID enumeration only, never an open
  * (app_input_adapter_forbidden stays set). The real adapter's 057e:0337 is refused. 1 with *vid, *pid set; else 0 */
 int app_start_test_adapter_scan(unsigned *vid, unsigned *pid);
+/* (amd-5) AURORA_VK_TRY (the renderer's try words, Aurora's own switch) as the process was started: "" when not set; *too_long 1
+ * when it was set past 255 characters (then ""). app_main.c says the words in force at the log's top */
+const char *app_start_vk_try(int *too_long);
 /* PICONET_DRIVER_KEY as it was when the process started (latched at the entry with the switches above, then taken out
  * of the live environment: no child inherits it): the text (NULL when not set or too long to be one), *set 0 not set,
  * 1 set, 2 set and too long. app_start_driver_key_forget wipes the latched copy (app_driver.c, once read) */

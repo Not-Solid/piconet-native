@@ -1367,6 +1367,12 @@ view (fzgx-docs `research/renderer-held-course.md`; game side `gfx/gfx_fzr_world
   said when any: the rows drawn by less than their records ask (`Entry::plainWhy`, `hookNotPorted`): no texture stage by the
   mesh's flag 0x80, by the game's simple switch (lbl_801A6D58, the game's own choice), every layer's texture object 0 in the
   kit's records, and a material hook (lbl_801A6D40) not ported (its stages left out), the first named.
+  THE MARKERS ARE READ IN THE STREAM's ORDER (amd-5, `models_draw.cpp` expand: by Marker::id, not by pass): a target begun
+  while the EFB pass has no reader (gfx recording.cpp `suspend_efb`) puts the EFB pass after the target's, and the records its
+  markers carried (the frame's STATEs and VIEWs so far) were read after the target's rows naming them: "no state". A frame
+  left out to catch up never seals its EFB pass, so on a slow PC the Garage's kept still lost its machine (0.7.50, a player's
+  Radeon: marks 00000300, 00010305; here with `AURORA_VK_TRY=slowbatch=150`: 16,514 rows dropped before, 0 after). The line
+  ends `frames whose markers the passes held out of the stream's order, read in the stream's N (since the start N)`.
   `driver/tests/flow/test_flow.py` and `tests/bugs/test_classic_shop_machines.py` fail on its FAILURE.
 - **The file a drawn model is in** (`gfx_fzr_given.c` file_of, THE WATCH BY WHAT IS DRAWN, render1-vk151): a drawn model stamps
   its file drawn and a told file not drawn for two frames has its read set compared at its first draw. The file is the one whose
@@ -2089,8 +2095,16 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   `set_layout`, the table's set only: UPDATE_AFTER_BIND_POOL + the binding's UPDATE_AFTER_BIND) and its pools (table.cpp,
   UPDATE_AFTER_BIND_BIT); the device enables descriptorBindingSampledImageUpdateAfterBind (required). Such a set counts only
   against the update-after-bind limits (Intel: 1,048,576 a stage); every set without the flag counts against the plain limits
-  and the update-after-bind ones. The table's rule is unchanged: a version is never written once a frame may bind it (copied on
-  a change). THE CHECK OF EVERY LAYOUT (lib/vk/layout_limits.cpp, installed by make_device before any layout): every set
+  and the update-after-bind ones. The table's rule is unchanged: a version is never written once a frame may bind it. (amd-5)
+  A NEW VERSION IS WRITTEN WHERE IT DIFFERS, NEVER COPIED: each slot has a stamp bumped at its change; a version is a set
+  taken back from the spares (sets the frames that bound them let go: at most 16 kept) or allocated, and only the slots whose
+  stamp differs from the set's own are written (one VkWriteDescriptorSet a run of slots). Before, each version copied the
+  whole last one (8,192 descriptors, VkCopyDescriptorSet): the copy READS descriptor memory, which AMD's Windows driver keeps
+  in GPU memory the CPU reads uncached, so a frame making tens of versions (the Garage: 19 in one walk) stalled 100 ms to
+  3.6 s on a Radeon (0.7.50, a player's RX 6600 XT; 0.014 ms a version here). `AURORA_VK_TRY=tablecopy`: the copy as before
+  (a comparison only). Every 600 frames `[vk] (amd-5) the texture table since the start: N versions (the most in one true
+  walk, from spares, sets allocated and their ms, pools), descriptors written in writes, copied, vkUpdateDescriptorSets ms, the
+  versions' ms; spares kept, freed; the way`. THE CHECK OF EVERY LAYOUT (lib/vk/layout_limits.cpp, installed by make_device before any layout): every set
   layout, pipeline layout and update-after-bind pool the renderer makes is judged as the specification does (per stage and per
   layout, plain for the sets without the flag, update-after-bind for all; push sets, bound sets, push constants); over a limit:
   `[vk-limits] OVER THE LIMIT: pipeline layout N, STAGE stage: HAVE WHAT (LIMIT NAME) > LIMIT` once (the layout is made; ask a
@@ -2119,13 +2133,57 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   the same cards) `asamd` (make_device answers as those Radeons for the answers the code branches on: present id + wait 0,
   swapchain maintenance 1 0; its own line `[vk]: AURORA_VK_TRY asamd: ...`), `fifo` (plain FIFO, no present
   mode switched; `[vk-present] swap chain ... FIFO`), `sdrsafe` (no VK_EXT_swapchain_colorspace on the instance: the surface lists
-  sRGB only, and the swap chain is SDR whatever HDR asks).
+  sRGB only, and the swap chain is SDR whatever HDR asks); (lost-1) `lost` / `lost=N` (below).
   `bgra` (the SDR swap chain B8G8R8A8_UNORM where listed: AMD's driver lists R8G8B8A8_UNORM first). An ordinary window instead
   of Borderless needs no word: Alt+Enter or Options > DISPLAY, or `APP_WINDOW_MODE=1` at the start.
-  One `[vk] AURORA_VK_TRY` line names the words taken (no line by default). (gpu-1 piece 3 deleted the library words `dropmod`,
+  (amd-5) `tablecopy` (the texture table's versions copied whole, as before: above), `slowbatch=N` (a test of a slow PC: N ms
+  of each true walk's batch phase slept, an eighth at each marker; frames are left out to catch up and kept tiles made as on
+  a slow Radeon). One `[vk] AURORA_VK_TRY, the renderer's try words in force (experiments, never a player's default): WORDS`
+  line at every start, `none` when none. A PLAYER'S TRY (amd-5, app_main.c `vk_try_start`, no new environment variable): the
+  words from the command line's `--vk-try WORDS` (the Velopack stub's arguments after `--` are not proven to reach the game), from a
+  file `vk-try.txt` beside settings.json (words split by spaces, commas or lines; `#` notes to the line's end; letters, digits,
+  `=` and `_` kept, lower-cased) and from AURORA_VK_TRY at the start are joined and set as AURORA_VK_TRY before Aurora loads;
+  the log's top says `start: try words: WORDS|none: ...` with where each came from. THE LONG WALK LINE (vk.cpp frame_end):
+  a true walk over its bound says `[vk] walk: frame N LONG ...` (its first 24, then at most one a second, with the count not
+  said) and a second line `[vk] walk: frame N LONG (amd-5), the batch phase's X ms: the texture table's versions (spares written
+  again, sets allocated in ms, pools made; descriptors written in writes, copied; vkUpdateDescriptorSets ms); kept sets made
+  N in ms; pipelines bound for the first time in the run N in ms; draws' pipelines looked up anew N in ms; draws recorded N in
+  ms (state commands, indirect draws); [slept N ms (slowbatch),] X ms the rest (the models' rows, our lookups); the table's
+  spares N`. Short frames pay only the counters. RETIRES IN A TRUE WALK (amd-5, vk.cpp `retire`): what is retired while a
+  true frame's walk records goes with the NEXT true frame's slot, never its own: the pictures between re-execute the true
+  frame's recorded pieces until the next true frame, so a set it retired was freed while still bound (the old texture table's
+  versions, vkFreeDescriptorSets on a set a pending command buffer uses). (gpu-1 piece 3 deleted the library words `dropmod`,
   `nolto`, `keepdup`, `linkfmt`, `stagefmt` and `nolib`: said as unknown now.) Renderer switches have no SWITCHES.md row: switches.py scans app, menu,
   net and gfx only, and its check refuses a row the scanned tree does not read. (The EFB copies AMD made are made with their modules alive until the link
   and no VkPipelineCache: lib/gx/post_vk.cpp `graphics`.)
+- **A lost device, any failed Vulkan call** (lost-1, 2026-12-08: a player's RX 6600 XT on AMD's Windows driver 26.11.2, 0.7.50,
+  `vkQueueSubmit2 ... failed: -4 (line 284)` = VK_ERROR_DEVICE_LOST at frame 53, ~0.2 s after the cover's lift). No thread of the
+  renderer calls exit any more: before, VKCHECK's exit(3) ran the program's exit handlers on the render worker beside the game's
+  thread; they read the game's arena through `ppc_mem_bias` (null on a thread that never ran game code: `app_os_mapping_report`
+  read 0 + 0x90200F88, the instance page's machine-table record), a crash box, a frozen window, a process that never ended.
+  Now every VKCHECK (vk.cpp; device.cpp and vk_core.inl through `VK_FAILED`), a submit and its fence wait (the result taken
+  under the queue lock, said after it), `vkDeviceWaitIdle`, and DEVICE_LOST at acquire, present and the frame-done watch go to
+  lib/vk/lost.cpp `failed`: ONE line `[vk] DEVICE FAILURE: CALL returned R (NAME) at FILE:LINE on thread ID "NAME"; the
+  Commands' kind; frame N; M ms after the cover's lift`; on a lost device what the driver tells (VK_EXT_device_fault, enabled
+  in make_device where offered, deviceFault only: `[vk] device fault (...)`: its description, address infos, vendor infos; the
+  start says `[vk]: DEVICE FAULT REPORTS (VK_EXT_device_fault): enabled | listed, its feature not offered | not offered`); for
+  the frame's own submit (frame_end's `lost::Scope`) `[vk] the failed submit held: ...` (the items' indirect draws of the walk,
+  the most commands in one, textures made and uploads this frame) and the walk's counts (`[vk] walk (the frame whose submit
+  failed)`); and the recent past, since the GPU may have faulted on an earlier submit not yet done: `[vk] the frames submitted
+  last (the GPU done up to frame D ...)` with the last 6 frames' passes, draw commands, indirect draws, pipelines bound for the
+  first time, textures made and uploads, each `done` or `NOT known done`, and `[vk] the last N images and buffers let go` (the
+  last 32 destroys with the frame walked and the frame done then). Then the words go to the host (`aurora_present_device_failed`, native `gfx_device_failed`) and Log.fatal stops
+  the renderer for the run (aurora_present.cpp `on_fatal` parks that thread; no "the game is still running" notice for a device
+  failure). app_main.c `device_failed_noted` (the start gate's turns, every frame's end) ends the program at that frame's end by
+  the refusal's path: the last resort's message (a lost device: `Piconet stopped because the graphics card stopped responding.
+  Start the game again. If it keeps happening, updating the graphics driver may help.`), the hang bound, exit 70. A second
+  failure on another thread: one `(again, after the first)` line, that thread parks. The belt (app_launch.c): an exit() of a
+  library's on a thread that is not main's and has no `ppc_mem_bias` runs none of the game's end handlers (`app: the end:
+  exit() was called on thread N, not the game's ...`), tells the player once and ends the process at once (exit 70).
+  Test: `AURORA_VK_TRY=lost` (the third true frame's submit after the cover's lift answers VK_ERROR_DEVICE_LOST, the driver not
+  called) or `lost=N` (frame N's). `AURORA_VK_TRY=robust` (an experiment for a player whose device is lost, never a default):
+  robustBufferAccess and robustImageAccess enabled where the device has them (`[vk]: AURORA_VK_TRY robust: ...`): a loss that
+  goes away with it was an out-of-bounds read.
 - **Every pipeline is made whole** (gpu-1 piece 3; replaced amd-3's safe level, its ladder and THE CLIMB): the game's, the EFB
   clear's and the passes' pipelines are made by vk_core.inl `monolithic` on every card (no graphics pipeline library, no link,
   the libraries' extensions never enabled and not required). Deleted with it: lib/vk/whole.cpp (`vk_safe_level.txt`, the vendor

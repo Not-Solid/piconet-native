@@ -120,6 +120,15 @@ void bones_of(const Row& r, const kit::MeshKit& geo, const LayerTab& tab, bool p
     g_stitchedMiss.fetch_add(1, std::memory_order_relaxed);
 }
 std::unordered_map<uint32_t, LayerTab> g_tabs;
+// (amd-5) the frame's markers in the stream's order (expand): the id's distance from the first, the pass, the command; the frames
+// whose passes held them out of it (THE HELD CHECK line)
+struct InOrder {
+  int32_t key = 0;
+  uint32_t pass = 0;
+  const gfx::detail::CustomDrawCommand* cd = nullptr;
+};
+std::vector<InOrder> g_order;
+uint64_t g_outOfOrder = 0;
 
 // THE ROW NUMBERS (render1-vk93): a slot by the game thread's number, checked by (the mesh's key, the material's key, the thing)
 struct Ref {
@@ -1856,27 +1865,52 @@ void expand(const gfx::detail::FramePacket& frame, std::shared_ptr<kit::Events>&
         break;
       }
     }
-  for (size_t pi = 0; pi < passes.size(); ++pi)
-    for (const auto& c : passes[pi].commands) {
-      g_passParks = g_late.on && pi >= g_late.chainFirst && pi <= g_late.pass;
-      if (c.type != gfx::detail::CommandType::CustomDraw || c.data.customDraw.type != type)
-        continue;
-      Marker m;
-      std::memcpy(&m, c.data.customDraw.payload.data(), sizeof m);
-      ++g_st.markers;
-      if (m.late != 0) {  // (render1-vk121) the late marker: the anchor's draws kept aside before it, drawn here (after the look)
-        const uint32_t first = static_cast<uint32_t>(g_groups.size());
-        g_groups.insert(g_groups.end(), g_parked.begin(), g_parked.end());
-        g_markers.push_back({m.id, first, static_cast<uint32_t>(g_parked.size())});
-        g_st.draws += g_parked.size(), g_lt.draws += g_parked.size();
-        g_parked.clear(), g_late.on = false;
-        continue;
+  // (amd-5) THE MARKERS READ IN THE STREAM's ORDER (their ids), not the passes': a target begun while the EFB pass has no reader
+  // (gfx recording.cpp suspend_efb) puts the EFB pass AFTER the target's, so the records its markers carry (the frame's STATEs
+  // and VIEWs so far) were read after the target's rows that name them: those rows dropped, "no state" (THE HELD CHECK FAILURE of
+  // a slow PC: a frame left out to catch up never seals its EFB pass, so the Garage's still began with the frame so far unread).
+  // The rows still draw in their own pass; only the reading follows the order the stream wrote them in
+  g_order.clear();
+  {
+    uint32_t ref = 0;
+    int32_t last = INT32_MIN;
+    bool out = false;
+    for (size_t pi = 0; pi < passes.size(); ++pi)
+      for (const auto& c : passes[pi].commands) {
+        if (c.type != gfx::detail::CommandType::CustomDraw || c.data.customDraw.type != type)
+          continue;
+        uint32_t id;
+        std::memcpy(&id, c.data.customDraw.payload.data(), 4);  // (Marker::id, its first word)
+        if (g_order.empty())
+          ref = id;
+        const int32_t key = static_cast<int32_t>(id - ref);  // (the ids' wrap: their distance from the first)
+        out = out || key < last, last = key;
+        g_order.push_back({key, static_cast<uint32_t>(pi), &c.data.customDraw});
       }
-      if (uint64_t{m.at} + m.bytes <= frame.storage.size())
-        run(m, frame.storage.data() + m.at, m.bytes, base, maxClass);
-      else
-        ++g_st.bad;
+    if (out) {
+      std::stable_sort(g_order.begin(), g_order.end(), [](const InOrder& a, const InOrder& b) { return a.key < b.key; });
+      ++g_outOfOrder;
     }
+  }
+  for (const InOrder& o : g_order) {
+    const size_t pi = o.pass;
+    g_passParks = g_late.on && pi >= g_late.chainFirst && pi <= g_late.pass;
+    Marker m;
+    std::memcpy(&m, o.cd->payload.data(), sizeof m);
+    ++g_st.markers;
+    if (m.late != 0) {  // (render1-vk121) the late marker: the anchor's draws kept aside before it, drawn here (after the look)
+      const uint32_t first = static_cast<uint32_t>(g_groups.size());
+      g_groups.insert(g_groups.end(), g_parked.begin(), g_parked.end());
+      g_markers.push_back({m.id, first, static_cast<uint32_t>(g_parked.size())});
+      g_st.draws += g_parked.size(), g_lt.draws += g_parked.size();
+      g_parked.clear(), g_late.on = false;
+      continue;
+    }
+    if (uint64_t{m.at} + m.bytes <= frame.storage.size())
+      run(m, frame.storage.data() + m.at, m.bytes, base, maxClass);
+    else
+      ++g_st.bad;
+  }
   index_markers();
   g_st.subs += g_subs.size();
   worker_put(g_slots.data(), g_before.data(), static_cast<uint32_t>(g_slots.size()), g_data.data(), g_dataN, g_cams.data(),
@@ -1970,7 +2004,7 @@ namespace {
 // (render1-vk171) THE HELD CHECK's line (models.hpp), the render worker's, at each true frame's end: a second after each cut (main memory
 // moved: gx::recomp::ram_moves), every second while anything was dropped or not held since the line before, and every 600 frames
 void held_check() noexcept {
-  static uint64_t frames = 0, said[16] = {}, cutsSeen = 0, cutDue = 0, cutNo = 0;
+  static uint64_t frames = 0, said[16] = {}, cutsSeen = 0, cutDue = 0, cutNo = 0, saidOrder = 0;
   ++frames;
   const uint64_t cuts = gx::recomp::ram_moves();
   if (cuts != cutsSeen)
@@ -2029,13 +2063,16 @@ void held_check() noexcept {
                "no kit %llu, an immediate row's no view %llu%s; by the race: the shown %llu, the outgoing or coming %llu, a view's %llu); immediate rows' "
                "textures not bound %llu; since the start: told and not held %llu, rows dropped %llu, textures not bound %llu; the retained regions "
                "grown %u times; (worm-1) stitched lists loaded naming a slot with no bone of their model %llu, stitched rows drawn with a "
-               "slot the palette does not hold %llu (since the start %llu, %llu)%s\n",
+               "slot the palette does not hold %llu (since the start %llu, %llu)%s; (amd-5) frames whose markers the passes held out of "
+               "the stream's order, read in the stream's %llu (since the start %llu)\n",
                at, bad ? "FAILURE" : "PASS", (unsigned long long)told, (unsigned long long)d[0], (unsigned long long)d[1],
                (unsigned long long)d[2], (unsigned long long)rows, (unsigned long long)d[4], (unsigned long long)d[5], (unsigned long long)d[6],
                (unsigned long long)d[7], (unsigned long long)d[13], miss, (unsigned long long)d[8], (unsigned long long)d[9], (unsigned long long)d[10],
                (unsigned long long)d[3], (unsigned long long)(now[0] + now[1] + now[2]), (unsigned long long)(now[4] + now[5] + now[6] + now[7] + now[13]),
                (unsigned long long)now[3], vk::gxbuf::grows(), (unsigned long long)d[14], (unsigned long long)d[15],
-               (unsigned long long)now[14], (unsigned long long)now[15], lesser);
+               (unsigned long long)now[14], (unsigned long long)now[15], lesser, (unsigned long long)(g_outOfOrder - saidOrder),
+               (unsigned long long)g_outOfOrder);
+  saidOrder = g_outOfOrder;
   std::memcpy(said, now, sizeof said);
 }
 }  // namespace

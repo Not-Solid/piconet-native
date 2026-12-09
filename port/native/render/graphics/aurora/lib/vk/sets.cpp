@@ -4,6 +4,7 @@
 #include "table.hpp"  // (render1-vk93: the texture table)
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -253,6 +254,7 @@ VkDescriptorSet kept(const Dev& d, VkDescriptorSetLayout sl, uint64_t id, Write&
   const Content* c = content(id);
   if (c == nullptr)
     return VK_NULL_HANDLE;
+  const auto t0 = std::chrono::steady_clock::now();
   Kept k{sl, VK_NULL_HANDLE, VK_NULL_HANDLE};
   k.s = allocate(d, sl, k.p);
   if (k.s == VK_NULL_HANDLE)
@@ -260,6 +262,7 @@ VkDescriptorSet kept(const Dev& d, VkDescriptorSetLayout sl, uint64_t id, Write&
   write(k.s, *c);
   b.sets.push_back(k);
   ++g_counts.setsMade, ++g_counts.setsKept;
+  g_counts.makeMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();  // (amd-5)
   return k.s;
 }
 }  // namespace

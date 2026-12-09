@@ -250,6 +250,76 @@ void app_window_pace_restart(int field_paced);
  * counted in play). FONTS: the menu's fonts folder, whose font the preparing screen's words are drawn in (nogxG:
  * AURORA_PREPARE_FONT, named before the library's load; none read: the renderer's own font), and the graphics cache's stamp
  * decided (app_prepgfx.c) */
+/* (amd-5) THE RENDERER's TRY WORDS (AURORA_VK_TRY: Aurora's own switch, its experiments for a driver that misbehaves; never a
+ * player's default) given to a player in a way that cannot fail silently: the command line's `--vk-try WORDS` (Velopack's stub
+ * passes its words on to current\Piconet.exe; unproven on a player's PC) and the file `vk-try.txt` beside settings.json (its
+ * words, by commas, spaces or lines; '#' starts a note). They are added to the environment's (the start's: entry_cpu.c) and set
+ * as AURORA_VK_TRY before the renderer is loaded. One line at the log's top says the words in force and where each came from,
+ * "none" when none; the renderer's own line at its device says what it took (unknown words named there) */
+static const char *s_vk_try_word;   /* --vk-try */
+static void vk_try_add(char *to, size_t n, const char *words)
+{
+    size_t at = strlen(to);
+    int open = 0;   /* (a word being copied) */
+    for (const char *c = words; *c && at + 2 < n; c++) {
+        if (*c == '#') {   /* (a note to the line's end) */
+            while (c[1] && c[1] != '\n')
+                c++;
+            open = 0;
+            continue;
+        }
+        const int keep = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '=' || *c == '_';
+        if (!keep) {
+            open = 0;
+            continue;
+        }
+        if (!open && at > 0 && to[at - 1] != ',')
+            to[at++] = ',';
+        open = 1;
+        to[at++] = (*c >= 'A' && *c <= 'Z') ? (char)(*c - 'A' + 'a') : *c;
+        to[at] = 0;
+    }
+}
+static void vk_try_start(const char *settings_dir)
+{
+    int too_long = 0;
+    const char *env = app_start_vk_try(&too_long);
+    char file_words[256] = "", line_words[256] = "", all[768] = "";
+    char file[1100] = "";
+    if (settings_dir) {
+        snprintf(file, sizeof file, "%s/vk-try.txt", settings_dir);
+        FILE *f = fopen(file, "rb");
+        if (f) {
+            char text[1024];
+            const size_t k = fread(text, 1, sizeof text - 1, f);
+            fclose(f);
+            text[k] = 0;
+            vk_try_add(file_words, sizeof file_words, text);
+        } else {
+            file[0] = 0;
+        }
+    }
+    if (s_vk_try_word)
+        vk_try_add(line_words, sizeof line_words, s_vk_try_word);
+    if (env[0])
+        snprintf(all, sizeof all, "%s", env);
+    vk_try_add(all, sizeof all, file_words);
+    vk_try_add(all, sizeof all, line_words);
+    if (file_words[0] || line_words[0]) {
+#ifdef _WIN32
+        SetEnvironmentVariableA("AURORA_VK_TRY", all);
+        _putenv_s("AURORA_VK_TRY", all);
+#else
+        setenv("AURORA_VK_TRY", all, 1);
+#endif
+    }
+    app_report("try words", all[0] ? all : "none",
+               "the renderer's try words (AURORA_VK_TRY) in force: %s; from the command line's --vk-try: %s; from the file vk-try.txt beside "
+               "settings.json: %s; from the environment at the start: %s%s",
+               all[0] ? all : "none", s_vk_try_word ? (line_words[0] ? line_words : "(no word in it)") : "not given",
+               file[0] ? (file_words[0] ? file_words : "(the file there, no word in it)") : "no such file",
+               env[0] ? env : "not set", too_long ? " (set, but longer than 255 characters: not taken)" : "");
+}
 static void start_cover(const char *fonts)
 {
     void app_menu_veil_start(void);
@@ -307,11 +377,41 @@ static int pipelines_refused_noted(void)
             (unsigned long long)s_frames, why);
     return 1;
 }
+/* (lost-1) THE GRAPHICS DEVICE's FAILURE: a Vulkan call of the renderer failed after its start (gfx_device_failed: above all a lost
+ * device, VK_ERROR_DEVICE_LOST: a player's RX 6600 XT on AMD's driver 26.11.2 at frame 53 of 0.7.50, right after the cover's lift).
+ * The renderer has stopped for the run (its thread parked, no frame of ours waited for); its line says the call, the result, the
+ * thread and what the driver told (lib/vk/lost.hpp). The program ENDS at this frame's end by the program's one end, as a refused
+ * pipeline ends it (app_frame: the player's message, the hang bound, the drawing's end, exit 70). Before, the renderer's thread
+ * called exit(3): the exit handlers ran on that thread while the game's went on, read the game's arena through ppc_mem_bias (null
+ * there) and faulted; the window froze and the process never ended */
+static const char *s_lost;   /* (the player's words once noted) */
+static int device_failed_noted(void)
+{
+    if (s_lost)
+        return 1;
+    if (!app_gfx_config.aurora_library)
+        return 0;
+    int lost = 0;
+    const char *why = gfx_device_failed(&lost);
+    if (!why)
+        return 0;
+    static char words[400];
+    snprintf(words, sizeof words, "%s", lost
+             ? APP_NAME " stopped because the graphics card stopped responding. Start the game again. If it keeps happening, "
+               "updating the graphics driver may help."
+             : APP_NAME " stopped because the graphics card's driver reported an error. Start the game again. If it keeps happening, "
+               "updating the graphics driver may help.");
+    app_start_why(words);
+    s_lost = words;
+    app_say("STOP at frame %llu: the graphics device failed (%s): %s; the program ends at this frame's end",
+            (unsigned long long)s_frames, lost ? "lost" : "a failed call", why);
+    return 1;
+}
 static double start_gate(void)
 {
     const int off = app_start_gate_off();   /* (APP_START_GATE=0, latched at the start: entry_cpu.c) */
     int app_menu_preparing(void);
-    if (pipelines_refused_noted())
+    if (pipelines_refused_noted() || device_failed_noted())
         return 0;
     if (off || !app_gfx_config.aurora_library || !gfx_prepared_up_front() || !app_menu_preparing() || !gfx_prepare_waiting())
         return 0;
@@ -324,7 +424,7 @@ static double start_gate(void)
     /* (render1-vk47) the driver's requests each turn too, as the main loop takes them each frame: its quit under the cover posts the
      * window's close (read at this turn's pump) or, with no window, ends the start (app_driver_end) */
     while (gfx_prepare_waiting() && !app_window_closed && !app_driver_end) {
-        if (pipelines_refused_noted())
+        if (pipelines_refused_noted() || device_failed_noted())
             break;   /* (the frame's end ends the program: app_frame) */
         idle += (uint64_t)gfx_idle_frame();
         turns++;
@@ -341,6 +441,9 @@ static double start_gate(void)
     if (pipelines_refused_noted())   /* (also when the last of the queue refused: the gate opens on its count) */
         app_say("start gate: ENDED UNDER THE COVER after %.0f ms (%llu turns): the GPU's driver refused one of the game's pipelines: "
                 "the program ends", held * 1e3, (unsigned long long)turns);
+    else if (device_failed_noted())
+        app_say("start gate: ENDED UNDER THE COVER after %.0f ms (%llu turns): the graphics device failed: the program ends",
+                held * 1e3, (unsigned long long)turns);
     else if ((app_window_closed || app_driver_end) && gfx_prepare_waiting())
         app_say("start gate: ENDED UNDER THE COVER after %.0f ms (%llu turns): %s, the preparation still at work (nothing of it saved "
                 "as done): the program ends", held * 1e3, (unsigned long long)turns,
@@ -989,21 +1092,24 @@ void app_frame(void)
     void app_step_trace_original_frame(uint64_t frame);
     app_step_trace_original_frame(s_frames);   /* (--original-game --trace: the race's state once a game frame, app_step.c) */
     int app_original_end_held(void);   /* app_original.c: a card write of the original game's ends first */
-    /* (amd-072: pipelines_refused_noted, a refused pipeline of the game's, ends the program here too, with the player's message) */
+    /* (amd-072: pipelines_refused_noted, a refused pipeline of the game's, ends the program here too, with the player's message;
+     * lost-1: device_failed_noted, a failed Vulkan call of the renderer's, a lost device above all, the same way) */
     /* (Piconet TV's restart point, app_tv.h: a long run ends at a quiet point to be started again) */
     const int tv_restart = app_tv_restart_now();
-    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end || pipelines_refused_noted() || tv_restart) &&
+    if ((s_frames >= s_frame_limit || app_window_closed || app_driver_end || pipelines_refused_noted() || device_failed_noted() ||
+         tv_restart) &&
         !app_original_end_held()) {
         if (s_frame_times)
             fclose(s_frame_times), s_frame_times = 0;
         app_say("%llu frames: %s; the program ends (%llu steps run)", (unsigned long long)s_frames,
-                s_refused ? "the GPU's driver refused one of the game's pipelines" : app_window_closed ? "the window was closed"
+                s_refused ? "the GPU's driver refused one of the game's pipelines" : s_lost ? "the graphics device failed"
+                : app_window_closed ? "the window was closed"
                 : app_driver_end ? "its driver's connection ended" : tv_restart ? "Piconet TV's restart point" : "the frame limit",
                 (unsigned long long)app_step_count());
         void app_window_pace_say(void);
         app_window_pace_say();   /* (the pace's end line: app_pace.h) */
         fflush(stderr);
-        if (s_refused)
+        if (s_refused || s_lost)
             app_last_resort(NULL);   /* (the player's message, before the hang bound: its box waits for the player) */
         app_hang_ending();   /* (5 s for what follows, then the end at once: app_hang.c) */
         /* the drawing ends before exit: Aurora's own C++ statics are torn down by exit before this program's atexit
@@ -1014,7 +1120,7 @@ void app_frame(void)
         app_gfx_end();
         void app_original_at_end(void);
         app_original_at_end();   /* (Solo's F-ZERO GX: the program again as the original game, app_original.c) */
-        app_exit(s_refused ? 70 : tv_restart ? APP_TV_RESTART_EXIT : 0);   /* (our handlers, then the end at once: app_launch.h;
+        app_exit(s_refused || s_lost ? 70 : tv_restart ? APP_TV_RESTART_EXIT : 0);   /* (our handlers, then the end at once: app_launch.h;
                                                                          * 70 as app_fail's; the TV's restart its own) */
     }
 }
@@ -1713,6 +1819,8 @@ static int start(int argc, char **argv)
             ;   /* (app_start_begin) */
         else if (!strcmp(argv[i], "--driver") && i + 1 < argc)
             i++;   /* (a driver's port: app_driver_start reads it) */
+        else if (!strcmp(argv[i], "--vk-try") && i + 1 < argc)
+            s_vk_try_word = argv[++i];   /* (amd-5: the renderer's try words for this start: vk_try_start) */
         else {
             fprintf(stderr, "piconet-native [FILE..] --disc DIR [--frames N] [--log] [--dump RAM] [--config FILE [--mode-file FILE]] [--user-dir DIR] [--race-from WIN] [--rows ROWS] "
                             "[--trace OUT] [--aurora LIB --aurora-data DIR] [--shots PREFIX:N,..] [--stream FILE] [--wav FILE] [--ax-record FILE] [--mute] [--show] [--pace-every-frame] [--screen-normal] [--no-true-widescreen] [--no-mute-city-ground-fix] [--hfr N] [--rivals-log FILE] [--no-pace] [--demo [--demo-grid] "
@@ -1801,6 +1909,7 @@ static int start(int argc, char **argv)
     /* one program per data folder: files given to a later one go to the first (app_open.h), and that one ends here */
     if (app_open_start(settings_dir, argc, argv))
         return 0;
+    vk_try_start(settings_dir);   /* (amd-5: the renderer's try words, said at the log's top; before Aurora is loaded) */
     if (shots) {
         static char prefix[4096];
         const char *colon = strrchr(shots, ':');

@@ -513,6 +513,19 @@ fi
 clash=$(printf '%s\n' "${ASSETS[@]}" "$FEEDJSON" "${LASSETS[@]}" | sort | uniq -d)
 [ -z "$clash" ] || die "two of the release's files have one name: $clash"
 say "$(( ${#ASSETS[@]} + 1 + ${#LASSETS[@]} )) files, no two with one name"
+# no file that leaves this PC holds the building user's names or home path (names-scan.py: the names from this run's
+# environment, never from the repository; every packed file opened: the packages, Setup's, the zip, the AppImage).
+# Every run (the dry run too) refuses a hit; release-stage.sh check scanned the stage's and the package's files already.
+# (The bridge's files are the home's Windows feed files: scanned here.) handbook/app.md "Private names in shipped files"
+STEP=names
+leave=(); for f in "${ASSETS[@]/#/$FEED/}" "$FEED/$FEEDJSON" "${LASSETS[@]/#/$LFEED/}"; do [ ! -f "$f" ] || leave+=("$f"); done
+if [ ${#leave[@]} -gt 0 ]; then
+  nscan=$(python3 -I "$here/names-scan.py" --quiet "${leave[@]}" 2>&1); nrc=$?
+  echo "$nscan" | grep -E '^names-scan: ' | sed 's/^/    /'
+  [ "$nrc" = 0 ] || refuse "a file that would leave this PC holds the building user's name or home path (names-scan.py, above: the file and the count; the names are never printed): build it again from a tree whose build maps them out (handbook/app.md \"Private names in shipped files\")"
+else
+  say "no packaged file yet: the names check (names-scan.py) runs on the files that leave this PC once they are made"
+fi
 if [ -n "$BRIDGE" ]; then
   echo "== THE BRIDGE's files, to https://github.com/$BRIDGE_REPO/releases/tag/v$VERSION (the Windows feed alone; no Setup, no portable zip, no Linux file):"
   files "$FEED" "${BASSETS[@]}" "$FEEDJSON"

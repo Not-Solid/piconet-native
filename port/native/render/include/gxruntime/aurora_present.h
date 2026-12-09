@@ -372,6 +372,11 @@ AURORA_PRESENT_API const char* aurora_present_unmet(void);
 // the preparation's); then that first refusal in words ("vkCreateGraphicsPipelines returned -3, VK_ERROR_INITIALIZATION_FAILED, for
 // a link on <GPU>"), for the host's start message. An optional export: a host looks it up by name
 AURORA_PRESENT_API const char* aurora_present_pipelines_refused(void);
+// (lost-1) Any thread, cheap: NULL until a Vulkan call of the renderer failed after its start (above all a lost device,
+// VK_ERROR_DEVICE_LOST); then that first failure in words ("vkQueueSubmit2 returned VK_ERROR_DEVICE_LOST (-4) on <GPU>, frame N,
+// M ms after the cover's lift"), and *lost (may be NULL) 1 for a lost device. The renderer has then stopped for the run (stats
+// `fatal`): the host ends the program with its player's message. An optional export: a host looks it up by name
+AURORA_PRESENT_API const char* aurora_present_device_failed(int* lost);
 // How many frames handed over (aurora_present_frame calls, counted as frames_in counts them) Aurora has finished reading
 // main memory for, every earlier one too; UINT64_MAX once it reads no more (stopped, failed, a fatal error, or not
 // started). Aurora reads main memory only while it decodes a frame's stream (the command processor and the FIFO

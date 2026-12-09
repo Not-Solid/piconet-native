@@ -397,6 +397,10 @@ bool copy_region(VkCommandBuffer cb, const void* src, uint32_t srcMip, int32_t s
   return true;
 }
 
+Counts totals() noexcept {  // (lost-1: the counters alone, no walk over the textures)
+  std::lock_guard lock{g_lock};
+  return g_counts;
+}
 Counts counts() noexcept {
   std::lock_guard lock{g_lock};
   Counts c = g_counts;

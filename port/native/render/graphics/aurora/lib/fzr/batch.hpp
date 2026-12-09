@@ -229,6 +229,8 @@ bool prepare_waiting() noexcept;
 // (0 on a sound start). Said at the lift, at the cover's lift and at the run's end (aurora_present_stop). Any thread
 bool lift_mark(const char* why) noexcept;
 bool lifted() noexcept;  // (render1 step 10 (2)) whether THE LIFT was marked: a form made after it is UNPREPARED (forms.cpp)
+// (lost-1) the cover's lift, in ms since the process started (gfx::ms_since_process_start); -1: not lifted yet. Any thread
+double cover_lift_ms() noexcept;
 std::string lift_line(const char* when);
 // (render1-vk155) THE LIFT CHECK (the owner's bar: 0 pipelines made in play, 0 forms made after the cover lifts): a form or a pipeline
 // made after the lift with no layout cover up is a FAILURE: lift_failing() says whether one made now would be; lift_failure(form)

@@ -113,6 +113,7 @@ script or page uses).
 | `--trace` | app/app_main.c start | the core's trace and states to a file | app/tools/exact-gate.sh:77, app/tools/hold-gate.sh:21, app/tools/seam-check.sh:11 | observe | never (exactness proofs) |
 | `--user-dir` | app/app_main.c start | the user folder (launch files) | app/tools/hold-gate.sh:205, app/tools/seam-online.sh:96 | redirect | never |
 | `--version` | app/app_main.c start; app/app_start.c app_start_begin | the version printed, the end | app/tools/package-linux.sh:13, app/tools/package.sh:14, app/tools/release.sh:263 | player | never |
+| `--vk-try` | app/app_main.c start | WORDS: the renderer's try words (AURORA_VK_TRY's) for this start, added to the environment's and to `vk-try.txt` beside settings.json (amd-5: a player's test start that cannot fail silently; the log's top says the words in force, "none" when none) | - | decide | never (a player's test of a driver's fault) |
 | `--wav` | app/app_main.c start | the sound to a WAV | - | observe | never |
 | `APPDIR` | app/app_install.c app_install_of; app/app_paths.c portable_here | an AppImage's own folder (the runtime sets it): where an AppImage install lives | app/tools/package-linux.sh:29, handbook/app.md:437 | platform | - |
 | `APPIMAGE` | app/app_install.c app_install_of; app/app_paths.c appimage_home_env; app/app_paths.c portable_here | the AppImage's path (the runtime sets it): the install's kind and portable home | app/tools/appimage-run.sh:2, app/tools/package-linux.sh:29, handbook/app.md:437 | platform | - |
@@ -319,6 +320,7 @@ script or page uses).
 | `AURORA_RT_SHOWN` | app/app_core.cpp app_settings_open; gfx/gfx_aurora.c gfx_aurora_start | the ray-traced look shown | handbook/gfx.md:281 | tune | never |
 | `AURORA_RUNAHEAD_AFTER` | app/app_core.cpp StartRunAhead | 0: a step ahead (the recomp's: left at 1) | handbook/app.md:169 | tune | never |
 | `AURORA_TEST_LOCKSTEP` | app/app_driver.c app_driver_start; app/app_main.c app_frames_on_clock; gfx/gfx_aurora.c gfx_aurora_wait_drawn | the game waits for Aurora each frame: the driver's held clock | app/tools/wincheck.sh:18, driver/README.md:65, driver/piconet_driver/game.py:644 | decide | never; README "Test-only decisions" (held clock) |
+| `AURORA_VK_TRY` | app/entry_cpu.c latch | Aurora's own switch (the renderer reads it: lib/vk/pipelines.cpp try_words): latched at the start only to say the words in force at the log's top and to add `--vk-try` / `vk-try.txt` to them (amd-5) | - | decide | never (a player's test of a driver's fault) |
 | `AURORA_VRR` | app/app_core.cpp app_settings_open | VRR, over the setting | handbook/app.md:409, handbook/gfx.md:499 | tune | Options > DISPLAY `vrr` by set() |
 | `CREATE_TEST_MOD` | app/app_create.c app_create_frame | a mod added from PATH as CREATE > MODS's add does | handbook/app.md:718 | input | find('mods/.../add_file').press() and the file dialog: after: a driver file-choice call |
 | `CREATE_TEST_PACK` | app/app_create.c app_create_frame | a stat pack added from PATH | handbook/app.md:718 | input | after: a driver file-choice call |

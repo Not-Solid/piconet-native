@@ -29,7 +29,7 @@
   X(vkCmdExecuteCommands) X(vkFreeCommandBuffers) X(vkFreeDescriptorSets)                                                     \
   X(vkDestroySampler) X(vkResetDescriptorPool) X(vkCmdWriteTimestamp2) X(vkCmdBeginQuery) X(vkCmdEndQuery)
 #define VKB_XFNS(X)                                                                                                            \
-  X(vkCmdPushDescriptorSetKHR)
+  X(vkCmdPushDescriptorSetKHR) X(vkGetDeviceFaultInfoEXT)
 
 // (render1-vk2, for vk3's present) the instance: SDL's surface extensions + the optional present ones where the loader lists them
 struct Instance {
@@ -50,6 +50,7 @@ struct Dev {
   VkPhysicalDeviceMemoryProperties mem{};
   bool arrayDynamic = false, arrayNonUniform = false, waveFragment = false;  // (render1-vk38: the generated texts' arrays and wave)
   bool pipeStats = false, occlusionPrecise = false;  // (render1-vk54: the overdraw count's queries, where the GPU has them)
+  bool deviceFault = false;  // (lost-1) VK_EXT_device_fault's deviceFault, where offered: what a lost device tells (lost.cpp)
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout sets[3]{};
   std::vector<VkDynamicState> dynVI, dynPR, dynFS, dynFO, dynAll;

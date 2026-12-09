@@ -17,6 +17,9 @@
 #ifndef VK_LIMITS_AS
 #define VK_LIMITS_AS(p)
 #endif
+#ifndef VK_TRY_ROBUST  // (lost-1: AURORA_VK_TRY's robust in the renderer; the bench: off)
+#define VK_TRY_ROBUST() false
+#endif
 #ifndef VK_DEVICE_MADE
 #define VK_DEVICE_MADE(d, p)
 #endif
@@ -46,13 +49,20 @@ bool open_loader() {
   return vkCreateInstance != nullptr;
 }
 
-#define VKCHECK(x)                                                                                    \
-  do {                                                                                                \
-    const VkResult r_ = (x);                                                                          \
-    if (r_ != VK_SUCCESS) {                                                                           \
-      std::fprintf(stderr, VK_TAG ": %s failed: %d (line %d)\n", #x, static_cast<int>(r_), __LINE__); \
-      std::exit(3);                                                                                   \
-    }                                                                                                 \
+// (lost-1) VK_FAILED(call text, result, line): the includer's answer to a failed call (the renderer's: lost.cpp failed, which
+// never ends the process); the bench's default: the line and exit 3
+#ifndef VK_FAILED
+#define VK_FAILED(text, r, line)                                                                   \
+  do {                                                                                             \
+    std::fprintf(stderr, VK_TAG ": %s failed: %d (line %d)\n", text, static_cast<int>(r), line); \
+    std::exit(3);                                                                                  \
+  } while (0)
+#endif
+#define VKCHECK(x)                  \
+  do {                              \
+    const VkResult r_ = (x);        \
+    if (r_ != VK_SUCCESS)           \
+      VK_FAILED(#x, r_, __LINE__);  \
   } while (0)
 
 
@@ -374,6 +384,15 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   f2E.features.pipelineStatisticsQuery = f2.features.pipelineStatisticsQuery;
   f2E.features.occlusionQueryPrecise = f2.features.occlusionQueryPrecise;
   d.pipeStats = f2.features.pipelineStatisticsQuery != VK_FALSE, d.occlusionPrecise = f2.features.occlusionQueryPrecise != VK_FALSE;
+  // (lost-1) AURORA_VK_TRY's robust (an experiment, never a default): robust buffer access and (1.3) robust image access where the
+  // device has them, so an out-of-bounds read of a buffer or an image is defined instead of a fault: a lost device that goes away
+  // with it was such a read
+  if (VK_TRY_ROBUST()) {
+    f2E.features.robustBufferAccess = f2.features.robustBufferAccess;
+    v13E.robustImageAccess = v13.robustImageAccess;
+    std::fprintf(VK_OUT, VK_TAG ": AURORA_VK_TRY robust: robustBufferAccess %u, robustImageAccess %u (where the device has them)\n",
+                 f2.features.robustBufferAccess, v13.robustImageAccess);
+  }
   tail = &f2E.pNext;
   chain(v13E);
   chain(v12E);
@@ -409,6 +428,23 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
     std::fprintf(VK_OUT, VK_TAG ": PRESENT swapchain 1, hdr metadata %d, present id + wait %d, swapchain maintenance 1 %d\n",
                  d.hdrMetadata ? 1 : 0, d.presentWait ? 1 : 0, d.swapchainMaintenance1 ? 1 : 0);
   }
+  // (lost-1) VK_EXT_device_fault where the device offers it (its deviceFault alone, not the vendor's binary dump): at a lost device
+  // the driver's description, the faulting addresses and the vendor's codes go to the log (lost.cpp)
+  VkPhysicalDeviceFaultFeaturesEXT dfE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+  if (has_ext(exts, VK_EXT_DEVICE_FAULT_EXTENSION_NAME)) {
+    VkPhysicalDeviceFaultFeaturesEXT df{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+    VkPhysicalDeviceFeatures2 q{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &df};
+    vkGetPhysicalDeviceFeatures2(d.phys, &q);
+    if (df.deviceFault) {
+      dfE.deviceFault = VK_TRUE;
+      chain(dfE), on.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
+      d.deviceFault = true;
+    }
+  }
+  std::fprintf(VK_OUT, VK_TAG ": DEVICE FAULT REPORTS (VK_EXT_device_fault): %s\n",
+               d.deviceFault ? "enabled (a lost device's cause is asked of the driver)" : has_ext(exts, VK_EXT_DEVICE_FAULT_EXTENSION_NAME)
+                                                                                           ? "listed, its feature not offered"
+                                                                                           : "not offered by this driver");
   uint32_t qn = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(d.phys, &qn, nullptr);
   std::vector<VkQueueFamilyProperties> qf(qn);

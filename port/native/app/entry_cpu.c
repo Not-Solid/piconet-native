@@ -112,6 +112,10 @@ static int s_test_view_on, s_test_view[4];   /* APP_TEST_VIEW (app_start_test_vi
 static int s_test_tags;        /* APP_TEST_TAGS (app_start_test_tags: app_tags.c): 1 "0", 2 "all", 3 "probe", 4 "cover", 5 "names" */
 static int s_start_gate_off, s_veil_making_cap_ms;    /* APP_START_GATE=0 (app_main.c start_gate) / APP_VEIL_MAKING_CAP (app_menu.c veil_frame) */
 static unsigned s_test_scan_vid, s_test_scan_pid;   /* APP_TEST_ADAPTER_SCAN (app_start_test_adapter_scan: app_input_adapter.c) */
+/* (amd-5) AURORA_VK_TRY as the process was started (the renderer's try words: Aurora reads the live one; app_main.c vk_try_start
+ * says them at the log's top and adds the command line's --vk-try and the file vk-try.txt to them); s_vk_try_long: set, too long */
+static char s_vk_try[256];
+static int s_vk_try_long;
 /* The driver's one-time key (PICONET_DRIVER_KEY: app_driver.c, PROTOCOL.md "Connection"), latched here with the hidden
  * switches and then taken out of the process's environment, so no program this one starts (the crash's dump writer,
  * Update.exe, Classic's start) inherits it and nothing of ours reads it again: Windows before the C library has made its
@@ -261,6 +265,20 @@ static void latch(void)
             if (k < 4)
                 s_test_view[3] = 0;
         }
+        {   /* (amd-5) the renderer's try words the start was given in its environment (a test's or a player's) */
+            static char t[sizeof s_vk_try + 2];
+            s_vk_try[0] = 0, s_vk_try_long = 0;
+            if (env_text("AURORA_VK_TRY", t, sizeof t)) {
+                size_t k = 0;
+                while (t[k] && k < sizeof s_vk_try)
+                    k++;
+                if (k < sizeof s_vk_try)
+                    for (size_t i = 0; i <= k; i++)
+                        s_vk_try[i] = t[i];
+                else
+                    s_vk_try_long = 1;
+            }
+        }
         s_test_scan_vid = s_test_scan_pid = 0;   /* (vvvv:pppp in hex; the real adapter's 057e:0337 is never taken) */
         if (env_text("APP_TEST_ADAPTER_SCAN", v, sizeof v)) {   /* (by hand: no C library this early) */
             unsigned id[2] = {0, 0};
@@ -298,6 +316,13 @@ int app_start_test_view(float out[4])
     for (int k = 0; k < 4; k++)
         out[k] = (float)s_test_view[k] / 1000.f;
     return s_test_view_on;
+}
+const char *app_start_vk_try(int *too_long)
+{
+    latch();
+    if (too_long)
+        *too_long = s_vk_try_long;
+    return s_vk_try;
 }
 int app_start_test_adapter_scan(unsigned *vid, unsigned *pid)
 {

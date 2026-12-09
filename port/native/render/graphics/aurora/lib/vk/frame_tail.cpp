@@ -299,7 +299,7 @@ bool start() {
   if (!swapchain::start(d, g_width, g_height, g_last) || !output::start())
     return false;
   for (auto& c : g_cmds)
-    c = make_commands(d);
+    c = make_commands(d, "the frame's tail (the picture to the swap chain image, before its present)");
   read_display_hz();
   return true;
 }

@@ -1,6 +1,7 @@
 // THE VULKAN DEVICE AND CORE RESOURCE API (device.hpp says what it is): vk_bench's core (vk_core.inl) in aurora::vk, plus the
 // calls the renderer's backend adds.
 #include "device.hpp"
+#include "lost.hpp"  // (lost-1: a failed call)
 #include "sets.hpp"  // (render1-vk77: forget)
 
 #include <glslang/Public/ResourceLimits.h>
@@ -48,8 +49,11 @@ bool vk_try(const char* word) noexcept;  // (vk.hpp; amd-0731: the device's "asa
 #define VK_OUT stderr
 #define VK_DEF(...)
 #define VK_AS_AMD() vk_try("asamd")
+#define VK_TRY_ROBUST() vk_try("robust")
 #define VK_LIMITS_AS(p) limits::simulate((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
 #define VK_DEVICE_MADE(d, p) limits::watch((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
+// (lost-1) a failed call: said, kept for the host, the renderer stopped for the run (lost.hpp); never exit
+#define VK_FAILED(text, r, line) ::aurora::vk::lost::failed(text, r, __FILE__, line)
 #include "vk_core.inl"
 
 namespace {
@@ -210,6 +214,7 @@ Img texture_array(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mip
 }
 
 void destroy(const Dev& d, Buf& b) {
+  lost::freed("buffer", reinterpret_cast<uint64_t>(b.b));  // (lost-1: the recent past, said at a failure)
   sets::forget(reinterpret_cast<uint64_t>(b.b));  // (render1-vk77: the kept sets that hold it die with it)
   if (b.a != nullptr) {
     vmaDestroyBuffer(vma(d), b.b, static_cast<VmaAllocation>(b.a));
@@ -223,6 +228,7 @@ void destroy(const Dev& d, Buf& b) {
   b = Buf{};
 }
 void destroy(const Dev& d, Img& i) {
+  lost::freed("image", reinterpret_cast<uint64_t>(i.i));  // (lost-1: the recent past, said at a failure)
   sets::forget(reinterpret_cast<uint64_t>(i.v));  // (render1-vk77: the kept sets that hold its view die with it)
   if (i.v != VK_NULL_HANDLE)
     vkDestroyImageView(d.dev, i.v, nullptr);
@@ -247,8 +253,9 @@ VkSampler make_sampler(const Dev& d, VkFilter filter, VkSamplerAddressMode addre
   return s;
 }
 
-Commands make_commands(const Dev& d) {
+Commands make_commands(const Dev& d, const char* what) {
   Commands c;
+  c.what = what;
   VkCommandPoolCreateInfo cp{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
   cp.queueFamilyIndex = d.qfam;
   VKCHECK(vkCreateCommandPool(d.dev, &cp, nullptr, &c.pool));
@@ -279,15 +286,24 @@ void submit(const Dev& d, Commands& c, VkCommandBuffer cb, const std::vector<VkS
   si.commandBufferInfoCount = 1, si.pCommandBufferInfos = &ci;
   si.signalSemaphoreInfoCount = static_cast<uint32_t>(signals.size()), si.pSignalSemaphoreInfos = signals.data();
   VKCHECK(vkResetFences(d.dev, 1, &c.fence));
-  {
+  // (lost-1) the result taken under the queue lock, said after it (a failure parks its thread: never with the lock held); the
+  // Commands' kind named. AURORA_VK_TRY lost: the walk's Scope asks this submit to answer VK_ERROR_DEVICE_LOST, the driver not called
+  const lost::Doing* doing = lost::doing();
+  VkResult r = VK_ERROR_DEVICE_LOST;
+  if (doing == nullptr || !doing->lose) {
     std::lock_guard lock{g_submitLock};
-    VKCHECK(vkQueueSubmit2(d.queue, 1, &si, c.fence));
+    r = vkQueueSubmit2(d.queue, 1, &si, c.fence);
   }
+  if (r != VK_SUCCESS)
+    lost::failed("vkQueueSubmit2(d.queue, 1, &si, c.fence)", r, __FILE__, __LINE__, c.what);
   if (wait)
     fence_wait(d, c);
 }
 void submit_wait(const Dev& d, Commands& c, VkCommandBuffer cb) { submit(d, c, cb, {}, {}, true); }
-void fence_wait(const Dev& d, Commands& c) { VKCHECK(vkWaitForFences(d.dev, 1, &c.fence, VK_TRUE, UINT64_MAX)); }
+void fence_wait(const Dev& d, Commands& c) {
+  if (const VkResult r = vkWaitForFences(d.dev, 1, &c.fence, VK_TRUE, UINT64_MAX); r != VK_SUCCESS)
+    lost::failed("vkWaitForFences(d.dev, 1, &c.fence, VK_TRUE, UINT64_MAX)", r, __FILE__, __LINE__, c.what);
+}
 VkResult present(const Dev& d, const VkPresentInfoKHR& info) {
   std::lock_guard lock{g_submitLock};
   return vkQueuePresentKHR(d.queue, &info);
@@ -297,8 +313,13 @@ void under_queue_lock(const Dev&, void (*fn)(void*), void* user) {
   fn(user);
 }
 void device_wait_idle(const Dev& d) {
-  std::lock_guard lock{g_submitLock};
-  VKCHECK(vkDeviceWaitIdle(d.dev));
+  VkResult r;
+  {
+    std::lock_guard lock{g_submitLock};
+    r = vkDeviceWaitIdle(d.dev);
+  }
+  if (r != VK_SUCCESS)  // (lost-1: said after the lock)
+    lost::failed("vkDeviceWaitIdle(d.dev)", r, __FILE__, __LINE__);
 }
 VkSemaphore make_semaphore(const Dev& d) {
   VkSemaphoreCreateInfo sc{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};

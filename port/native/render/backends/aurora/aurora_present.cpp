@@ -1520,7 +1520,12 @@ void stop_for_run(const char* why, bool tell_the_player = true) {
   std::fprintf(stderr, "[aurora-present] fatal error, Aurora stopped for the run: %s\n", message);
   std::fflush(stderr);
   s->fatal = true;
-  stop_for_run("a fatal error");
+  // (lost-1) a failed Vulkan call (lib/vk/lost.hpp: a lost device above all): the host ends the program at its frame's end with
+  // its own message, so no "the game is still running" notice over it
+  if (aurora::core::device_failure(nullptr) != nullptr)
+    stop_for_run("the graphics device failed (lib/vk/lost.cpp; the host ends the program with its message)", false);
+  else
+    stop_for_run("a fatal error");
   leave_if_asked();
 #if defined(__GLIBC__)
   // The process's end after this: exit() would run this library's destructors, which wait for what this parked thread
@@ -4071,6 +4076,7 @@ void aurora_present_texture_pack_state(AuroraTexturePackState* out) {
 
 const char* aurora_present_unmet(void) { return aurora::core::unmet_requirement(); }
 const char* aurora_present_pipelines_refused(void) { return aurora::core::pipelines_refused(); }
+const char* aurora_present_device_failed(int* lost) { return aurora::core::device_failure(lost); }  // (lost-1)
 
 void aurora_present_stats(AuroraPresentStats* out) {
   if (out == nullptr)

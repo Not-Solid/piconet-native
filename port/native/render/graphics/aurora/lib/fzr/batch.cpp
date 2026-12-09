@@ -1131,6 +1131,7 @@ bool lift_mark(const char* why) noexcept {
   return true;
 }
 bool lifted() noexcept { return g_lifted.load(std::memory_order_acquire); }
+double cover_lift_ms() noexcept { return g_coverLiftMs.load(std::memory_order_relaxed); }  // (lost-1)
 namespace {
 std::atomic<uint64_t> g_liftFail[2];  // (render1-vk155: THE LIFT CHECK) [0] pipelines, [1] forms made after the lift, no layout cover up
 }

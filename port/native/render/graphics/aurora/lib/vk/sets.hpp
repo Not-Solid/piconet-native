@@ -62,6 +62,7 @@ void forget(uint64_t handle) noexcept;
 struct Counts {
   uint64_t layouts = 0, setLayouts = 0, contents = 0, setsMade = 0;
   uint64_t setsKept = 0, setsLetGo = 0, deadContents = 0, deadAsked = 0;  // (render1-vk77)
+  double makeMs = 0;  // (amd-5: ms in making kept sets: vkAllocateDescriptorSets (and pools made) and their writes)
 };
 Counts counts() noexcept;
 }  // namespace aurora::vk::sets

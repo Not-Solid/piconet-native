@@ -927,12 +927,21 @@ bool making_ahead() noexcept { return pipes::making(); }
 bool caches_settled() noexcept { return pipes::settled(); }
 std::string pipelines_line() noexcept { return pipes::line(); }
 const char* pipelines_refused() noexcept { return pipes::refused_words(); }
-bool vk_try(const char* word) noexcept {
-  // (read once: the words between commas; an unknown word is said once and taken as nothing)
-  static const std::vector<std::string> s_words = [] {
+namespace {
+// (read once: the words between commas, each WORD or WORD=NUMBER; an unknown word is said once and taken as nothing)
+struct TryWord {
+  std::string word;
+  uint64_t value = 0;
+};
+const std::vector<TryWord>& try_words() {
+  static const std::vector<TryWord> s_words = [] {
     // (gpu-1 piece 3: the library words dropmod, nolto, keepdup, linkfmt, stagefmt and nolib are gone with the libraries: unknown now)
-    static const char* const known[] = {"nocache", "serial", "nowave", "nonu", "asamd", "fifo", "sdrsafe", "bgra"};
-    std::vector<std::string> w;
+    // (lost-1) lost / lost=N: a true frame's submit answers VK_ERROR_DEVICE_LOST (lost.hpp test_due)
+    // (amd-5) tablecopy: the texture table's versions copied whole as before (table.hpp); slowbatch=N: a true walk's batch phase
+    // held N ms (vk.cpp walk_pass, a test of a slow PC)
+    static const char* const known[] = {"nocache", "serial", "nowave", "nonu", "asamd", "fifo", "sdrsafe", "bgra", "lost", "robust",
+                                        "tablecopy", "slowbatch"};
+    std::vector<TryWord> w;
     const char* v = std::getenv("AURORA_VK_TRY");
     std::string said;
     for (std::string_view rest = v != nullptr ? v : ""; !rest.empty();) {
@@ -941,16 +950,31 @@ bool vk_try(const char* word) noexcept {
       rest = c == std::string_view::npos ? std::string_view{} : rest.substr(c + 1);
       if (one.empty())
         continue;
-      const bool ok = std::find_if(std::begin(known), std::end(known), [&](const char* k) { return one == k; }) != std::end(known);
+      const size_t eq = one.find('=');
+      const std::string name = one.substr(0, eq);
+      const bool ok = std::find_if(std::begin(known), std::end(known), [&](const char* k) { return name == k; }) != std::end(known);
       if (ok)
-        w.push_back(one);
+        w.push_back({name, eq != std::string::npos ? std::strtoull(one.c_str() + eq + 1, nullptr, 10) : 0});
       said += (said.empty() ? "" : ", ") + one + (ok ? "" : " (unknown: not taken)");
     }
-    if (!said.empty())
-      std::fprintf(stderr, "[vk] AURORA_VK_TRY (an experiment, never a player's default): %s\n", said.c_str());
+    // (amd-5) always said, "none" when none: a player's test start must show the words arrived (the command line's --vk-try and
+    // the file vk-try.txt beside settings.json come here through the program: app_main.c)
+    std::fprintf(stderr, "[vk] AURORA_VK_TRY, the renderer's try words in force (experiments, never a player's default): %s\n",
+                 said.empty() ? "none" : said.c_str());
     return w;
   }();
-  return std::find(s_words.begin(), s_words.end(), word) != s_words.end();
+  return s_words;
+}
+}  // namespace
+bool vk_try(const char* word) noexcept {
+  const auto& w = try_words();
+  return std::find_if(w.begin(), w.end(), [&](const TryWord& t) { return t.word == word; }) != w.end();
+}
+uint64_t vk_try_value(const char* word) noexcept {
+  for (const TryWord& t : try_words())
+    if (t.word == word)
+      return t.value;
+  return 0;
 }
 
 void tell_pipeline(const void* pipeline, const std::string& text, const gpu::RenderPipelineDescriptor& d,

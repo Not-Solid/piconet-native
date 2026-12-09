@@ -34,6 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 N = HERE.parent                     # port/native
 PORT = N.parent
+HOME_DIR = Path.home().resolve()     # (mapped to `home` in every compile: common_head's $pfx)
 
 
 # ---- the old scripts' variables ----------------------------------------------------------------------------------
@@ -260,8 +261,12 @@ def common_head(nj: Ninja, out: Path, L: str):
     nj.var("py", "python3 -I")
     nj.var("fb", "python3 -I " + esc(HERE / "fastbuild.py"))
     # the worktree's own folders are mapped out of what a compile writes (debug info, __FILE__): the same sources
-    # give the same objects in every worktree, so the shared cache's objects are those a compile here would write
-    nj.var("pfx", f"-ffile-prefix-map={esc(PORT.parent)}=runner -ffile-prefix-map={esc(out.parent)}=fastbuild "
+    # give the same objects in every worktree, so the shared cache's objects are those a compile here would write.
+    # The home folder first, as `home`: every other folder under it (the third-party sources, the toolchain, the
+    # protocol's checkout) so that no compile writes the building user's name (handbook/app.md "Private names in
+    # shipped files"). Clang takes the LAST map that matches, so the worktree's and the build folder's come after it.
+    nj.var("pfx", f"-ffile-prefix-map={esc(HOME_DIR)}=home "
+                  f"-ffile-prefix-map={esc(PORT.parent)}=runner -ffile-prefix-map={esc(out.parent)}=fastbuild "
                   "-fdebug-compilation-dir=.")
     nj.var("cdir", esc(WT))
     # (W: the folder that holds the checkout, where the `rel` compiles run: `cd W` in their commands)
@@ -1013,9 +1018,11 @@ def gen_win(out: Path, tree: Path, c: dict) -> str:
     lasts = [p for p in app_list if p.parent == last]
     wraps = " ".join(f"-wrap:{w}" for w in c["WRAPS"])
     exe = out / "piconet-native.exe"
+    # (/pdbaltpath:%_PDB%: the program names its pdb by the file's name alone, not the build folder's path, which holds
+    # the building user's name; a debugger finds the pdb by that name and its GUID in the symbol folder it is given)
     nj.rule("wlink", "grep -v -e '/sim/sim_sdk.o$$' $objs > $exe.rsp && $L/lld-link /nologo /out:$exe /subsystem:windows "
             "/entry:app_cpu_entry "
-            "/machine:x64 /base:0x400000 /dynamicbase:no /debug /pdb:$pdb /force:multiple /opt:ref $first $coreobjs @$exe.rsp $lasts "
+            "/machine:x64 /base:0x400000 /dynamicbase:no /debug /pdb:$pdb /pdbaltpath:%_PDB% /force:multiple /opt:ref $first $coreobjs @$exe.rsp $lasts "
             f"{wraps} {WIN_LIBPATH} msvcrt.lib msvcprt.lib ucrt.lib vcruntime.lib oldnames.lib legacy_stdio_definitions.lib kernel32.lib "
             "user32.lib shell32.lib gdi32.lib ws2_32.lib dbghelp.lib " + NET_WIN_LIBS + " " + VELOPACK_WIN_LINK + " /nodefaultlib:libcmt.lib /manifest:embed /manifestinput:$manifest $res > $exe.link.txt 2>&1 || { grep -v 'duplicate symbol\\|>>> defined' "
             "$exe.link.txt | head -40; exit 1; }", description="link $exe")

@@ -490,7 +490,7 @@ bool upload_atlas(const Dev& d, const std::vector<uint8_t>& rgba, uint32_t w, ui
   Buf up = host_buffer(d, rgba.size());
   std::memcpy(up.p, rgba.data(), rgba.size());
   if (s.commands.pool == VK_NULL_HANDLE)
-    s.commands = make_commands(d);
+    s.commands = make_commands(d, "the preparing screen's ring (its atlas upload, waited)");
   VkCommandBuffer cb = begin(d, s.commands);
   barrier(cb, s.atlas.i, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
   VkBufferImageCopy r{};
