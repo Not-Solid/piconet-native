@@ -2,6 +2,7 @@
 #include "upload.hpp"
 
 #include "frame.hpp"
+#include "lifecheck.hpp"  // (amd-6: AURORA_VK_TRY lifecheck)
 
 #include <algorithm>
 #include <cstring>
@@ -48,6 +49,7 @@ void room(VkDeviceSize n) {
 void write(VkBuffer dst, VkDeviceSize at, const void* bytes, size_t n) noexcept {
   if (dst == VK_NULL_HANDLE || n == 0)
     return;
+  lifecheck::wrote(dst, at, bytes, n);  // (amd-6: AURORA_VK_TRY lifecheck's shadow of the engine's buffers)
   std::lock_guard lock{g_lock};
   room(n);
   std::memcpy(static_cast<uint8_t*>(g_cur.b.p) + g_curAt, bytes, n);
@@ -59,6 +61,7 @@ void write(VkBuffer dst, VkDeviceSize at, const void* bytes, size_t n) noexcept 
 void copy(VkBuffer src, VkDeviceSize srcAt, VkBuffer dst, VkDeviceSize dstAt, VkDeviceSize n) noexcept {
   if (src == VK_NULL_HANDLE || dst == VK_NULL_HANDLE || n == 0)
     return;
+  lifecheck::copied(src, srcAt, dst, dstAt, n);  // (amd-6)
   std::lock_guard lock{g_lock};
   g_ops.push_back({src, dst, srcAt, dstAt, n});
 }

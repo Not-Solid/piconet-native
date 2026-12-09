@@ -40,7 +40,7 @@ layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 colour;
 vec3 linear_of(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))); }
 void main() {
-  vec3 c = linear_of(max(texelFetch(src, ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0)));
+  vec3 c = linear_of(max(texelFetch(src, min(ivec2(gl_FragCoord.xy), textureSize(src, 0) - 1), 0).rgb, vec3(0.0)));  // (amd-6: inside)
   float m = max(c.r, max(c.g, c.b));
   if (m > 1.0) {
     float over = p.n.y - 1.0;

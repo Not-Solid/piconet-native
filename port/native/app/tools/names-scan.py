@@ -82,7 +82,9 @@ def needles():
     if os.path.isfile(lst):
         real = os.path.realpath(lst)
         if real == REPO or real.startswith(REPO + os.sep):
-            sys.exit("names-scan: the name list is inside the repository (its names would ship with the source): keep it outside")
+            print("names-scan: the name list is inside the repository (its names would ship with the source): keep it outside",
+                  file=sys.stderr)
+            sys.exit(2)
         for line in open(lst, encoding="utf-8"):
             line = line.strip()
             if line and not line.startswith("#"):
@@ -96,7 +98,9 @@ def needles():
         add("home path", "/mnt/c/" "Users/" + n)
     short = [t for t in found if len(t) < 3]
     if short:
-        sys.exit(f"names-scan: {len(short)} name(s) under 3 characters ({', '.join(' / '.join(found[t]) for t in short)}): too short to look for")
+        print(f"names-scan: {len(short)} name(s) under 3 characters ({', '.join(' / '.join(found[t]) for t in short)}): too short to look for",
+              file=sys.stderr)
+        sys.exit(2)
     return [(" / ".join(v), k) for k, v in found.items()], bool(wuser), lst if nlist else None
 
 
@@ -201,7 +205,7 @@ class Scan:
         self.words = {}       # path -> {masked word: n}
 
     def mask(self, text):
-        t = text.decode("ascii", "replace")
+        t = text.decode("utf-8", "replace")
         for lbl, _, pa, _ in sorted(self.pats, key=lambda x: -x[1]):
             t = re.sub(pa.pattern.decode("utf-8", "replace"), "<" + lbl.split(" / ")[0] + ">", t)
         return t
@@ -335,6 +339,14 @@ def main(argv):
         print("names-scan: no name to look for (no USER, HOME or other source)", file=sys.stderr)
         return 2
     s = Scan(ns, where)
+    # what is printed never holds a name: the paths given (under the home folder, a Windows profile) are printed with
+    # the home folder as ~ and any other name replaced by its kind
+    homes = sorted({h for h in (os.environ.get("HOME", "").rstrip("/"), os.path.realpath(os.environ.get("HOME", "/")))
+                    if len(h) > 1}, key=len, reverse=True)
+    def say(text, err=False):
+        for h in homes:
+            text = text.replace(h + "/", "~/")
+        print(s.mask(text.encode("utf-8", "replace")), file=sys.stderr if err else sys.stdout)
     left = 0
     s.show = show
     for top in paths:
@@ -351,23 +363,23 @@ def main(argv):
         elif os.path.isfile(top):
             s.file(top, top)
         else:
-            print(f"names-scan: no file or folder {top}", file=sys.stderr)
+            say(f"names-scan: no file or folder {top}", True)
             return 2
     for path, counts, places in s.hits:
-        say = "; ".join(f"{lbl} {a + u} times ({a} UTF-8, {u} UTF-16)" for lbl, (a, u) in sorted(counts.items()))
-        print(f"names-scan: REFUSED: {path}: {say}")
+        said = "; ".join(f"{lbl} {a + u} times ({a} UTF-8, {u} UTF-16)" for lbl, (a, u) in sorted(counts.items()))
+        say(f"names-scan: REFUSED: {path}: {said}")
         if path.lower().endswith(SYMBOLS):
             print("    (a symbol file: kept for reading crash reports, never given to players: leave it out of the folder)")
         if where:
             for k, n in sorted(places.items(), key=lambda x: -x[1]):
                 print(f"    {n:7d}  {k}")
             for w, n in sorted(s.words.get(path, {}).items(), key=lambda x: -x[1]):
-                print(f"        {n:5d}x  {w}")
+                print(f"        {n:5d}x  {w}")   # (masked already: Scan.mask)
     if not quiet:
         for path, why in s.unopened:
-            print(f"names-scan: not opened: {path}: {why}")
+            say(f"names-scan: not opened: {path}: {why}")
     src = ", ".join(kinds) + ("" if have_win else "; no Windows user (no cmd.exe)") + (f"; the list {lst}" if lst else "")
-    print(f"names-scan: {len(s.hits)} file(s) with a hit, of {s.files} scanned ({s.inner} inside packed files); "
+    say(f"names-scan: {len(s.hits)} file(s) with a hit, of {s.files} scanned ({s.inner} inside packed files); "
           f"{len(ns)} strings looked for ({src}), as UTF-8 and UTF-16LE"
           + (f"; {left} symbol file(s) left out (--leave-out-symbols)" if nosym else ""))
     return 3 if s.hits else 0

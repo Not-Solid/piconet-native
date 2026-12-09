@@ -88,22 +88,22 @@ uint gen_base(uint inst) {{
 }}
 vec4 gen_rd(uint i) {{
   if (i >= FZI_BLOCK) {{
-    return fzr_data[fzr_slots[fzi_i].user0 + (i - FZI_BLOCK)];
+    return fzr_data[fzr_di(fzr_slots[fzr_si(fzi_i)].user0 + (i - FZI_BLOCK))];
   }}
   if (i < FZI_AT + 3u) {{
-    return fzr_slots[fzi_i].data[i - FZI_AT];
+    return fzr_slots[fzr_si(fzi_i)].data[i - FZI_AT];
   }}
   return vec4(0.0);
 }}
-uint gen_line(uint inst) {{ return fzr_slots[inst].user1; }}
+uint gen_line(uint inst) {{ return fzr_slots[fzr_si(inst)].user1; }}
 vec4 gen_own_clip(uint inst, vec3 mv, mat4 proj) {{
-  return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[inst].motion)] * proj;
+  return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[fzr_si(inst)].motion)] * proj;
 }}
 vec4 gen_own_prev(uint inst, vec3 pos, bool own, vec3 mv, mat4 proj, mat4 prevProj) {{
   if (fzr_picture().x != 0.0) {{
-    return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[inst].motion) + FZR_CLASSES] * proj;
+    return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[fzr_si(inst)].motion) + FZR_CLASSES] * proj;
   }}
-  return own ? fzr_mv_apply(fzr_prev[inst], vec4(pos, 1.0)) * prevProj : vec4(mv, 1.0) * prevProj;
+  return own ? fzr_mv_apply(fzr_prev[fzr_pi(inst)], vec4(pos, 1.0)) * prevProj : vec4(mv, 1.0) * prevProj;
 }}
 vec4 gen_motion(vec4 cur, vec4 prev, uint inst) {{ return fzr_motion_px(cur, prev, inst); }}
 uint gen_twin() {{ return uint(fzr_camera._pad[0].x); }}

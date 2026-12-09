@@ -136,6 +136,8 @@ build)
     [ -z "$RT" ] || echo "runtime-from $RT"
   } > "$D/STAGED_FROM"
   say "$D/STAGED_FROM:"; sed 's/^/    /' "$D/STAGED_FROM"
+  # a folder made from this stage by hand leaves this PC only through player-folder.sh (no symbols, scanned)
+  say "this stage holds the symbol files (they never leave this PC); a folder for someone else: $here/player-folder.sh $D NEW"
   exec "$0" check "$SYS" "$D" "$COMMIT"
   ;;
 check)

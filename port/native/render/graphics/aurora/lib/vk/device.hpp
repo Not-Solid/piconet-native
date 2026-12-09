@@ -17,6 +17,7 @@
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
+#include <source_location>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -83,8 +84,9 @@ Buf mapped_buffer(const Dev& d, VkDeviceSize n, VkBufferUsageFlags usage);
 // (render1-vk7) THROUGH VMA: a sampled 2D ARRAY image of `mips` mips and `layers` layers (sampled, transfer source and
 // destination) and its 2D_ARRAY view read through `map`
 Img texture_array(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mips, uint32_t layers, VkComponentMapping map);
-void destroy(const Dev& d, Buf& b);  // (either kind: VMA's or a plain allocation's)
-void destroy(const Dev& d, Img& i);
+// (either kind: VMA's or a plain allocation's; amd-6: `at`, who let it go, named by AURORA_VK_TRY lifecheck)
+void destroy(const Dev& d, Buf& b, std::source_location at = std::source_location::current());
+void destroy(const Dev& d, Img& i, std::source_location at = std::source_location::current());
 VkSampler make_sampler(const Dev& d, VkFilter filter, VkSamplerAddressMode address);
 
 // ---- commands ----

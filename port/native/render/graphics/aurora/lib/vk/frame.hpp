@@ -5,6 +5,7 @@
 #include "device.hpp"
 
 #include <functional>
+#include <source_location>
 
 namespace aurora::vk {
 struct FramePicture {
@@ -29,11 +30,12 @@ const Dev& device() noexcept;  // (the backend's one device: made at its first u
 // (an image, a buffer, a view, a pipeline, a descriptor pool) is let go there instead of after an idle wait. Before the backend's
 // device is up, `fn` runs at once.
 constexpr uint32_t kInFlight = 2;
-void retire(std::function<void()> fn) noexcept;
+// (amd-6) `at`: who told it (AURORA_VK_TRY lifecheck names it at every let-go, lifecheck.hpp)
+void retire(std::function<void()> fn, std::source_location at = std::source_location::current()) noexcept;
 // (render1-vk53) A TRUE FRAME's RECORDED COMMANDS ARE REUSED by its pictures between (vk.cpp frame_end), so what is told to retire()
 // while pictures between are drawn is held until the next TRUE frame's submit and goes with it. retire_frame: what ONLY the
 // commands of the frame being recorded now reference (its staging: upload.cpp's chunks) goes with that frame, true or between.
-void retire_frame(std::function<void()> fn) noexcept;
+void retire_frame(std::function<void()> fn, std::source_location at = std::source_location::current()) noexcept;
 
 // ---- (render1-vk5) FRAME HOOKS: callbacks at named points of the backend's frame (vk3's frame tail, vk4's post passes) ----
 // Each is called on the render worker with the frame's command buffer, recording (no render pass open), and the EFB.

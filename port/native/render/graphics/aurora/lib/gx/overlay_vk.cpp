@@ -21,7 +21,7 @@ layout(location = 0) out vec4 o_colour;
 vec3 to_linear(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))); }
 vec3 to_srgb(vec3 c) { return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThanEqual(c, vec3(0.0031308))); }
 void main() {
-  vec3 c = to_linear(max(texelFetch(source, ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0)));
+  vec3 c = to_linear(max(texelFetch(source, min(ivec2(gl_FragCoord.xy), textureSize(source, 0) - 1), 0).rgb, vec3(0.0)));  // (amd-6)
   vec3 r = max(vec3(dot(m.r0.xyz, c), dot(m.r1.xyz, c), dot(m.r2.xyz, c)), vec3(0.0));
   o_colour = vec4(to_srgb(r), 1.0);
 }

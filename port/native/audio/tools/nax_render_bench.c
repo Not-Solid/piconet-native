@@ -309,7 +309,7 @@ static uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 
 static int mask_bit(const uint32_t m[4], int w) { return (int)(m[w >> 5] >> (w & 31) & 1u); }
 static int s_conv;           /* --conv console: the renderer's voices in the console's character (else the clean sinc) */
-static const char* s_class;  /* --class all|stream|adpcm|adpcm:RATE|pcm: only those voices, against the exact mixer */
+static const char* s_class;  /* --class all|stream|nostream|adpcm|adpcm:RATE|pcm: only those voices, against the exact mixer */
 
 /* the voices by kind: a stream (a looped PCM16 voice: the music), ADPCM by the rate it starts at (the ratio at the AI's
  * rate; a sample played at its own pitch starts at its own rate), other PCM */
@@ -349,6 +349,8 @@ static int class_wanted(vclass c)
     return 1;
   if (!strcmp(s_class, "stream"))
     return c.kind == 1;
+  if (!strcmp(s_class, "nostream")) /* (crackle-1: the game's music off: every voice but the streams) */
+    return c.kind != 1;
   if (!strcmp(s_class, "pcm"))
     return c.kind == 3;
   if (!strncmp(s_class, "adpcm", 5))
@@ -811,6 +813,8 @@ static int corpus(const char* path, double rate, const char* wav_path, double fr
   printf("  starts %" PRIu64 ", stops %" PRIu64 ", joined running %" PRIu64 ", streams re-anchored %" PRIu64
          ", ghosts stolen %" PRIu64 ", limiter samples %" PRIu64 "\n",
          c.starts, c.stops, c.joins, c.reanchored, c.ghosts_stolen, c.limiter_samples);
+  printf("  the output's discontinuities (crackle-1's count): %" PRIu64 ", the largest %.4f at %.3f s\n", c.crackles,
+         (double)c.crackle_most, (double)c.crackle_most_frame / NAX_RND_MIX_RATE);
   printf("  the console's compressor as the renderer applies it: %" PRIu64 " falls (-4 dB over a list, +0.4 dB a list "
          "back), the mix under it %.2f s of %.1f s (%.2f%%)\n", c.compressor_hits, (double)c.compressor_frames / NAX_RND_MIX_RATE,
          (double)lists * 0.005, 100.0 * (double)c.compressor_frames / NAX_RND_MIX_RATE / ((double)lists * 0.005 + 1e-9));

@@ -17,11 +17,17 @@
 #ifndef VK_LIMITS_AS
 #define VK_LIMITS_AS(p)
 #endif
-#ifndef VK_TRY_ROBUST  // (lost-1: AURORA_VK_TRY's robust in the renderer; the bench: off)
-#define VK_TRY_ROBUST() false
+#ifndef VK_TRY_ROBUST  // (lost-1: AURORA_VK_TRY's robust in the renderer; the bench: off. amd-6: by the driver's id)
+#define VK_TRY_ROBUST(driverId) false
 #endif
 #ifndef VK_DEVICE_MADE
 #define VK_DEVICE_MADE(d, p)
+#endif
+// (amd-6) AURORA_VK_TRY's addrmap in the renderer (addrmap.hpp: the GPU addresses of our memory, told by the driver); the bench: off
+#ifndef VK_ADDRMAP_INSTANCE
+#define VK_ADDRMAP_INSTANCE() false
+#define VK_INSTANCE_MADE(inst, debugUtils)
+#define VK_ADDRMAP_DEVICE(phys, listed, feature) false
 #endif
 #define VKB_DECL(n) PFN_##n n = nullptr;
 VKB_FNS(VKB_DECL)
@@ -113,8 +119,13 @@ Instance make_instance(const std::vector<const char*>& wanted, bool colorspace V
   app.apiVersion = VK_API_VERSION_1_3;
   VkInstanceCreateInfo ic{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   ic.pApplicationInfo = &app;
+  bool debugUtils = false;  // (amd-6: AURORA_VK_TRY addrmap)
+  if (VK_ADDRMAP_INSTANCE() && has_ext(e, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
+    on.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME), debugUtils = true;
   ic.enabledExtensionCount = static_cast<uint32_t>(on.size()), ic.ppEnabledExtensionNames = on.data();
   VKCHECK(vkCreateInstance(&ic, nullptr, &r.inst));
+  VK_INSTANCE_MADE(r.inst, debugUtils);
+  (void)debugUtils;
   return r;
 }
 
@@ -387,10 +398,14 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
   // (lost-1) AURORA_VK_TRY's robust (an experiment, never a default): robust buffer access and (1.3) robust image access where the
   // device has them, so an out-of-bounds read of a buffer or an image is defined instead of a fault: a lost device that goes away
   // with it was such a read
-  if (VK_TRY_ROBUST()) {
+  // (amd-6) and ON BY DEFAULT ON AMD's OWN DRIVER (VK_DRIVER_ID_AMD_PROPRIETARY), a stop-gap: a player's RX 6650 XT lost the device
+  // at every start of 0.7.51 and not with it; AURORA_VK_TRY norobust turns it off there (a test)
+  if (VK_TRY_ROBUST(pr.drv.driverID)) {
     f2E.features.robustBufferAccess = f2.features.robustBufferAccess;
     v13E.robustImageAccess = v13.robustImageAccess;
-    std::fprintf(VK_OUT, VK_TAG ": AURORA_VK_TRY robust: robustBufferAccess %u, robustImageAccess %u (where the device has them)\n",
+    std::fprintf(VK_OUT, VK_TAG ": ROBUST ACCESS on (%s): robustBufferAccess %u, robustImageAccess %u (where the device has them)\n",
+                 pr.drv.driverID == VK_DRIVER_ID_AMD_PROPRIETARY ? "AMD's own driver: the stop-gap, AURORA_VK_TRY norobust turns it off"
+                                                                  : "AURORA_VK_TRY robust",
                  f2.features.robustBufferAccess, v13.robustImageAccess);
   }
   tail = &f2E.pNext;
@@ -445,6 +460,10 @@ Dev make_device(int gpu, VkInstance instance VK_DEF(VK_NULL_HANDLE), VkSurfaceKH
                d.deviceFault ? "enabled (a lost device's cause is asked of the driver)" : has_ext(exts, VK_EXT_DEVICE_FAULT_EXTENSION_NAME)
                                                                                            ? "listed, its feature not offered"
                                                                                            : "not offered by this driver");
+  // (amd-6) AURORA_VK_TRY addrmap: VK_EXT_device_address_binding_report where offered (the GPU addresses of our memory, addrmap.hpp)
+  VkPhysicalDeviceAddressBindingReportFeaturesEXT abE{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ADDRESS_BINDING_REPORT_FEATURES_EXT};
+  if (VK_ADDRMAP_DEVICE(d.phys, has_ext(exts, VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME), abE))
+    chain(abE), on.push_back(VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME);
   uint32_t qn = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(d.phys, &qn, nullptr);
   std::vector<VkQueueFamilyProperties> qf(qn);

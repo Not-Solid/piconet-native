@@ -2183,7 +2183,45 @@ default; `=ab` a measure): GX bundle runs equal to a run of the true frame befor
   Test: `AURORA_VK_TRY=lost` (the third true frame's submit after the cover's lift answers VK_ERROR_DEVICE_LOST, the driver not
   called) or `lost=N` (frame N's). `AURORA_VK_TRY=robust` (an experiment for a player whose device is lost, never a default):
   robustBufferAccess and robustImageAccess enabled where the device has them (`[vk]: AURORA_VK_TRY robust: ...`): a loss that
-  goes away with it was an out-of-bounds read.
+  goes away with it was an out-of-bounds read. (amd-6) ON BY DEFAULT ON AMD's OWN DRIVER (driverID AMD_PROPRIETARY: Windows'
+  Adrenalin; RADV and every other card unchanged), a stop-gap for the lost device of a player's RX 6650 XT on 0.7.51 (lost at
+  every start without it, not with it): device.cpp `VK_TRY_ROBUST`; `AURORA_VK_TRY=norobust` turns it off there (a test). The
+  start says `[vk]: ROBUST ACCESS on (AMD's own driver: ...)`.
+  (amd-6, a player's RX 6650 XT on 0.7.51: VK_EXT_device_fault "an invalid read" 62 ms after the lift) Each frame row of the
+  recent past also says `its buffers (amd-6): records H bytes 0..N, storage H ..., GX vertices H (this frame's N bytes), GX
+  indices H ..., indirect H bytes A..B` (lost.hpp Sent). THE FAULT ADDRESS's OWNER (lib/vk/addrmap.cpp, `AURORA_VK_TRY=addrmap`,
+  off by default): VK_EXT_debug_utils + VK_EXT_device_address_binding_report where offered, the driver's reports of every GPU
+  address range bound and unbound kept; at a fault each address is said against them (`[vk]   IN: memory H 0x..0x.. BOUND |
+  UNBOUND (let go) at T ms`, `OURS: buffer|image H at its memory's offset O ... made by ..., alive | LET GO at T ms`, `JUST
+  PAST: ...`); without the word: `the address's owner: NOT LEARNT` (the game never learns its memory's GPU addresses).
+  THE LIFE CHECK (lib/vk/lifecheck.cpp, `AURORA_VK_TRY=lifecheck`, a test on any card, off by default): installed over the
+  device's entry points at make_device (`VK_DEVICE_MADE`). NOTHING is destroyed: destroy() (device.cpp), vkDestroy* of views,
+  images, buffers, pipelines, samplers, vkFreeMemory, vkFreeDescriptorSets, a pool's destroy and vkFreeCommandBuffers mark the
+  objects dead with WHO let them go (retire / retire_frame carry their caller's file:line, the list and the frame told: frame.hpp
+  `std::source_location`) and keep them. Every vkCmd naming an object is noted with the pass recording (walk_pass); at EVERY
+  vkQueueSubmit2 each primary and each executed secondary is checked (a secondary run again by a picture between: `RUN AGAIN`):
+  a dead object, a bound set's contents (a dead buffer/view/sampler; in the texture table: any slot naming a dead view: the
+  table has no PARTIALLY_BOUND, so every slot must be valid), a range past its buffer (index ranges, each indirect command's
+  index range, dynamic offsets, copies), an indirect draw's commands changed since its first submit, a set without
+  update-after-bind written after its bind, a copy into indices a re-run piece reads; THE ENGINE's DATA-DRIVEN READS (the
+  slots, the slots before and the data buffers watched from batch.cpp make_gpu, every CPU write into them shadowed from
+  upload.cpp): each draw's instances against the slots, each slot's user0 + 20 against the data, the generated forms' record
+  base fzr_data[user0 + 20] (.y .z .w) against the data; and at each vkCmdDraw, a pushed image smaller than the rendering's
+  area (a texelFetch at the pixel would read past it); and at every let-go, set write and
+  command buffer begin, whether a submit not yet done (its fence not signalled) names it. Findings: `[vk-life] FAILURE (KIND,
+  #N): ...` (the first 48 of each kind), and `[vk-life] THE LIFE CHECK (frame N | at the device failure): submits checked ...,
+  FAILURES: ...: PASS|FAILURE` every 600 true frames and at a failure. Memory grows for the run (a test). Two more test words
+  (amd-6, off by default, never a fix by default): `retirehold[=N]` (every submit's retire list held N submits more, 8 when no
+  N, at most 240: run when the slot of the submit N later is waited, so a let-go outlasts N more submits on the one queue) and
+  `walkwhole` (every picture between walked whole, none runs the true frame's recorded pieces again: the path the GPU time by
+  pass takes).
+  READS INSIDE THEIR IMAGES AND BUFFERS (amd-6, the Vulkan rules without robust access): every texelFetch / imageLoad of our
+  own passes at a pixel is clamped to the image (`min(px, textureSize - 1)`: the scene load's look, machine and lay, the
+  colour filter, HDR's PQ pass, the motion blur gather's pixel fetches, the G-buffer view, the EFB copies' MSAA blit; the
+  others were already clamped or guarded: the copies' depth and XFB, the blur's prep and tiles, the scene load's depth,
+  keep-depth and measure). Every data-driven index of the engine's texts goes through the prelude's `fzr_si` / `fzr_pi` /
+  `fzr_di` (batch.cpp glsl_prelude: min against the array's length; in range unchanged, out of range the last element), and
+  the motion twin's projection before (gen.cpp gen_prev) is skipped when its place fa < 4 (the core's place before kept).
 - **Every pipeline is made whole** (gpu-1 piece 3; replaced amd-3's safe level, its ladder and THE CLIMB): the game's, the EFB
   clear's and the passes' pipelines are made by vk_core.inl `monolithic` on every card (no graphics pipeline library, no link,
   the libraries' extensions never enabled and not required). Deleted with it: lib/vk/whole.cpp (`vk_safe_level.txt`, the vendor

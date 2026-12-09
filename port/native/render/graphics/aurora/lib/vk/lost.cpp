@@ -2,6 +2,8 @@
 #include "lost.hpp"
 
 #include "frame.hpp"  // (kInFlight)
+#include "addrmap.hpp"  // (amd-6: the fault address's owner)
+#include "lifecheck.hpp"  // (amd-6: THE LIFE CHECK's line at a failure)
 
 #include "vk.hpp"  // (vk_try, vk_try_value)
 #include "../fzr/batch.hpp"  // (cover_lift_ms)
@@ -113,6 +115,7 @@ void say_device_fault(const Dev* d) {
                  static_cast<unsigned long long>(a.addressPrecision),
                  static_cast<unsigned long long>(a.reportedAddress & ~(a.addressPrecision - 1)),
                  static_cast<unsigned long long>((a.reportedAddress & ~(a.addressPrecision - 1)) + a.addressPrecision - 1));
+    addrmap::say(a.reportedAddress, a.addressPrecision);  // (amd-6: whose memory it is, where it can be learnt)
   }
   for (uint32_t i = 0; i < counts.vendorInfoCount && i < 32; ++i) {
     const VkDeviceFaultVendorInfoEXT& v = vendors[i];
@@ -151,6 +154,14 @@ void say_recent() {
                  static_cast<unsigned long long>(s.frame), s.kind, g_sentMs[k % kSent], s.frame > doneNow ? ", NOT known done" : ", done",
                  s.passes, s.draws, s.indirect, s.commands, s.most, s.firstBound, s.made, static_cast<unsigned long long>(s.textures),
                  static_cast<unsigned long long>(s.uploads));
+    std::fprintf(stderr, "[vk]     its buffers (amd-6): records %016llx bytes 0..%llu, storage %016llx bytes 0..%llu, GX vertices %016llx "
+                 "(this frame's %llu bytes), GX indices %016llx (this frame's %llu bytes), indirect %016llx bytes %llu..%llu\n",
+                 static_cast<unsigned long long>(s.records), static_cast<unsigned long long>(s.recordsBytes),
+                 static_cast<unsigned long long>(s.storage), static_cast<unsigned long long>(s.storageBytes),
+                 static_cast<unsigned long long>(s.vertices), static_cast<unsigned long long>(s.vertexBytes),
+                 static_cast<unsigned long long>(s.indices), static_cast<unsigned long long>(s.indexBytes),
+                 static_cast<unsigned long long>(s.indirectBuf), static_cast<unsigned long long>(s.indirectAt),
+                 static_cast<unsigned long long>(s.indirectAt + s.indirectBytes));
   }
   const uint32_t f = g_freedN.load(std::memory_order_acquire);
   // (the retire queue lets a frame's objects go when that frame's slot is waited, kInFlight walks later: "frame F walked, the GPU done
@@ -265,6 +276,7 @@ void failed(const char* call, VkResult r, const char* file, int line, const char
   if (d != nullptr && d->say != nullptr)
     d->say(d->user);
   say_recent();
+  lifecheck::line("at the device failure");  // (amd-6: AURORA_VK_TRY lifecheck; nothing without it)
   std::snprintf(g_words, sizeof g_words, "%s returned %s (%d) on %s, frame %llu, %s", call_name(call).c_str(), result_name(r),
                 static_cast<int>(r), dev != nullptr ? dev->props.deviceName : "the graphics card", static_cast<unsigned long long>(frame),
                 since);

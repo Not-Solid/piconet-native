@@ -455,11 +455,24 @@ static void music_log_list(void)
     s_mlg.lists++;
 }
 
+/* (a race's first list: its levels start where the mix wants them, not at full: each race has its own copies of
+ * these (SIM_INST), made at full, and the ramps took 50 ms to bring the music down with Music off (a burst of the
+ * course's music at every race's start and at the program's start, -24 dBFS: crackle-1, 2026-12-08), 250 ms to shut
+ * a new menu race's sounds under the menus; Music Volume and Sound Effects Volume under 100 the same. Nothing of that
+ * race was heard before its first list: no step) */
+static SIM_INST int s_rs_begun;
 static void race_sounds_list(void)
 {
     const int heard = RS_HEARD;
     const int lists = heard ? STAND_LISTS : RACE_SOUNDS_LISTS;   /* (heard under the menu: a stand's fade) */
     const int32_t target = heard && !RS_STANDS ? 32768 : 0, step = (32768 + lists - 1) / lists;
+    if (!s_rs_begun) {
+        s_rs_begun = 1;
+        s_rs_gain = target;
+        s_mx_music = mix_q15(music_mix()), s_mx_effects = mix_q15(s_mix_effects);
+        /* (s_gm, the host music engine's own, is left as it was: a race's own music starts full and the engine takes
+         * it over with its crossfade, app_music.c) */
+    }
     s_rs_gain = s_rs_gain < target ? (s_rs_gain + step > target ? target : s_rs_gain + step)
                                    : (s_rs_gain - step < target ? target : s_rs_gain - step);
     const int state = s_rs_gain == 32768 ? 1 : s_rs_gain == 0 ? 0 : -1;
@@ -845,6 +858,7 @@ static double s_last_pull_ms;        /* (the device's thread) */
  * driver takes the request at the first AI tick, the voice is mixed at the second; as on the console). The log says
  * each click's list and the time from the read to its push; a microphone hears it at the speaker (handbook/app.md) */
 int app_sound_click_test;
+int app_sound_crackle_trace;   /* --sound-crackle-trace (crackle-1): each discontinuity at the renderer's output said */
 static double s_click_read_ms;
 static uint64_t s_click_field;
 /* the way to the speakers: the renderer (app_sound_render.c, audio/include/nax/render.h) makes the game's sound at

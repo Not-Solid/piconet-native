@@ -13,7 +13,7 @@
 #define APP_VERSION_H
 
 #define APP_NAME "Piconet"
-#define APP_VERSION "0.7.51"
+#define APP_VERSION "0.7.52"
 #define APP_LINE "0.7"
 /* what a recording says ran the game (fzgx::Host::Recorder's engine): "native" and "jit" are the recomp's (its module,
  * the emulator's JIT); this program is the game's code compiled from the decomp */

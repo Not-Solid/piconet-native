@@ -939,8 +939,10 @@ const std::vector<TryWord>& try_words() {
     // (lost-1) lost / lost=N: a true frame's submit answers VK_ERROR_DEVICE_LOST (lost.hpp test_due)
     // (amd-5) tablecopy: the texture table's versions copied whole as before (table.hpp); slowbatch=N: a true walk's batch phase
     // held N ms (vk.cpp walk_pass, a test of a slow PC)
+    // (amd-6) lifecheck: THE LIFE CHECK (lifecheck.hpp); retirehold[=N]: every retire list held N submits more (vk.cpp);
+    // walkwhole: pictures between walked whole, none on the true frame's recorded pieces (vk.cpp)
     static const char* const known[] = {"nocache", "serial", "nowave", "nonu", "asamd", "fifo", "sdrsafe", "bgra", "lost", "robust",
-                                        "tablecopy", "slowbatch"};
+                                        "tablecopy", "slowbatch", "lifecheck", "retirehold", "walkwhole", "norobust"};
     std::vector<TryWord> w;
     const char* v = std::getenv("AURORA_VK_TRY");
     std::string said;

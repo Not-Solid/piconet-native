@@ -542,6 +542,32 @@ typedef struct rsrc
   int64_t x32_last;
 } rsrc;
 
+/* (crackle-1) what the renderer did lately (a ring), read when a discontinuity is traced; and the traced lines */
+enum { CK_HAPS = 128, CK_LINES = 64, CK_LINE = 640 };
+typedef struct ck_happening
+{
+  int64_t at;    /* the mix's frame */
+  char kind;     /* S J G X A L H C (nax/render.h nax_rnd_set_trace) */
+  uint8_t voice;
+  float g;       /* (S J G A) the record's voice gain */
+  uint32_t extra;
+} ck_happening;
+typedef struct ck_state
+{
+  float x1[2], x2[2], ms[2]; /* the last two samples a channel, the running mean square of d2 */
+  int64_t cand_at[2];        /* a sample over the bound waiting for the 10 ms after it (-1 none) */
+  float cand_d[2], cand_msb[2], cand_x[2];
+  double acc[2];             /* ... the 10 ms after it: the sum of d2's square, and how many */
+  int cnt[2];
+  int64_t last;              /* the last frame over the bound */
+  int trace;
+  ck_happening hap[CK_HAPS];
+  uint32_t hap_w;
+  char lines[CK_LINES][CK_LINE];
+  uint32_t tr_w, tr_r;       /* (the device's thread writes, the game's reads) */
+  uint64_t tr_lost;
+} ck_state;
+
 enum { CONV_FIFO = 32, CONV_RING = 4 * CONV_FIFO }; /* mix-rate frames rendered at a time for the output's conversion
                                                      * (its ring: the converters of a channel pair each read it) */
 struct nax_rnd
@@ -622,6 +648,7 @@ struct nax_rnd
   int click_left;          /* frames of the click still to add */
   int click_frames;
   nax_rnd_counts c;
+  ck_state ck;             /* (crackle-1) the output's discontinuities */
   char said[160];
   int said_new;
   int fx_said[8];
@@ -668,6 +695,8 @@ nax_rnd* nax_rnd_create(double out_rate, nax_rnd_link* link)
   r->level = 0.0f, r->level_to = 1.0f, r->caller_level = 1.0f;
   r->click_frames = (int)(rate / 1000.0);
   r->nch = 2;
+  r->ck.last = INT64_MIN / 4;
+  r->ck.cand_at[0] = r->ck.cand_at[1] = -1;
   { /* (bake-1) the acoustics' record level reads through the renderer's own carry bank and fractional delay */
     const acou_kit kit = {acou_carry, CTAPS / 2, &s_fd[0][0], 2 * FD_H, FD_PH};
     r->acou = acou_create(rate, &kit);
@@ -1195,6 +1224,102 @@ static void voice_render(nax_rnd* r, rvoice* v, int n, float* bus[BUSES])
     v->on = 0; /* (played out: its depop ramp and the kernel's tail are through) */
 }
 
+/* ---- crackle-1: discontinuities at the renderer's output, counted (always) and traced (nax_rnd_set_trace) ----
+ * Per output channel of the pair heard (the front pair, the ears) the second difference d2[n] = x[n] - 2x[n-1] + x[n-2]
+ * of the mix (48 kHz, after the limiter): a sample whose |d2| passes NAX_RND_NAX_RND_CK_RATIO times the RMS of d2 over the 10 ms before
+ * it (a running mean of its square) and NAX_RND_CK_FLOOR of full scale is a discontinuity; those closer than 5 ms are one. A
+ * sound's own sharp attack out of silence counts too: the number is what the output did, not only the renderer's
+ * faults. Cheap: a few operations a sample. */
+static void ck_hap(nax_rnd* r, char kind, int voice, float g, uint32_t extra)
+{
+  ck_happening* h = &r->ck.hap[r->ck.hap_w++ & (CK_HAPS - 1)];
+  h->at = r->pos, h->kind = kind, h->voice = (uint8_t)voice, h->g = g, h->extra = extra;
+}
+static void ck_trace(nax_rnd* r, int64_t at, int c, float d, float rms, float x)
+{
+  const uint32_t w = r->ck.tr_w, rd = LD(&r->ck.tr_r);
+  if (w - rd >= CK_LINES)
+  {
+    r->ck.tr_lost++;
+    return;
+  }
+  char* b = r->ck.lines[w & (CK_LINES - 1)];
+  int n = snprintf(b, CK_LINE, "mix frame %lld (%.4f s) ch %d: |d2| %.4f (%.1f x the 10 ms before), the sample %+.4f; "
+                   "level %.2f, compressor %.1f dB, limiter %llu; the 10 ms before:", (long long)at, (double)at / r->rate,
+                   c, (double)d, rms > 0 ? (double)(d / rms) : 999.0, (double)x, (double)r->level, (double)r->comp_db,
+                   (unsigned long long)r->c.limiter_samples);
+  const int64_t from = at - (int64_t)(0.010 * r->rate);
+  for (uint32_t k = 0; k < CK_HAPS && n < CK_LINE - 40; k++)
+  {
+    const ck_happening* h = &r->ck.hap[(r->ck.hap_w - CK_HAPS + k) & (CK_HAPS - 1)];
+    if (!h->kind || h->at < from || h->at > at)
+      continue;
+    n += snprintf(b + n, (size_t)(CK_LINE - n), " %c%d@%.1f", h->kind, h->voice, (double)(h->at - at) * 1000.0 / r->rate);
+    if (h->kind == 'S' || h->kind == 'J' || h->kind == 'G' || h->kind == 'A')
+      n += snprintf(b + n, (size_t)(CK_LINE - n), "(g%.2f%s)", (double)h->g, h->extra ? " stream" : "");
+  }
+  ST(&r->ck.tr_w, w + 1);
+}
+static void ck_run(nax_rnd* r, const float* lr, int n)
+{
+  const float a = (float)(1.0 / (0.010 * r->rate)), gap = (float)(0.005 * r->rate);
+  const int64_t win = (int64_t)(0.010 * r->rate), hole = (int64_t)(0.0005 * r->rate) + 1;
+  const float rr = NAX_RND_CK_RATIO * NAX_RND_CK_RATIO;
+  for (int s = 0; s < n; s++)
+  {
+    const float* o = lr + (size_t)s * (size_t)r->nch;
+    const int64_t at = r->pos + s;
+    for (int c = 0; c < 2; c++)
+    {
+      const float x = o[c], d = x - 2.0f * r->ck.x1[c] + r->ck.x2[c];
+      r->ck.x2[c] = r->ck.x1[c], r->ck.x1[c] = x;
+      const float ms = r->ck.ms[c], dd = d * d;
+      if (r->ck.cand_at[c] >= 0)
+      { /* a sample over the bound waits for the 10 ms after it: a click stands out of both sides (a sharp sound that
+         * goes on, a drum's hit, does not) */
+        const int64_t k = at - r->ck.cand_at[c];
+        if (k > hole)
+          r->ck.acc[c] += dd, r->ck.cnt[c]++;
+        if (k >= win)
+        {
+          const float cd = r->ck.cand_d[c], ref = 0.5f * (r->ck.cand_msb[c] + (float)(r->ck.acc[c] / (r->ck.cnt[c] ? r->ck.cnt[c] : 1)));
+          const int64_t ca = r->ck.cand_at[c];
+          r->ck.cand_at[c] = -1;
+          if (cd * cd > rr * ref)
+          {
+            if ((float)(ca - r->ck.last) > gap)
+            {
+              r->c.crackles++;
+              if (r->ck.trace)
+                ck_trace(r, ca, c, cd, sqrtf(ref), r->ck.cand_x[c]);
+            }
+            if (cd > r->c.crackle_most)
+              r->c.crackle_most = cd, r->c.crackle_most_frame = (uint64_t)ca;
+            r->ck.last = ca;
+          }
+        }
+      }
+      else if (dd > NAX_RND_CK_FLOOR * NAX_RND_CK_FLOOR && dd > rr * ms)
+        r->ck.cand_at[c] = at, r->ck.cand_d[c] = fabsf(d), r->ck.cand_msb[c] = ms, r->ck.cand_x[c] = x,
+        r->ck.acc[c] = 0.0, r->ck.cnt[c] = 0;
+      const float m = ms + (dd - ms) * a;
+      r->ck.ms[c] = m < 1e-20f ? 0.0f : m; /* (no denormal numbers in silence) */
+    }
+  }
+}
+
+void nax_rnd_set_trace(nax_rnd* r, int on) { r->ck.trace = on != 0; }
+uint64_t nax_rnd_trace_lost(const nax_rnd* r) { return r->ck.tr_lost; }
+int nax_rnd_trace_take(nax_rnd* r, char* out, int n)
+{
+  const uint32_t rd = r->ck.tr_r;
+  if (rd == LD(&r->ck.tr_w) || n <= 0)
+    return 0;
+  snprintf(out, (size_t)n, "%s", r->ck.lines[rd & (CK_LINES - 1)]);
+  ST(&r->ck.tr_r, rd + 1);
+  return 1;
+}
+
 /* ---- a record applied ---- */
 /* an ARAM write before the record (checked against the streams once the record's places are known) */
 static void aram_note(nax_rnd* r, uint32_t dst, uint32_t len)
@@ -1371,6 +1496,7 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
   if (r->acou)
     acou_list(r->acou, &l->acou); /* (acoustics) */
   const int rejoin = from_quiet || l->resync;
+  ck_hap(r, 'L', 0, 0.0f, (uint32_t)l->number);
   int seen[NAX_RND_VOICES] = {0};
   for (int e = 0; e < l->n; e++)
   {
@@ -1391,6 +1517,7 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
       {
         voice_release(r, v, cpu_state ? stop : fade);
         r->c.stops++;
+        ck_hap(r, 'X', in->voice, 0.0f, 0);
       }
       continue;
     }
@@ -1405,6 +1532,7 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
         r->c.starts++;
       else
         r->c.joins++;
+      ck_hap(r, cpu_addr || cpu_state ? 'S' : 'J', in->voice, vg, (uint32_t)v->stream);
       (void)rejoin;
       continue;
     }
@@ -1421,6 +1549,8 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
     for (int i = 0; i < 16; i++)
       v->acc.coef[i] = (int16_t)v->pb[NAX_PB_ADPCM + i];
     v->acc.gain = v->pb[NAX_PB_ADPCM + 16];
+    if (fabsf(vg - v->vgain) > 0.25f)
+      ck_hap(r, 'G', in->voice, vg, (uint32_t)v->stream);
     voice_levels_from(v, in->pb, vg);
     voice_place(r, v, in, 0);
     v->ramp_left = r->list_frames;
@@ -1447,6 +1577,7 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
       if (v->lead_ms < STREAM_BEHIND_MS || v->lead_ms > STREAM_AHEAD_MS)
       {
         r->c.reanchored_behind += v->lead_ms < STREAM_BEHIND_MS;
+        ck_hap(r, 'A', in->voice, vg, 1);
         voice_release(r, v, fade);
         voice_start(r, v, in->pb, vg, fade);
         voice_place(r, v, in, 1);
@@ -1465,6 +1596,7 @@ static void apply(nax_rnd* r, const nax_rnd_list* l)
     { /* not in the record: the game's voice no longer runs */
       voice_release(r, &r->v[i], fade);
       r->c.stops++;
+      ck_hap(r, 'X', i, 0.0f, 1);
     }
   for (int a = 0; a < 2; a++)
   {
@@ -1893,6 +2025,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       r->comp_attack = 1;
       r->comp_slope = (-4.0f - r->comp_db) / (float)r->list_frames;
       r->c.compressor_hits++;
+      ck_hap(r, 'C', 0, 0.0f, 0);
     }
     if (r->comp_attack)
     {
@@ -1991,6 +2124,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       if (r->refl[q].key)
         r->refl[q].fresh = 1, r->refl[q].quiet = SRC_TAIL + 1, r->refl[q].air = 0.0f;
   }
+  ck_run(r, lr, n); /* (crackle-1: the output's discontinuities counted) */
   { /* a source no voice holds any more and whose sound has run out (its console ring carried too) is free */
     int held[SRC_N] = {0};
     for (int i = 0; i < SLOTS_V; i++)
@@ -2083,6 +2217,7 @@ static void pull_mix(nax_rnd* r, float* lr, int frames, double now_ms)
     r->stalled = 1;
     r->level_to = 0.0f;
     r->c.hitches++;
+    ck_hap(r, 'H', 0, 0.0f, 0);
   }
 }
 

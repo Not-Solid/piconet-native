@@ -106,7 +106,7 @@ layout(push_constant) uniform U { vec2 offset; vec2 scale; uint opaqueAlpha; } u
 layout(location = 0) in vec2 i_uv;
 layout(location = 0) out vec4 o_colour;
 void main() {
-  ivec2 at = ivec2(floor(i_uv * vec2(textureSize(src))));
+  ivec2 at = clamp(ivec2(floor(i_uv * vec2(textureSize(src)))), ivec2(0), textureSize(src) - 1);  // (amd-6: inside, always)
   int n = textureSamples(src);
   vec4 c = vec4(0.0);
   for (int i = 0; i < n; ++i)

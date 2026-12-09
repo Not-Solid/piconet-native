@@ -1,6 +1,8 @@
 // THE VULKAN DEVICE AND CORE RESOURCE API (device.hpp says what it is): vk_bench's core (vk_core.inl) in aurora::vk, plus the
 // calls the renderer's backend adds.
 #include "device.hpp"
+#include "addrmap.hpp"  // (amd-6: AURORA_VK_TRY addrmap)
+#include "lifecheck.hpp"  // (amd-6: AURORA_VK_TRY lifecheck)
 #include "lost.hpp"  // (lost-1: a failed call)
 #include "sets.hpp"  // (render1-vk77: forget)
 
@@ -49,9 +51,13 @@ bool vk_try(const char* word) noexcept;  // (vk.hpp; amd-0731: the device's "asa
 #define VK_OUT stderr
 #define VK_DEF(...)
 #define VK_AS_AMD() vk_try("asamd")
-#define VK_TRY_ROBUST() vk_try("robust")
+#define VK_TRY_ROBUST(id) (vk_try("robust") || ((id) == VK_DRIVER_ID_AMD_PROPRIETARY && !vk_try("norobust")))  // (amd-6)
 #define VK_LIMITS_AS(p) limits::simulate((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
-#define VK_DEVICE_MADE(d, p) limits::watch((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors)
+#define VK_DEVICE_MADE(d, p) \
+  limits::watch((p).p2.properties.limits, (p).diP, (p).pushP.maxPushDescriptors), lifecheck::install(d), addrmap::install(d)  // (amd-6)
+#define VK_ADDRMAP_INSTANCE() addrmap::want_instance_extension()
+#define VK_INSTANCE_MADE(inst, debugUtils) addrmap::instance_made(inst, debugUtils)
+#define VK_ADDRMAP_DEVICE(phys, listed, feature) addrmap::want_device_feature(phys, listed, feature)
 // (lost-1) a failed call: said, kept for the host, the renderer stopped for the run (lost.hpp); never exit
 #define VK_FAILED(text, r, line) ::aurora::vk::lost::failed(text, r, __FILE__, line)
 #include "vk_core.inl"
@@ -150,6 +156,16 @@ void vma_line(const Dev& d, const char* when) noexcept {
   }
   std::fprintf(stderr, "[vk-mem] %s: VMA:%s\n", when, s.c_str());
 }
+namespace {
+// (amd-6, AURORA_VK_TRY addrmap) a VMA object's memory and place, for a fault address's owner (addrmap.hpp)
+void vma_made(const Dev& d, uint64_t handle, const char* kind, VmaAllocation al, const char* what) {
+  if (!addrmap::on() || al == VK_NULL_HANDLE)
+    return;
+  VmaAllocationInfo info{};
+  vmaGetAllocationInfo(vma(d), al, &info);
+  addrmap::made(handle, kind, info.deviceMemory, info.offset, info.size, what);
+}
+}  // namespace
 Img texture_image(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mips, VkComponentMapping map, VkImageUsageFlags extraUsage) {
   Img r{};
   VkImageCreateInfo ic{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
@@ -161,6 +177,8 @@ Img texture_image(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mip
   VmaAllocation al = VK_NULL_HANDLE;
   VKCHECK(vmaCreateImage(vma(d), &ic, &ac, &r.i, &al, nullptr));
   r.a = al;
+  lifecheck::made_image(r.i, w, h, "texture_image (VMA)");
+  vma_made(d, reinterpret_cast<uint64_t>(r.i), "image", al, "texture_image (VMA)");
   VkImageViewCreateInfo vc{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
   vc.image = r.i, vc.viewType = VK_IMAGE_VIEW_TYPE_2D, vc.format = f, vc.components = map;
   vc.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, ic.mipLevels, 0, 1};
@@ -179,6 +197,8 @@ Buf staging_buffer(const Dev& d, VkDeviceSize n) {
   VmaAllocationInfo info{};
   VKCHECK(vmaCreateBuffer(vma(d), &bc, &ac, &r.b, &al, &info));
   r.a = al, r.p = info.pMappedData;
+  lifecheck::made_buffer(r.b, bc.size, r.p, "staging_buffer (VMA)");
+  vma_made(d, reinterpret_cast<uint64_t>(r.b), "buffer", al, "staging_buffer (VMA)");
   return r;
 }
 Buf mapped_buffer(const Dev& d, VkDeviceSize n, VkBufferUsageFlags usage) {
@@ -193,6 +213,8 @@ Buf mapped_buffer(const Dev& d, VkDeviceSize n, VkBufferUsageFlags usage) {
   VmaAllocationInfo info{};
   VKCHECK(vmaCreateBuffer(vma(d), &bc, &ac, &r.b, &al, &info));
   r.a = al, r.p = info.pMappedData;
+  lifecheck::made_buffer(r.b, bc.size, r.p, "mapped_buffer (VMA)");
+  vma_made(d, reinterpret_cast<uint64_t>(r.b), "buffer", al, "mapped_buffer (VMA)");
   return r;
 }
 Img texture_array(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mips, uint32_t layers, VkComponentMapping map) {
@@ -206,6 +228,8 @@ Img texture_array(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mip
   VmaAllocation al = VK_NULL_HANDLE;
   VKCHECK(vmaCreateImage(vma(d), &ic, &ac, &r.i, &al, nullptr));
   r.a = al;
+  lifecheck::made_image(r.i, w, h, "texture_array (VMA)");
+  vma_made(d, reinterpret_cast<uint64_t>(r.i), "image", al, "texture_array (VMA)");
   VkImageViewCreateInfo vc{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
   vc.image = r.i, vc.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY, vc.format = f, vc.components = map;
   vc.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, ic.mipLevels, 0, ic.arrayLayers};
@@ -213,9 +237,14 @@ Img texture_array(const Dev& d, VkFormat f, uint32_t w, uint32_t h, uint32_t mip
   return r;
 }
 
-void destroy(const Dev& d, Buf& b) {
+void destroy(const Dev& d, Buf& b, std::source_location at) {
   lost::freed("buffer", reinterpret_cast<uint64_t>(b.b));  // (lost-1: the recent past, said at a failure)
   sets::forget(reinterpret_cast<uint64_t>(b.b));  // (render1-vk77: the kept sets that hold it die with it)
+  addrmap::let_go(reinterpret_cast<uint64_t>(b.b));  // (amd-6: AURORA_VK_TRY addrmap)
+  if (lifecheck::let_go_buffer(b.b, at)) {  // (amd-6, AURORA_VK_TRY lifecheck: marked dead, kept)
+    b = Buf{};
+    return;
+  }
   if (b.a != nullptr) {
     vmaDestroyBuffer(vma(d), b.b, static_cast<VmaAllocation>(b.a));
     b = Buf{};
@@ -227,9 +256,14 @@ void destroy(const Dev& d, Buf& b) {
     vkFreeMemory(d.dev, b.m, nullptr);
   b = Buf{};
 }
-void destroy(const Dev& d, Img& i) {
+void destroy(const Dev& d, Img& i, std::source_location at) {
   lost::freed("image", reinterpret_cast<uint64_t>(i.i));  // (lost-1: the recent past, said at a failure)
   sets::forget(reinterpret_cast<uint64_t>(i.v));  // (render1-vk77: the kept sets that hold its view die with it)
+  addrmap::let_go(reinterpret_cast<uint64_t>(i.i));  // (amd-6: AURORA_VK_TRY addrmap)
+  if (lifecheck::let_go_image(i.i, i.v, at)) {  // (amd-6, AURORA_VK_TRY lifecheck: marked dead, kept)
+    i = Img{};
+    return;
+  }
   if (i.v != VK_NULL_HANDLE)
     vkDestroyImageView(d.dev, i.v, nullptr);
   if (i.a != nullptr) {

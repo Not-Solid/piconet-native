@@ -323,6 +323,37 @@ lacks "NET (fake"
 row_end
 FEEDS=
 
+# 8. the names check (names-scan.py; handbook/app.md "Private names in shipped files"): a made-up name, in a list kept
+#    outside the repository (PICONET_PRIVATE_NAMES), planted in a package's file, then in a file that leaves the PC
+printf '# made up by release-test.sh\nZq Planted Realname\n' > "$T/private-names"
+plant() { python3 -I -c 'import sys; open(sys.argv[1], "wb").write(b"\0" + "Zq Planted Realname".encode("utf-16-le"))' "$1"; }
+cp -rp "$T/out-070" "$T/out-names-pack" && plant "$T/out-names-pack/pkg/pack/planted.dll"
+export PICONET_PRIVATE_NAMES=$T/private-names
+TS=$T; case $T in "$HOME"/*) TS="~${T#"$HOME"}";; esac   # (names-scan.py prints a path under the home folder as ~/...)
+run refuse-names-pack 3 0.7.0 --out "$T/out-names-pack" --from "$T/from-065"
+has "names-scan: REFUSED: $TS/out-names-pack/pkg/pack/planted.dll: listed name 1 times (0 UTF-8, 1 UTF-16)" \
+    "holds the building user's name or home path"
+lacks "Zq Planted" "Realname"
+row_end
+cp -rp "$T/out-070" "$T/out-names-feed" &&
+  python3 -I -c '
+import sys, zipfile
+with open(sys.argv[1], "wb") as f:
+    f.write(b"MZ" + b"\0" * 64)
+with zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("lib/app/Piconet.exe", "built by Zq Planted Realname")
+' "$T/out-names-feed/pkg/feed/Piconet.Launcher-beta-Setup.exe"
+run refuse-names-feed 3 0.7.0 --out "$T/out-names-feed" --from "$T/from-065"
+has "names-scan: REFUSED: $TS/out-names-feed/pkg/feed/Piconet.Launcher-beta-Setup.exe!lib/app/Piconet.exe: listed name 1 times" \
+    "release: REFUSED (names): a file that would leave this PC holds the building user's name or home path"
+lacks "Zq Planted" "Realname"
+row_end
+run names-clean-pass 0 0.7.0 --out "$T/out-070" --from "$T/from-065"
+has "names-scan: 0 file(s) with a hit" "listed name"
+lacks "REFUSED (names)"
+row_end
+unset PICONET_PRIVATE_NAMES
+
 echo
 if [ "$FAILS" = 0 ]; then echo "release-test: PASS: $ROWS of $ROWS rows ($T)"; exit 0; fi
 echo "release-test: FAIL: $FAILS of $ROWS rows ($T)"; exit 1

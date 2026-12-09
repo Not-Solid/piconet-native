@@ -43,3 +43,5 @@ if [ "${IMMSEED:-}" != none ]; then cp "$SEED" "$T/fzr_imm_seed.bin"; fi
 if [ -f "$RT/AURORA_COMMIT" ]; then cp "$RT/AURORA_COMMIT" "$T/AURORA_COMMIT"; fi
 echo "trymake: runtime files from $M"
 ls "$T"; sha256sum "$T/piconet-native.exe" "$T/aurora-present.dll" | cut -c1-16
+# (a try folder holds the pdbs and race.win: it is for this PC; a folder for someone else is made by player-folder.sh)
+echo "trymake: $T is for this PC (pdbs, race.win): never hand it on; a folder for someone else: $(dirname "$0")/player-folder.sh STAGE NEW"

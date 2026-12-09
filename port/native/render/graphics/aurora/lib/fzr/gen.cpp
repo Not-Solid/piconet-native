@@ -235,16 +235,16 @@ std::string head_of(uint32_t maps, Head kind = Head::Table) {
   }
   // (render1-vk69: gen_cbase, the way's constant block: the same vec4 of the engine's record, its .z; models.cpp's flush writes both;
   // render1-vk73: gen_sbase, the scene block (gen.hpp kSceneVec4), its .y)
-  s += R"(uint gen_base(uint inst) { return floatBitsToUint(fzr_data[fzr_slots[inst].user0 + 20u]).w; }
-uint gen_cbase(uint inst) { return floatBitsToUint(fzr_data[fzr_slots[inst].user0 + 20u]).z; }
-uint gen_sbase(uint inst) { return floatBitsToUint(fzr_data[fzr_slots[inst].user0 + 20u]).y; }
-vec4 gen_rd(uint i) { return fzr_data[i]; }
+  s += R"(uint gen_base(uint inst) { return floatBitsToUint(fzr_data[fzr_di(fzr_slots[fzr_si(inst)].user0 + 20u)]).w; }
+uint gen_cbase(uint inst) { return floatBitsToUint(fzr_data[fzr_di(fzr_slots[fzr_si(inst)].user0 + 20u)]).z; }
+uint gen_sbase(uint inst) { return floatBitsToUint(fzr_data[fzr_di(fzr_slots[fzr_si(inst)].user0 + 20u)]).y; }
+vec4 gen_rd(uint i) { return fzr_data[fzr_di(i)]; }
 vec4 gen_clip(uint inst, vec3 pos) { return fzr_clip(inst, pos); }
 vec4 gen_clip_view(uint inst, vec3 mv) {
   if (fzr_hidden(inst)) {
     return vec4(2.0, 2.0, 2.0, 1.0);
   }
-  return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[inst].motion)] * fzr_camera.proj;
+  return vec4(mv, 1.0) * fzr_corr[fzr_class_row(fzr_slots[fzr_si(inst)].motion)] * fzr_camera.proj;
 }
 )";
   // (the place in the picture before: the core's in a picture between; in a true frame the ENGINE's, as material.cpp's vertex
@@ -254,15 +254,18 @@ vec4 gen_clip_view(uint inst, vec3 mv) {
   vec4 prev = fzr_clip_prev(inst, pos);
   if (fzr_picture().x == 0.0) {
     vec4 mpos = vec4(pos, 1.0);
-    vec4 pm = fzr_mv_apply(fzr_prev[inst], mpos);
-    uint anchorAt = fzr_slots[inst].user1;
-    uint da = fzr_slots[inst].user0;
+    vec4 pm = fzr_mv_apply(fzr_prev[fzr_pi(inst)], mpos);
+    uint anchorAt = fzr_slots[fzr_si(inst)].user1;
+    uint da = fzr_slots[fzr_si(inst)].user0;
     if (anchorAt != 0u) {
-      vec3 rel = vec3(dot(fzr_data[da + 3u], mpos), dot(fzr_data[da + 4u], mpos), dot(fzr_data[da + 5u], mpos));
-      pm = fzr_mv_apply(fzr_prev[anchorAt - 1u], vec4(rel, 1.0));
+      vec3 rel = vec3(dot(fzr_data[fzr_di(da + 3u)], mpos), dot(fzr_data[fzr_di(da + 4u)], mpos), dot(fzr_data[fzr_di(da + 5u)], mpos));
+      pm = fzr_mv_apply(fzr_prev[fzr_pi(anchorAt - 1u)], vec4(rel, 1.0));
     }
-    uint fa = floatBitsToUint(fzr_data[da + 19u].w);
-    prev = pm * mat4(fzr_data[fa - 4u], fzr_data[fa - 3u], fzr_data[fa - 2u], fzr_data[fa - 1u]);
+    // (amd-6) fa < 4: no projection before (its index would wrap under 0): the core's place before kept
+    uint fa = floatBitsToUint(fzr_data[fzr_di(da + 19u)].w);
+    if (fa >= 4u) {
+      prev = pm * mat4(fzr_data[fzr_di(fa - 4u)], fzr_data[fzr_di(fa - 3u)], fzr_data[fzr_di(fa - 2u)], fzr_data[fzr_di(fa - 1u)]);
+    }
   }
   return prev;
 }
@@ -273,13 +276,13 @@ vec4 gen_motion(vec4 cur, vec4 prev, uint inst) { return fzr_motion_px(cur, prev
   // the pilots' layout: its base in the w of the engine record's vec4 0; a bone = material::BoneVec4 vec4s: the matrix
   // relative to the slot's, the same of the true frame before by the instance's key, the normal matrix). No set: no motion
   s += fmt::format(R"(vec4 gen_prev_idx(uint inst, vec3 pos, uint bone, vec3 mv, vec4 clip) {{
-  uint bs = floatBitsToUint(fzr_data[fzr_slots[inst].user0].w);
+  uint bs = floatBitsToUint(fzr_data[fzr_di(fzr_slots[fzr_si(inst)].user0)].w);
   if (bs == 0u) {{
     return clip;
   }}
   uint k = bs + min(bone, {}u) * {}u + 3u;
   vec4 p = vec4(pos, 1.0);
-  return gen_prev(inst, vec3(dot(fzr_data[k], p), dot(fzr_data[k + 1u], p), dot(fzr_data[k + 2u], p)), mv, clip);
+  return gen_prev(inst, vec3(dot(fzr_data[fzr_di(k)], p), dot(fzr_data[fzr_di(k + 1u)], p), dot(fzr_data[fzr_di(k + 2u)], p)), mv, clip);
 }}
 )",
                    material::Bones - 1, material::BoneVec4);

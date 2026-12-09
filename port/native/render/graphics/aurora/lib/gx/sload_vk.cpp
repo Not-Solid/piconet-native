@@ -71,7 +71,7 @@ void main() {
   ivec2 px = ivec2(p);
   Pixel q = pixel_at(p);
   float n = q.n; bool sky = q.sky; vec3 v = q.v; vec3 b = q.b;
-  vec4 real = texelFetch(colour, px, 0);
+  vec4 real = texelFetch(colour, min(px, textureSize(colour, 0) - 1), 0);  // (amd-6: each fetch inside its image)
   vec3 w3 = vec3(dot(P.world0, vec4(v, 1.0)), dot(P.world1, vec4(v, 1.0)), dot(P.world2, vec4(v, 1.0)));
   // the void's floor: where this pixel's ray meets the anchor's own ground plane, in its own frame
   vec3 eye = vec3(P.body0.w, P.body1.w, P.body2.w);
@@ -163,8 +163,8 @@ void main() {
   vec2 uv = (p - P.vp.xy) * P.vp.zw;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) { discard; }
   ivec2 px = ivec2(p);
-  vec4 real = texelFetch(colour, px, 0);
-  vec4 back = texelFetch(kept, px, 0);
+  vec4 real = texelFetch(colour, min(px, textureSize(colour, 0) - 1), 0);  // (amd-6: each fetch inside its image)
+  vec4 back = texelFetch(kept, min(px, textureSize(kept, 0) - 1), 0);
   if (real == back) { discard; }  // (not the machine's: untouched)
   Pixel q = pixel_at(p);
   float n = q.n; vec3 v = q.v;
@@ -182,7 +182,7 @@ void main() {
   // build, it fades over the whole change)
   // (nor where its draws wrote no depth: see-through over something else, its shadow and glow on the road, its glass, its
   // burners' light: the depth there is what was before them)
-  bool wrote = texelFetch(depth, px, 0).r != imageLoad(keptDepth, px).r;
+  bool wrote = texelFetch(depth, inside(px), 0).r != imageLoad(keptDepth, min(px, imageSize(keptDepth) - 1)).r;
   if (!own || !wrote) { o_colour = vec4(mix(back.rgb, real.rgb, sstep(0.0, whole, s)), real.a); return; }
   float facing = 1.0, edge = 0.0;
   if (own) {
@@ -260,7 +260,7 @@ void main() {
 const char* const kLay = R"(#version 460
 layout(set = 0, binding = 0) uniform sampler2D kept;
 layout(location = 0) out vec4 o_colour;
-void main() { o_colour = texelFetch(kept, ivec2(gl_FragCoord.xy), 0); }
+void main() { o_colour = texelFetch(kept, min(ivec2(gl_FragCoord.xy), textureSize(kept, 0) - 1), 0); }  // (amd-6: inside)
 )";
 
 constexpr uint32_t Ring = 64, SlotBytes = 1024, WordBytes = 256;

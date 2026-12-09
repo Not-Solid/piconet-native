@@ -58,6 +58,12 @@ struct Sent {
   const char* kind = "";
   uint32_t draws = 0, indirect = 0, commands = 0, most = 0, firstBound = 0, passes = 0, made = 0;  // (made: pipelines made in its walk)
   uint64_t textures = 0, uploads = 0;
+  // (amd-6) WHAT IT BOUND: the frame's buffers (handles) and the bytes of each its commands read: the records (dynamic uniforms),
+  // the storage, the GX vertices and indices (the frame's region; the retained regions follow it in the same buffers), the items'
+  // indirect commands (its region of the indirect buffer: [indirectAt, indirectAt + indirectBytes)). A picture between on the
+  // recorded commands reads the true frame's storage and indices (0 bytes here: not written again)
+  uint64_t records = 0, recordsBytes = 0, storage = 0, storageBytes = 0, vertices = 0, vertexBytes = 0, indices = 0, indexBytes = 0;
+  uint64_t indirectBuf = 0, indirectAt = 0, indirectBytes = 0;
 };
 void sent(const Sent& s) noexcept;
 void done(uint64_t frame) noexcept;

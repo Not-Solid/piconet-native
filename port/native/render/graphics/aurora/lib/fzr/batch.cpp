@@ -24,6 +24,7 @@
 #include "../vk/sets.hpp"
 #include "../vk/gx_buffers.hpp"
 #include "../vk/upload.hpp"
+#include "../vk/lifecheck.hpp"  // (amd-6: AURORA_VK_TRY lifecheck)
 #include "dolphin/gx/GXAurora.h"
 
 #include <algorithm>
@@ -272,8 +273,9 @@ void make_gpu(uint32_t slotCap, uint32_t dataCap) {
   }
   const uint32_t sc = std::max({slotCap, g_gpu.slotCap, 1u}), dc = std::max({dataCap, g_gpu.dataCap, 1u});
   // (the old contents copied over on the GPU in order with the staged writes; the set-0 contents told again)
-  const auto grow = [&](vk::Buf& b, uint64_t was, uint64_t now) {
+  const auto grow = [&](vk::Buf& b, uint64_t was, uint64_t now, const char* role) {
     vk::Buf n = vk::mapped_buffer(*vd, now, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    vk::lifecheck::watch(n.b, role);  // (amd-6: AURORA_VK_TRY lifecheck: the draws' slot and data reads checked)
     if (b.p != nullptr) {  // (render1-vk13: the old let go once no frame in flight reads it)
       vk::upload::copy(b.b, 0, n.b, 0, was);
       vk::retire([old = b, vd]() mutable { vk::destroy(*vd, old); });
@@ -281,13 +283,13 @@ void make_gpu(uint32_t slotCap, uint32_t dataCap) {
     b = n;
   };
   if (sc > g_gpu.slotCap) {
-    grow(g_gpu.vkSlots, uint64_t{g_gpu.slotCap} * kSlotBytes, uint64_t{sc} * kSlotBytes);
-    grow(g_gpu.vkPrev, uint64_t{g_gpu.slotCap} * kPrevBytes, uint64_t{sc} * kPrevBytes);
+    grow(g_gpu.vkSlots, uint64_t{g_gpu.slotCap} * kSlotBytes, uint64_t{sc} * kSlotBytes, "slots");
+    grow(g_gpu.vkPrev, uint64_t{g_gpu.slotCap} * kPrevBytes, uint64_t{sc} * kPrevBytes, "prev");
     g_gpu.grows += g_gpu.slotCap != 0;
     g_gpu.slotCap = sc;
   }
   if (dc > g_gpu.dataCap) {
-    grow(g_gpu.vkData, uint64_t{g_gpu.dataCap} * 16, uint64_t{dc} * 16);
+    grow(g_gpu.vkData, uint64_t{g_gpu.dataCap} * 16, uint64_t{dc} * 16, "data");
     g_gpu.grows += g_gpu.dataCap != 0;
     g_gpu.dataCap = dc;
   }
@@ -1201,6 +1203,13 @@ layout(set = 0, binding = 4, std430) readonly buffer B_fzr_data {
   vec4 fzr_data[];
 };
 const uint FZR_CLASSES = 420u;
+// (amd-6) EVERY INDEX FROM DATA KEPT INSIDE ITS ARRAY: an instance, a slot's user0 and the places read from the records are
+// data, not proven inside the bound buffers by the texts; a read past a storage buffer's end is undefined without robust
+// access (a player's RX 6650 XT lost the device on such a read). In range the index is unchanged (no picture changes); out of
+// range the last element is read
+uint fzr_si(uint s) { return min(s, uint(fzr_slots.length()) - 1u); }
+uint fzr_pi(uint s) { return min(s, uint(fzr_prev.length()) - 1u); }
+uint fzr_di(uint i) { return min(i, uint(fzr_data.length()) - 1u); }
 // a class's row now (its row before: + FZR_CLASSES): row 0 the header, then a block of 2 FZR_CLASSES rows a screen, bound as far
 // as the screens in use (one in a one-screen race); a class past them takes the last bound one's
 uint fzr_class_row(uint m) {
@@ -1213,11 +1222,11 @@ vec4 fzr_picture() { return fzr_corr[0][0]; }
 vec4 fzr_mv_apply(vec4 mv[3], vec4 p) { return vec4(dot(mv[0], p), dot(mv[1], p), dot(mv[2], p), 1.0); }
 // (row-major matrices, as the GX uniforms: v * M is M v)
 vec4 fzr_view(uint s, vec3 p) {
-  FzrSlot slot = fzr_slots[s];
+  FzrSlot slot = fzr_slots[fzr_si(s)];
   return fzr_mv_apply(slot.mv, vec4(p, 1.0)) * fzr_corr[fzr_class_row(slot.motion)];
 }
 // kSlotHidden (bit 2): not drawn this frame (batch_visible's count, or the part's own): every vertex outside the picture
-bool fzr_hidden(uint s) { return (fzr_slots[s].flags & 4u) != 0u; }
+bool fzr_hidden(uint s) { return (fzr_slots[fzr_si(s)].flags & 4u) != 0u; }
 vec4 fzr_clip(uint s, vec3 p) {
   if (fzr_hidden(s)) {
     return vec4(2.0, 2.0, 2.0, 1.0);
@@ -1225,11 +1234,11 @@ vec4 fzr_clip(uint s, vec3 p) {
   return fzr_view(s, p) * fzr_camera.proj;
 }
 vec4 fzr_clip_prev(uint s, vec3 p) {
-  FzrSlot slot = fzr_slots[s];
+  FzrSlot slot = fzr_slots[fzr_si(s)];
   if (fzr_picture().x != 0.0) {
     return fzr_mv_apply(slot.mv, vec4(p, 1.0)) * fzr_corr[fzr_class_row(slot.motion) + FZR_CLASSES] * fzr_camera.proj;
   }
-  return fzr_mv_apply(fzr_prev[s], vec4(p, 1.0)) * fzr_camera.projPrev;
+  return fzr_mv_apply(fzr_prev[fzr_pi(s)], vec4(p, 1.0)) * fzr_camera.projPrev;
 }
 // the Motion attachment's value (AURORA_MBLUR's RG16Float place: x right, y down, render pixels), as the GX shader writes it
 // kSlotOverride (bit 3; sload2, batch 9): the slot's code (flags >> 8) against the picture's header (rows 1, 2: base.xy,
@@ -1238,7 +1247,7 @@ vec4 fzr_clip_prev(uint s, vec3 p) {
 vec4 fzr_motion_px(vec4 cur, vec4 prev, uint s) {
   vec2 now = cur.xy / cur.w;
   vec2 then = prev.xy / prev.w;
-  uint fl = fzr_slots[s].flags;
+  uint fl = fzr_slots[fzr_si(s)].flags;
   vec2 d = then - now;
   bool still = (fl & 1u) != 0u || fzr_picture().w != 0.0;
   if ((fl & 8u) != 0u) {

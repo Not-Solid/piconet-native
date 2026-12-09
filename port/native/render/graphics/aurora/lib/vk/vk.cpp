@@ -21,6 +21,7 @@
 #include "frame_tail.hpp"
 #include "gpu_passes.hpp"
 #include "hidden.hpp"
+#include "lifecheck.hpp"  // (amd-6: AURORA_VK_TRY lifecheck)
 #include "lost.hpp"  // (lost-1: a failed call, a lost device)
 #include "gx_buffers.hpp"
 #include "pipelines.hpp"
@@ -132,6 +133,10 @@ std::vector<std::function<void()>> g_retireFrame;  // (render1-vk53, retire_fram
 // a set a pending command buffer used)
 std::vector<std::function<void()>> g_retireWalk;
 bool g_inTrueWalk = false;  // (under g_retireLock)
+// (amd-6) AURORA_VK_TRY retirehold[=N] (a test, off by default): every submit's retire list held N submits more (8 when no N; at
+// most 240), run when the slot of the submit N later is waited: a let-go then outlasts N more submits, true or between, on the one
+// queue (a fence covers every earlier submit). It stops a crash that is a reader later than the retire list allows
+std::deque<std::vector<std::function<void()>>> g_retireHeld;  // (under g_retireLock)
 
 // THE BACKEND's DEVICE, made once at its first use on whichever thread asks first (device(), a replay, a texture told): with the
 // window's surface when there is a window (vk3's tail::make_window_device), else headless
@@ -1502,6 +1507,10 @@ uint32_t slow_batch_ms() noexcept {
 void walk_pass(Walk& wk, const gfx::detail::RenderPass& pass, uint32_t index) {
   using namespace gfx::detail;
   ++wk.c.passes;
+  struct PassNamed {  // (amd-6, AURORA_VK_TRY lifecheck: the pass its findings name)
+    PassNamed(uint32_t i, const char* l) { lifecheck::pass_now(static_cast<int32_t>(i), l); }
+    ~PassNamed() { lifecheck::pass_now(-1, nullptr); }
+  } named{index, pass.label.c_str()};
   if (!pass.sealed || pass.discardable) {
     ++wk.c.passesLeft;
     left_note(pass);
@@ -1987,7 +1996,16 @@ void mem_line(const char* when) noexcept {
                g_freeCbs.size());
 }
 
-void retire(std::function<void()> fn) noexcept {
+// (amd-6) AURORA_VK_TRY lifecheck: what `fn` lets go names who told it, the list and the frame (lifecheck.hpp)
+static std::function<void()> told(std::function<void()> fn, std::source_location at, const char* how) {
+  if (!lifecheck::on())
+    return fn;
+  return [site = lifecheck::site_of(at, how), f = std::move(fn)] {
+    const lifecheck::Site s{site};
+    f();
+  };
+}
+void retire(std::function<void()> fn, std::source_location at) noexcept {
   if (!fn)
     return;
   if (!g.ok) {  // (no device, no frame in flight: at once)
@@ -1995,9 +2013,11 @@ void retire(std::function<void()> fn) noexcept {
     return;
   }
   std::lock_guard lock{g_retireLock};
-  (g_inTrueWalk ? g_retireWalk : g_retireNext).push_back(std::move(fn));
+  const bool walk = g_inTrueWalk;
+  (walk ? g_retireWalk : g_retireNext)
+      .push_back(told(std::move(fn), at, walk ? "retire, told in a true walk" : "retire, told outside a true walk"));
 }
-void retire_frame(std::function<void()> fn) noexcept {
+void retire_frame(std::function<void()> fn, std::source_location at) noexcept {
   if (!fn)
     return;
   if (!g.ok) {
@@ -2005,7 +2025,7 @@ void retire_frame(std::function<void()> fn) noexcept {
     return;
   }
   std::lock_guard lock{g_retireLock};
-  g_retireFrame.push_back(std::move(fn));
+  g_retireFrame.push_back(told(std::move(fn), at, "retire_frame"));
 }
 
 void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcept {
@@ -2014,6 +2034,7 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
     return;
   const double t0 = now_ms();
   lost::frame_now(frame.frameId);  // (lost-1: the frame a failure on any thread is said with)
+  lifecheck::walk_now(frame.frameId);  // (amd-6: the frame every let-go and finding names)
   const tex::Counts texAtStart = tex::totals();  // (lost-1: what this frame made, said at a failed submit)
   // ---- (render1-vk13) this slot's frame before (kInFlight frames ago) done: its GPU time read, what it referenced let go ----
   Slot& slot = g_slots[g_slotAt];
@@ -2134,7 +2155,10 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
   } else {
     wk.rec->frameId = frame.frameId;
     // (render1-vk70) nor while the overdraw count is on: its queries in the pieces are one frame's, as the GPU time's marks
-    wk.rec->reusable = wk.st == nullptr && wk.count == nullptr && !between;
+    // (amd-6) AURORA_VK_TRY walkwhole (a test, off by default): every picture between walked whole, none runs the true frame's
+    // recorded pieces again (the path the GPU time by pass takes)
+    static const bool s_whole = vk_try("walkwhole");
+    wk.rec->reusable = wk.st == nullptr && wk.count == nullptr && !between && !s_whole;
     piece_begin(wk);
     for (uint32_t i = 0; i < frame.ops.size(); ++i) {
       const FrameOp& op = frame.ops[i];
@@ -2220,6 +2244,15 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
     for (auto& fn : g_retireFrame)
       slot.retire.push_back(std::move(fn));
     g_retireFrame.clear();
+    static const size_t s_hold = vk_try("retirehold") ? std::clamp<size_t>(vk_try_value("retirehold") != 0 ? vk_try_value("retirehold") : 8, 1, 240) : 0;
+    if (s_hold != 0) {
+      g_retireHeld.push_back(std::move(slot.retire));
+      slot.retire.clear();
+      if (g_retireHeld.size() > s_hold) {
+        slot.retire = std::move(g_retireHeld.front());
+        g_retireHeld.pop_front();
+      }
+    }
   }
   const double ts0 = now_ms();
   {
@@ -2248,12 +2281,19 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
       say(h.wk->c, h.frame, "the frame whose submit failed");
     };
     const lost::Scope scope{doing};
+    lifecheck::submit_kind(held.kind);  // (amd-6: the submit its findings name)
     submit(g.d, slot.cmds, wk.cb, {}, {}, false);  // (not waited: frames in flight)
     const tex::Counts now = tex::totals();
     lost::Sent s;
     s.frame = frame.frameId, s.kind = held.kind, s.draws = wk.c.n.drawsRecorded, s.indirect = ind::g_walkDraws, s.commands = ind::g_at;
     s.most = ind::g_walkMost, s.firstBound = reuse ? 0 : wk.c.n.firstBound, s.passes = wk.c.passes, s.made = reuse ? 0 : wk.c.n.made;
     s.textures = now.textures - texAtStart.textures, s.uploads = now.uploads - texAtStart.uploads;
+    s.records = reinterpret_cast<uint64_t>(g.records.b), s.recordsBytes = frame.uniforms.size();
+    s.storage = reinterpret_cast<uint64_t>(g.storage.b), s.storageBytes = reuse ? 0 : frame.storage.size();
+    s.vertices = reinterpret_cast<uint64_t>(gxbuf::vertices()), s.vertexBytes = frame.verts.size();
+    s.indices = reinterpret_cast<uint64_t>(gxbuf::indices()), s.indexBytes = reuse ? 0 : frame.indices.size();
+    s.indirectBuf = reinterpret_cast<uint64_t>(ind::g_buf.b);
+    s.indirectAt = VkDeviceSize{ind::g_region} * ind::kCommands * sizeof(fzr::BatchSub), s.indirectBytes = VkDeviceSize{ind::g_at} * sizeof(fzr::BatchSub);
     lost::sent(s);
   }
   slot.used = true, slot.frameId = frame.frameId, slot.kind = !between ? 0u : reuse ? 1u : 2u;
@@ -2310,6 +2350,10 @@ void frame_end(gfx::detail::FramePacket& frame, const uint8_t* uniforms) noexcep
     hidden::frame_done();
   if (!between)
     note_walk(frame.frameId, wk.c);  // (amd-0731: the probe's words of the last true frame)
+  if (static uint64_t s_lifeAt = 0; lifecheck::on() && !between && frame.frameId >= s_lifeAt + 600) {  // (amd-6: THE LIFE CHECK's line)
+    s_lifeAt = frame.frameId;
+    lifecheck::line(("frame " + std::to_string(frame.frameId)).c_str());
+  }
   {
     const std::vector<uint64_t>& at = shot_frames();
     if (std::find(at.begin(), at.end(), frame.frameId) != at.end()) {

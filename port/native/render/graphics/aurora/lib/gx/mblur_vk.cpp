@@ -123,15 +123,15 @@ void main() {
   vec2 p = gl_FragCoord.xy;
   if (outside(p)) { discard; }
   if (P.show == 1u) {  // (AURORA_MBLUR_SHOW=1, a test's: each pixel's blur, a tile's length white)
-    vec2 v = texelFetch(vdt, ivec2(p), 0).xy;
+    vec2 v = texelFetch(vdt, min(ivec2(p), textureSize(vdt, 0) - 1), 0).xy;
     o_colour = vec4(abs(v.x) / P.most, abs(v.y) / P.most, length(v) / P.most, 1.0);
     return;
   }
-  vec2 vmax = texelFetch(mostt, ivec2(p) / int(P.tile), 0).xy;
+  vec2 vmax = texelFetch(mostt, min(ivec2(p) / int(P.tile), textureSize(mostt, 0) - 1), 0).xy;  // (amd-6: each fetch inside)
   float lmax = length(vmax);
   if (lmax < 0.5) { discard; }
-  vec4 cp = texelFetch(colour, ivec2(p), 0);
-  vec4 vdp = texelFetch(vdt, ivec2(p), 0);
+  vec4 cp = texelFetch(colour, min(ivec2(p), textureSize(colour, 0) - 1), 0);
+  vec4 vdp = texelFetch(vdt, min(ivec2(p), textureSize(vdt, 0) - 1), 0);
   float lvp = max(length(vdp.xy), 0.5);
   float zp = vdp.z;
   // the pixel's own direction as the second, at the neighbourhood's length, unless it barely moves against it

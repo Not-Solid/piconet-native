@@ -196,7 +196,16 @@ typedef struct nax_rnd_counts
   double handoff_sum_ms, handoff_max_ms;  /* over fields: first list push -> its hand-off */
   uint64_t handoff_n;
   uint32_t handoff_bins[NAX_RND_HANDOFF_BINS]; /* the same by NAX_RND_HANDOFF_BIN_MS (the last: that and more) */
+  /* (crackle-1) discontinuities at the renderer's output (the mix, after the limiter; the front pair or the ears): a
+   * sample whose second difference passes NAX_RND_CK_RATIO times its RMS over the 10 ms before and after (judged 10 ms
+   * later) and NAX_RND_CK_FLOOR of full scale, those closer than 5 ms one. A sound's own sharp attack out of silence
+   * counts too. */
+  uint64_t crackles;
+  float crackle_most;             /* ... the largest second difference among them (full scale 1) */
+  uint64_t crackle_most_frame;    /* ... where (the mix's frames, 48 kHz, from the renderer's start) */
 } nax_rnd_counts;
+#define NAX_RND_CK_RATIO 8.0f
+#define NAX_RND_CK_FLOOR 0.004f
 
 /* `rate`: the device's rate (44100, 48000, ...). The renderer reads its records from `link` (NULL: records are given
  * with nax_rnd_apply, offline). */
@@ -277,6 +286,14 @@ double nax_rnd_stream_lead_ms(const nax_rnd* r);
 void nax_rnd_set_level(nax_rnd* r, float level);
 /* a line about something said once (an effect not rendered, ...), polled by the game's thread */
 const char* nax_rnd_said(nax_rnd* r);
+/* (tests, crackle-1: --sound-crackle-trace) each discontinuity counted (nax_rnd_counts.crackles) also said as a line:
+ * where, how large, the output's level, the compressor and limiter, and what the renderer did in the 10 ms before it
+ * (S a voice started by the game, J one joined running (faded in), G a voice's gain from its record changed by more
+ * than a quarter, X a voice stopped or let go, A a stream moved to the game's place, L a record applied, H a stall,
+ * C the compressor's fall). The lines wait in a ring the game's thread empties (nax_rnd_trace_take: 0 none). */
+void nax_rnd_set_trace(nax_rnd* r, int on);
+int nax_rnd_trace_take(nax_rnd* r, char* out, int n);
+uint64_t nax_rnd_trace_lost(const nax_rnd* r);
 
 /* the shared clock (ms, monotonic) */
 double nax_rnd_clock_ms(void);

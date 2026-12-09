@@ -1032,6 +1032,57 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
   the AppImage) and `releases.CHANNEL.json`; `--from` makes the delta (0.7.0 -> 0.7.1: 10 KB). Throwaway defaults
   `Piconet.Test` / `test-native-linux` (a channel of its own: the feed file is one channel's).
 
+## Private names in shipped files (names-1, 2026-12-08)
+
+THE RULE: nothing that leaves this PC holds the build machine's user names (the WSL user, the Windows profile, the
+owner's real name) or its home path: packages, test and try builds handed on, logs or dumps sent on, files given to
+anyone. Up to 0.7.50 (the first upload) every release did: Windows `Piconet.exe` and `aurora-present.dll` once each
+(the linker's pdb path), Linux `piconet-native` 17-163 times (mbed TLS's `__FILE__`, include folders and strings in
+the debug data) and `libaurora-present.so` ~870 times (its `-g1` debug data). 0.7.50 was replaced by a clean build on
+2026-12-08. Never write such a name into the repository, a note, a commit or a test: tests plant made-up names.
+
+- One command before a folder or file leaves this PC: `port/native/app/tools/names-scan.py PATH...` (exit 0: none;
+  3: REFUSED lines, one per file: the file, the kind of name, the count; 2: a usage error). A folder for someone else
+  made from a stage: `port/native/app/tools/player-folder.sh STAGE NEW` (copies the stage without its symbol files,
+  manifest and logs, scans NEW whole; clean: `NEW/NAMES-CHECKED.txt`, exit 0; a hit: `NEW/NOT-FOR-PLAYERS.txt`, exit
+  1). `release-stage.sh build` prints that command at its end; `trymake.sh` says its try folder (pdbs, race.win) is for
+  this PC only. A log or dump sent on: scan it too (Windows logs and minidumps hold the player's own paths).
+- What it looks for: the names of the user who runs it, from the environment, never from the repository: `$USER`,
+  `$HOME`'s last part, the Windows profile's `%USERNAME%` and `%USERPROFILE%` (cmd.exe under WSL), git's global
+  `user.name` (here the owner's real name), the lines of a list kept OUTSIDE the repository (`$PICONET_PRIVATE_NAMES`,
+  else `~/.config/piconet/private-names`; one inside the repository is refused, exit 2), and the home paths ($HOME,
+  `C:\Users\N`, `C:/Users/N`, and the same under WSL's `/mnt/c`). Each as UTF-8 and UTF-16LE, ASCII letters in any case. Packed files
+  are opened, nested: zip/nupkg, a zip appended to a program (Setup.exe's package), an AppImage's squashfs
+  (unsquashfs), gzip, xz. A delta package's patches cannot be read alone (compressed against the version before):
+  listed "not opened"; applied they give the full package's files, which are scanned. It never prints a name: paths
+  are printed with the home folder as `~` and any name replaced by its kind. `--where` adds each hit's place (a
+  program's section: the pdb path, a source file path, debug data, a run path), `--context` the words around it
+  (names masked), `--leave-out-symbols` skips `*.pdb` and `*.debug`.
+- Where a release runs it (no switch skips it): `release-stage.sh check` over the stage, `pkg/pack` and the AppDir's
+  `usr/bin` (symbol files left out), and `release.sh` over every file that leaves the PC (Setup, the portable zip, the
+  full and delta packages, the feed files, the AppImage and the Linux packages), the dry run too: a hit is REFUSED.
+- How the build keeps them out. The program's compiles (`tools/fastbuild.py` `$pfx`): `-ffile-prefix-map=$HOME=home`
+  FIRST, then the worktree's `=runner` and the build folder's `=fastbuild` (clang 20 takes the LAST map that matches,
+  tested). The Windows link: `/pdbaltpath:%_PDB%` (the exe names `piconet-native.pdb` alone). The renderer
+  (`render/build-win.sh`, `tools/build-aurora-linux.sh`): the same maps (home, `render`, the build folder) and the
+  DLL's `/PDBALTPATH:%_PDB%`. CMake keeps a build folder's first options: both scripts keep the options' digest in
+  `BUILD/piconet-configure.sha256` and configure the folder again (said in their output) when it is missing or another.
+  Linux ships no debug data: `release-stage.sh build linux` strips the program and the renderer (`llvm-objcopy
+  --strip-debug`: code, `.symtab`, `.dynsym`, `.eh_frame` unchanged, so the fault reporter's dladdr and unwinding and
+  a crash line's offsets are as before) and keeps them whole as `NAME.debug` (why: the debug data is where a build's
+  absolute paths live; a library built outside these maps cannot reach a player through it).
+- The kept symbol files (never uploaded, never in a package; they still hold the home path: object and library paths,
+  the linker's command line): Windows `piconet-native.pdb` and `aurora-present.pdb` in the stage and in a release's
+  `OUT/pkg/symbols`; Linux `piconet-native.debug` and `libaurora-present.so.debug` in the stage (`OUT/build-linux`)
+  and `OUT/pkg-linux/symbols`. A Windows crash address: `cdb.exe -z EXE -y SYMBOLDIR -c "ln ADDR; q"` (cdb finds the
+  pdb by its name and GUID in SYMBOLDIR; checked: `ln 0x497c13` -> `app_crash_begin+0x23` with exe and pdb in separate
+  folders). A Linux one (the crash line's pc, or a `lib+` offset for the renderer):
+  `llvm-addr2line -f -e piconet-native.debug ADDR` (checked: app_crash_begin+0x23 -> app_crash.c:676).
+- Tests: `tools/names-scan-test.py [CLEAN...]` (made-up names planted in every kind of file it opens, the output's
+  masking, `player-folder.sh`, `release-stage.sh check` on a fake stage clean and planted; each CLEAN folder scanned
+  with the user's own names must pass) and `tools/release-test.sh`'s rows `refuse-names-pack`, `refuse-names-feed`,
+  `names-clean-pass`.
+
 ## The sound's queue
 
 **Not used by the program since the cut-over (sound-4, 12-06): the renderer is the one sound path ("The sound
@@ -1169,6 +1220,12 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   effects' settings read from the game's AXFX structs). At each AI tick's end the voices' sync flags and their PB
   images (AXVPB +0x1C, +0x138, as fn_800224EC copies them) join this list's record, so a sound asked on a step is in
   its field's first list (the console's own one-list wait cut); the next record leaves out what was given early.
+  A voice given early takes its mix gain there too (the player's Music and Sound Effects, Music Off, the menus' gate):
+  the renderer starts a voice at its record's gain at once, and until 12-08 a voice started in the tick was given
+  32768, so under the menus' gate every start was heard one list at full level (crackle-1: the owner's crackle with
+  Music off, 5-15 ms bursts in the menu's silence). Each race's own copies of the mix's levels (app_sound.c
+  race_sounds_list: the music's, the effects', the gate's) take their targets at the race's first list (until 12-08
+  they began at full and ramped: the course's music heard 40-50 ms at every race's start with Music off).
   Records and the ARAM writes go through a lock-free link (`nax_rnd_link`: a 512-record ring, an 8 MB ARAM log, two
   whole-ARAM copies): the game's thread never waits; no room drops a record (counted) and the next is whole.
 - **The device's thread**: `nax_rnd_pull` (audio/src/render.c, nax/render.h) mixes at a fixed 48 kHz and converts
@@ -1231,7 +1288,15 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   lists -32.5 dB (-32.6 / -31.6 / -33.7 below 500 Hz / to 4 kHz / above), the same level within 0.1 dB.
 - **Logs**: "sound: the game's sound is made ..." at each open; with `--sound-click-test` "sound: click test (the
   renderer): ..." per press (read -> hand-over -> hand-off to the device); at the end "sound: the renderer over the run"
-  and "the renderer's time on the device's thread".
+  and "the renderer's time on the device's thread", and (crackle-1, 2026-12-08) "sound: the renderer's output: N
+  discontinuities ...": at the mix's output (48 kHz, after the limiter, the front pair or the ears) each sample whose
+  second difference passes 8 times its RMS around it (10 ms before and after, judged 10 ms later; the sound is not
+  held) and 0.004 of full scale, those within 5 ms one
+  (render.c ck_run; NAX_RND_CK_RATIO, NAX_RND_CK_FLOOR in nax/render.h), with how many a minute and the largest. A
+  sound's own sharp attack out of silence counts too, so it is a measure, not a fault count. `--sound-crackle-trace`
+  says each one as it comes ("sound: crackle trace: ...": where, its size, and what the renderer did in the 10 ms
+  before it: S a voice the game started (its gain), J one joined, G a record's gain change, X a stop, A a stream moved,
+  L a record applied, H a stall, C the compressor's fall).
 - **Offline**: `audio/tools/nax_render_bench.c` (`corpus FILE`, `synth`: the click bounds and the conversion's purity,
   `timeline`, `sweep`, `fxsync`: an effect's return in both characters, its lag and level; `corpus --voice N` one
   voice alone against the exact mixer with it alone; `NAX_RB_MC=1` the voices' routing census).

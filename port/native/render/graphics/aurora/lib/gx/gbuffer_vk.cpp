@@ -96,8 +96,8 @@ vec3 motion_colour(vec2 m) {
 void main() {
   vec2 p = gl_FragCoord.xy;
   ivec2 at = ivec2(p);
-  uvec4 id = texelFetch(ids, at, 0);
-  vec4 mv = texelFetch(motion, at, 0);
+  uvec4 id = texelFetch(ids, min(at, textureSize(ids, 0) - 1), 0);  // (amd-6: inside, always)
+  vec4 mv = texelFetch(motion, min(at, textureSize(motion, 0) - 1), 0);
   vec3 c = vec3(0.0);
   switch (params.mode) {
     case 1u: if (id.x != 0u || id.w != 0u) { c = object_colour(id.x, id.w, p); } break;

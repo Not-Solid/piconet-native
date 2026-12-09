@@ -350,7 +350,12 @@ void snd_rnd_tick_end(void)
                     e->pb[w] = s_early[v].w[w] = be16(img + 2 * w);
                     mask_set(e->mask, w);
                 }
-            if (e->pb[NAX_PB_RUNNING] == 1 && e->gain == 32768 && snd_rnd_gain && !mask_has(m, NAX_PB_RUNNING)) {
+            /* (its gain also when the game started it in this tick: the renderer starts a voice at its record's gain
+             * at once, so a start given 32768 here was heard a list at full level wherever the mix holds it lower:
+             * every voice the game started under the menus' gate or in a standing race, a music voice with Music off
+             * or turned down, an effect with Sound Effects Volume under 100. crackle-1, 2026-12-08: the owner's
+             * crackle with Music off, 5-15 ms bursts up to -18 dBFS peak in the menu's silence) */
+            if (e->pb[NAX_PB_RUNNING] == 1 && e->gain == 32768 && snd_rnd_gain) {
                 uint16_t full[NAX_PB_WORDS] = {0};
                 memcpy(full, e->pb, sizeof e->pb);
                 e->gain = snd_rnd_gain(NULL, AX_PB_BASE + AX_PB_STRIDE * v, full);
@@ -412,6 +417,8 @@ int snd_rnd_open(double rate, int channels, int way)
         nax_rnd_set_conversion(s_rnd, character_now(), 1);
         nax_rnd_set_channels(s_rnd, channels);
         nax_rnd_set_surround(s_rnd, way);
+        extern int app_sound_crackle_trace;   /* app_sound.c (--sound-crackle-trace) */
+        nax_rnd_set_trace(s_rnd, app_sound_crackle_trace);
         app_say("sound: the voices' character: %s%s", character_now() ? "the console's (linear onto 32 kHz)" : "clean (the sinc)",
                 app_sound_character_forced >= 0 ? " (--sound-character)" : "");
     }
@@ -454,6 +461,11 @@ void snd_rnd_say(void)
     const char *line = nax_rnd_said(s_rnd);
     if (line)
         app_say("sound: %s", line);
+    {   /* (--sound-crackle-trace) the discontinuities at the renderer's output, each said */
+        char t[640];
+        for (int k = 0; k < 8 && nax_rnd_trace_take(s_rnd, t, sizeof t); k++)
+            app_say("sound: crackle trace: %s", t);
+    }
     const nax_rnd_counts c = nax_rnd_counts_now(s_rnd);
     if (c.clicks != s_clicks_seen) {
         s_clicks_seen = c.clicks;
@@ -497,6 +509,12 @@ void snd_rnd_end_say(void)
             (unsigned long long)c.stream_writes, (unsigned long long)c.stream_stale, (unsigned long long)c.stream_held, (unsigned long long)k.pushed, (unsigned long long)k.dropped,
             (unsigned long long)k.aram_entries, (double)k.aram_bytes / 1e6, (unsigned long long)k.aram_copies,
             (unsigned long long)k.aram_overflows);
+    /* (crackle-1) what a player's log needs to show crackles: the discontinuities the renderer's own output had */
+    app_say("sound: the renderer's output: %llu discontinuities (a second difference over %.0f times its level in the 10 ms "
+            "before and after and over %.3f of full scale; a sound's own sharp attack out of silence counts too), %.2f a minute of "
+            "sound; the largest %.4f at %.1f s of sound%s", (unsigned long long)c.crackles, (double)NAX_RND_CK_RATIO,
+            (double)NAX_RND_CK_FLOOR, secs > 0 ? (double)c.crackles * 60.0 / secs : 0.0, (double)c.crackle_most,
+            (double)c.crackle_most_frame / NAX_RND_MIX_RATE, nax_rnd_trace_lost(s_rnd) ? " (some trace lines lost)" : "");
     app_say("sound: the renderer: the game's lists %llu in %.1f s of the device's time (%.2f a second; the console's %.2f)",
             (unsigned long long)c.lists, secs, secs > 0 ? (double)c.lists / secs : 0.0, NAX_AI_RATE / NAX_FRAME_SAMPLES);
     app_say("sound: the renderer's time on the device's thread: %.1f us a pull on average (%.2f ms at most, %llu pulls), "
