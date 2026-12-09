@@ -859,6 +859,11 @@ static double s_last_pull_ms;        /* (the device's thread) */
  * each click's list and the time from the read to its push; a microphone hears it at the speaker (handbook/app.md) */
 int app_sound_click_test;
 int app_sound_crackle_trace;   /* --sound-crackle-trace (crackle-1): each discontinuity at the renderer's output said */
+int app_sound_headroom_trace;  /* --sound-headroom-trace (fidelity-1): each moment the mix went over full scale said */
+int app_sound_headroom_off;    /* --sound-headroom-off (fidelity-1): the output's levels before its headroom (the test of before) */
+/* (fidelity-1) the host's music over the renderer's sound: the largest sum and the samples it clipped (the device's thread) */
+static float s_host_peak;
+static uint64_t s_host_over, s_host_moments, s_host_frames, s_host_at, s_host_last_over = (uint64_t)1 << 62;
 static double s_click_read_ms;
 static uint64_t s_click_field;
 /* the way to the speakers: the renderer (app_sound_render.c, audio/include/nax/render.h) makes the game's sound at
@@ -1109,6 +1114,9 @@ void app_sound_end(void)
         app_say("sound: the device stopped on silence: the sound faded out over %d ms, then %.0f ms of silence fed, closed %.0f ms "
                 "after the end was asked", SOUND_END_FADE_MS, silent * 1000.0 / s_dev_rate, sound_now_ms() - t0);
         snd_rnd_end_say();
+        app_say("sound: the host's music over the game's sound (the decks, Feather, the lobby's tones; fidelity-1): heard %.1f s, "
+                "the largest sum %.3f of full scale, samples clipped %llu in %llu moments", (double)s_host_frames / s_dev_rate,
+                (double)s_host_peak / 32767.0, (unsigned long long)s_host_over, (unsigned long long)s_host_moments);
         snd_dir_end_say();
         if (app_sound_fx_check)
             snd_fx_check_say();
@@ -1758,7 +1766,15 @@ static void hm_step(hmusic *m, float ramp, float out[2])
     const float f = m->level * m->gain * s_hm_vol;
     out[0] = y[0] * f, out[1] = y[1] * f;
 }
-static int16_t clip16(float v) { return (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v); }
+static int16_t clip16(float v)
+{
+    const float a = fabsf(v);
+    if (a > s_host_peak)
+        s_host_peak = a;
+    if (a > 32767.0f)
+        s_host_over++;
+    return (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+}
 
 /* ---- the Garage's music (menu_garage.c, garage_music): "Feather", the game's own garage track (customize.adx, the
  * customize mode's), over the game's sound while the menu shows the Garage. The game is not touched: its sound, the
@@ -2404,8 +2420,11 @@ void app_sound_said_get(app_sound_said *o)
  * (s_hm_on_device), else in the game's lists (sound_out). */
 static void host_mix(int16_t *lr, int frames)
 {
+    const uint64_t over0 = s_host_over;
     hm_lock();
     const int decks = decks_heard();
+    if (decks || hm_heard(&s_fe) || tone_heard())
+        s_host_frames += (uint64_t)frames;
     hm_volume_step(frames, decks || hm_heard(&s_fe));
     if (decks)
         decks_mix(lr, frames);
@@ -2416,6 +2435,12 @@ static void host_mix(int16_t *lr, int frames)
     if (tone_heard())
         tone_mix(lr, frames);
     said_take(lr, frames);
+    if (s_host_over != over0) {   /* (fidelity-1: a moment over full scale: 100 ms after the last) */
+        if (s_host_at - s_host_last_over >= (uint64_t)(0.1 * s_dev_rate) || s_host_last_over == (uint64_t)1 << 62)
+            s_host_moments++;
+        s_host_last_over = s_host_at;
+    }
+    s_host_at += (uint64_t)frames;
 }
 
 /* the output level's ramp (out_level) without samples: the renderer applies the level itself */

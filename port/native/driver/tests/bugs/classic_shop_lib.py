@@ -2,7 +2,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Classic's F-ZERO SHOP walked by pad (the bug tests of the shop's pages): a PNG reader (the driver's shots, standard library
-only), the game's mode lines, the log since a point, and the walk START, CUSTOMIZE, F-ZERO SHOP"""
+only), the game's mode lines, the log since a point, and the walks START, CUSTOMIZE (and F-ZERO SHOP)"""
 import re
 import struct
 import zlib
@@ -83,8 +83,8 @@ def start_at_title(game):
     game.pad().press('start', frames=6)
 
 
-def to_shop(game):
-    """SELECT MODE, CUSTOMIZE (two down from GRAND PRIX), F-ZERO SHOP (two right)"""
+def to_customize(game):
+    """SELECT MODE, CUSTOMIZE (two down from GRAND PRIX): its menu stands with GARAGE chosen"""
     pad = game.pad()
     assert until_mode(game, (1, 14), 1500), 'SELECT MODE never came'
     game.advance(60)
@@ -93,6 +93,12 @@ def to_shop(game):
         game.advance(40)
     assert until_mode(game, (5, 92), 600), 'CUSTOMIZE never came'
     game.advance(60)
+
+
+def to_shop(game):
+    """SELECT MODE, CUSTOMIZE, F-ZERO SHOP (two right)"""
+    pad = game.pad()
+    to_customize(game)
     for b in ('dright', 'dright', 'a'):
         pad.press(b, frames=6)
         game.advance(40)

@@ -4620,7 +4620,7 @@ time sum, is not added to by ours: nothing reads it (fn_1_37AA8 writes it, fn_1_
 | Replay catch-up | skipped | never ours |
 | Race clock, lap times | not counted | not counted |
 | SE stop fn_1_A0C68 | once, at Start | once, at the first stood step (live) |
-| Sound restart fn_1_A0D20 | at the resume (fn_1_33A20) | at the first running step after stood ones (live) |
+| Sound restart fn_1_A0D20 | at the resume (fn_1_33A20) | at the first running step (live) after the stop, a jump's too (RETRY's seek and its resume at once; retry-1, 12-09) |
 | Motor stop fn_1_F7578 | every paused frame | every live stood step |
 | R+0x1498 += paused time | yes | no (no reader) |
 | R+0x14A0 = now | yes | yes |

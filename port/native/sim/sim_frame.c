@@ -21,6 +21,7 @@
 #include "sim_step.h"
 #include "sim_arena.h"
 #include "sim_os.h"
+#include "sim_inst.h"
 
 extern const int portable_memory_rule __attribute__((weak));
 void sim_rule_effects_clear(void);
@@ -441,6 +442,16 @@ int sim_row_stood(void)
     return sim_frame_stands || (stands_on() && (int16_t)sim_g16(SIM_PHASE) >= 0x28);
 }
 
+/* The game's own stop of the race's sounds (fn_1_A0C68) sent by a stood step and not yet undone by its restart
+ * (fn_1_A0D20): the sound manager's channels stay shut until the restart, whatever the race does meanwhile. The stop and
+ * the restart act on the sound manager's memory, which no undo or rewind puts back (README-rollback.md: untracked), so
+ * this is the race's console-side state (SIM_INST), in real time: a jump of the practice (RETRY to the race's first
+ * moment, a resume at once from an earlier moment) lands on a step whose step before was a running one, and the restart
+ * is still owed. Until 12-09 the restart came only at a running step whose step before stood: after a RETRY within the
+ * rewind's reach (the seek to the race's first moment and its resume at once) every sound effect of the race stayed
+ * shut until the next pause's resume (retry-1: a player's report on 0.7.51/0.7.52). */
+static SIM_INST int s_se_stopped;
+
 int sim_frame_site(int extra)
 {
     if (&portable_memory_rule == 0)
@@ -488,7 +499,7 @@ int sim_frame_site(int extra)
         if (sim_img_control(492) != 0xFFFFFFFFu) {
             const uint32_t step = sim_img_control(124);
             if (step == 0 || !stand_row_at(step - 1u))
-                ((void (*)(void))sim_fn_host(SIM_TEXT(0xA0C68)))();
+                ((void (*)(void))sim_fn_host(SIM_TEXT(0xA0C68)))(), s_se_stopped = 1;
             ((void (*)(void))sim_fn_host(SIM_TEXT(0xF7578)))();
         }
         sim_s32(SIM_IMG_STOOD_STEPS, sim_g32(SIM_IMG_STOOD_STEPS) + 1u);   /* (the core writes it again before the next) */
@@ -499,13 +510,15 @@ int sim_frame_site(int extra)
         sim_host_mode();
     } else {
         sim_s32(SIM_IMG_STOOD, 0);
-        /* the first step after a pause's stood steps: the game's own restart of the race's sounds (fn_1_A0D20, as its
-         * resume fn_1_33A20 calls it: the sound manager's channels the stop shut, open again), so the engines come
-         * back; not in a step a practice runs again to show a moment */
+        /* the first running step after a pause's stood steps, or after the stop by any way (a RETRY's or a resume's jump
+         * at once: s_se_stopped): the game's own restart of the race's sounds (fn_1_A0D20, as its resume fn_1_33A20
+         * calls it: the sound manager's channels the stop shut, open again), so the engines come back; not in a step a
+         * practice runs again to show a moment */
         {
             const uint32_t step = sim_img_control(124);
-            if (step != 0 && stands_on() && stand_row_at(step - 1u) && sim_img_control(492) != 0xFFFFFFFFu)
-                ((void (*)(void))sim_fn_host(SIM_TEXT(0xA0D20)))();
+            if (sim_img_control(492) != 0xFFFFFFFFu && stands_on() &&
+                (s_se_stopped || (step != 0 && stand_row_at(step - 1u))))
+                ((void (*)(void))sim_fn_host(SIM_TEXT(0xA0D20)))(), s_se_stopped = 0;
         }
         if (sim_img_control(116) != 0) {
             rt_cam();

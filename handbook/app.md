@@ -1244,6 +1244,19 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   in the recordings the compressor acts 7 times in m283's 72 s (0.30 s under it), 2 times in practice-finish's 200 s,
   never in menus; the level against the recorded output by band (mean, dB): -0.06 / -0.11 / +0.3..+0.5 /
   +0.4..+1.0 (below 250 Hz / to 2 kHz / to 8 kHz / to 15 kHz); limited samples 93-101 in m283 at every rate.
+- **The output's headroom** (fidelity-1, 2026-12-08; render.c HEAD_DB). The game's own mix goes over full scale a few
+  moments an ordinary race (1-20 frames each, up to +1.7 dB before the compressor) and nearly all the time in a dense
+  30-racer online race (the exact gate's sx2: up to +4.3 dB, the compressor falling 485 times in 100 s), in either
+  character; the console's compressor catches the peaks with its one list of look-ahead, ours starts at the peak (no
+  delay) and the limiter took the first peak. Headphones' placement adds up to +1.0 dB at the peaks, Acoustics on Stereo
+  (their reflections panned on the main pair and the tail) +0.6..+0.8 dB; the conversion to the device's rate clipped
+  the limiter's overshoot (sx2 at 192 kHz: 67 frames), the host's music added nothing over full scale. Wherever the
+  output is not the console's own mix (Console sound off, Spatial audio Headphones or speakers, Acoustics on) the same
+  sound is put 3.5 dB lower after the compressor's measure (its falls unchanged) and before the limiter, 4.3 dB while
+  the acoustics run on Stereo: at the owner's settings the limiter's input reached 1.18 in ordinary races and 1.37-1.48
+  in sx2. A change glides over 50 ms. With Console sound on, Stereo and Acoustics off the output is the same bit for
+  bit. `--sound-headroom-off` (a test word): the levels before it. The bench leaves it off (`--headroom on` takes it).
+  Numbers: fzgx-docs agent_docs/fidelity-1/STATE.md.
 - **Music streams**: the game refills a stream's ring (the music's: 4096 samples at 44.1 kHz) a half at a time, 7-25
   ms after its place entered the other half, so the data ahead of its place is written only 21 ms ahead at the least.
   The renderer plays a stream 8 ms behind the game's place and holds back a write landing between its place and the
@@ -1296,7 +1309,11 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   sound's own sharp attack out of silence counts too, so it is a measure, not a fault count. `--sound-crackle-trace`
   says each one as it comes ("sound: crackle trace: ...": where, its size, and what the renderer did in the 10 ms
   before it: S a voice the game started (its gain), J one joined, G a record's gain change, X a stop, A a stream moved,
-  L a record applied, H a stall, C the compressor's fall).
+  L a record applied, H a stall, C the compressor's fall). (fidelity-1) "sound: the mix's headroom ...": at each stage of the mix (the game's
+  mix, with the acoustics, after the console's compressor, with spatial audio's placed sources, the conversion to the
+  device's rate before its clip) the largest sample, the frames over full scale in moments 100 ms apart, the frames
+  over the limiter's 0.9; "sound: the host's music over the game's sound ...": its largest sum and the samples it
+  clipped. `--sound-headroom-trace` says each moment over full scale ("sound: headroom: ...": each stage's peak in it).
 - **Offline**: `audio/tools/nax_render_bench.c` (`corpus FILE`, `synth`: the click bounds and the conversion's purity,
   `timeline`, `sweep`, `fxsync`: an effect's return in both characters, its lag and level; `corpus --voice N` one
   voice alone against the exact mixer with it alone; `NAX_RB_MC=1` the voices' routing census).

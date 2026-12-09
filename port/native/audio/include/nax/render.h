@@ -157,6 +157,29 @@ nax_rnd_link_counts nax_rnd_link_counts_now(const nax_rnd_link* k);
 typedef struct nax_rnd nax_rnd;
 #define NAX_RND_HANDOFF_BINS 256
 #define NAX_RND_HANDOFF_BIN_MS 0.5
+/* (fidelity-1) the mix's headroom by stage, each at the mix's 48 kHz (the conversion's at the device's rate), full scale
+ * 1, the largest channel of a frame: GAME the game's own mix on the main pair (its voices and its effects' returns, at
+ * the output's level, before the console's compressor); ACOU with the acoustics' tail and (Stereo) reflections on the
+ * main pair; COMP after the console's compressor (what Stereo hands the limiter); PLACED with Spatial audio's placed
+ * sources and reflections (the limiter's input; on Stereo the same as COMP); CONV the conversion to the device's rate
+ * before its clip (none when the device runs at the mix's rate). */
+enum
+{
+  NAX_RND_HEAD_GAME,
+  NAX_RND_HEAD_ACOU,
+  NAX_RND_HEAD_COMP,
+  NAX_RND_HEAD_PLACED,
+  NAX_RND_HEAD_CONV,
+  NAX_RND_HEAD_STAGES
+};
+typedef struct nax_rnd_head
+{
+  float peak;        /* the largest sample */
+  uint64_t over;     /* frames over full scale */
+  uint64_t moments;  /* separate moments over it (frames over it 100 ms or more apart are two) */
+  uint64_t over09;   /* frames over 0.9 (the soft limiter's knee) */
+  int64_t last;      /* (the last frame over full scale) */
+} nax_rnd_head;
 typedef struct nax_rnd_counts
 {
   uint64_t lists, pulls, frames;
@@ -203,6 +226,7 @@ typedef struct nax_rnd_counts
   uint64_t crackles;
   float crackle_most;             /* ... the largest second difference among them (full scale 1) */
   uint64_t crackle_most_frame;    /* ... where (the mix's frames, 48 kHz, from the renderer's start) */
+  nax_rnd_head head[NAX_RND_HEAD_STAGES]; /* (fidelity-1) the headroom by stage (above) */
 } nax_rnd_counts;
 #define NAX_RND_CK_RATIO 8.0f
 #define NAX_RND_CK_FLOOR 0.004f
@@ -292,6 +316,15 @@ const char* nax_rnd_said(nax_rnd* r);
  * than a quarter, X a voice stopped or let go, A a stream moved to the game's place, L a record applied, H a stall,
  * C the compressor's fall). The lines wait in a ring the game's thread empties (nax_rnd_trace_take: 0 none). */
 void nax_rnd_set_trace(nax_rnd* r, int on);
+/* (tests, fidelity-1: --sound-headroom-trace) each moment some stage of the mix went over full scale (until 100 ms
+ * without) also said as a line in the same ring, starting "headroom:": where, how long, each stage's largest sample and
+ * frames over full scale in it, the compressor's gain at its start, the voices and placed sources heard */
+void nax_rnd_set_headroom_trace(nax_rnd* r, int on);
+/* (fidelity-1) the output's headroom (render.c HEAD_DB): wherever the output is not the console's own mix (Console
+ * sound off, Spatial audio Headphones or speakers, Acoustics on) the same sound 3.5 dB lower before the limiter (4.3 dB
+ * while the acoustics run on Stereo), so the game's own peaks stay under full scale; with Console sound on, Stereo and
+ * Acoustics off nothing changes. Created on; 0 (tests: --sound-headroom-off): the levels before it. */
+void nax_rnd_set_headroom(nax_rnd* r, int on);
 int nax_rnd_trace_take(nax_rnd* r, char* out, int n);
 uint64_t nax_rnd_trace_lost(const nax_rnd* r);
 

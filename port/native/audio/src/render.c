@@ -219,6 +219,20 @@ enum
 #define NAX_CARRY_ZC 40
 #define NAX_CARRY_TAPS 82
 #endif
+/* (fidelity-1) the output's headroom: the same sound as before, this much lower before the limiter, wherever the output
+ * is not the console's own mix (Console sound off, Spatial audio Headphones or speakers, or Acoustics on: the stages
+ * the console has not). The game's own mix goes over full scale a few moments an ordinary race (1-20 frames each), and
+ * in a dense 30-racer online race all the time (the gate's sx2: up to +4.3 dB, the console's compressor falling 485
+ * times in 100 s); the console's compressor catches the peaks with one list of look-ahead (it sees the list before it
+ * sends it), ours starts at the peak (no delay) and the limiter took the first peak. Headphones' placement adds up to
+ * +1.0 dB at the peaks (a placed sound's power through the near ear's filter). At the owner's settings the limiter's
+ * input reached 1.18 in ordinary races and 1.37-1.48 in sx2: HEAD_DB keeps sx2 under full scale. HEAD_ACOU_DB more while
+ * the acoustics run on Stereo (their reflections panned on the main pair and the tail: +0.6..+0.8 dB at the peaks).
+ * With Console sound on, Stereo and Acoustics off the mix is untouched, bit for bit. Measured: fzgx-docs
+ * agent_docs/fidelity-1/STATE.md. A change glides over HEAD_GLIDE_S. */
+#define HEAD_DB 3.5f
+#define HEAD_ACOU_DB 0.8f
+#define HEAD_GLIDE_S 0.05
 #define AUX_LATE 480 /* (2 lists at 48 kHz: 2 x 160 x 48000 / 32028.47 = 479.6) */
 #define AUX_RING 512 /* (a power of two above it) */
 /* (the console's character) the aux buses on the 32 kHz timeline: each voice's 32 kHz samples sent into them as they
@@ -630,6 +644,20 @@ struct nax_rnd
   rsrc src[SRC_N];         /* the sound sources */
   rsrc refl[ACOU_SLOTS];   /* (acoustics) the place's early reflections, each a source of its own */
   float gs[SPAN];          /* (this span) the compressor's and the level's gain by frame: the sources take it too */
+  float head_g;            /* (fidelity-1) the output's headroom gain now (1: none; HEAD_DB) */
+  int head_off;            /* ... (tests: --sound-headroom-off) none: the levels before fidelity-1 */
+  int head_set;            /* ... set at the first span (no glide from silence) */
+  /* (fidelity-1) the headroom: this span's largest sample by frame at the mix's stages (nax/render.h NAX_RND_HEAD_*),
+   * the conversion's frames counted, and the moment open (--sound-headroom-trace) */
+  float hr_a[NAX_RND_HEAD_CONV][SPAN];
+  int64_t hr_conv_at;
+  struct
+  {
+    int trace, open, voices, sources;
+    int64_t at, last;
+    float peak[NAX_RND_HEAD_CONV], comp_db;
+    uint64_t over[NAX_RND_HEAD_CONV];
+  } hr;
   int sur_place;           /* the way the voices are placed for (NAX_SUR_*); `sur` (the output's) follows it, but
                             * stays on after a change to off until the placed parts have come back (2 ms) and the
                             * sources have run out: no step in the sound */
@@ -697,6 +725,8 @@ nax_rnd* nax_rnd_create(double out_rate, nax_rnd_link* link)
   r->nch = 2;
   r->ck.last = INT64_MIN / 4;
   r->ck.cand_at[0] = r->ck.cand_at[1] = -1;
+  for (int st = 0; st < NAX_RND_HEAD_STAGES; st++)
+    r->c.head[st].last = INT64_MIN / 4;
   { /* (bake-1) the acoustics' record level reads through the renderer's own carry bank and fractional delay */
     const acou_kit kit = {acou_carry, CTAPS / 2, &s_fd[0][0], 2 * FD_H, FD_PH};
     r->acou = acou_create(rate, &kit);
@@ -1307,6 +1337,86 @@ static void ck_run(nax_rnd* r, const float* lr, int n)
     }
   }
 }
+
+/* ---- fidelity-1: the mix's headroom by stage (nax/render.h NAX_RND_HEAD_*), counted always, each moment over full
+ * scale traced on a test word (nax_rnd_set_headroom_trace). Counts only: the sound is not touched. ---- */
+static inline void hr_see(nax_rnd_head* h, float a, int64_t at, int64_t gap)
+{
+  if (a > h->peak)
+    h->peak = a;
+  if (a > 0.9f)
+    h->over09++;
+  if (a > 1.0f)
+  {
+    h->over++;
+    if (at - h->last >= gap)
+      h->moments++;
+    h->last = at;
+  }
+}
+static void hr_say(nax_rnd* r)
+{
+  const uint32_t w = r->ck.tr_w, rd = LD(&r->ck.tr_r);
+  if (w - rd >= CK_LINES)
+  {
+    r->ck.tr_lost++;
+    return;
+  }
+  static const char* const way[3] = {"stereo", "speakers", "headphones"};
+  snprintf(r->ck.lines[w & (CK_LINES - 1)], CK_LINE,
+           "headroom: mix frame %lld (%.3f s), %.0f ms long: the game's mix %.3f (%llu frames over full scale), with the "
+           "acoustics %.3f (%llu), after the compressor %.3f (%llu), with spatial audio's placed %.3f (%llu); the "
+           "compressor %.1f dB at its start; voices on %d, sources placed %d; the character %s, %s",
+           (long long)r->hr.at, (double)r->hr.at / r->rate, (double)(r->hr.last - r->hr.at + 1) * 1000.0 / r->rate,
+           (double)r->hr.peak[0], (unsigned long long)r->hr.over[0], (double)r->hr.peak[1],
+           (unsigned long long)r->hr.over[1], (double)r->hr.peak[2], (unsigned long long)r->hr.over[2],
+           (double)r->hr.peak[3], (unsigned long long)r->hr.over[3], (double)r->hr.comp_db, r->hr.voices,
+           r->hr.sources, r->conv_m >= 1.0f ? "console" : r->conv_m <= 0.0f ? "clean" : "changing",
+           way[r->sur >= 0 && r->sur <= 2 ? r->sur : 0]);
+  ST(&r->ck.tr_w, w + 1);
+}
+static void hr_span(nax_rnd* r, int n)
+{
+  const int64_t gap = (int64_t)(0.1 * r->rate);
+  for (int s = 0; s < n; s++)
+  {
+    const int64_t at = r->pos + s;
+    int any = 0;
+    for (int st = 0; st < NAX_RND_HEAD_CONV; st++)
+    {
+      const float a = r->hr_a[st][s];
+      hr_see(&r->c.head[st], a, at, gap);
+      any |= a > 1.0f;
+    }
+    if (!r->hr.trace)
+      continue;
+    if (any && !r->hr.open)
+    {
+      r->hr.open = 1, r->hr.at = at, r->hr.comp_db = r->comp_db;
+      r->hr.voices = r->hr.sources = 0;
+      for (int i = 0; i < SLOTS_V; i++)
+        r->hr.voices += r->v[i].on != 0;
+      for (int i = 0; i < SRC_N; i++)
+        r->hr.sources += r->src[i].key && r->src[i].quiet <= SRC_TAIL;
+      for (int st = 0; st < NAX_RND_HEAD_CONV; st++)
+        r->hr.peak[st] = 0.0f, r->hr.over[st] = 0;
+    }
+    if (!r->hr.open)
+      continue;
+    if (any)
+      r->hr.last = at;
+    for (int st = 0; st < NAX_RND_HEAD_CONV; st++)
+    {
+      const float a = r->hr_a[st][s];
+      r->hr.peak[st] = a > r->hr.peak[st] ? a : r->hr.peak[st];
+      r->hr.over[st] += a > 1.0f;
+    }
+    if (at - r->hr.last >= gap)
+      hr_say(r), r->hr.open = 0;
+  }
+}
+void nax_rnd_set_headroom_trace(nax_rnd* r, int on) { r->hr.trace = on != 0; }
+void nax_rnd_set_headroom(nax_rnd* r, int on) { r->head_off = !on; }
 
 void nax_rnd_set_trace(nax_rnd* r, int on) { r->ck.trace = on != 0; }
 uint64_t nax_rnd_trace_lost(const nax_rnd* r) { return r->ck.tr_lost; }
@@ -1942,6 +2052,11 @@ static void render_span(nax_rnd* r, float* lr, int n)
           if (carry_src[k])
             r->src[k].xb[s] += m * dot_bank(r->src[k].x32, RING32, i, f, &s_cbank[0][0], &s_cbank_d[0][0], CTAPS);
     }
+  for (int s = 0; s < n; s++) /* (fidelity-1: the game's own mix, before the acoustics) */
+  {
+    const float a = fabsf(r->bus[0][s]), b = fabsf(r->bus[1][s]);
+    r->hr_a[NAX_RND_HEAD_GAME][s] = a > b ? a : b;
+  }
   if (r->acou && acou_active(r->acou))
   { /* (acoustics) the place's early reflections: on headphones and speakers each a source placed by
      * its direction (src_render below, as a machine is), on plain stereo panned on the main pair; the tail on the
@@ -2011,11 +2126,29 @@ static void render_span(nax_rnd* r, float* lr, int n)
     }
   }
   const float to = r->level_to * r->caller_level, step = 1.0f / (float)(0.005 * r->rate);
+  /* (fidelity-1) the output's headroom: none where the output is the console's own mix (the console's character
+   * whole, Stereo, no acoustics running), HEAD_DB elsewhere, HEAD_ACOU_DB more while the acoustics run on Stereo */
+  float head_to = 1.0f;
+  {
+    const int acou_on = r->acou && acou_active(r->acou);
+    const int console_own = r->conv_to >= 1.0f && r->conv_m >= 1.0f && r->sur == NAX_SUR_OFF &&
+                            r->sur_place == NAX_SUR_OFF && !acou_on;
+    if (!console_own && !r->head_off)
+      head_to = powf(10.0f, -(HEAD_DB + (acou_on && r->sur == NAX_SUR_OFF ? HEAD_ACOU_DB : 0.0f)) / 20.0f);
+    if (!r->head_set)
+      r->head_g = head_to, r->head_set = 1;
+  }
+  const float head_step = (float)(1.0 / (HEAD_GLIDE_S * r->rate));
   for (int s = 0; s < n; s++)
   {
     if (r->level != to)
       r->level = to > r->level ? fminf(r->level + step, to) : fmaxf(r->level - step, to);
     float L = r->bus[0][s], R = r->bus[1][s];
+    { /* (fidelity-1) the headroom: the game's mix and with the acoustics, at the output's level */
+      const float a = fabsf(L), b = fabsf(R);
+      r->hr_a[NAX_RND_HEAD_GAME][s] *= r->level;
+      r->hr_a[NAX_RND_HEAD_ACOU][s] = (a > b ? a : b) * r->level;
+    }
     /* the console's compressor (command 18 as F-Zero GX sets it: threshold full scale, release 10 lists): a sample
      * at full scale takes the gain down 4 dB over one list (5 ms), then it comes back 0.4 dB a list (50 ms). The
      * console starts the fall at the list's start, before the peak (it sees the whole list); here it starts at the
@@ -2040,8 +2173,13 @@ static void render_span(nax_rnd* r, float* lr, int n)
         r->comp_db = 0.0f;
     }
     r->c.compressor_frames += r->comp_db < 0.0f;
-    const float g = (r->comp_db < 0.0f ? powf(10.0f, r->comp_db / 20.0f) : 1.0f) * r->level;
+    float g = (r->comp_db < 0.0f ? powf(10.0f, r->comp_db / 20.0f) : 1.0f) * r->level;
+    if (r->head_g != head_to)
+      r->head_g = head_to > r->head_g ? fminf(r->head_g + head_step, head_to) : fmaxf(r->head_g - head_step, head_to);
+    if (r->head_g != 1.0f) /* (the headroom after the compressor's measure: its falls are the console's, as before) */
+      g *= r->head_g;
     L *= g, R *= g;
+    r->hr_a[NAX_RND_HEAD_COMP][s] = fabsf(L) > fabsf(R) ? fabsf(L) : fabsf(R);
     if (r->sur != NAX_SUR_OFF) /* surround: what the main pair gives up to the sources (the same gain) */
       L -= r->xb[0][s] * g, R -= r->xb[1][s] * g;
     if (r->click_left > 0)
@@ -2064,6 +2202,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       r->c.peak = aL;
     if (aR > r->c.peak)
       r->c.peak = aR;
+    r->hr_a[NAX_RND_HEAD_PLACED][s] = aL > aR ? aL : aR;
     float* o = lr + (size_t)s * (size_t)r->nch;
     o[0] = limit(L, &r->c.limiter_samples);
     o[1] = limit(R, &r->c.limiter_samples);
@@ -2092,6 +2231,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       float* o = lr + (size_t)s * (size_t)r->nch;
       if (r->sur == NAX_SUR_HEADPHONES)
       {
+        r->hr_a[NAX_RND_HEAD_PLACED][s] = fabsf(o[0]) > fabsf(o[1]) ? fabsf(o[0]) : fabsf(o[1]);
         for (int c = 0; c < 2; c++)
         {
           if (fabsf(o[c]) > r->c.peak)
@@ -2103,6 +2243,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       float most = 0.0f;
       for (int c = 0; c < r->nch; c++)
         most = fabsf(o[c]) > most ? fabsf(o[c]) : most;
+      r->hr_a[NAX_RND_HEAD_PLACED][s] = most;
       if (most > r->c.peak)
         r->c.peak = most;
       if (most > 0.9f)
@@ -2124,6 +2265,7 @@ static void render_span(nax_rnd* r, float* lr, int n)
       if (r->refl[q].key)
         r->refl[q].fresh = 1, r->refl[q].quiet = SRC_TAIL + 1, r->refl[q].air = 0.0f;
   }
+  hr_span(r, n);    /* (fidelity-1: the headroom by stage counted) */
   ck_run(r, lr, n); /* (crackle-1: the output's discontinuities counted) */
   { /* a source no voice holds any more and whose sound has run out (its console ring carried too) is free */
     int held[SRC_N] = {0};
@@ -2248,7 +2390,10 @@ static void conv_take(void* user, int16_t lr2[2])
 static void conv_out(nax_rnd* r, float* lr, int frames)
 {
   const int pairs = r->nch / 2;
+  const int64_t gap = (int64_t)(0.1 * r->out_rate);
   for (int i = 0; i < frames; i++)
+  {
+    float most = 0.0f;
     for (int k = 0; k < pairs; k++)
     {
       float o[2];
@@ -2257,9 +2402,12 @@ static void conv_out(nax_rnd* r, float* lr, int frames)
       for (int c = 0; c < 2; c++)
       {
         const float v = o[c] * (1.0f / 32768.0f);
+        most = fabsf(v) > most ? fabsf(v) : most;
         lr[(size_t)i * (size_t)r->nch + 2 * k + c] = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v;
       }
     }
+    hr_see(&r->c.head[NAX_RND_HEAD_CONV], most, r->hr_conv_at++, gap); /* (fidelity-1: before the clip) */
+  }
 }
 
 void nax_rnd_render(nax_rnd* r, float* lr, int frames)

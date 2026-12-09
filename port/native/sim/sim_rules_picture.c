@@ -486,7 +486,7 @@ static const struct { uint32_t fn, kind, which; } kinds_by_task[] = {
     {0x63D4, TAG_HUD},       /* the TV and replay cameras' overlay */
     {0x3F8EC, TAG_HUD},      /* yajirushi_disp: the arrow */
     {0x15C36C, TAG_HUD},     /* GameResultDisp: the banners */
-    {0xF23E8, TAG_BODY},     /* the Time Attack ghost's machine (no seat) */
+    {0xF23E8, TAG_BODY},     /* the Story ghost's machine rising at the start line (chapter 9; no seat) */
     {0x92530, TAG_BODY},     /* a pilot's model as a task (the ceremony's and the interview's pilots: no machine) */
     {0x1050D0, TAG_SCENERY},  /* StarterDisp: the countdown's starter (a piece with a slot is OBJECT by its object_slot row; its depth box HELPER;
                                * until fzr3 classic its pieces without a slot were under no mark: 330 GX draws a frame at the race's start) */

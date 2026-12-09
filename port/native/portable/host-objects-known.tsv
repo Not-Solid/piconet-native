@@ -1,0 +1,4 @@
+unit	definition	why (a unit's file-scope .bss definition left a host object: nothing reads or writes it, checked against the generated text; a new one stops the generator)
+src/dol/fn_80075240.c	lbl_8019F040_fill_8019F12C	padding between lbl_8019F040_E0 and lbl_8019F130, which are placed; only its definition names it (checked 2026-12-09, native/ghost-1)
+src/dol/fn_80075240.c	lbl_8019F158_fill_8019F1A8	padding after lbl_8019F158_20, which is placed; only its definition names it (checked 2026-12-09, native/ghost-1)
+src/rel/customize/toolkit/fn_3_2C73C.c	fzgx_bss_gap_8	static padding between lbl_3_bss_A2460 and lbl_3_bss_A2494, which are placed; only its definitions name it (checked 2026-12-09, native/ghost-1)

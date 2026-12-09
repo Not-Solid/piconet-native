@@ -419,6 +419,12 @@ int snd_rnd_open(double rate, int channels, int way)
         nax_rnd_set_surround(s_rnd, way);
         extern int app_sound_crackle_trace;   /* app_sound.c (--sound-crackle-trace) */
         nax_rnd_set_trace(s_rnd, app_sound_crackle_trace);
+        extern int app_sound_headroom_trace;   /* app_sound.c (--sound-headroom-trace) */
+        nax_rnd_set_headroom_trace(s_rnd, app_sound_headroom_trace);
+        extern int app_sound_headroom_off;     /* app_sound.c (--sound-headroom-off) */
+        nax_rnd_set_headroom(s_rnd, !app_sound_headroom_off);
+        if (app_sound_headroom_off)
+            app_say("sound: the output's headroom off (--sound-headroom-off): the levels as before fidelity-1");
         app_say("sound: the voices' character: %s%s", character_now() ? "the console's (linear onto 32 kHz)" : "clean (the sinc)",
                 app_sound_character_forced >= 0 ? " (--sound-character)" : "");
     }
@@ -464,7 +470,7 @@ void snd_rnd_say(void)
     {   /* (--sound-crackle-trace) the discontinuities at the renderer's output, each said */
         char t[640];
         for (int k = 0; k < 8 && nax_rnd_trace_take(s_rnd, t, sizeof t); k++)
-            app_say("sound: crackle trace: %s", t);
+            app_say(strncmp(t, "headroom:", 9) ? "sound: crackle trace: %s" : "sound: %s", t);   /* (fidelity-1's too) */
     }
     const nax_rnd_counts c = nax_rnd_counts_now(s_rnd);
     if (c.clicks != s_clicks_seen) {
@@ -509,6 +515,23 @@ void snd_rnd_end_say(void)
             (unsigned long long)c.stream_writes, (unsigned long long)c.stream_stale, (unsigned long long)c.stream_held, (unsigned long long)k.pushed, (unsigned long long)k.dropped,
             (unsigned long long)k.aram_entries, (double)k.aram_bytes / 1e6, (unsigned long long)k.aram_copies,
             (unsigned long long)k.aram_overflows);
+    {   /* (fidelity-1) the mix's headroom by stage: where the sound went over full scale */
+        static const char *const what[NAX_RND_HEAD_STAGES] = {"the game's mix", "with the acoustics", "after the console's compressor",
+                                                              "with spatial audio's placed", "the conversion to the device's rate"};
+        char b[900];
+        int n = snprintf(b, sizeof b, "sound: the mix's headroom (by stage: the largest sample, frames over full scale in "
+                         "moments 100 ms apart, frames over the limiter's 0.9):");
+        for (int st = 0; st < NAX_RND_HEAD_STAGES && n < (int)sizeof b - 120; st++) {
+            const nax_rnd_head *h = &c.head[st];
+            if (st == NAX_RND_HEAD_CONV && fabs(nax_rnd_list_frames(s_rnd) * NAX_AI_RATE / NAX_FRAME_SAMPLES - NAX_RND_MIX_RATE) < 1.0)
+                n += snprintf(b + n, sizeof b - (size_t)n, "; %s: none (the device at the mix's rate)", what[st]);
+            else
+                n += snprintf(b + n, sizeof b - (size_t)n, "%s %s %.3f, %llu in %llu, %llu", st ? ";" : "", what[st],
+                              (double)h->peak, (unsigned long long)h->over, (unsigned long long)h->moments,
+                              (unsigned long long)h->over09);
+        }
+        app_say("%s", b);
+    }
     /* (crackle-1) what a player's log needs to show crackles: the discontinuities the renderer's own output had */
     app_say("sound: the renderer's output: %llu discontinuities (a second difference over %.0f times its level in the 10 ms "
             "before and after and over %.3f of full scale; a sound's own sharp attack out of silence counts too), %.2f a minute of "

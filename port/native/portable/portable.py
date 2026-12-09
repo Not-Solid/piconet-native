@@ -890,6 +890,21 @@ def generate(args, carry: bool = True, redo: Optional[Set[str]] = None) -> int:
               % (len(bss_rows), len(bss_rows) - len(bss_host), len(bss_host), len(bss_host_ranged)))
         tree.put("tables/bss.tsv", tsv(["unit", "definition", "scope", "in the arena", "the unit has a split .bss range"],
                                        bss_rows))
+        # A unit's file-scope definition left a host object is state the game's other units cannot see: fn_1_ED540's
+        # ghost words (ghostActive, ghostObj, ...) read 0 and the racing ghosts were never drawn (ghost-1, 2026-12-09).
+        # Every one is placed (a label, the split's .bss range, global-places.tsv) or listed in host-objects-known.tsv
+        # with why no code needs it in the arena; a new one stops the generator.
+        hknown = set()
+        for ln in (HERE / "host-objects-known.tsv").read_text().splitlines()[1:]:
+            f = ln.split("\t")
+            if len(f) >= 3 and f[0]:
+                hknown.add((f[0], f[1]))
+        hnew = [r for r in bss_host if r[2] == "file" and (r[0], r[1]) not in hknown]
+        if hnew:
+            _stop("a unit's file-scope .bss definition is a host object (no label, no split .bss range, no row): "
+                  "place it in global-places.tsv (its retail place, read off the asm) or list it in "
+                  "portable/host-objects-known.tsv with why nothing needs it in the arena:\n  "
+                  + "\n  ".join("\t".join(map(str, r[:2])) for r in hnew))
         tree.put("tables/globals.tsv", tsv(["global", "place in the arena", "declarations", "first"],
                                            [[n] + v for n, v in sorted(glob_rows.items())]))
         for rel, c in hcounts.items():

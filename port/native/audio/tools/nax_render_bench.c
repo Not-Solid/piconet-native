@@ -10,6 +10,7 @@
  *       250 Hz, 250-2000, 2000-8000, 8000-15000): the mean and largest difference in dB. Not sample for sample: the
  *       renderer is not the console's mixer. (The aux effects are not in the recordings: the renderer's aux buses
  *       return nothing here; the recorded output has the effects' returns.)
+ *       (--headroom on: the output's headroom as the program has it, fidelity-1; off by default here)
  *   nax_render_bench synth [--rate R]
  *       Made-up samples: every way a voice's level or source changes (starts, the game's volume jumps, stops, moves,
  *       a stream re-anchored, the output not heard and back), each output step against the bound (below); and the
@@ -31,6 +32,18 @@
 
 #include "nax/nax.h"
 #include "nax/render.h"
+
+/* (fidelity-1) the output's headroom (nax_rnd_set_headroom): off in the bench unless --headroom on, so its numbers
+ * against the recordings and the exact mixer stay those of the sound itself, not of the output's level */
+static int s_headroom;
+static nax_rnd* bench_create(double rate, nax_rnd_link* link)
+{
+  nax_rnd* r = nax_rnd_create(rate, link);
+  if (r)
+    nax_rnd_set_headroom(r, s_headroom);
+  return r;
+}
+#define nax_rnd_create bench_create
 
 #define TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 #define PI 3.14159265358979323846
@@ -825,6 +838,11 @@ static int corpus(const char* path, double rate, const char* wav_path, double fr
   printf("  peaks: the renderer's mix before its limiter %.3f (%.1f dBFS); the recorded output %d (%.1f dBFS), %" PRIu64
          " samples at full scale\n", c.peak, 20 * log10(c.peak + 1e-12), rec_peak, 20 * log10(rec_peak / 32768.0 + 1e-12),
          rec_full);
+  printf("  the headroom by stage (fidelity-1; the largest sample, frames over full scale in moments, over 0.9):");
+  for (int st = 0; st < NAX_RND_HEAD_STAGES; st++)
+    printf(" %s %.3f %" PRIu64 "/%" PRIu64 "/%" PRIu64, (const char*[]){"game", "acou", "comp", "placed", "conv"}[st],
+           (double)c.head[st].peak, c.head[st].over, c.head[st].moments, c.head[st].over09);
+  printf("\n");
   if (hf.on)
     hf_say(&hf);
   printf("  the console's compressor (command 18) in %" PRIu64 " lists: threshold %u, release %u, table at %08X\n",
@@ -2240,6 +2258,8 @@ int main(int argc, char** argv)
       wav = argv[++i];
     else if (!strcmp(argv[i], "--rec-wav") && i + 1 < argc)
       rec_wav = argv[++i];
+    else if (!strcmp(argv[i], "--headroom") && i + 1 < argc)
+      s_headroom = !strcmp(argv[++i], "on");
     else if (!strcmp(argv[i], "--conv") && i + 1 < argc)
       s_conv = !strcmp(argv[++i], "console");
     else if (!strcmp(argv[i], "--class") && i + 1 < argc)

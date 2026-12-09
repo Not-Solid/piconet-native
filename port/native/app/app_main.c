@@ -175,7 +175,8 @@ uint64_t app_sound_lists(void);
 int app_sound_wav(const char *path);
 int app_sound_ax_record(const char *path);
 extern const char *app_sound_library;
-extern int app_sound_muted, app_sound_volume, app_sound_click_test, app_sound_crackle_trace;
+extern int app_sound_muted, app_sound_volume, app_sound_click_test, app_sound_crackle_trace, app_sound_headroom_trace,
+    app_sound_headroom_off;
 extern const char *app_menu_fonts, *app_menu_script;   /* app_menu.c */
 void ppc_fpenv_enter(void);
 void ppc_fpenv_leave(void);
@@ -1746,6 +1747,10 @@ static int start(int argc, char **argv)
             app_sound_click_test = 1;   /* (app_sound.c: a click on each D-pad press, the sound's delay measured) */
         else if (!strcmp(argv[i], "--sound-crackle-trace"))
             app_sound_crackle_trace = 1;   /* (app_sound_render.c: each discontinuity at the renderer's output said) */
+        else if (!strcmp(argv[i], "--sound-headroom-trace"))
+            app_sound_headroom_trace = 1;   /* (app_sound_render.c: each moment the mix went over full scale said) */
+        else if (!strcmp(argv[i], "--sound-headroom-off"))
+            app_sound_headroom_off = 1;   /* (app_sound_render.c: the output's levels before fidelity-1, no headroom) */
         else if (!strcmp(argv[i], "--demo"))
             demo = 1;
         else if (!strcmp(argv[i], "--demo-grid"))

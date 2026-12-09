@@ -93,7 +93,11 @@ Pause never changes the race (owner rule):
 - app_step.c `effects_rng_hold` / `effects_rng_put_back`: after a frame whose step stood, the effects' generator is
   written back before the next frame's steps and before the core's hook. Frames that show an earlier moment (rewind,
   load) keep their pulls.
-- The game's own sound stop (fn_1_A0C68) at the first stood step and restart (fn_1_A0D20) after.
+- The game's own sound stop (fn_1_A0C68) at the first stood step and restart (fn_1_A0D20) at the first running step
+  after it, however the race got there (sim_frame.c `s_se_stopped`, SIM_INST: the stop shuts the sound manager's
+  channels, memory no rewind puts back). Until 12-09 the restart came only after a step that stood, so a jump that
+  resumes at once (the pause menu's RETRY within the reach: the seek to the race's first moment) left every sound
+  effect shut until the next pause's resume (retry-1).
 - Latent: frame-count-dummy (R+0x14A8, .bss 0x50D8) is read only by Time Attack's check. Solo's Time Attack runs as a
   plain game (app_timeattack.c: one step a frame, no stood step, no rollback), so it holds; a Time Attack with our
   pause, a rewind or extra steps would have to hold it.
