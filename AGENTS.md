@@ -37,10 +37,25 @@ proposed ID (`L-ANDROID`) and the issue says so; the ID becomes real when ROADMA
    touch a race the `exact-gate` sums or trace hashes (handbook/sim.md "How to test and prove"). "Untested on X" is a
    valid line; a guess is not.
 5. **Propose.** Push the branch and open a pull request against the default branch from the template. CI runs what a
-   hosted runner can (`.github/workflows/ci.yml`); the rest is in the evidence section.
+   hosted runner can and checks the evidence section ("Validation" below); the rest is in the evidence section.
 6. **Land.** The owner (or the owner's agent) reviews, fetches the branch and lands it with `land.sh`. The issue
    closes from the pull request and its card moves to Done. If the ROADMAP item's status changed, ROADMAP.md is
    updated in the same round (ROADMAP.md, "How this file is kept").
+
+## Validation
+
+A change is trusted for what was checked, not for who wrote it. Four layers, each with its own task:
+
+| Layer | What it shows | Where it runs | Task |
+|---|---|---|---|
+| Hosted gates | `switches`, `race-sites`, float and input vectors (x86-64 and `arm64-vectors`), fzmode | CI on every push and PR | in `ci.yml` |
+| Evidence check | the PR names its issue and its evidence table is filled in | CI (`pr-evidence.yml`, `port/native/tools/agents/pr_evidence.py`) | T-WF.2 |
+| Independent review | the handbook's rules and correctness, by an agent that did not write the change; findings only, never an approval | CI on every PR | T-WF.1 |
+| The real program | the driver's start report and smoke run, the exact gate; on arm64 and Android the same runs, compared with x86 | the owner's machine (or an arm64 box with the disc), before `land.sh` | L-ANDROID.8, L-ARM.6 |
+
+The default branch only takes a pull request when the hosted gates and the evidence check are green (branch
+protection: required checks `checks`, `arm64-vectors`, `evidence`; one approving review by a person; no force-push).
+What a hosted runner cannot run (disc, GPU) is in the evidence table with where it was run, or marked unverified.
 
 ## For an agent: the commands
 

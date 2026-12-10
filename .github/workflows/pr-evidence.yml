@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# T-WF.2: a pull request names its issue and fills in its evidence table (AGENTS.md "Validation"). The body is
+# written to a file and read by the script; it never reaches the shell as code.
+name: pr-evidence
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: the body names its issue and has filled-in evidence
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/body.md"
+          python3 -I port/native/tools/agents/pr_evidence.py "$RUNNER_TEMP/body.md"
