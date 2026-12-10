@@ -1,0 +1,52 @@
+name: Task
+description: One piece of work, named by its ROADMAP ID (AGENTS.md)
+title: "ID: what it does"
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One task per issue. The title starts with its ID: the ROADMAP.md item, plus a step number when it is one step
+        of it (`L-ARM.1: run the float vectors on arm64`). Add the `roadmap:<ID>` and `area:<page>` labels.
+  - type: input
+    id: roadmap
+    attributes:
+      label: ROADMAP item
+      description: The ID in piconet-live/piconet ROADMAP.md, or "proposed" with the ID you suggest
+      placeholder: L-ARM
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What is true when this is done, in one or two sentences a player or a gate can check
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Files, functions and the handbook page (and its "Known open" line, if it has one)
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Done when (evidence)
+      description: The command, gate or trace that shows it. For anything that can touch a race, the exact-gate sums.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules that apply
+      options:
+        - label: Can change what a race computes (label `touches-race`, exact-gate evidence)
+        - label: Departs from the game's behaviour (label `switch`, stock is the default, P3)
+        - label: Needs a product choice from the owner first (label `needs-owner`)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Dependencies (other issues), open questions

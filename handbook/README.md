@@ -125,6 +125,11 @@ Agents may build test runtimes from their own aurora/* branches; only the main t
 - **Replays from every earlier build must play.** Keep old formats readable.
 - **The UI never blocks.** No frame drop in the interface for a load or a wait.
 
+## Shared work: issues, board, pull requests
+
+Work from outside the project machine is coordinated by issues named by ROADMAP IDs, a board and one pull request per
+issue: [AGENTS.md](../AGENTS.md). It changes no rule on this page; landing stays `land.sh`.
+
 ## Working notes
 
 - Decide engineering choices yourself and report them; bring the owner only real product choices.
