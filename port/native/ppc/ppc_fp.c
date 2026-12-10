@@ -41,12 +41,44 @@ float ppc_fmadds_slow(float a, float b, float c) {
     return ppc_round_single_slow(gekko_fma_single_d(ppc_canon_tested(a), ppc_canon_tested(b), ppc_canon_tested(c)));
 }
 /* fmadds / fmsubs with registers that hold doubles: frA * frC +- frB, the multiplier frC rounded as the processor
- * does (gekko_round25). */
+ * does (gekko_round25).
+ *
+ * A NaN result is the reference's (fmadds_d.tsv, every NaN row): the first NaN of frA, the rounded frC, frB, made
+ * quiet, frB with its own sign in fmsubs too; a NaN made by the operation (infinity times zero, infinity minus
+ * infinity) is the negative default NaN. x86's fused instruction gives exactly that. AArch64's does not (L-ARM.1,
+ * the arm64 runner: 748 rows of fmadds_d.tsv): it takes the addend's NaN first, negates a NaN addend in fnmsub and
+ * makes the positive default NaN. So on any host but x86 a NaN result is written out by that rule
+ * (PPC_NAN_BY_RULE; the vectors check builds it on x86 as well with -DPPC_NAN_BY_RULE=1, to hold the rule to
+ * x86's own outputs). */
+#ifndef PPC_NAN_BY_RULE
+#define PPC_NAN_BY_RULE (!PPC_HOST_X86)
+#endif
+#if PPC_NAN_BY_RULE
+__attribute__((cold, noinline)) static double fused_nan(double a, double rc, double b) {
+    const uint64_t v[3] = { ppc_f64_bits(a), ppc_f64_bits(rc), ppc_f64_bits(b) };
+    for (int i = 0; i < 3; i++)
+        if ((v[i] & 0x7FFFFFFFFFFFFFFFull) > 0x7FF0000000000000ull)
+            return ppc_f64_from_bits(v[i] | 0x0008000000000000ull);
+    return ppc_f64_from_bits(0xFFF8000000000000ull);
+}
+#endif
 float ppc_fmadds_d(double a, double c, double b) {
-    return ppc_round_single_slow(gekko_fma_single_d(a, gekko_round25(c), b));
+    const double rc = gekko_round25(c);
+    double r = gekko_fma_single_d(a, rc, b);
+#if PPC_NAN_BY_RULE
+    if (PPC_UNLIKELY(r != r))
+        r = fused_nan(a, rc, b);
+#endif
+    return ppc_round_single_slow(r);
 }
 float ppc_fmsubs_d(double a, double c, double b) {
-    return ppc_round_single_slow(gekko_fma_single_d(a, gekko_round25(c), -b));
+    const double rc = gekko_round25(c);
+    double r = gekko_fma_single_d(a, rc, -b);
+#if PPC_NAN_BY_RULE
+    if (PPC_UNLIKELY(r != r))
+        r = fused_nan(a, rc, b);
+#endif
+    return ppc_round_single_slow(r);
 }
 
 /* ---- the float mode of the sim thread ----

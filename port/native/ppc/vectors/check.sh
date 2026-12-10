@@ -5,7 +5,8 @@
 # gekko_fp_table.h is what gekko_fp_table.py writes from the index files. Exit 1 on any difference.
 #   port/native/ppc/vectors/check.sh [--hash] [FULL-SET-FOLDER...]
 #     --hash: GameSqrt over all 2^32 singles, its FNV-1a 64 hash (gamesqrt.tsv's header names the expected one)
-#   CC, CXX: the compilers (default cc, c++). x86-64: built for x86-64-v3 (hardware FMA), as the program is.
+#   CC, CXX: the compilers (default cc, c++). x86-64: built for x86-64-v3 (hardware FMA), as the program is, and
+#   once more with ppc_fp.c's PPC_NAN_BY_RULE=1 (the NaN rule every other host uses).
 # SPDX-License-Identifier: MPL-2.0
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -31,3 +32,12 @@ done
 "$CXX" -std=c++20 $common -c "$here/check.cpp" -o "$out/check.o"
 "$CXX" -o "$out/check" "$out/check.o" "$out/ppc_fp.o" "$out/operators.o" "$out/format.o" -lm
 "$out/check" "$here" "$@"
+# The fused operations' NaN rule (ppc_fp.c PPC_NAN_BY_RULE), the path of every host but x86, held to the same rows on
+# x86 too: built once more with it on, every file of this folder again.
+if [[ -n $arch ]]; then
+  echo "again with PPC_NAN_BY_RULE=1 (the non-x86 hosts' NaN rule):"
+  "$CC" -std=gnu17 $common -frounding-math -DPPC_NAN_BY_RULE=1 -I "$ppc" -I "$native/sim" -c "$ppc/ppc_fp.c" \
+    -o "$out/ppc_fp_rule.o"
+  "$CXX" -o "$out/check_rule" "$out/check.o" "$out/ppc_fp_rule.o" "$out/operators.o" "$out/format.o" -lm
+  "$out/check_rule" "$here"
+fi
