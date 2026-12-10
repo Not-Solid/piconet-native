@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: ROADMAP.md
+    url: https://github.com/piconet-live/piconet/blob/main/ROADMAP.md
+    about: What is planned, with the IDs tasks are named by
+  - name: Discord
+    url: https://discord.gg/DcauFmsGh
+    about: Talk about a bigger change before starting on it

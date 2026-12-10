@@ -20,7 +20,8 @@ The handbook's "How the code is made" holds them in full. In short:
 
 ## Making a change
 
-1. Fork the repository and make a branch for the change.
+1. Fork the repository and make a branch for the change. Working with agents, or taking a task from the board:
+   [AGENTS.md](AGENTS.md) (issue per ROADMAP ID, branch `<owner>/<ID>`).
 2. Keep a pull request to one change, with a message that says what it changes and why.
 3. Open the pull request against the default branch. `python3 -I port/native/sim/check_race_sites.py` and
    `python3 -I port/native/driver/switches.py --gate` must pass.
