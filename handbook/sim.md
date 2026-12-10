@@ -481,7 +481,8 @@ flush-to-zero, denormals-are-zero). Two operations need more, and each has two f
   `fres_index.tsv`: never edit the table by hand), the multiplier's 25 bits `gekko_round25` (its rule in the header) and
   the once-rounded single fused multiply-add `gekko_fma_single_d` (the host's double FMA; only a result on a midpoint
   between singles takes the exact integer path). The check: `port/native/ppc/vectors/check.sh [FULL-SET-FOLDER]`
-  (every row of every vectors file, CI's "float vectors"; `--hash` runs GameSqrt over all 2^32 singles), and port/core's
+  (every row of every vectors file, CI's "float vectors"; `--hash` runs GameSqrt over all 2^32 singles; CI's job
+  `arm64-vectors` runs both on an arm64 runner, L-ARM.1), and port/core's
   `TestTheGamesSquareRootIsTheProcessors`. A change there must keep every row; the exact gate is the race's proof.
   Cost (clean-float-1, 2026-12-06, one core, gcc -O2 x86-64-v3, quiet: no): gekko_frsqrte 0.8 ns a call over an empty
   loop (5.2 ns more than a multiply-add when each call waits for the one before), gekko_fres 1.4 ns (4.7 ns),
