@@ -478,7 +478,8 @@ line; the round trip at the start only (the signal action is the process's).
   `Piconet/Accelerator`. The serial words and the origin are `app_pad_words.c` (pure; `app_pad.c` calls it).
   Written fresh in licence-clean A7 (clean-input-1) from SPEC-input.md and the measured vectors: the check is
   `port/native/app/vectors/input/check.sh` (every row of the 27 files; CI's "input vectors" step), constants the data
-  pins are commented "from the vectors".
+  pins are commented "from the vectors". A NaN an expression makes (0 / 0) is x86's negative default NaN on every
+  host (`made`, compiled out on x86; AArch64's own is positive: L-ARM.1).
 - The adapter (`app_input_adapter.c`, 057e:0337) over SDL's hidapi; its USB layout (start byte 0x13, the 37-byte 0x21
   report, 9 bytes a channel, rumble 0x11 + 4 bytes, no rumble to a wireless pad) is SDL's
   `src/joystick/hidapi/SDL_hidapi_gamecube.c` (zlib; commit c8a9c6d5). Its read is counted (for reports of input
