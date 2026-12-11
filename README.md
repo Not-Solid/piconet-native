@@ -79,7 +79,7 @@ this order:
 | `start-report` | a player's start, driven: every unit reports its start decision |
 | `smoke` | a player's start driven through the menus: boot and a lap, played back to the same place |
 
-On every push and pull request, `.github/workflows/ci.yml` runs the `switches` and `race-sites` gates and the fzmode compiler's gate on a hosted runner, with no disc and no GPU.
+On every push and pull request, `.github/workflows/ci.yml` runs the `switches` and `race-sites` gates and the fzmode compiler's gate on a hosted runner, with no disc and no GPU. Its `arm64-vectors` job runs the float and input vectors on an arm64 runner: every row must equal the x86-64 recording (L-ARM).
 
 Two of them need no game: `python3 -I port/native/sim/check_race_sites.py` and
 `python3 -I port/native/driver/switches.py --gate`.

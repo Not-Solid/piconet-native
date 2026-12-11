@@ -37,3 +37,17 @@ jobs:
         run: |
           git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
           SDL_INC="$RUNNER_TEMP/SDL/include" port/native/app/vectors/input/check.sh
+  # L-ARM.1: the same float and input vectors on arm64 (AArch64: ppc_fp.c's FPCR path, the host's own FMA), plus
+  # GameSqrt over all 2^32 singles against gamesqrt.tsv's recorded hash. Every row must equal the x86-64 recording:
+  # what an ARM build computes here is what an x86 build computes (ROADMAP P16, L-ARM).
+  arm64-vectors:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: float vectors on arm64 (every row, and GameSqrt's hash over all 2^32 singles)
+        run: port/native/ppc/vectors/check.sh --hash
+      - name: input vectors on arm64
+        run: |
+          git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+          SDL_INC="$RUNNER_TEMP/SDL/include" port/native/app/vectors/input/check.sh

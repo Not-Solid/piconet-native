@@ -213,6 +213,22 @@ int app_expr_parse(const char *text, size_t len, app_expr_node *nodes, int *n, i
     return r.bad || r.at < r.n || root < 0 ? -2 : root;
 }
 
+/* A NaN that an operation makes from two numbers (0 / 0, an infinity minus itself) is x86's default NaN, the negative
+ * one, as the vectors measured it (expressions.tsv "0 / 0"); AArch64's own is positive (L-ARM.1, the arm64 runner).
+ * A NaN operand goes through as the host passes it (both keep its sign). Compiled out on x86. */
+static double made(double r, double a, double b)
+{
+#if !(defined(__x86_64__) || defined(_M_X64))
+    if (r != r && a == a && b == b) {
+        const unsigned long long x86_default = 0xFFF8000000000000ull;
+        memcpy(&r, &x86_default, sizeof r);
+    }
+#else
+    (void)a, (void)b;
+#endif
+    return r;
+}
+
 double app_expr_value(const app_expr_node *nodes, int root, double (*name)(void *ctx, int number), void *ctx)
 {
     if (root < 0)
@@ -233,14 +249,14 @@ double app_expr_value(const app_expr_node *nodes, int root, double (*name)(void 
     }
     const double b = app_expr_value(nodes, e->b, name, ctx);
     switch (e->op) {
-    case EX_MUL: return a * b;
+    case EX_MUL: return made(a * b, a, b);
     case EX_DIV: {
-        const double q = a / b;
+        const double q = made(a / b, a, b);
         return b == 0 && isinf(q) ? 0 : q;
     }
-    case EX_MOD: return b == 0 ? 0 : fmod(a, b);
-    case EX_ADD: return a + b;
-    case EX_SUB: return a - b;
+    case EX_MOD: return b == 0 ? 0 : made(fmod(a, b), a, b);
+    case EX_ADD: return made(a + b, a, b);
+    case EX_SUB: return made(a - b, a, b);
     case EX_LT: return a < b ? 1 : 0;
     case EX_GT: return a > b ? 1 : 0;
     case EX_AND: return a < b ? a : b;
