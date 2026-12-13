@@ -9,6 +9,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <dlfcn.h>
 
 const char *app_build_line(void); /* entry_cpu.c */
 
@@ -24,6 +25,21 @@ static bool SDLCALL lifecycle(void *user, SDL_Event *e)
     else if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND)
         say("shell: lifecycle: foreground");
     return true;
+}
+
+/* the renderer beside the shell (L-ANDROID.3: build-renderer.sh's libaurora-present.so, when the APK packs it): loaded
+ * as the program loads it (its own libSDL3.so the APK's), and its start's entry found. Not started: the stand-in has no
+ * game for it to draw. */
+static void renderer_probe(void)
+{
+    void *lib = dlopen("libaurora-present.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) {
+        SDL_Log("start: renderer: none loaded (%s)", dlerror());
+        return;
+    }
+    SDL_Log("start: renderer: libaurora-present.so loaded, aurora_present_start %s, aurora_present_render_size %s",
+            dlsym(lib, "aurora_present_start") ? "found" : "MISSING",
+            dlsym(lib, "aurora_present_render_size") ? "found" : "MISSING");
 }
 
 int main(int argc, char **argv)
@@ -46,6 +62,7 @@ int main(int argc, char **argv)
     }
     SDL_Log("start: window: renderer %s", SDL_GetRendererName(r));
     SDL_AddEventWatch(lifecycle, NULL);
+    renderer_probe();
     int running = 1, background = 0;
     Uint64 frames = 0;
     while (running) {

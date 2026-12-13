@@ -85,12 +85,20 @@
 #pragma comment(lib, "dbghelp.lib")
 #endif
 
+// (the thread sampler below reads x86-64's RIP from the signal's context and glibc's backtrace: Linux on x86-64 only)
+#if defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__)
+#define AURORA_TSAMPLE 1
+#else
+#define AURORA_TSAMPLE 0
+#endif
 #if defined(__linux__)
 #include <cerrno>
 #include <dlfcn.h>
 #include <csignal>
 #include <ctime>
+#if AURORA_TSAMPLE
 #include <execinfo.h>
+#endif
 #include <sys/syscall.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -1013,7 +1021,7 @@ void note_late_true(double late_ms, std::uint64_t copy) {
                  static_cast<double>(aurora_timing_true_gpu_lag_ns()) / 1e6, pace::g_even ? "; its pictures between timed from then" : "");
 }
 
-#if defined(__linux__)
+#if AURORA_TSAMPLE
 // (render1-vk18) AURORA_THREAD_SAMPLE=<file> (a measuring tool, off by default; Linux only, where perf is not open to a user):
 // Aurora's thread sampled by a wall-clock timer of its own (every AURORA_THREAD_SAMPLE_US, default 1000 us), from the frame taken
 // AURORA_THREAD_SAMPLE_FROM (default copy 1200) for AURORA_THREAD_SAMPLE_N samples (default 20000). Each sample: the part it is in
@@ -1163,7 +1171,7 @@ double thread_cpu_ms() noexcept {
 void stall_line(std::uint64_t copy, std::size_t waiting, Clock::time_point now) {
   namespace st = aurora::gfx::stall;
   const Clock::time_point took = st::g_at[st::Take];
-#if defined(__linux__)
+#if AURORA_TSAMPLE
   tsample::at_take(copy);
 #endif
   const auto acquire = st::g_acquireNs.exchange(0, std::memory_order_relaxed);
@@ -4043,7 +4051,7 @@ void aurora_present_disc_reader(const AuroraDiscReader* reader) {
     std::error_code ec;
     const auto size = std::filesystem::file_size(info.dli_fname, ec);
     const auto when = std::filesystem::last_write_time(info.dli_fname, ec);
-    self = std::string(info.dli_fname) + " " + std::to_string(size) + " " + std::to_string(when.time_since_epoch().count());
+    self = std::string(info.dli_fname) + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(when.time_since_epoch().count()));
   }
 #endif
   r.build += " | renderer " + (self.empty() ? std::string("(its file unknown)") : self);
