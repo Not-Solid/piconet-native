@@ -171,6 +171,7 @@ void gfx_run_frame_layers(void)
 }
 static gfx_view_fn s_view_watch;
 void gfx_set_view_watch(gfx_view_fn fn) { s_view_watch = fn; }
+static void (*s_mirror_seen)(uint32_t viewport);   /* (Mirror mode: below, gfx_set_mirror) */
 void gfx_run_view_hook(uint32_t viewport, int when)
 {
     if (when == 0)
@@ -184,6 +185,8 @@ void gfx_run_view_hook(uint32_t viewport, int when)
         s_view_hook(s_view_user, viewport, when);
     if (s_view_watch)
         s_view_watch(0, viewport, when);
+    if (when == 0 && s_mirror_seen)   /* (Mirror mode: the shown race's views this frame, their viewports) */
+        s_mirror_seen(viewport);
 }
 /* ---- THE GAME's HUD (gfx.h gfx_set_hud_owner; app/app_hud.h): one owner's answer a frame, the HUD's pass and its check ---- */
 static int s_hud_hidden;
@@ -286,6 +289,15 @@ int gfx_motion_blur_shutter_step(int ms, int step)
 }
 static int (*s_post_owner)(void);
 void gfx_set_post_owner(int (*overlay_posts)(void)) { s_post_owner = overlay_posts; }
+/* ---- Mirror mode (gfx.h gfx_set_mirror; Aurora's lib/gx/mirror_vk.hpp): the world drawn left and right swapped, carried by
+ * GX_AURORA_POST's flags (GXAurora.h GX_AURORA_POST_MIRROR_*), so it comes after the motion blur and before the HUD */
+#define GFX_AURORA_FEATURE_MIRROR 32u      /* aurora_present.h AURORA_FEATURE_MIRROR */
+#define GFX_POST_MIRROR_SHIFT 8u           /* GXAurora.h GX_AURORA_POST_MIRROR_SHIFT, _MASK 0x300 */
+static void (*s_mirror_seen)(uint32_t viewport);
+static uint32_t (*s_mirror_columns)(void);
+static uint32_t s_mirror_now;              /* this frame's columns (0 none): the shown race's post point says them */
+void gfx_set_mirror(void (*seen)(uint32_t viewport), uint32_t (*columns)(void)) { s_mirror_seen = seen, s_mirror_columns = columns; }
+int gfx_aurora_has_mirror(void) { return (gfx_aurora_features() & GFX_AURORA_FEATURE_MIRROR) != 0; }
 static uint64_t (*s_cut_count)(void);
 static uint64_t s_cuts_seen;
 void gfx_set_cut_count(uint64_t (*cuts)(void)) { s_cut_count = cuts; }
@@ -379,7 +391,9 @@ void gfx_post_point(void)
     const float shutter = gfx_motion_blur() ? (float)s_shutter_ms / 1000.0f : 0.0f;
     uint32_t bits;
     memcpy(&bits, &shutter, 4);
-    host_cmd32(0x0068, cut ? 1u : 0u, bits, 1);   /* GX_AURORA POST */
+    const uint32_t mirror = (s_mirror_now & 3u) << GFX_POST_MIRROR_SHIFT;   /* (Mirror mode's columns: the race's post point's) */
+    s_mirror_now = 0;
+    host_cmd32(0x0068, (cut ? 1u : 0u) | mirror, bits, 1);   /* GX_AURORA POST */
     s_hud_pass = 1;   /* (the game's HUD's pass from here to the overlay: Aurora keeps the picture here while the HUD is held) */
     if (s_overlay_now)
         gfx_hud_end();   /* (a post the overlay makes after a world of its own: the game's HUD was drawn before it, none after) */
@@ -398,7 +412,12 @@ void gfx_run_post_point(void)
         return;
     if (gfx_split_on && !gfx_background)   /* (render1-vk41: the game split's world / 2D seam, after DrawOrdSys) */
         gfx_split_at[4] = sim_split_tsc(), gfx_split_ours[3] = gfx_split_ours_now();
+    /* Mirror mode's columns are asked every shown frame (the ask ends the frame's views); only the race's own post carries them, never
+     * one the overlay makes after a world of its own (the Garage's room) */
+    const uint32_t mirror = !gfx_background && s_mirror_columns ? s_mirror_columns() : 0u;
+    s_mirror_now = 0;
     if (!gfx_background && !(s_post_owner && s_overlay_hook && s_post_owner())) {
+        s_mirror_now = mirror && gfx_aurora_has_mirror() ? mirror : 0u;
         gfx_post_point();
         hud_piece();   /* (tags-2: the HUD's own host piece, first in the HUD's pass: the name tags) */
     }

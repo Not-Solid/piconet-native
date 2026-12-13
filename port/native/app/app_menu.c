@@ -33,6 +33,7 @@
 
 #include "app_core.h"
 #include "app_hud.h"
+#include "app_mirror.h"
 #include "app_boot.h"
 #include "app_card.h"
 #include "app_paths.h"
@@ -1880,6 +1881,12 @@ static int option_look(int item, int port, menu_opt_look *o)
     case MENU_OPT_REDUCED_MOTION: toggle(o, s.reduced_motion); break;
     case MENU_OPT_SKIP_TITLE: toggle(o, s.skip_title); break;
     case MENU_OPT_SKIP_COURSE_INTRO: toggle(o, s.skip_course_intro); break;
+    case MENU_OPT_MIRROR_MODE:   /* (no row with an Aurora without it: app_mirror.h) */
+        if (!app_mirror_available())
+            o->kind = MENU_OPT_HIDE;
+        else
+            toggle(o, s.mirror_mode);
+        break;
     case MENU_OPT_MONITOR: {   /* (one value between arrows: the screens' words are long) */
         const int at = display_at(s.display);
         if (s_ndisplay < 2)
@@ -2227,6 +2234,7 @@ static void apply_now(const app_settings *s)
     gfx_set_motion_blur(s->motion_blur);          /* Motion Blur, game-wide (gfx.h): from the next picture */
     gfx_set_motion_blur_shutter_ms(s->motion_blur_shutter);   /* (and its shutter, the same way) */
     gfx_set_per_pixel_lighting(s->per_pixel_lighting);   /* Per-pixel lighting (gfx.h): once its pipelines are made */
+    app_mirror_set(s->mirror_mode);   /* Mirror mode (app_mirror.h): the picture, the steering, the tags, map and sound at once */
     progress_set_follow(s->follow_progression);
     emblem_show_others(s->show_other_emblems);   /* from the next race's set-up (menu_emblem.h) */
     app_presence_setting(s->show_on_discord);    /* Discord status: the card shown or cleared at once (app_presence.h) */
@@ -2325,6 +2333,11 @@ static void option_step(int item, int port, int step)
     case MENU_OPT_FOLLOW_PROGRESSION: flag = &s.follow_progression; break;
     case MENU_OPT_REDUCED_MOTION: flag = &s.reduced_motion; break;
     case MENU_OPT_SKIP_TITLE: flag = &s.skip_title; break;   /* (read at the start: the next start's first page) */
+    case MENU_OPT_MIRROR_MODE:   /* (apply_now: app_mirror_set, at once) */
+        if (!app_mirror_available())
+            return;   /* (hidden: this Aurora has no mirror; the setting kept as it is) */
+        flag = &s.mirror_mode;
+        break;
     case MENU_OPT_SKIP_COURSE_INTRO: flag = &s.skip_course_intro; break;   /* (read at each race's entry: app_direct.c) */
     case MENU_OPT_DISCORD: flag = &s.show_on_discord; break;   /* (apply_now tells app_presence.c) */
     case MENU_OPT_AUTO_UPDATE: {   /* (app_update.c reads the setting at each look) */
@@ -2757,6 +2770,8 @@ void app_menu_start(void)
     gfx_set_view_hook(menu_view, 0);
     gfx_set_overlay_hook(menu_overlay, 0);
     app_hud_start();                        /* the game's HUD: one answer a frame (app_hud.h) */
+    app_mirror_start();                     /* Mirror mode's views and columns (app_mirror.h) */
+    menu_mirrored = app_mirror_on;          /* (and the course cards' tracks, menu_trackmap.c) */
     s_on = 1, s_frame = 0, s_last = now_s();
     if (app_tv_on()) {   /* Piconet TV (app_tv.h): the menu's parts over races (the observer's, the HUD's), no page */
         menu_hide();
