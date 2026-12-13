@@ -289,7 +289,8 @@ def common_head(nj: Ninja, out: Path, L: str):
     nj.rule("modes", f"$py {esc(N / 'app/gen_modes.py')} {esc(proto)} $out.tmp && {mvif()}", restat="1",
             description="modes $out")
     nj.build(out / "gen/app_modes.g.h", "modes", implicit=[N / "app/gen_modes.py", qp / "quickplay.toml"]
-             + sorted(qp.glob("*.fzmode")) + sorted((proto / "protocol/packs").glob("*.fzstats")))
+             + sorted(qp.glob("*.fzmode")) + sorted((N / "app/modes").glob("*.fzmode"))
+             + sorted((proto / "protocol/packs").glob("*.fzstats")))
 
 
 APP_CXX = ("app_partial", "app_lanes", "app_worker", "app_dialog", "app_presets", "app_kdiag", "app_acou")   # app/build.sh's APP_CXX
