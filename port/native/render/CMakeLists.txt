@@ -35,6 +35,11 @@ add_library(gxruntime_aurora_present SHARED
     backends/aurora/aurora_overlay.cpp)
 set_target_properties(gxruntime_aurora_present PROPERTIES
     OUTPUT_NAME aurora-present PREFIX "")
+# (L-ANDROID.3) Android packs only lib*.so into an APK's native libraries: libaurora-present.so there
+if(ANDROID)
+    set_target_properties(gxruntime_aurora_present PROPERTIES PREFIX "lib")
+    target_link_libraries(gxruntime_aurora_present PRIVATE android log)
+endif()
 target_include_directories(gxruntime_aurora_present
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${GXRUNTIME_AURORA_DIR}/lib" "${CMAKE_CURRENT_SOURCE_DIR}/backends/aurora")
 target_compile_features(gxruntime_aurora_present PRIVATE cxx_std_20)
@@ -69,6 +74,9 @@ add_dependencies(gxruntime_aurora_present_seeds gxruntime_aurora_present)
 # interop. A start without the file compiles every stage (the pack only saves the first start's compiling). (gpu-2) The same step
 # writes fzr_imm_told.bin beside it: the seed's told keys (the rule over fzr_imm_seed.bin's records, lib/fzr/imm_seed.hpp), which the
 # start reads as they are (no expansion in the start).
+# (L-ANDROID.3) Android: the pack's tool is a program of the target, which the build machine cannot run; the APK ships no pack
+# (the first start compiles its stages, as a start without the file does everywhere)
+if(NOT ANDROID)
 include("${GXRUNTIME_AURORA_DIR}/cmake/AuroraCopyRuntimeDLLs.cmake")
 add_executable(fzr_spirv_pack tools/fzr_spirv_pack/fzr_spirv_pack.cpp)
 target_include_directories(fzr_spirv_pack PRIVATE "${GXRUNTIME_AURORA_DIR}/include" "${GXRUNTIME_AURORA_DIR}/lib")
@@ -90,3 +98,4 @@ add_custom_command(OUTPUT "${_aurora_spirv_stamp}"
     VERBATIM)
 add_custom_target(gxruntime_aurora_present_spirv ALL DEPENDS "${_aurora_spirv_stamp}")
 add_dependencies(gxruntime_aurora_present_spirv gxruntime_aurora_present_seeds)
+endif()
