@@ -594,6 +594,29 @@ Embree's lowest-ISA kernels only, and on Android position-independent code, a sh
   itself and a headless `--frames` run of the step on linux-arm64 (L-ARM.5's evidence), the Embree arm64 build
   (its config headers are x86's), net/'s curl and mbed TLS for Android, the renderer (L-ANDROID.3).
 
+## Android (L-ANDROID)
+
+`port/android` is the app: a Gradle project whose one activity (`PiconetActivity`) is SDL3's `SDLActivity`, loading
+`libSDL3.so` and `libmain.so`; the program's `main` runs as `SDL_main` on SDL's thread, the same main as on PC
+(L-ANDROID.1). SDL's Java glue comes from the SDL checkout at build time (`-PsdlDir`), never copied into the repository.
+- Build: `port/android/build-native.sh ABI [--libmain FILE]` puts `libSDL3.so` (SDL_DIR, the NDK's CMake toolchain)
+  and `libmain.so` in `build/native/ABI`: the program (`build-fast.sh android-arm64`'s `libmain.so`, built where the
+  decomp is) or, without `--libmain`, the shell's stand-in (`shell/main.c` with `app/entry_cpu.c`: the build line,
+  the start's lines, a frame loop, the lifecycle events logged). Then `./gradlew assembleDebug -PsdlDir=... -Pabis=...`.
+  Application id `io.github.not_solid.piconet`, minSdk 29 (Vulkan 1.1), landscape, Vulkan required, gyroscope and
+  touchscreen optional. A release APK is signed with the owner's key outside the repository.
+- CI (`.github/workflows/android.yml`): the APK with the stand-in for arm64-v8a and x86_64, started on an x86_64
+  emulator (API 30); `tools/emulator-smoke.sh` waits for the build line, the start's lines, 240 frames and a
+  background/foreground cycle in the log. The APK is the run's artifact. arm64 is built, not started (no hosted arm64
+  emulator): a device run is L-ANDROID.8. On a failure the smoke test prints the device's log about it; the processor
+  check says itself in that log too (tag `piconet`, liblog: an app's standard error goes nowhere). The shell's
+  lifecycle lines come from an event watch (SDL3 hands the app events to a watch at once; the queue missed them). The emulator
+  runs with `-qemu -cpu host`: its own processor model has no AVX2, and the x86-64 floor is v3 (the first run said so).
+- Not yet (each its issue): the program's own windowing on Android (it binds the SDL that aurora-present loads,
+  app_window_sdl.c, and talks X11 on Linux: on Android SDL3 is the app's own and there is no X11), aurora-present on
+  Dawn/Vulkan (L-ANDROID.3), the disc picked with the system's file picker (L-ANDROID.2), touch and gyro (L-ANDROID.4
+  to 6), the lifecycle in the frame loop (L-ANDROID.7).
+
 ## Paths
 
 - Every user or program path goes through `app_paths.h`: `app_path(kind)`, `app_path_make(kind)`,
