@@ -14,6 +14,18 @@ const char *app_build_line(void); /* entry_cpu.c */
 
 static void say(const char *line) { SDL_Log("%s", line); }
 
+/* the app's lifecycle as it happens: SDL3 gives these events to a watch at once (the queue may see them late, after
+ * the activity's pause blocked the loop: the first emulator run never saw them there) */
+static bool SDLCALL lifecycle(void *user, SDL_Event *e)
+{
+    (void)user;
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+        say("shell: lifecycle: background");
+    else if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND)
+        say("shell: lifecycle: foreground");
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc, (void)argv;
@@ -33,6 +45,7 @@ int main(int argc, char **argv)
         return 1;
     }
     SDL_Log("start: window: renderer %s", SDL_GetRendererName(r));
+    SDL_AddEventWatch(lifecycle, NULL);
     int running = 1, background = 0;
     Uint64 frames = 0;
     while (running) {
@@ -44,11 +57,9 @@ int main(int argc, char **argv)
                 running = 0;
                 break;
             case SDL_EVENT_WILL_ENTER_BACKGROUND:
-                say("shell: lifecycle: background");
                 background = 1;
                 break;
             case SDL_EVENT_DID_ENTER_FOREGROUND:
-                say("shell: lifecycle: foreground");
                 background = 0;
                 break;
             case SDL_EVENT_FINGER_DOWN:
