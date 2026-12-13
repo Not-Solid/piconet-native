@@ -1,0 +1,206 @@
+// Party (the fork's own mode, Not-Solid/piconet-native; not one of the protocol's Quick Play set): every interval a
+// random effect hits every racer at once, announced 3 s before. Everything here is the mode language's own, so the
+// effects are the race's (the mode's random numbers are drawn alike by every game in the race and by its replay; the
+// mode's block is undone with the race in a rollback): no word of the protocol is new.
+//
+// The one effect the language has no word for is the mirror. It is shown as the TEXT part's word MIRROR, and the
+// fork's program (app_mirror.c) mirrors the picture and steering while the viewed racer's TEXT reads MIRROR. A game
+// without that hook shows the word and races on unmirrored: the race is the same either way.
+//
+// The draw: a bag. Every effect allowed by the parameters comes once before any comes again, and the effect that just
+// ran never comes straight after itself when the bag is refilled. 1 HP is never drawn for the last lap.
+
+mode "Party" {
+  api 0.6.5;
+  badge "PARTY";
+  about "Every 30 s a random effect hits everyone: 1 HP, free boosts, ghosts, ice, mirror world and more.";
+}
+
+param interval "Effect every" delay 15s..60s step 5s default 30s;
+param harsh "1 HP effect" switch default on;
+param mirror "Mirror world effect" switch default on;
+param cpu_racers "CPU racers" choice ["Off", "Vote", "Always"] default "Vote";
+
+cpus cpu_racers;
+boost_start on;          // free boosts mean something on the first lap too
+restore on;              // a party wreck is restored, never the end of the race
+
+const int N = 9;          // the effects, 1 to N (0: none running)
+const int WARN = 3s;      // the announcement before each draw
+
+global int fx;            // the effect running
+global int last;          // the effect that ran last (no repeat straight after a refill)
+global int bag1; global int bag2; global int bag3; global int bag4; global int bag5;
+global int bag6; global int bag7; global int bag8; global int bag9;   // 1: already drawn from this bag
+global bool late;         // the leader is on the last lap: no 1 HP now
+seat real saved;          // the energy before 1 HP
+seat int ghosting;        // 1: made a ghost by the effect, not yet solid again
+
+// whether effect i may be drawn now (the parameters, the bag, the last lap for 1 HP)
+sub bool allowed(int i) {
+  if (i == 1 and (not harsh or late)) { return false; }
+  if (i == 9 and not mirror) { return false; }
+  if (i == 1) { return bag1 == 0; }
+  if (i == 2) { return bag2 == 0; }
+  if (i == 3) { return bag3 == 0; }
+  if (i == 4) { return bag4 == 0; }
+  if (i == 5) { return bag5 == 0; }
+  if (i == 6) { return bag6 == 0; }
+  if (i == 7) { return bag7 == 0; }
+  if (i == 8) { return bag8 == 0; }
+  return bag9 == 0;
+}
+
+sub take(int i) {
+  if (i == 1) { bag1 = 1; }
+  if (i == 2) { bag2 = 1; }
+  if (i == 3) { bag3 = 1; }
+  if (i == 4) { bag4 = 1; }
+  if (i == 5) { bag5 = 1; }
+  if (i == 6) { bag6 = 1; }
+  if (i == 7) { bag7 = 1; }
+  if (i == 8) { bag8 = 1; }
+  if (i == 9) { bag9 = 1; }
+}
+
+sub refill() {
+  bag1 = 0; bag2 = 0; bag3 = 0; bag4 = 0; bag5 = 0; bag6 = 0; bag7 = 0; bag8 = 0; bag9 = 0;
+  call take(last);        // the one that just ran waits for the next bag
+}
+
+// the number of effects that may be drawn now
+sub int open_count() {
+  int n = 0;
+  int i = 1;
+  repeat 9 {
+    if (allowed(i)) { n += 1; }
+    i += 1;
+  }
+  return n;
+}
+
+// the k-th effect (from 0) that may be drawn now
+sub int nth_open(int k) {
+  int i = 1;
+  int found = 0;
+  repeat 9 {
+    if (found == 0 and allowed(i)) {
+      if (k == 0) { found = i; }
+      k -= 1;
+    }
+    i += 1;
+  }
+  return found;
+}
+
+// every effect's changes undone (each word set back whatever ran: a word another effect did not touch is set to what it is)
+sub stop_fx() {
+  say off;
+  race.damage = 100%;
+  race.knockback = 100%;
+  race.wall_damage = 100%;
+  race.wall_bounce = 100%;
+  for each seat {
+    if (fx == 1 and seat.racing) { seat.energy = max(seat.energy, seat.saved); }
+    seat.stat.boost_energy = seat.stat.base.boost_energy;
+    seat.stat.grip = seat.stat.base.grip;
+    seat.stat.drift_friction = seat.stat.base.drift_friction;
+    seat.stat.weight = seat.stat.base.weight;
+    seat.stat.max_speed = seat.stat.base.max_speed;
+    seat.stat.accel = seat.stat.base.accel;
+    seat.look = normal;
+    show_text seat off;
+  }
+}
+
+sub start_fx() {
+  if (fx == 1) {
+    say "PARTY: 1 HP! One hit and you wreck.";
+    for each seat where racing { seat.saved = seat.energy; seat.energy = 1.0; }
+  } else if (fx == 2) {
+    say "PARTY: Free boosts! Boosting costs no energy.";
+    for each seat { seat.stat.boost_energy = 0.0; }
+  } else if (fx == 3) {
+    say "PARTY: Ghosts! Nobody touches anybody.";
+    for each seat { no_contact seat; seat.ghosting = 1; seat.look = ghost; }
+  } else if (fx == 4) {
+    say "PARTY: Ice rink! Hardly any grip.";
+    for each seat {
+      seat.stat.grip = seat.stat.base.grip * 0.4;
+      seat.stat.drift_friction = seat.stat.base.drift_friction * 0.4;
+    }
+  } else if (fx == 5) {
+    say "PARTY: Bumper cars! Huge pushes, little damage.";
+    race.knockback = 400%;
+    race.damage = 10%;
+  } else if (fx == 6) {
+    say "PARTY: Heavyweights! Every machine three times as heavy.";
+    for each seat { seat.stat.weight = seat.stat.base.weight * 3.0; }
+    race.knockback = 200%;
+  } else if (fx == 7) {
+    say "PARTY: Hyperdrive! Faster and quicker off the mark.";
+    for each seat {
+      seat.stat.max_speed = seat.stat.base.max_speed * 1.5;
+      seat.stat.accel = seat.stat.base.accel * 1.5;
+    }
+  } else if (fx == 8) {
+    say "PARTY: Pinball! Walls bounce hard and hardly hurt.";
+    race.wall_bounce = 300%;
+    race.wall_damage = 10%;
+  } else {
+    say "PARTY: Mirror world! Left is right.";
+    for each seat { show_text seat, "MIRROR"; }
+  }
+}
+
+rule "Announce" {
+  event every step;
+  when race.started and race.steps % interval == interval - WARN;
+  do { say "PARTY: next effect in 3 s"; }
+}
+
+rule "Draw" {
+  event every step;
+  when race.started and race.steps > 0 and race.steps % interval == 0;
+  do {
+    call stop_fx();
+    late = race.laps > 0 and max(seat.lap for each seat where racing) >= race.laps - 1;
+    if (open_count() == 0) { call refill(); }
+    int n = open_count();
+    if (n > 0) {
+      fx = nth_open(random(n));
+      call take(fx);
+      last = fx;
+      call start_fx();
+    } else {
+      fx = 0;
+    }
+  }
+}
+
+// the time to the next draw, on the timed race's clock
+rule "Clock on" {
+  event game_start;
+  do { for each seat { show seat, TIMER; } }
+}
+
+rule "Clock" {
+  event every step;
+  while race.started;
+  do { show_clock interval - race.steps % interval; }
+}
+
+// a ghost turns solid again only once no other machine is near, so that no pair overlapping is pushed apart hard; one
+// ghost a step is checked (the first still a ghost), which keeps the mode's work a step small
+rule "Solid again" {
+  event every step;
+  while fx != 3;
+  do {
+    seat g = first(seats where seat.ghosting == 1);
+    if (g != none) {
+      real near = 1000000.0;
+      for each s in seats where s != g and s.racing { near = min(near, dist(g, s)); }
+      if (near > 20.0 or not g.racing) { no_contact g off; g.ghosting = 0; }
+    }
+  }
+}

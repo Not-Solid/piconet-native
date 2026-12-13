@@ -17,6 +17,7 @@
 uint32_t menu_gx_efb_width(void);  /* menu_internal.h */
 
 static int s_on;                   /* the setting (written on the game thread, read by the sound's records too) */
+static int s_mode;                 /* a game mode's mirror: the viewed racer's TEXT reads MIRROR (party.fzmode; game thread) */
 static uint32_t s_views, s_narrow; /* the shown race's views this frame, and those of them side by side */
 static uint64_t s_frames, s_said;
 
@@ -28,7 +29,32 @@ void app_mirror_set(int on)
 }
 int app_mirror_available(void) { return gfx_aurora_has_mirror(); }
 /* (Piconet TV, app_tv.h: the program is an observer whose picture others watch: never mirrored) */
-int app_mirror_on(void) { return __atomic_load_n(&s_on, __ATOMIC_RELAXED) && !app_tv_on() && app_mirror_available(); }
+int app_mirror_setting_on(void) { return __atomic_load_n(&s_on, __ATOMIC_RELAXED) && !app_tv_on() && app_mirror_available(); }
+/* A mode's mirror turns the picture over from what the setting gives: a racer who races mirrored sees the course as it is
+ * while the mode says MIRROR, as everyone else sees it mirrored. */
+int app_mirror_on(void)
+{
+    const int on = __atomic_load_n(&s_on, __ATOMIC_RELAXED) != __atomic_load_n(&s_mode, __ATOMIC_RELAXED);
+    return on && !app_tv_on() && app_mirror_available();
+}
+
+/* A GAME MODE'S MIRROR (app_mirror.h): the mode HUD pass's word for the image, the viewed racer's TEXT (mode_hud.h
+ * WINDOW_TEXT: the address of one of the package's texts in the window, 0 when none is shown), read as the text MIRROR.
+ * The text is the mode's block's (SIM: every game in the race and the replay show the same at the same step, a rollback
+ * puts it back), so whoever is mirrored is mirrored at the same moments; only what this game shows and how its pad is read
+ * follow it, never the race. An address outside the window's texts is no text. */
+static int mode_says_mirror(void)
+{
+    static const char word[] = "MIRROR";
+    const uint32_t at = sim_g32(SIM_IMG_MODE_HUD_TEXT);
+    if (at < SIM_IMG_MODE_HUD_TAG_TEXTS || at >= SIM_IMG_MODE_HUD_TAG_TEXTS + 8u * SIM_IMG_MODE_HUD_TAG_TEXT ||
+        (at - SIM_IMG_MODE_HUD_TAG_TEXTS) % SIM_IMG_MODE_HUD_TAG_TEXT != 0)
+        return 0;
+    for (uint32_t i = 0; i < sizeof word; i++)   /* (the NUL too: MIRRORS is not MIRROR) */
+        if (sim_g8(at + i) != (uint8_t)word[i])
+            return 0;
+    return 1;
+}
 
 /* gfx's view hook (0): one of the shown race's views set up; its viewport's width says whether it is one of two side by side */
 static void seen(uint32_t viewport)
@@ -47,6 +73,10 @@ static uint32_t columns(void)
 {
     const uint32_t views = s_views, narrow = s_narrow;
     s_views = s_narrow = 0;
+    /* a mode's word is read only while a race is shown: off it (the menus, the course cards) nothing a mode said stays */
+    const int mode = views ? mode_says_mirror() : 0;
+    if (__atomic_exchange_n(&s_mode, mode, __ATOMIC_RELAXED) != mode)
+        app_say("mirror: the game mode's mirror %s", mode ? "on" : "off");
     if (!views || !app_mirror_on())
         return 0;
     const uint32_t c = narrow ? 2u : 1u;
