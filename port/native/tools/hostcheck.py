@@ -8,7 +8,7 @@ needs (facts, courses, modes) are made into a temporary folder first.
 What it cannot reach says so and is skipped, never counted as passed: the game's tree (it is generated from the decomp),
 units whose third-party sources live outside the repository (XXHASH_DIR, ZSTD_DIR, IMGUI_DIR, MBEDTLS_DIR, EMBREE_SRC: set them to
 include those units), the lobby link (net/) and the renderer (render/, its own CMake build with Dawn).
-Environment: SDL_INC (SDL3's include folder; required), CLANG (default clang), ANDROID_NDK_HOME (android-arm64: the
+Environment: SDL_INC (SDL3's include folder; required), LZMA_INC (liblzma's API headers, else the system's), CLANG (default clang), ANDROID_NDK_HOME (android-arm64: the
 NDK's clang and sysroot, API level ANDROID_API, default 29). Exit 1 when a unit fails.
 SPDX-License-Identifier: MPL-2.0
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
@@ -82,6 +82,8 @@ def units(c: dict, T: str, gen: Path, sdl: str, target: str):
     proto = os.environ.get("PROTOCOL_GENERATED", str(PORT.parent / "external/protocol/protocol/generated"))
     core = PORT / "core"
     cinc = f"-I {core}/include -I {core}/src -I {core}/third_party/picojson -I {proto}"
+    if os.environ.get("LZMA_INC"):   # (liblzma's API: the replay format; else the system's)
+        cinc += f" -I {os.environ['LZMA_INC']}"
     cxx = c["CORE_CXX"].replace("-fno-pic", pic)
     for f in sorted((core / "src").glob("*.cpp")):
         out.append((f, "c++", f"{T} {cxx} -w {cinc}"))
