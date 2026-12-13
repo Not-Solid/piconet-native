@@ -558,6 +558,18 @@ History: [GARAGE.md](../port/native/menu/GARAGE.md). Engine [menu_garage.c](../p
 - Live tuning: [menu_tune.c](../port/native/menu/menu_tune.c) reads `menu-tune.txt` again when it changes; the F1
   panel is [menu_tune_panel.cpp](../port/native/menu/menu_tune_panel.cpp) (Dear ImGui vendored with Aurora).
 
+## Touch (L-ANDROID.4, 2026-12-13)
+
+- The menu needs no touch code of its own: SDL makes a tap the left button's press and release
+  (`SDL_HINT_TOUCH_MOUSE_EVENTS`, on by default), so every page that takes the mouse takes a finger.
+- Lists scroll by dragging: `app_window_sdl.c` hands SDL's finger events to `app_touch_scroll_step`
+  (app/app_input_touch.h): past 0.03 of the window's height from where it went down a finger is a drag, then each 0.06
+  it moves is one wheel notch (down is +: the list follows the finger), only while the menu takes the pointer. The
+  drag's own press is no click (its release is dropped). The rule is in app/vectors/touch's fixed checks.
+- Known open: a page that acts on the press (not the release) still sees a drag's first touch as a press; nothing is
+  pinch or long-press; not run on a device, and the program's own window on Android is not there yet
+  (handbook/app.md "Android"), so this runs on desktop touch screens until it is.
+
 ## The menu and app boundary
 
 - Menu to app: weak declarations of app functions, so a menu built without the app (gfxrun) links. Examples:
