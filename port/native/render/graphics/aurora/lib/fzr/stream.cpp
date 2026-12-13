@@ -11,6 +11,7 @@
 #include "../gfx/recording.hpp"
 #include "../gx/gx.hpp"
 #include "../gx/mblur.hpp"
+#include "../gx/mirror_vk.hpp"
 #include "../gx/recomp.hpp"
 #include "../gx/sload.hpp"
 #include "../gx/texture.hpp"
@@ -211,6 +212,8 @@ void host(const uint8_t* c, uint32_t len, const uint8_t* data, uint32_t size) no
   case GX_AURORA_POST:
     if (!gx::fifo::g_drawingOff) {
       gx::mblur::post(be32(c + 3), bef(c + 7));
+      // (Mirror mode: after the blur's task, which reads the world as drawn; before the scene load's keep, which keeps it as shown)
+      gx::mirror::post((be32(c + 3) & GX_AURORA_POST_MIRROR_MASK) >> GX_AURORA_POST_MIRROR_SHIFT);
       gx::sload::posted();  // (the HUD's share kept)
     }
     return;

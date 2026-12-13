@@ -288,6 +288,8 @@ enum {
     MENU_OPT_ACOUSTICS,         /* SOUND: Acoustics (On / Off: the course's baked acoustics; app/app_sound_acou.h) */
     MENU_OPT_SPATIAL_AUDIO,     /* SOUND: Spatial audio (Stereo / Headphones / 5.1 / 7.1: the sounds placed around;
                                  * app/app_sound.c) */
+    MENU_OPT_MIRROR_MODE,       /* GAME: Mirror mode (every course left and right swapped, picture and steering: app/app_mirror.h;
+                                 * no row with an Aurora without it) */
     MENU_OPTS
 };
 #define MENU_OPT_CONTROLS 20

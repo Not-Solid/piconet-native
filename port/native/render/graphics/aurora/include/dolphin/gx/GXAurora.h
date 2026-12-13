@@ -164,6 +164,11 @@ extern "C" {
  */
 #define GX_AURORA_POST 0x0068
 #define GX_AURORA_POST_CUT 1u
+/* Mirror mode (AURORA_FEATURE_MIRROR; lib/gx/mirror_vk.hpp): bits 8-9 of the flags, the columns of the display copy's rectangle
+ * whose world is drawn left and right swapped (0 none, 1 the whole picture, 2 its halves apart: a split screen's views side by
+ * side). After the motion blur, before the HUD. */
+#define GX_AURORA_POST_MIRROR_SHIFT 8u
+#define GX_AURORA_POST_MIRROR_MASK 0x300u
 /**
  * The motion blur's held machine: the following draws marked as machine m's body or burner (GX_AURORA_SET_DRAW_TAG, bits 0-7
  * 1 + m) have no motion, until the next (the native menu's flights: the world smeared, the followed machine sharp). Followed by

@@ -2031,6 +2031,21 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
   - Ask a Radeon player for `%LOCALAPPDATA%\Piconet\Logs\piconet.log` as a file after a Piconet practice race at Up to 240 and
     one at 60 with VSync on. agent_docs/amdpace-1/STATE.md has the measurements behind this.
 
+## Mirror mode (mirror-1, 2026-12-13)
+
+- The host's Mirror mode (app/app_mirror.h, handbook/app.md "Mirror mode") rides on GX_AURORA_POST: flags bits 8-9
+  (`GX_AURORA_POST_MIRROR_SHIFT/_MASK`, GXAurora.h) say the columns, 0 none. `gfx_set_mirror(seen, columns)`: gfx tells
+  `seen` each shown view at `gfx_run_view_hook`'s 0 and asks `columns` at `gfx_run_post_point` (every shown frame; only
+  the race's own post carries them, never the overlay's after the Garage's room). Sent only to an Aurora with
+  `AURORA_FEATURE_MIRROR` (32: `gfx_aurora_has_mirror`).
+- Aurora (`lib/gx/mirror_vk.cpp`): the POST handler (lib/fzr/stream.cpp) pushes a "Mirror" encoder task after the motion
+  blur's (the blur reads world, motion and depth as drawn) and before the scene load's keep (a dissolve keeps what is
+  shown). The task copies the EFB's colour (MSAA resolved, post_vk `take`) and draws it back mirrored in each column of
+  the display copy's rectangle (texelFetch, no filtering); again in every picture between (`.again`). Depth and motion
+  stay as drawn. Picture only.
+- Test: unverified on a GPU; the fragment stage compiles (glslang, Vulkan 1.3). A check: a race with the row on, a
+  shot (`wincheck.sh --shots`) against the same frame off, flipped (`piccmp.py`), the HUD's area excepted.
+
 ## Invariants
 
 - The stream is the game's. Game behaviour comes from the decomp through site rows (`gfx-sites.tsv`,

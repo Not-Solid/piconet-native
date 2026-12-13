@@ -42,6 +42,7 @@ APP_PROGRAM_ABI uint32_t menu_gx_efb_height(void);
 APP_PROGRAM_ABI float app_picture_shape(void);      // app_main.c: the picture's shape (the screen option)
 APP_PROGRAM_ABI int app_frames_on_clock(void);      // app_main.c: frames on the host's clock (not lockstep, --no-pace)
 APP_PROGRAM_ABI float app_hud_opacity(void);       // app_hud.c: the game's HUD's opacity (a scene load's fade): the map is the HUD's
+APP_PROGRAM_ABI int app_mirror_on(void);           // app_mirror.h: Mirror mode (the map swapped left and right with the world)
 // menu_2d.h (menu_garage_ui.c): the menu's flat drawing in 1080ths, for a map_char's character
 APP_PROGRAM_ABI float m2_frame(float aspect, uint32_t picture_width);
 APP_PROGRAM_ABI void m2_tx(float x, float y, int face, const char* s, float size, int align, uint32_t rgba);
@@ -521,8 +522,13 @@ int Draw(int ask_only)
   const int w = static_cast<int>(std::lround(side * s.fx)), h = static_cast<int>(std::lround(side * s.fy));
   RoadFor(course, w, h);
   menu_gx_2d();
+  // Mirror mode (app_mirror.h): the course as the player sees it, left and right swapped: the road's picture read from its right
+  // edge, each dot across the square's middle
+  const bool mirrored = app_mirror_on() != 0;
+  static const float kMirroredUv[4] = {1, 0, 0, 1};
   if (s_d.road.id && s_d.road_course == course)  // (the road's opacity is in its pixels: the mark's is whole)
-    menu_gx_image_rect(b.x0 * s.ex, b.y0 * s.ey, b.x1 * s.ex, b.y1 * s.ey, s_d.road.id, nullptr, Rgba(0xFFFFFF, alpha));
+    menu_gx_image_rect(b.x0 * s.ex, b.y0 * s.ey, b.x1 * s.ex, b.y1 * s.ey, s_d.road.id, mirrored ? kMirroredUv : nullptr,
+                       Rgba(0xFFFFFF, alpha));
   // the dots, in the core's order (the last on top), placed at the road's fit
   const float edge = std::max(1.0f, EDGE * side);
   const float r_small = DOT * side + edge, r_big = BIG_DOT * side + edge;
@@ -543,7 +549,7 @@ int Draw(int ask_only)
   {
     const fzgx::MinimapDot& d = show.dots[i];
     const float x = d.x, y = d.y;
-    const float px = cx + x * half, py = cy - y * half;
+    const float px = mirrored ? cx - x * half : cx + x * half, py = cy - y * half;
     const bool you = d.role == fzgx::MinimapDot::You;
     if (d.symbol != 0 && (d.symbol == fzgx::MinimapDot::SYMBOL_CROWN || (d.symbol >= 0x21 && d.symbol < 0x7F)))
     {

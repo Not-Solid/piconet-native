@@ -4117,7 +4117,7 @@ static uint32_t features_switched(void);
 uint32_t aurora_present_features(void) {
   return AURORA_FEATURE_HOST_COPIES | AURORA_FEATURE_MBLUR | AURORA_FEATURE_OBJECT_SLOTS | AURORA_FEATURE_HDR | AURORA_FEATURE_FLAT_SLOTS |
          AURORA_FEATURE_SCREENSHOT | AURORA_FEATURE_VRR | AURORA_FEATURE_CRT | AURORA_FEATURE_PPL | AURORA_FEATURE_TEXTURE_PACKS | AURORA_FEATURE_VEIL |
-         AURORA_FEATURE_SCENE_LOAD | features_switched();  // (render1-vk22: the scene load on Vulkan, lib/gx/sload.hpp)
+         AURORA_FEATURE_SCENE_LOAD | AURORA_FEATURE_MIRROR | features_switched();  // (render1-vk22: the scene load on Vulkan, lib/gx/sload.hpp)
 }
 static uint32_t features_switched(void) {
   // (AURORA_GBUF asked: the device takes it at its start, with no MSAA; aurora_present_motion does nothing without it)

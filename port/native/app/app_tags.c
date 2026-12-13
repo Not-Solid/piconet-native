@@ -11,6 +11,7 @@
 
 #include "app_driver_proto.h"
 #include "app_hud.h"
+#include "app_mirror.h"
 #include "entry_cpu.h"
 #include "gfx.h"
 #include "sim_image.h"
@@ -100,7 +101,10 @@ static int to_screen(const float proj[6], const float vp[6], const float e[3], f
     const float w = -e[2];
     if (!(w > 1e-4f))
         return 0;
-    const float xn = (proj[0] * e[0] + proj[1] * e[2]) / w, yn = (proj[2] * e[1] + proj[3] * e[2]) / w;
+    float xn = (proj[0] * e[0] + proj[1] * e[2]) / w;
+    const float yn = (proj[2] * e[1] + proj[3] * e[2]) / w;
+    if (app_mirror_on())   /* (Mirror mode, app_mirror.h: the view's picture is drawn left and right swapped, about its middle) */
+        xn = -xn;
     *u = (xn + 1.0f) * 0.5f * 640.0f, *v = (1.0f - yn) * 0.5f * 480.0f;
     *sx = vp[0] + (xn + 1.0f) * 0.5f * vp[2], *sy = vp[1] + (1.0f - yn) * 0.5f * vp[3];
     return 1;
@@ -343,7 +347,8 @@ static void view_tags(uint32_t v, uint64_t f)
         /* a name: at its anchor's depth; a mode's word: at the depth a point TAGS_NEAREST_DEPTH before the camera has (the old
          * routine's "through walls": the nearest a tag can be, so the scene's depth never hides it) */
         o->through = o->mode[0] != 0;
-        o->zdepth = scene_depth(w->proj, w->vp, o->through ? TAGS_NEAREST_DEPTH : k->depth);
+        /* (Mirror mode: the depth buffer is the world's as drawn, not as shown: no wall can be told to hide a tag, so none does) */
+        o->zdepth = scene_depth(w->proj, w->vp, o->through || app_mirror_on() ? TAGS_NEAREST_DEPTH : k->depth);
         o->test = test_word();
         if (o->test == TEST_PROBE) {
             float u, vv;
@@ -456,7 +461,7 @@ uint32_t app_tags_between(uint32_t first, const void *request, float (*told)[64]
                 m[3] = sx - g->x, m[7] = sy - g->y;
                 /* an ordinary tag's depth there: its depth row moved by the change (menu_gx.c menu_gx_2d_at: the menu's 2D depth
                  * is ClipDepthScale x (z - P23), so a depth change dd is a z move of dd / ClipDepthScale) */
-                if (!g->through && -a[2] >= TAGS_NEAREST_DEPTH) {
+                if (!g->through && !app_mirror_on() && -a[2] >= TAGS_NEAREST_DEPTH) {
                     z = scene_depth(g->proj, g->vp, -a[2]);
                     m[11] = (z - g->z) / (1.0f - 1e-7f);
                 }
