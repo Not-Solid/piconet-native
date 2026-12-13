@@ -1491,10 +1491,12 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   (-128 as 127), L and R swapped, buttons and triggers. The record the race, replays and online inputs carry is the
   unmirrored course's steering: mirrored and unmirrored racers race together, replays play anywhere. Menus, pauses
   and a replay's controls read the pad as it is.
-- **What follows it**: the name tags' anchors (`app_tags.c` `to_screen`: x about the view's middle; no depth test while
-  mirrored, the depth buffer is the world's as drawn), the course map (`app_minimap.inc`: the road read from its right
+- **What follows it**: the name tags' anchors (`app_tags.c` `to_screen`: x about the view's middle; walls still hide
+  them, Aurora mirrors the depth buffer with the picture), the course map (`app_minimap.inc`: the road read from its right
   edge, the dots across), the placed sounds (`app_sound_dir.c` `mirror_voice`: az negated, the record's main and aux
-  L/R pairs, their enable bits and written bits swapped; the game's PBs untouched).
+  L/R pairs, their enable bits and written bits swapped; the game's PBs untouched; in split screen, where nothing is
+  placed, `mirror_pair` swaps the pairs alone), the menu's course cards (`menu_trackmap.c` via `menu_mirrored`).
+- **Not mirrored**: the TV screen (`app_tv_on`: `app_mirror_on` answers 0 there), the Garage, menus, pauses.
 - **Logs**: `mirror: Mirror mode on|off`, `mirror: the first mirrored picture: N views, C columns`, at the end
   `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
@@ -1594,9 +1596,11 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 
 ## Known open
 
-- Mirror mode (unverified on the real program: written without a disc or GPU): the game's own HUD parts placed at a
-  machine's or a place's screen point (if any) are not mirrored; split-screen sound stays plain stereo; text in the
-  world (signs, liveries) reads backwards; with two views side by side the columns assume halves of the display copy.
+- Mirror mode (unverified on the real program: written without a disc or GPU; the C compiles, the shader compiles,
+  the input vectors and race gates pass): the game's own HUD parts placed at a machine's or a place's screen point (if
+  any) are not mirrored; the acoustics' reflections keep the course's own directions; the course-switch fades' held
+  pictures are unmirrored; text in the world (signs, liveries) reads backwards; with two views side by side the columns
+  assume equal widths of the display copy; the depth's mirror is one copy region a pixel column (cost unmeasured).
 - presence-test.sh: its tour, option and away cases fail on native/dev dd5f29ed (and alike with the link's waits of
   2026-11-21); cards and limit pass. Cause not looked into.
 - Threads: the updates thread looks for an ask every 200 ms and the race threads' goes spin before they block (the

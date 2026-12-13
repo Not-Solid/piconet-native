@@ -265,9 +265,8 @@ static void swap_mask(uint32_t mask[4], int a, int b)
     mask[a >> 5] = (mask[a >> 5] & ~(1u << (a & 31))) | ((uint32_t)hb << (a & 31));
     mask[b >> 5] = (mask[b >> 5] & ~(1u << (b & 31))) | ((uint32_t)ha << (b & 31));
 }
-static void mirror_voice(nax_rnd_voice_in *e)
+static void mirror_pair(nax_rnd_voice_in *e)
 {
-    e->az = (int16_t)(e->az == INT16_MIN ? INT16_MIN : -e->az);   /* (+-0x8000, straight behind, is its own mirror) */
     static const int pairs[3][2] = {{9, 11}, {13, 15}, {17, 19}};   /* the left (volume, delta) and its right's */
     for (int p = 0; p < 3; p++)
         for (int k = 0; k < 2; k++) {
@@ -277,6 +276,11 @@ static void mirror_voice(nax_rnd_voice_in *e)
     swap_bits16(&e->pb[6], 0x0001u, 0x0002u);
     swap_bits16(&e->pb[6], 0x0010u, 0x0020u);
     swap_bits16(&e->pb[6], 0x0200u, 0x0400u);
+}
+static void mirror_voice(nax_rnd_voice_in *e)
+{
+    e->az = (int16_t)(e->az == INT16_MIN ? INT16_MIN : -e->az);   /* (+-0x8000, straight behind, is its own mirror) */
+    mirror_pair(e);
 }
 
 void snd_dir_fill(nax_rnd_list *l)
@@ -290,16 +294,19 @@ void snd_dir_fill(nax_rnd_list *l)
     if (!st)
         return;
     const int views = views_now();
+    const int mirrored = app_mirror_on();
     if (views > 1) {
         s_d.lists_views++;
         if (!s_d.views_said) {
             s_d.views_said = 1;
             app_say("sound: spatial audio: %d views are drawn: the game mixes them into one stereo, so every voice stays "
-                    "placeless (plain stereo on the front pair) while they are", views);
+                    "placeless (plain stereo on the front pair) while they are%s", views,
+                    mirrored ? "; Mirror mode: each placed voice's left and right swapped" : "");
         }
-        return;
-    }
-    s_d.views_said = 0;
+        if (!mirrored)
+            return;   /* (mirrored: the placed voices found below have their left and right swapped, and stay placeless) */
+    } else
+        s_d.views_said = 0;
     int8_t drv[64]; /* AX voice -> driver voice */
     memset(drv, -1, sizeof drv);
     for (int d = 0; d < 64; d++) {
@@ -312,7 +319,6 @@ void snd_dir_fill(nax_rnd_list *l)
         drv[(obj - AX_VPB_BASE) / AX_VPB_STRIDE] = (int8_t)d;
     }
     int eng = 0, one = 0;
-    const int mirrored = app_mirror_on();
     s_d.last_n = 0;
     for (int i = 0; i < l->n; i++) {
         nax_rnd_voice_in *e = &l->v[i];
@@ -342,6 +348,10 @@ void snd_dir_fill(nax_rnd_list *l)
         }
         if (!kind)
             continue;
+        if (views > 1) {   /* (a split screen, mirrored: every view is, so the game's pan of a placed voice is swapped; no place) */
+            mirror_pair(e);
+            continue;
+        }
         e->placed = (uint8_t)kind, e->az = dd.az, e->el = dd.el, e->dist = dd.dist, e->src = dd.src;
         if (mirrored)
             mirror_voice(e);

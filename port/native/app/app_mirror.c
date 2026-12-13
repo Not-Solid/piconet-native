@@ -6,6 +6,7 @@
 
 #include "app_launch.h"
 #include "app_rt.h"
+#include "app_tv.h"
 #include "gfx.h"
 #include "sim_image.h"
 
@@ -26,7 +27,8 @@ void app_mirror_set(int on)
         app_say("mirror: Mirror mode %s%s", on ? "on" : "off", app_mirror_available() ? "" : " (this renderer has none: nothing mirrored)");
 }
 int app_mirror_available(void) { return gfx_aurora_has_mirror(); }
-int app_mirror_on(void) { return __atomic_load_n(&s_on, __ATOMIC_RELAXED) && app_mirror_available(); }
+/* (Piconet TV, app_tv.h: the program is an observer whose picture others watch: never mirrored) */
+int app_mirror_on(void) { return __atomic_load_n(&s_on, __ATOMIC_RELAXED) && !app_tv_on() && app_mirror_available(); }
 
 /* gfx's view hook (0): one of the shown race's views set up; its viewport's width says whether it is one of two side by side */
 static void seen(uint32_t viewport)

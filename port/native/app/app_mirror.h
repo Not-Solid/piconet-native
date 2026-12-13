@@ -7,14 +7,17 @@
  *   the steering    a racing port's stick across and its L and R (buttons and triggers) swapped as the pad is read (app_pad.c
  *                   app_pad_status, a driven race only): what the race, its replays and the online inputs carry is the
  *                   steering the unmirrored course needs, so a mirrored racer races with and against anyone, mirrored or not
- *   the name tags   placed on the mirrored picture (app_tags.c to_screen); no wall hides them while mirrored (the depth
- *                   buffer is the world's as drawn, not as shown)
+ *   the name tags   placed on the mirrored picture (app_tags.c to_screen); walls still hide them: the post mirrors the
+ *                   depth buffer with the picture (mirror_vk.cpp), so the tags' depth test meets the world where it is shown
  *   the course map  its road and dots swapped across (app_minimap.inc)
- *   the sound       a placed sound's direction (spatial audio) and its left and right on the main pair swapped (app_sound_dir.c)
+ *   the sound       a placed sound's direction (spatial audio) and its left and right on the main pair swapped (app_sound_dir.c); in split screen
+ *                   (no spatial placing) the main pair's left and right alone
+ *   the course cards the menu's course pictures (menu_trackmap.c, through menu.h menu_mirrored) drawn swapped too
  *
  * It applies at once and only with an Aurora that draws it (AURORA_FEATURE_MIRROR: no row otherwise, and nothing above is
  * mirrored). A replay plays as recorded; with the setting on it is watched mirrored. Left as drawn: text in the world itself
- * (the course's signs, the machines' liveries) reads backwards, as in any mirror mode; split-screen sound stays plain stereo.
+ * (the course's signs, the machines' liveries) reads backwards, as in any mirror mode; the acoustics' reflections (directions from the course's geometry); the
+ * course-switch fades' held pictures; any marker the game draws at a world point itself, not through the tags.
  * SPDX-License-Identifier: MPL-2.0
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */

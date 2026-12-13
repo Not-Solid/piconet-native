@@ -347,8 +347,8 @@ static void view_tags(uint32_t v, uint64_t f)
         /* a name: at its anchor's depth; a mode's word: at the depth a point TAGS_NEAREST_DEPTH before the camera has (the old
          * routine's "through walls": the nearest a tag can be, so the scene's depth never hides it) */
         o->through = o->mode[0] != 0;
-        /* (Mirror mode: the depth buffer is the world's as drawn, not as shown: no wall can be told to hide a tag, so none does) */
-        o->zdepth = scene_depth(w->proj, w->vp, o->through || app_mirror_on() ? TAGS_NEAREST_DEPTH : k->depth);
+        /* (Mirror mode: the post mirrors the depth buffer with the picture, gx/mirror_vk.cpp, so a wall still hides a tag) */
+        o->zdepth = scene_depth(w->proj, w->vp, o->through ? TAGS_NEAREST_DEPTH : k->depth);
         o->test = test_word();
         if (o->test == TEST_PROBE) {
             float u, vv;
@@ -461,7 +461,7 @@ uint32_t app_tags_between(uint32_t first, const void *request, float (*told)[64]
                 m[3] = sx - g->x, m[7] = sy - g->y;
                 /* an ordinary tag's depth there: its depth row moved by the change (menu_gx.c menu_gx_2d_at: the menu's 2D depth
                  * is ClipDepthScale x (z - P23), so a depth change dd is a z move of dd / ClipDepthScale) */
-                if (!g->through && !app_mirror_on() && -a[2] >= TAGS_NEAREST_DEPTH) {
+                if (!g->through && -a[2] >= TAGS_NEAREST_DEPTH) {
                     z = scene_depth(g->proj, g->vp, -a[2]);
                     m[11] = (z - g->z) / (1.0f - 1e-7f);
                 }

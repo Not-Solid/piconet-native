@@ -526,7 +526,9 @@ static int draw(uint32_t course, const trackmap_card *c)
     menu_gx_draw(MENU_GX_QUADS, v, 4, 0);
     /* the track: turned, tilted, stood back */
     const float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch_deg * 0.017453293f), sp = sinf(pitch_deg * 0.017453293f);
-    const mtx34 t = {{{cy, 0, sy, 0}, {sp * sy, cp, -sp * cy, 0}, {-cp * sy, sp, cp * cy, -D}}};
+    /* (Mirror mode: the course as it is raced, left and right swapped: the track's x negated; the list is drawn with no culling) */
+    const float mx = menu_mirrored && menu_mirrored() ? -1.0f : 1.0f;
+    const mtx34 t = {{{mx * cy, 0, sy, 0}, {mx * sp * sy, cp, -sp * cy, 0}, {-mx * cp * sy, sp, cp * cy, -D}}};
     menu_gx_load_mtx(&t);
     menu_gx_depth(MENU_GX_DEPTH_TEST);
     menu_gx_list(s->list, s->list_size, c->tint);   /* (the shape's own list: kept for the program's life) */

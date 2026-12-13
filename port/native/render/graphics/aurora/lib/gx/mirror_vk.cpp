@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace aurora::gx::mirror {
 namespace {
@@ -34,11 +35,14 @@ layout(location = 0) out vec4 o_colour;
 void main() {
   vec2 c = gl_FragCoord.xy;
   if (any(lessThan(c, P.rect.xy)) || any(greaterThanEqual(c, P.rect.zw))) { discard; }
-  float w = (P.rect.z - P.rect.x) / float(max(P.columns, 1u));
-  float k = min(floor((c.x - P.rect.x) / w), float(max(P.columns, 1u) - 1u));
+  // (the columns as columns_of() cuts them for the depth: whole pixels, the last one taking what is left)
+  float n = float(max(P.columns, 1u));
+  float w = floor((P.rect.z - P.rect.x) / n);
+  float k = min(floor((c.x - P.rect.x) / w), n - 1.0);
   float x0 = P.rect.x + k * w;
-  // (the pixel's centre mirrored about its column's middle: x0 + (x0 + w) - c.x, a pixel's own centre again)
-  float sx = 2.0 * x0 + w - c.x;
+  float x1 = k == n - 1.0 ? P.rect.z : x0 + w;
+  // (the pixel's centre mirrored about its column's middle: x0 + x1 - c.x, a pixel's own centre again)
+  float sx = x0 + x1 - c.x;
   ivec2 at = clamp(ivec2(int(floor(sx)), int(c.y)), ivec2(0), textureSize(colour, 0) - 1);
   o_colour = texelFetch(colour, at, 0);
 }
@@ -55,6 +59,10 @@ struct State {
   vk::Img copy{};
   uint32_t width = 0, height = 0;
   VkFormat copyFormat = VK_FORMAT_UNDEFINED;
+  vk::Img depth{};  // the depth's copy (the EFB's format and samples)
+  uint32_t depthWidth = 0, depthHeight = 0, depthSamples = 0;
+  VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+  std::vector<VkImageCopy> columns;  // (the depth's copy back: one region a pixel column)
 };
 State s;
 std::atomic<gfx::EncoderTaskId> s_task{gfx::InvalidEncoderTask};
@@ -69,8 +77,8 @@ bool make(const vk::Dev& d, VkFormat format, VkSampleCountFlagBits samples) {
   if (!s.nearest || !s.set || !s.layout)
     return false;
   if (s.draw == VK_NULL_HANDLE || s.drawFormat != format || s.drawSamples != samples) {
-    if (s.draw)
-      destroy_pipeline(d, s.draw);
+    if (s.draw)  // (a format or MSAA change: a frame in flight may still use the old one)
+      vk::retire([dp = &d, old = s.draw] { destroy_pipeline(*dp, old); });
     s.draw = fullscreen(d, "mirror", kFragment, s.layout, format, nullptr, samples);
     s.drawFormat = format, s.drawSamples = samples;
   }
@@ -84,6 +92,53 @@ void make_copy(const vk::Dev& d, VkFormat format, uint32_t w, uint32_t h) {
     vk::retire([dp = &d, img = s.copy]() mutable { vk::destroy(*dp, img); });
   s.copy = vk::image(d, format, w, h, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
   s.width = w, s.height = h, s.copyFormat = format;
+}
+
+bool has_stencil(VkFormat f) { return f == VK_FORMAT_D32_SFLOAT_S8_UINT || f == VK_FORMAT_D24_UNORM_S8_UINT; }
+
+// THE DEPTH, MIRRORED as the colour is (what is drawn after the world and tests its depth, the name tags first, meets the world
+// where it is shown): a copy of the depth aspect, then copied back one pixel column at a time, each to its mirrored place
+// (vkCmdCopyImage: depth and MSAA alike, the same format and samples; no shader writes depth). The stencil is left as drawn.
+void mirror_depth(const vk::Dev& d, VkCommandBuffer cb, vk::EfbView& efb, const Params& n, uint32_t w, uint32_t h, uint32_t samples) {
+  // (no depth, or one never drawn: nothing to mirror, and UNDEFINED is no layout to give it back in)
+  if (efb.depth.i == VK_NULL_HANDLE || efb.depthFormat == VK_FORMAT_UNDEFINED || efb.depthLayout == VK_IMAGE_LAYOUT_UNDEFINED)
+    return;
+  const VkImageAspectFlags whole = VK_IMAGE_ASPECT_DEPTH_BIT | (has_stencil(efb.depthFormat) ? VK_IMAGE_ASPECT_STENCIL_BIT : 0u);
+  if (s.depth.i == VK_NULL_HANDLE || s.depthWidth != w || s.depthHeight != h || s.depthSamples != samples || s.depthFormat != efb.depthFormat) {
+    if (s.depth.i != VK_NULL_HANDLE)
+      vk::retire([dp = &d, img = s.depth]() mutable { vk::destroy(*dp, img); });
+    s.depth = vk::image(d, efb.depthFormat, w, h, VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                        VK_IMAGE_ASPECT_DEPTH_BIT, static_cast<VkSampleCountFlagBits>(samples));
+    s.depthWidth = w, s.depthHeight = h, s.depthSamples = samples, s.depthFormat = efb.depthFormat;
+  }
+  const vk::Move in[2] = {{efb.depth.i, whole, efb.depthLayout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL},
+                          {s.depth.i, whole, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL}};
+  vk::barriers(cb, in, 2);
+  VkImageCopy all{};
+  all.srcSubresource = all.dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+  all.extent = {w, h, 1};
+  vk::vkCmdCopyImage(cb, efb.depth.i, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s.depth.i, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &all);
+  const vk::Move swap[2] = {{s.depth.i, whole, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL},
+                            {efb.depth.i, whole, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL}};
+  vk::barriers(cb, swap, 2);
+  const int32_t x0 = static_cast<int32_t>(n.rect[0]), x1 = static_cast<int32_t>(n.rect[2]);
+  const int32_t y0 = static_cast<int32_t>(n.rect[1]), y1 = static_cast<int32_t>(n.rect[3]);
+  const int32_t cols = static_cast<int32_t>(std::max(n.columns, 1u)), cw = (x1 - x0) / cols;
+  s.columns.clear();
+  for (int32_t k = 0; k < cols && cw > 0 && y1 > y0; ++k) {
+    const int32_t a = x0 + k * cw, b = k == cols - 1 ? x1 : a + cw;
+    for (int32_t x = a; x < b; ++x) {
+      VkImageCopy r{};
+      r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+      r.srcOffset = {a + b - 1 - x, y0, 0}, r.dstOffset = {x, y0, 0};
+      r.extent = {1, static_cast<uint32_t>(y1 - y0), 1};
+      s.columns.push_back(r);
+    }
+  }
+  if (!s.columns.empty())
+    vk::vkCmdCopyImage(cb, s.depth.i, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, efb.depth.i, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       static_cast<uint32_t>(s.columns.size()), s.columns.data());
+  vk::barrier(cb, efb.depth.i, whole, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, efb.depthLayout);
 }
 
 // THE TASK (the backend's walk, at the task's place; again in every picture between)
@@ -128,6 +183,7 @@ void run(void*, VkCommandBuffer cb, vk::EfbView& efb, const void* data, uint32_t
   if (target.layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
     vk::barrier(cb, target.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, target.layout);
   efb.colorDrawn = true;  // (the EFB drawn into: its resolve stale from here)
+  mirror_depth(d, cb, efb, n, w, h, static_cast<uint32_t>(samples));
   const uint64_t drawn = s_drawn.fetch_add(1, std::memory_order_relaxed) + 1;
   if (drawn <= 2 || drawn % 3600 == 0)
     std::fprintf(stderr, "aurora: mirror: drawn %llu times (frame %llu: %u column%s, %.0f,%.0f to %.0f,%.0f of %ux%u)\n",
@@ -157,6 +213,8 @@ void shutdown() noexcept {
     destroy_pipeline(d, s.draw);
   if (s.copy.i != VK_NULL_HANDLE)
     vk::destroy(d, s.copy);
+  if (s.depth.i != VK_NULL_HANDLE)
+    vk::destroy(d, s.depth);
   if (s.layout)
     vk::vkDestroyPipelineLayout(d.dev, s.layout, nullptr);
   if (s.set)

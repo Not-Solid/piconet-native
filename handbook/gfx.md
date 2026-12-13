@@ -2041,9 +2041,12 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
 - Aurora (`lib/gx/mirror_vk.cpp`): the POST handler (lib/fzr/stream.cpp) pushes a "Mirror" encoder task after the motion
   blur's (the blur reads world, motion and depth as drawn) and before the scene load's keep (a dissolve keeps what is
   shown). The task copies the EFB's colour (MSAA resolved, post_vk `take`) and draws it back mirrored in each column of
-  the display copy's rectangle (texelFetch, no filtering); again in every picture between (`.again`). Depth and motion
-  stay as drawn. Picture only.
-- Test: unverified on a GPU; the fragment stage compiles (glslang, Vulkan 1.3). A check: a race with the row on, a
+  the display copy's rectangle (texelFetch, no filtering; columns of whole pixels, the last taking the rest); again in every
+  picture between (`.again`). Then the depth: its depth aspect copied out and back one pixel column at a time, each to
+  its mirrored place (vkCmdCopyImage, MSAA alike), so what tests depth after the post (the name tags) meets the world
+  where it is shown; for that every depth target (`vk.cpp` `target_for`) has TRANSFER_DST. Motion and stencil stay as
+  drawn. A format or MSAA change retires the old pipeline (`vk::retire`).
+- Test: unverified on a GPU (the depth copies included); the fragment stage compiles (glslang, Vulkan 1.3). A check: a race with the row on, a
   shot (`wincheck.sh --shots`) against the same frame off, flipped (`piccmp.py`), the HUD's area excepted.
 
 ## Invariants

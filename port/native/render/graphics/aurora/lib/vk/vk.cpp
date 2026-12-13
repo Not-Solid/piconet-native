@@ -393,7 +393,8 @@ Target* target_for(const void* view, VkFormat f, uint32_t w, uint32_t h, uint32_
     let_go(t);  // (retired: a frame in flight may read it)
     t.format = f, t.w = w, t.h = h, t.samples = std::max(samples, 1u);
     t.aspect = depth ? VK_IMAGE_ASPECT_DEPTH_BIT | (has_stencil(f) ? VK_IMAGE_ASPECT_STENCIL_BIT : 0) : VK_IMAGE_ASPECT_COLOR_BIT;
-    const VkImageUsageFlags usage = (depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT) |
+    // (a depth target takes copies too: Mirror mode's depth, gx/mirror_vk.cpp, copied back mirrored)
+    const VkImageUsageFlags usage = (depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     t.img = image(g.d, f, w, h, usage, t.aspect, static_cast<VkSampleCountFlagBits>(t.samples));
     if (depth && has_stencil(f)) {

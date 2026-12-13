@@ -550,6 +550,9 @@ extern double (*menu_music_told)(int *on);
  * (it may load another); 1 when it draws. Drawn under the pause menu and the frame rate, in the view mark 0 (fixed to
  * the view: every picture between at high refresh shows it as the true one). NULL: none. */
 extern int (*menu_race_overlay)(int draw);
+/* Mirror mode (app/app_mirror.h app_mirror_on): 1 while courses are raced mirrored; the course cards' tracks are drawn mirrored
+ * too (menu_trackmap.c). Null: never */
+extern int (*menu_mirrored)(void);
 /* The chat's key (menu_social.h): the keyboard's Enter taken for the chat's line. `ready` 1 while the race's typing line
  * may open (the window then gives the Enter key to the chat, never to the keyboard's pad; Esc does Enter's job on the
  * pad: Start, the race's menu); 2 while the box's line may open (Enter alone, never a menu's; Esc stays the menu's Back).
