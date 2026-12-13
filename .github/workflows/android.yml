@@ -45,5 +45,5 @@ jobs:
           api-level: 30
           arch: x86_64
           target: default
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -qemu -cpu host   # (the program's x86-64 floor is v3: AVX2 and FMA from the runner's processor)
           script: port/android/tools/emulator-smoke.sh port/android/app/build/outputs/apk/debug/app-debug.apk
