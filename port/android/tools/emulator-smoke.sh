@@ -25,5 +25,8 @@ for want in "arm64)\|x86-64-v3)" "Android" "start: shell: stand-in" "start: vide
             "lifecycle: background" "lifecycle: foreground"; do
   if echo "$log" | grep -q "$want"; then echo "emulator-smoke: seen: $want"; else echo "emulator-smoke: MISSING: $want"; fail=1; fi
 done
-[ $ok = 1 ] || echo "emulator-smoke: the frame loop did not reach 240 frames in 90 s"
+if [ $ok = 0 ] || [ $fail = 1 ]; then
+  echo "emulator-smoke: the frame loop did not reach 240 frames in 90 s, or a line is missing; the device's log about it:"
+  adb logcat -d | grep -iE "piconet|SDL|AndroidRuntime|DEBUG|libmain|linker|FATAL" | tail -120
+fi
 exit $fail

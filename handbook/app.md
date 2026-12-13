@@ -608,7 +608,8 @@ Embree's lowest-ISA kernels only, and on Android position-independent code, a sh
 - CI (`.github/workflows/android.yml`): the APK with the stand-in for arm64-v8a and x86_64, started on an x86_64
   emulator (API 30); `tools/emulator-smoke.sh` waits for the build line, the start's lines, 240 frames and a
   background/foreground cycle in the log. The APK is the run's artifact. arm64 is built, not started (no hosted arm64
-  emulator): a device run is L-ANDROID.8.
+  emulator): a device run is L-ANDROID.8. On a failure the smoke test prints the device's log about it; the processor
+  check says itself in that log too (tag `piconet`, liblog: an app's standard error goes nowhere).
 - Not yet (each its issue): the program's own windowing on Android (it binds the SDL that aurora-present loads,
   app_window_sdl.c, and talks X11 on Linux: on Android SDL3 is the app's own and there is no X11), aurora-present on
   Dawn/Vulkan (L-ANDROID.3), the disc picked with the system's file picker (L-ANDROID.2), touch and gyro (L-ANDROID.4
