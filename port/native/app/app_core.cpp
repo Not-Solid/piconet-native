@@ -1600,6 +1600,14 @@ app_settings SettingsOf(const picojson::object& o)
   s.skip_title = MemberFlag(o, "skipTitle", true);
   s.skip_course_intro = MemberFlag(o, "skipCourseIntro", true);
   s.mirror_mode = MemberFlag(o, "mirrorMode", false);   // (native's own: Mirror mode, off by default; app_mirror.h)
+#ifdef __ANDROID__
+  s.touch_pad = MemberFlag(o, "touchPad", true);   // (native's own: the on-screen pad, app_input_touch.h)
+#else
+  s.touch_pad = MemberFlag(o, "touchPad", false);
+#endif
+  s.tilt_steering = MemberFlag(o, "tiltSteering", false);
+  s.tilt_range = std::clamp(Member(o, "tiltRange", 30), 5, 90);
+  s.tilt_dead = std::clamp(Member(o, "tiltDeadZone", 3), 0, s.tilt_range - 1);
   s.display = std::max(0, Member(o, "display", 0));
   s.window_mode = MemberWord(o, "displayMode", DISPLAY_MODES, 2, 0);
   if (const picojson::value* w = Find(o, "windowPlace"); w && w->is<picojson::object>())
@@ -1935,6 +1943,10 @@ extern "C" int app_settings_put(const app_settings* s)
   flag("skipTitle", s->skip_title);
   flag("skipCourseIntro", s->skip_course_intro);
   flag("mirrorMode", s->mirror_mode);
+  flag("touchPad", s->touch_pad);
+  flag("tiltSteering", s->tilt_steering);
+  whole("tiltRange", s->tilt_range);
+  whole("tiltDeadZone", s->tilt_dead);
   if (s->display > 0)
     whole("display", s->display);
   else
