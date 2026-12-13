@@ -4051,7 +4051,7 @@ void aurora_present_disc_reader(const AuroraDiscReader* reader) {
     std::error_code ec;
     const auto size = std::filesystem::file_size(info.dli_fname, ec);
     const auto when = std::filesystem::last_write_time(info.dli_fname, ec);
-    self = std::string(info.dli_fname) + " " + std::to_string(size) + " " + std::to_string(when.time_since_epoch().count());
+    self = std::string(info.dli_fname) + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(when.time_since_epoch().count()));
   }
 #endif
   r.build += " | renderer " + (self.empty() ? std::string("(its file unknown)") : self);

@@ -25,7 +25,7 @@ cmake -S "$R" -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
   -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL=OFF \
   -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DFETCHCONTENT_QUIET=ON > "$B/configure.log" 2>&1 \
   || { tail -60 "$B/configure.log"; exit 1; }
-ninja -C "$B" gxruntime_aurora_present > "$B/build.log" 2>&1 || { grep -E "error|FAILED" -A3 "$B/build.log" | head -80; exit 1; }
+ninja -C "$B" -k 0 gxruntime_aurora_present > "$B/build.log" 2>&1 || { grep -E "error:|FAILED" -A3 "$B/build.log" | head -150; exit 1; }
 cp "$B/libaurora-present.so" "$out/"
 echo "build-renderer: $abi: libaurora-present.so ($(stat -c %s "$out/libaurora-present.so") bytes)"
 "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$out/libaurora-present.so" | grep -E "NEEDED" || true
