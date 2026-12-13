@@ -540,6 +540,7 @@ static bool SDLCALL event_watch(void *user, SDL_Event *e)
     case SDL_EVENT_MOUSE_WHEEL: of = e->wheel.windowID; break;
     case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_MOTION: case SDL_EVENT_FINGER_UP: of = e->tfinger.windowID; break;
     case SDL_EVENT_DROP_FILE: of = e->drop.windowID, text = e->drop.data; break;
+    case SDL_EVENT_DID_ENTER_BACKGROUND: case SDL_EVENT_WILL_ENTER_FOREGROUND: of = id; break;   /* (the app's: no window) */
     default:
         if (e->type >= SDL_EVENT_WINDOW_FIRST && e->type <= SDL_EVENT_WINDOW_LAST)
             of = e->window.windowID;
@@ -1246,6 +1247,16 @@ static void handle(const queued_event *q)
             s_scroll_no_click = 1;
         if (n && s_pointer_wanted && !menu_tune_open())
             s_mouse_wheel += (float)n, s_touches++;
+        return;
+    }
+    case SDL_EVENT_DID_ENTER_BACKGROUND: case SDL_EVENT_WILL_ENTER_FOREGROUND: {
+        /* the app's lifecycle (L-ANDROID.7): a practice pauses (app_pause.c), the touch pad rests; SDL pauses the
+           audio device itself on Android while the app is away */
+        void app_pause_background(int on);
+        const int bg = e->type == SDL_EVENT_DID_ENTER_BACKGROUND;
+        app_pause_background(bg);
+        if (bg)
+            focus_lost();
         return;
     }
     case SDL_EVENT_DROP_FILE:   /* a file dropped on the window: an emblem import (menu_emblem_import.h) */

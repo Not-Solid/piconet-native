@@ -178,10 +178,14 @@ void app_input_touch_frame(int hidden)
         app_touch_layout_default(&s_layout);
     const float aspect = app_window_width > 0 && app_window_height > 0 ? (float)app_window_width / (float)app_window_height
                                                                        : 16.0f / 9.0f;
+    int app_pause_in_background(void);   /* app_pause.c: the app away (L-ANDROID.7): no finger, no tilt */
+    const int away = app_pause_in_background();
+    if (away)
+        n = 0;
     app_touch_step(&s_state, &s_layout, aspect, fing, n, &s_out);
     s_frames_touched += n > 0;
     int16_t tx;
-    if (s_tilt_on && !s_state.stick_on && read_tilt(&tx)) {
+    if (s_tilt_on && !away && !s_state.stick_on && read_tilt(&tx)) {
         s_out.axis[APP_TOUCH_AXIS_LEFTX] = tx;
         s_frames_tilted++;
     }
