@@ -1558,6 +1558,21 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
 - **Logs**: `mirror: Mirror mode on|off`, `mirror: the game mode's mirror on|off`, `mirror: the first mirrored picture:
   N views, C columns`, at the end `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
+## The app in the background (L-ANDROID.7, 2026-12-13)
+
+- SDL's `SDL_EVENT_DID_ENTER_BACKGROUND` / `WILL_ENTER_FOREGROUND` (Android's home key, a call, the screen off) reach
+  `app_window_sdl.c`, which tells `app_pause_background` (app_pause.c) and drops held keys and buttons (`focus_lost`).
+- A practice (Solo, a race from the menu) pauses the way a dropped pad pauses it: Start on the game's pad, the core's
+  own pause, so the race after a background/resume cycle is the straight race (P4; the core's practice pause is the one
+  already proven). The pause menu is up when the player comes back.
+- A race of the lobby goes on (it never stands); while the app is away the touch pad gives no finger and no tilt
+  (`app_input_touch_sdl.c`), so the seat's machine rolls on unsteered, as for a pad at rest. Leaving cleanly after a
+  long absence is open.
+- Sound: SDL pauses the audio device itself while an Android app is in the background (its activity's onPause).
+- Logs: `pause: the app goes to the background`, `pause: in the background at step N: the race pauses`.
+- Unverified: no background/resume cycle has been run with the program (the emulator runs the shell's stand-in only,
+  which logs `lifecycle: background|foreground`).
+
 ## Touch and tilt (L-ANDROID.5, L-ANDROID.6, 2026-12-13)
 
 - **What it is**: Options > GAME "Touch pad" (settings.json `touchPad`: on by default on Android, off elsewhere) and
