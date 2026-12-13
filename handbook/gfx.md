@@ -2049,6 +2049,26 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
 - Test: unverified on a GPU (the depth copies included); the fragment stage compiles (glslang, Vulkan 1.3). A check: a race with the row on, a
   shot (`wincheck.sh --shots`) against the same frame off, flipped (`piccmp.py`), the HUD's area excepted.
 
+## Android (L-ANDROID.3, 2026-12-13)
+
+- **Build**: `port/android/build-renderer.sh ABI` builds aurora-present with the NDK's CMake toolchain into
+  `port/android/build/native/ABI/libaurora-present.so` (Android packs only `lib*.so`: the target's prefix is `lib` there;
+  it links `android` and `log`). SDL3 is the renderer's line (3.4.20, `AuroraDependencyVersions.cmake`), built shared: the
+  APK's one `libSDL3.so`. Every other dependency is fetched by the renderer's own CMake. No SPIR-V pack ships (its tool,
+  `fzr_spirv_pack`, is a target program the build machine cannot run; the first start compiles the stages).
+- **Code**: the surface is `VK_KHR_android_surface` from SDL's `SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER`
+  (`vk/present.cpp`, before the `__linux__` branch: Android defines `__linux__` too); the loader is `libvulkan.so` when
+  `libvulkan.so.1` is not there (`vk_core.inl`); bionic's `sched_getaffinity`/`sched_setaffinity` stand in for
+  `pthread_*affinity_np` (`thread.cpp`); the thread sampler (`AURORA_THREAD_SAMPLE`, RIP and glibc's backtrace) is
+  Linux x86-64 only (`AURORA_TSAMPLE`); on Android a tap is the left button again (`window.cpp`,
+  `SDL_HINT_TOUCH_MOUSE_EVENTS` 1: the menus' touch, handbook/menu.md "Touch").
+- **Proof** (CI `android` / `shell`): built and linked for arm64-v8a and x86_64 (NEEDED: libandroid, liblog, libSDL3,
+  libm, libz, libdl, libc), packed into the APK, and on the x86_64 emulator the shell's stand-in loads it and finds
+  `aurora_present_start` (`start: renderer: ...`). Not started there: the stand-in has no game to draw.
+- **Known open**: nothing drawn on Android yet (the program's own window and its start on Android are not there:
+  handbook/app.md "Android"); frame time with 30 machines unmeasured (a device, L-ANDROID.8); the library is large
+  unstripped (Gradle strips it in the APK).
+
 ## Invariants
 
 - The stream is the game's. Game behaviour comes from the decomp through site rows (`gfx-sites.tsv`,
