@@ -456,6 +456,9 @@ static int helper(const char *const *args)
 }
 #endif
 static void say(const char *text);
+#ifdef __ANDROID__
+int __android_log_write(int prio, const char *tag, const char *text);   /* (liblog: the shell links it) */
+#endif
 int app_cpu_box(const char *utf8)
 {
 #if defined(_WIN32)
@@ -498,6 +501,9 @@ static void say(const char *text)
     if (h && h != INVALID_HANDLE_VALUE)
         WriteFile(h, text, (DWORD)strlen(text), &done, NULL);
 #else
+#ifdef __ANDROID__
+    __android_log_write(6 /* ANDROID_LOG_ERROR */, "piconet", text);   /* (an app's standard error goes nowhere) */
+#endif
     size_t n = strlen(text);
     while (n > 0) {
         const ssize_t k = write(2, text, n);

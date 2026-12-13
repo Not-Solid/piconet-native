@@ -609,6 +609,7 @@ def arm_text(text: str, target: str) -> str:
         text = text.replace("-fno-pic", "-fPIC").replace(" -no-pie ", " -shared ")
         text = text.replace(" -Wl,-Bstatic -lstdc++ -Wl,-Bdynamic", " -static-libstdc++").replace(" -llzma", "")
         text = text.replace(" -lpthread", "")
+        text = text.replace(" -ldl", " -ldl -llog", 1)   # (liblog: entry_cpu.c says the processor check there)
     return text
 
 
