@@ -21,7 +21,7 @@ adb shell am start -n "$pkg/.PiconetActivity"; sleep 5
 log=$(adb logcat -d -s SDL/APP:I)
 echo "$log"
 fail=0
-for want in "arm64)\|x86-64-v3)" "Android" "start: shell: stand-in" "start: video:" "frame loop: 240 frames" \
+for want in "arm64)\|x86-64-v3)" "Android" "start: shell: stand-in" "start: video:" "renderer: libaurora-present.so loaded, aurora_present_start found" "frame loop: 240 frames" \
             "lifecycle: background" "lifecycle: foreground"; do
   if echo "$log" | grep -q "$want"; then echo "emulator-smoke: seen: $want"; else echo "emulator-smoke: MISSING: $want"; fail=1; fi
 done
