@@ -59,6 +59,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "host_cpu.h"   /* host_ticks (L-ARM.5) */
 #include "sim_arena.h"
 #include "sim_facts.h"
 #include "sim_state.h"
@@ -316,7 +317,7 @@ static int time_steps(sim_arena *a, const rows_t *rows, uint32_t from, uint32_t 
 {
     const uint32_t n = to - from;
     uint64_t *ns = malloc(n * sizeof *ns), *tk = malloc(n * sizeof *tk);
-    const uint64_t tsc0 = __builtin_ia32_rdtsc(), t0 = now_ns();
+    const uint64_t tsc0 = host_ticks(), t0 = now_ns();
     for (uint32_t step = from; step < to; step++) {
         sim_inputs in = {.step = step, .seats = rows->mask};
         const uint8_t *row = rows->rows + (size_t)(step - rows->first) * rows->width;
@@ -324,12 +325,12 @@ static int time_steps(sim_arena *a, const rows_t *rows, uint32_t from, uint32_t 
             if (rows->mask >> seat & 1)
                 memcpy(in.record[seat], row + SIM_RECORD * k++, SIM_RECORD);
         host_official(a, step);
-        const uint64_t s0 = now_ns(), k0 = __builtin_ia32_rdtsc();
+        const uint64_t s0 = now_ns(), k0 = host_ticks();
         sim_step_with(&in, b, ctx);
-        tk[step - from] = __builtin_ia32_rdtsc() - k0;
+        tk[step - from] = host_ticks() - k0;
         ns[step - from] = now_ns() - s0;
     }
-    const uint64_t t1 = now_ns(), tsc1 = __builtin_ia32_rdtsc();
+    const uint64_t t1 = now_ns(), tsc1 = host_ticks();
     const double ghz = (double)(tsc1 - tsc0) / (double)(t1 - t0);  /* time stamp counter ticks a nanosecond */
     uint64_t sum = 0;
     for (uint32_t i = 0; i < n; i++)

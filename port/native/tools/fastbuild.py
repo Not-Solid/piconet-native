@@ -495,7 +495,7 @@ EMBREE_STD_LINUX, EMBREE_STD_WIN = shvar(_EMB_SH, "EMBREE_STD_LINUX"), shvar(_EM
 EMBREE_INC = f"-I {EMBREE_CFG}/include -I {EMBREE_CFG}/include/embree4 -I {EMBREE_SRC}/include"
 
 
-def embree_units(nj: Ninja, out: Path, cflags: str, implicit):
+def embree_units(nj: Ninja, out: Path, cflags: str, implicit, arm: bool = False):
     """Embree's objects (out/embree) with `cflags` (the target's C++ flags), as build-embree.sh builds them: the
     LOWEST_ISA units, the AVX2 units, the common library's; then the check that none of them, nor the bake's own unit
     (core_units' app_acou.o), calls a C library name the game's tree defines (NET_TREE_LIBC: the stamp holds the
@@ -505,7 +505,10 @@ def embree_units(nj: Ninja, out: Path, cflags: str, implicit):
             description="c++ $out", cache={})
     cfg = [EMBREE_CFG / "config.h", EMBREE_CFG / "hash.h", EMBREE_CFG / "include/embree4/rtcore_config.h"]
     objs = []
-    for pfx, units, x in (("low", EMBREE_LOW, " -DEMBREE_LOWEST_ISA"), ("avx2", EMBREE_ISA, ""), ("com", EMBREE_COM, "")):
+    sets = (("low", EMBREE_LOW, " -DEMBREE_LOWEST_ISA"), ("avx2", EMBREE_ISA, ""), ("com", EMBREE_COM, ""))
+    if arm:   # (AArch64: the lowest ISA's kernels only, Embree's NEON through its own SSE emulation)
+        sets = tuple(x for x in sets if x[0] != "avx2")
+    for pfx, units, x in sets:
         for f in units:
             o = out / "embree" / (pfx + "_" + f[:-4].replace("/", "_") + ".o")
             nj.build(o, "embcxx", e / f, implicit=implicit + cfg, flags=f"{cflags} {EMBREE_DEFS}{x} {EMBREE_INC}")
@@ -581,13 +584,48 @@ def disc_units(nj: Ninja, out: Path, c: dict, cflags: str, cxxflags: str, implic
     return objs
 
 
-def gen_linux(out: Path, tree: Path, c: dict) -> str:
+# The arm64 targets (L-ARM.5; handbook/app.md "Building for arm64"): the same units, flags and link as linux, for
+#   linux-arm64     an executable for AArch64 Linux: --target=aarch64-unknown-linux-gnu, ARM64_SYSROOT (a Debian/Ubuntu
+#                   arm64 sysroot: its libc, libstdc++, liblzma) as --sysroot when set
+#   android-arm64   libmain.so, the library SDL's Android activity loads (port/android): the NDK's clang
+#                   (ANDROID_NDK_HOME, API level ANDROID_API, default 29), position-independent code, libc++ static
+# What differs from x86-64 is said here and nowhere else: no -march (the floor is ARMv8.0-A: app/entry_cpu.c), the
+# entry unit as any other, Embree's AVX2 units left out (its lowest-ISA units carry the bake: build-embree.sh).
+ARM_TARGETS = ("linux-arm64", "android-arm64")
+
+
+def arm_triple(target: str) -> str:
+    if target == "android-arm64":
+        return f"--target=aarch64-linux-android{os.environ.get('ANDROID_API', '29')}"
+    sysroot = os.environ.get("ARM64_SYSROOT")
+    return "--target=aarch64-unknown-linux-gnu" + (f" --sysroot={sysroot}" if sysroot else "")
+
+
+def arm_text(text: str, target: str) -> str:
+    """the x86-64 manifest's text made the arm64 target's: the x86 flags out, and for Android PIC and a shared library"""
+    for flag in ("-march=x86-64-v3", "-march=x86-64", "-mf16c", "-mavx2", "-mfma", "-mlzcnt", "-mbmi2", "-mbmi",
+                 "-DEMBREE_TARGET_AVX2"):
+        text = text.replace(" " + flag + " ", " ").replace(" " + flag + "\n", "\n")
+    if target == "android-arm64":
+        text = text.replace("-fno-pic", "-fPIC").replace(" -no-pie ", " -shared ")
+        text = text.replace(" -Wl,-Bstatic -lstdc++ -Wl,-Bdynamic", " -static-libstdc++").replace(" -llzma", "")
+        text = text.replace(" -lpthread", "")
+    return text
+
+
+def gen_linux(out: Path, tree: Path, c: dict, target: str = "linux") -> str:
     L = os.environ.get("LLVM_BIN", str(Path.home() / "linux-build/tools/LLVM-20.1.8-Linux-X64/bin"))
+    if target == "android-arm64":
+        ndk = os.environ.get("ANDROID_NDK_HOME") or os.environ.get("ANDROID_NDK_ROOT")
+        if not ndk:
+            raise SystemExit("fastbuild: android-arm64 needs ANDROID_NDK_HOME")
+        L = str(Path(ndk) / "toolchains/llvm/prebuilt/linux-x86_64/bin")
     RC = str(N / "render")  # the renderer, in this repo (its include/gxruntime/aurora_present.h: the DLL's ABI)
     SDL_INC = os.environ.get("SDL_INC", str(Path.home() / "linux-build/v061/work/ModernGekko/vendor/dolphin/Externals/SDL/SDL/include"))
     DECOMP = os.environ.get("DECOMP", os.path.expanduser("~/build/fzgx-native-src-d81aab3f0"))
     SPLIT = os.environ.get("SPLIT", os.path.expanduser("~/build/fzgx-native-split-d81aab3f0"))
-    T = "--target=x86_64-unknown-linux-gnu -march=x86-64-v3"
+    T = "--target=x86_64-unknown-linux-gnu -march=x86-64-v3" if target == "linux" else arm_triple(target)
+    LCT = "--target=x86_64-unknown-linux-gnu" if target == "linux" else arm_triple(target)
     # FASTBUILD_SANITIZE (a debugging aid, a FASTBUILD_OUT of its own): every unit and the link with
     # -fsanitize=VALUE (address, thread, ...); the link then exports every symbol (the runtime's interceptors must be
     # what the shared libraries' malloc and free reach)
@@ -635,7 +673,7 @@ def gen_linux(out: Path, tree: Path, c: dict) -> str:
         unit(o, "cc", ppc / f, f"{T} {c['SIM_COMMON']} {sim_defs} -ffreestanding -nostdlibinc -Wall -Wextra -Wno-unused-function -I {ppc} -I {sim}",
              "ppc", f, implicit=[clang])
         lib_objs.append(o)
-    lib_objs += lc_copies(nj, out, lc_pairs, "linux", "--target=x86_64-unknown-linux-gnu", clang)
+    lib_objs += lc_copies(nj, out, lc_pairs, "linux", LCT, clang)
     for f in c["SIM_SRC"] + ["sim_os_posix.c"]:
         o = out / "sim" / (f[:-2] + ".o")
         nj.build(o, "cc", sim / f, implicit=[clang], order=facts,
@@ -686,7 +724,7 @@ def gen_linux(out: Path, tree: Path, c: dict) -> str:
     core_objs += zstd_units(nj, out, f"{T} -fno-pic", [clang])
     net_objs, probe, net_check = net_units(nj, out, False, f"{T} -fno-pic", f"{T} -O2 -g -fno-pic", [clang])
     core_objs += net_objs
-    emb_objs, emb_check = embree_units(nj, out, f"{T} -fno-pic {EMBREE_STD_LINUX}", [clang])
+    emb_objs, emb_check = embree_units(nj, out, f"{T} -fno-pic {EMBREE_STD_LINUX}", [clang], arm=target != "linux")
     core_objs += emb_objs
     core_objs += disc_units(nj, out, c, f"{T} {A}", f"{T} {c['CORE_CXX']}", [clang], True, own_tls=False)
     # the entry unit (app/build.sh ENTRY_SRC: the processor check before any x86-64-v3 instruction), any x86-64
@@ -723,7 +761,13 @@ def gen_linux(out: Path, tree: Path, c: dict) -> str:
     fzm_objs = [p for p in core_objs if p.name.startswith("fzmode_")]
     nj.build(out / "lobby_probe", "probelink", probe + net_objs + fzm_objs, implicit=[clang])
     nj.lines.append(f"default {esc(out / 'piconet-native')} {esc(out / 'lobby_probe')}")
-    return nj.text()
+    if target == "linux":
+        return nj.text()
+    text = arm_text(nj.text(), target)
+    if target == "android-arm64":   # (the probe is a desktop tool; build-fast.sh names the library libmain.so)
+        text = text.replace(f"default {esc(out / 'piconet-native')} {esc(out / 'lobby_probe')}",
+                            f"default {esc(out / 'piconet-native')}")
+    return text
 
 
 def lib_tail(nj: Ninja, out: Path, tree: Path, lib_objs, own, L):
@@ -1372,7 +1416,7 @@ def main():
             return
         c = config()
         LC_TRACKED.update(lc_tracked())
-        text = gen_linux(out, tree, c) if target == "linux" else gen_win(out, tree, c)
+        text = gen_win(out, tree, c) if target == "win" else gen_linux(out, tree, c, target)
         changed = write_if_changed(out / "build.ninja", text)
         stamp.write_text(key)
         print(f"fastbuild: {out / 'build.ninja'} {'written' if changed else 'unchanged'}")
