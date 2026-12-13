@@ -537,6 +537,47 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
   held both ways to the old recompiled game's bodies and the fast paths to the old code on random and edge inputs
   under both float modes; it was removed with the GPL-derived code (native/mpl-2) and has no replacement yet.
 
+## x86-only spots (L-ARM.2)
+
+Every place that only builds or only behaves on x86-64, and what an ARM (AArch64: Linux arm64, Android) build does
+instead. The C/C++ list is made by `python3 -I port/native/tools/x86_sites.py` (every spot, guarded or not: x86
+intrinsics and their headers, the time stamp counter, CPUID/XGETBV, MXCSR, x86 register names in a fault handler); CI's
+`x86-sites` step (`--gate`) fails on an unguarded spot that `port/native/tools/x86-sites-known.tsv` does not list, and on
+a listed one that is gone. A spot is guarded when it sits in a branch taken only on x86 (`__x86_64__`, `_M_X64`,
+`__SSE*__`, `__AVX*__`, `__FMA__`, `PPC_HOST_X86`, `MTX_FAST`, `AURORA_RING_SSE`, or the `#else` of their negation).
+Third-party code (`third_party/`, `render/backends`) keeps its own guards.
+
+Guarded (an ARM build compiles the twin):
+
+| Where (grep) | x86 | ARM twin |
+|---|---|---|
+| ppc/ppc_mtx.c:16 `MTX_FAST` | the matrix library's AVX2/FMA fast paths | `X_old`, the plain C every copy has; bit-equal by the matrix vectors (L-ARM.3) |
+| ppc/ppc_ops.h:63 `PPC_HOST_X86` | the fused forms on x86's FMA under MXCSR FTZ/DAZ | the tested forms (`PPC_TINY_GUARD`, `PPC_PLAIN_FORMS` 0) |
+| ppc/ppc_fp.c:88 `PPC_HOST_X86` | the sim's float mode in MXCSR (0x9FC0) | FPCR (FZ, round to nearest); `PPC_NAN_BY_RULE` writes a fused NaN by the x86 rule (L-ARM.1) |
+| sim/sim_mem.h:50 `__x86_64__` | `SIM_BIAS` read by `movq %fs:` | `ldr` from the thread slot |
+| sim/sim_arena.c:324 `__x86_64__` | `sim_ctx_switch` (two races on one thread) | a stub that stops: L-ARM.5 |
+| sim/sim_step.h:102, sim_frame.c:97, sim_rules_geom.c:708, gfx/gfx_fzr.c:490 | `rdtsc` (measuring) | CNTVCT_EL0 or 0 |
+| sim/sim_os_posix.c:18,267 | the fault handler's x86 registers | AArch64's `uc_mcontext` |
+| app/app_partial.cpp:488, gfx/gfx_dev.c:1244 | the fault's pc and stack | no pc in the log line |
+| app/app_input_expr.c:221, app_kdiag.cpp:110, app_main.c:505 | x86-only measurements | none |
+| port/core/src/mode.cpp:37 | the mode interpreter's MXCSR (IEEE, 0x1F80) | the host's default mode (IEEE) |
+| render/.../gfx/upload_read.hpp:9 | streaming loads from write-combined memory | `memcpy` |
+| render/.../vk/ring.cpp:13 `AURORA_RING_SSE` | ImGui's rsqrt estimate (a picture, not a race) | `1/sqrt` (a rim's normal may differ by an ulp) |
+| render/.../gx/redraw.cpp:51 | `rdtsc` (measuring) | none |
+
+Unguarded (each a row of x86-sites-known.tsv with its twin; `open` rows are L-ARM.5's work, `win` rows sit in
+Windows-only code, Windows being x86-64 only, `macro` rows are MTX_PATH arguments dropped when `MTX_FAST` is 0): the
+float mode of the rollback worker, the lanes and the view runners (`_mm_getcsr` / `_mm_setcsr` in app_worker.cpp,
+app_partial.cpp, app_races.c: race-relevant, the twin is FPCR), spin-wait `pause` (app_races.c, app_music.c), the fault
+handlers' `REG_RIP` / `REG_RSP` (app_worker.cpp, app_partial.cpp, app_audit.c), `rdtsc` (gfx_dev.c, simrun.c,
+hotbench, threadcpu, the renderer's stagecpu.cpp), entry_cpu.c's XGETBV (the CPU floor: L-ARM.4).
+
+Build lines (not C; `grep -rnE 'x86-64-v3|--target=x86_64' port --include=*.sh --include=*.py`): tools/fastbuild.py
+(the program's build: `-march=x86-64-v3`, `--target=x86_64-unknown-linux-gnu` / `x86_64-pc-windows-msvc`),
+app/build.sh, gfx/build.sh, disc/build.sh, net/build-net.sh, mods/tests/run.sh, tools/win-toolchain.sh,
+hotbench/build.sh, fzmode/tests/gate.sh. sim/build.sh already builds `aarch64` objects; portable/check.py compiles
+every unit for both. The arm64 and android-arm64 targets are L-ARM.5.
+
 ## The rolling start on the racing lines
 
 A mode's `rolling_start` with no `start_gap` runs up to the line on the course's four CPU lines (the old runner's
