@@ -535,7 +535,18 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
   players') adds `APP_MTX=ab` (each step on the old code or the fast paths by a coin, `app: mtx ab` lines) and `old`.
 - Tests: `APP_MTX=check` (above) on recorded races, and the exact gate. Until 2026-12-07 a harness in ppc/test also
   held both ways to the old recompiled game's bodies and the fast paths to the old code on random and edge inputs
-  under both float modes; it was removed with the GPL-derived code (native/mpl-2) and has no replacement yet.
+  under both float modes; it was removed with the GPL-derived code (native/mpl-2).
+- The matrix vectors (L-ARM.3, `port/native/ppc/vectors/mtx/check.sh`, CI on x86-64 and arm64): every entry of
+  ppc_mtx.h, 20,000 calls each on chosen inputs (normal singles of moderate exponent, zeros, denormals, infinities,
+  quiet and signalling NaNs, every angle), everything it can change hashed (result, the locked cache's block, the
+  buffers, the matrix stack) into `mtx.tsv`, recorded from the x86-64-v3 fast paths. Held to it: x86-64-v3 in modes
+  0, 1 (0 DIFFERING) and 2, NaN bits included; x86-64 with `-DPPC_TINY_GUARD=1` (the tested forms) and AArch64 (old
+  code, tested forms, the host's FMA and FPCR) with every NaN counted as one value. The stand-in tables are exact
+  values, not the game's (the code is tested, not the data). Result 2026-12-13: every entry equal on all of them; on
+  the tested forms 32 entries (x86) and 36 (AArch64 under qemu; the arm64 runner's count is in CI's log) differ only
+  in a NaN's sign or payload: the default NaN's sign and which NaN operand survives are the host's (ppc_ops.h
+  "NaNs"). So two hosts give the same bits as long as no NaN is made; that a race never makes one is the exact gate's
+  to show on arm64 (L-ARM.6, Known open).
 
 ## x86-only spots (L-ARM.2)
 
@@ -635,6 +646,10 @@ spots, with no run-up. Both are latched at the start (app/entry_cpu.c) and reach
 | build.sh, gen_tree.sh | the library (x86-64-v3, AArch64 objects; OBJCACHE, SIM_COVERAGE); the tree with rule rows |
 
 ## Known open
+- NaN bits across hosts (L-ARM.3): the matrix vectors are equal on x86-64 and AArch64 for every number, but a NaN's
+  sign and payload are the host's (default NaN negative on x86, positive on AArch64; the surviving operand). A race
+  that made a NaN and wrote it to memory would checksum differently on the two; none is known to (ppc_ops.h), and
+  L-ARM.6's exact gate on arm64 is the proof still to run.
 
 From the 2026-11-16 reviews (review 2/4 and the merged plan:
 /tmp/scratch/fable-review-1116.md).
