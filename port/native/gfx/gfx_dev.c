@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "sim_mem.h"
+#include "host_cpu.h"   /* host_ticks (L-ARM.5) */
 #include "sim_os.h"
 #include "sim_arena.h"
 #include "gfx_internal.h"
@@ -254,7 +255,7 @@ static void pe_w(unsigned i, uint16_t v) { sim_st16(ppc_mem_bias + PE + 2 * i, v
  * below and every recorder call), gt_list_replay = a list call's register writes replayed into the recorder, gt_to_sinks = the
  * bytes handed on */
 enum { STG_READ, STG_SINK, STG_N };
-static inline uint64_t rt_now(void) { return __builtin_ia32_rdtsc(); }
+static inline uint64_t rt_now(void) { return host_ticks(); }
 static int s_stg = -1;
 static uint64_t s_stg_c[STG_N], s_stg_n[STG_N], s_stg_b[STG_N];
 static uint32_t (SIM_HOSTCALL *s_stg_is)(void);
@@ -1206,7 +1207,8 @@ static void tw_add(uint32_t lo, uint32_t hi)
  * copy, the host pc and the return addresses on the stack (llvm-symbolizer --obj=piconet-native), once a copy for each
  * pc. Each range told that touches it is said too: a store with no range told after it before the GPU reads it is a
  * write the hashes would miss. */
-#if defined(__linux__)
+/* (x86-64 only: the step after the store is the trap flag's, which AArch64's user code does not have; L-ARM.5) */
+#if defined(__linux__) && defined(__x86_64__)
 static struct sigaction s_tw_watch_prev;
 static void tw_watch_step(int sig, siginfo_t *si, void *ctx)
 {
@@ -1657,7 +1659,7 @@ static void copy_cut(uint64_t pos)
     if (s_lay_debug > 0 && s_lay_debug_n < 400 && s_lay[2].frames + s_lay[1].frames)
         s_lay_debug_n++, fprintf(stderr, "gfx layer debug: copy %llu read, draws %llu\n",
                                  (unsigned long long)gfx_dev_counts.xfb_copies, (unsigned long long)gfx_dev_counts.draws);
-#if defined(__linux__)
+#if defined(__linux__) && defined(__x86_64__)
     tw_watch_arm();
 #endif
     if (s_out_hold)

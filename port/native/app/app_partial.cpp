@@ -53,7 +53,7 @@
 #include <utility>
 #include <vector>
 #include <atomic>
-#include <xmmintrin.h>
+#include "host_cpu.h"  // host_fpmode_get/set, host_uc_call (L-ARM.5)
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -495,12 +495,13 @@ void FaultHandler(int sig, siginfo_t* info, void* context)
     if (const auto* sp = reinterpret_cast<const std::uintptr_t*>(static_cast<ucontext_t*>(context)->uc_mcontext.gregs[REG_RSP]))
       if (sp[0] < 0x7F0000000000u)
         pc = sp[0];
+#elif defined(__aarch64__)
+  pc = static_cast<std::uintptr_t>(HOST_UC_PC(static_cast<ucontext_t*>(context)));
 #endif
   if (info != nullptr && info->si_code == SEGV_ACCERR && LaneCacheFault(reinterpret_cast<std::uintptr_t>(info->si_addr)))
   {
     auto* uc = static_cast<ucontext_t*>(context);
-    uc->uc_mcontext.gregs[REG_RSP] = ((uc->uc_mcontext.gregs[REG_RSP] - 512) & ~static_cast<greg_t>(15)) - 8;
-    uc->uc_mcontext.gregs[REG_RIP] = reinterpret_cast<greg_t>(&LaneFaulted);
+    host_uc_call(uc, &LaneFaulted);
     app_kd_add(&app_kd_lanes.handled, 1);
     return;
   }
@@ -1559,7 +1560,7 @@ void LaneWork(unsigned lane, void*)
     app_arena = L.arena;
     sim_on_worker = 1;  // (the console's clock and interrupts' word: a thread's own, from the game's at the batch)
     app_os_worker_begin(L.time, L.irq);
-    _mm_setcsr(L.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
+    host_fpmode_set(L.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
   }
   t_lane = &s.lane;
   t_slot = &s;
@@ -1730,7 +1731,7 @@ void RunLanes(u32 n)
   L.bias = ppc_mem_bias;
   L.arena = app_arena;
   app_os_worker_state(&L.time, &L.irq);
-  L.mxcsr = _mm_getcsr();
+  L.mxcsr = host_fpmode_get();
   L.from = sim_lc_from;
   // The machines' records' pages written once here, each byte as it is (APP_LANES_TOUCH=0: not): the undo log's guard
   // takes a page's first write in a step as a fault and opens the page (mprotect), which on lanes running at once costs

@@ -337,13 +337,42 @@ __asm__(".text\n.globl sim_ctx_switch_raw\n.def sim_ctx_switch_raw\n.scl 2\n.typ
         ".globl sim_ctx_start\n.def sim_ctx_start\n.scl 2\n.type 32\n.endef\nsim_ctx_start:\n"
         "  movq %r12, %rdi\n  callq *%r13\n  ud2\n");
 #elif defined(__aarch64__)
-void sim_ctx_switch_raw(void **from_sp, void *to_sp) { (void)from_sp, (void)to_sp; sim_missing("sim_ctx_switch on AArch64"); }
-void sim_ctx_start(void) {}
+/* AArch64 (L-ARM.5): AAPCS64's callee-saved registers, x19-x30 (x29 the frame, x30 the return address) and the low
+ * halves of v8-v15 (d8-d15), stored in a 160-byte frame on the running stack; a new context's frame holds x19 = arg,
+ * x20 = entry, x30 = sim_ctx_start, the rest zero (sim_ctx_make). The frame keeps sp 16-byte aligned. */
+__asm__(".text\n.globl sim_ctx_switch_raw\n.type sim_ctx_switch_raw,%function\nsim_ctx_switch_raw:\n"
+        "  sub sp, sp, #160\n"
+        "  stp d8, d9, [sp, #0]\n  stp d10, d11, [sp, #16]\n  stp d12, d13, [sp, #32]\n  stp d14, d15, [sp, #48]\n"
+        "  stp x19, x20, [sp, #64]\n  stp x21, x22, [sp, #80]\n  stp x23, x24, [sp, #96]\n  stp x25, x26, [sp, #112]\n"
+        "  stp x27, x28, [sp, #128]\n  stp x29, x30, [sp, #144]\n"
+        "  mov x9, sp\n  str x9, [x0]\n  mov sp, x1\n"
+        "  ldp d8, d9, [sp, #0]\n  ldp d10, d11, [sp, #16]\n  ldp d12, d13, [sp, #32]\n  ldp d14, d15, [sp, #48]\n"
+        "  ldp x19, x20, [sp, #64]\n  ldp x21, x22, [sp, #80]\n  ldp x23, x24, [sp, #96]\n  ldp x25, x26, [sp, #112]\n"
+        "  ldp x27, x28, [sp, #128]\n  ldp x29, x30, [sp, #144]\n"
+        "  add sp, sp, #160\n  ret\n"
+        ".size sim_ctx_switch_raw, .-sim_ctx_switch_raw\n"
+        ".globl sim_ctx_start\n.type sim_ctx_start,%function\nsim_ctx_start:\n"
+        "  mov x0, x19\n  blr x20\n  brk #0\n.size sim_ctx_start, .-sim_ctx_start\n");
 #endif
 
 void sim_ctx_make(sim_ctx *c, void *lo, void *hi, void (*entry)(void *), void *arg)
 {
     uint64_t *sp = (uint64_t *)((uintptr_t)hi & ~(uintptr_t)15);
+#if defined(__aarch64__)
+    /* sim_ctx_switch_raw's frame, lowest address first: d8-d15, x19-x28, x29, x30 */
+    sp -= 20;
+    for (int i = 0; i < 20; i++)
+        sp[i] = 0;
+    sp[8] = (uint64_t)(uintptr_t)arg;            /* x19 */
+    sp[9] = (uint64_t)(uintptr_t)entry;          /* x20 */
+    sp[19] = (uint64_t)(uintptr_t)sim_ctx_start; /* x30: the ret's target */
+    c->sp = sp;
+    c->stack_lo = lo, c->stack_hi = hi;
+#ifdef SIM_CTX_TSAN
+    c->fiber = __tsan_create_fiber(0);
+#endif
+    return;
+#endif
     *--sp = (uint64_t)(uintptr_t)sim_ctx_start; /* the ret's target: after it the stack is 16-aligned for the call */
     *--sp = 0;                                  /* rbp */
     *--sp = 0;                                  /* rbx */

@@ -194,7 +194,7 @@ private:
 };
 
 // The host's floating-point control for the run: round to nearest, denormals kept, every exception masked (MXCSR's
-// power-on value), and back as it was after.
+// power-on value; AArch64's FPCR 0), and back as it was after.
 class FloatControl
 {
 public:
@@ -204,8 +204,21 @@ public:
 
 private:
   unsigned m_was;
+#elif defined(__aarch64__)
+  // AArch64 (L-ARM.5): FPCR 0, the same mode: round to nearest, FZ off (denormals kept), default NaN off, no traps
+  FloatControl()
+  {
+    std::uint64_t v;
+    __asm__ volatile("mrs %0, fpcr" : "=r"(v));
+    m_was = v;
+    __asm__ volatile("msr fpcr, %0" : : "r"(std::uint64_t{0}));
+  }
+  ~FloatControl() { __asm__ volatile("msr fpcr, %0" : : "r"(m_was)); }
+
+private:
+  std::uint64_t m_was;
 #else
-#error "the mode interpreter sets the host's floating-point control: add this architecture's (the ARM port)"
+#error "the mode interpreter sets the host's floating-point control: add this architecture's"
 #endif
 };
 

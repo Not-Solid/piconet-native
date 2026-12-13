@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: MPL-2.0
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-#if defined(__linux__)
+#if defined(__linux__) && defined(__x86_64__)   /* (the trap flag: x86-64 only; elsewhere the stubs below, L-ARM.5) */
 #define _GNU_SOURCE
 #include <link.h>
 #include <signal.h>
