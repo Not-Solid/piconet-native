@@ -28,6 +28,8 @@ jobs:
         run: python3 -I port/native/tools/x86_sites.py --gate
       - name: "processor check and build line (L-ARM.4, entry_cpu.c on x86-64)"
         run: CC=clang port/native/app/tools/entry-cpu-test.sh
+      - name: "context switch (L-ARM.5, sim_ctx_switch on x86-64)"
+        run: CC=clang port/native/sim/tests/ctx_check.sh
       - name: race-sites gate
         run: python3 -I port/native/sim/check_race_sites.py
       - name: float vectors (gekko_fp.h, the fused singles, GameSqrt against the processor's recorded outputs)
@@ -43,20 +45,50 @@ jobs:
         run: |
           git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
           SDL_INC="$RUNNER_TEMP/SDL/include" port/native/app/vectors/input/check.sh
+  # L-ARM.5: every host unit of the program (no disc, no tree) compiled for x86-64-v3 and android-arm64 (the NDK the
+  # runner has), and the program's build manifests generated for every target from a stand-in tree
+  host-units:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: "tools: clang 19 (menu_about.c's #embed), the third-party headers"
+        run: |
+          sudo apt-get install -y -q clang-19 > /dev/null
+          port/native/tools/hostcheck-deps.sh "$RUNNER_TEMP/deps" > "$RUNNER_TEMP/deps.env"
+      - name: "host units, x86-64-v3"
+        run: . "$RUNNER_TEMP/deps.env" && CLANG=clang-19 python3 -I port/native/tools/hostcheck.py x86-64
+      - name: "host units, android-arm64 (NDK clang)"
+        run: |
+          . "$RUNNER_TEMP/deps.env"
+          export ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -1
+          python3 -I port/native/tools/hostcheck.py android-arm64
   # L-ARM.1: the same float and input vectors on arm64 (AArch64: ppc_fp.c's FPCR path, the host's own FMA), plus
   # GameSqrt over all 2^32 singles against gamesqrt.tsv's recorded hash. Every row must equal the x86-64 recording:
   # what an ARM build computes here is what an x86 build computes (ROADMAP P16, L-ARM).
   arm64-vectors:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true   # (hostcheck: the protocol's courses and modes)
       - name: float vectors on arm64 (every row, and GameSqrt's hash over all 2^32 singles)
         run: port/native/ppc/vectors/check.sh --hash
       - name: "matrix vectors on arm64 (L-ARM.3, old code and tested forms against the x86 fast paths mtx.tsv)"
         run: CC=clang port/native/ppc/vectors/mtx/check.sh
       - name: "processor check and build line on arm64 (L-ARM.4)"
         run: CC=clang port/native/app/tools/entry-cpu-test.sh
+      - name: "context switch on arm64 (L-ARM.5, sim_arena.c's AArch64 sim_ctx_switch)"
+        run: CC=clang port/native/sim/tests/ctx_check.sh
+      - name: "host units on arm64 (L-ARM.5, every host unit compiled natively)"
+        run: |
+          sudo apt-get install -y -q clang-19 > /dev/null
+          port/native/tools/hostcheck-deps.sh "$RUNNER_TEMP/deps" > "$RUNNER_TEMP/deps.env"
+          . "$RUNNER_TEMP/deps.env" && CLANG=clang-19 python3 -I port/native/tools/hostcheck.py linux-arm64
       - name: input vectors on arm64
         run: |
           git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"

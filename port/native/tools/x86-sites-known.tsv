@@ -2,32 +2,13 @@
 # "x86-only spots", L-ARM.2). A spot not listed here fails CI; a row whose spot is gone fails it too.
 # status: open = breaks an arm64 (Linux or Android) build, its twin is still to be written (L-ARM.5);
 #         win = inside an _WIN32-only branch (Windows is x86-64 only: no arm64 Windows target);
-#         macro = an argument of MTX_PATH/MTX_PATH2, which drop their fast-path arguments when MTX_FAST is 0
+#         macro = an argument of MTX_PATH/MTX_PATH2, which drop their fast-path arguments when MTX_FAST is 0;
+#         tool = a measuring tool whose own build is x86-64 only
+# (L-ARM.5 took out every open row: the twins are sim/host_cpu.h, the AArch64 context switch and fault registers)
 # file	token	status	the portable twin (what an arm64 build does instead)
-port/native/app/app_audit.c	REG_RIP	open	the re-run audit's fault pc: uc_mcontext.pc on AArch64 (a test tool, Linux only)
 port/native/app/app_main.c	__builtin_ia32_rdtsc	win	thread cycles: Windows only (QueryThreadCycleTime's unit)
-port/native/app/app_music.c	__builtin_ia32_pause	open	host_cpu.h host_pause(): yield on AArch64
-port/native/app/app_partial.cpp	REG_RIP	open	fault pc: uc_mcontext.pc on AArch64
-port/native/app/app_partial.cpp	REG_RSP	open	fault sp: uc_mcontext.sp on AArch64
-port/native/app/app_partial.cpp	_mm_getcsr	open	host_cpu.h host_fpmode_get(): FPCR on AArch64 (the lane's float mode, race-relevant)
-port/native/app/app_partial.cpp	_mm_setcsr	open	host_cpu.h host_fpmode_set(): FPCR on AArch64
-port/native/app/app_partial.cpp	xmmintrin.h	open	host_cpu.h
-port/native/app/app_races.c	__builtin_ia32_pause	open	host_cpu.h host_pause()
-port/native/app/app_races.c	_mm_getcsr	open	host_cpu.h host_fpmode_get(): the runner's float mode (race-relevant)
-port/native/app/app_races.c	_mm_pause	open	host_cpu.h host_pause()
-port/native/app/app_races.c	_mm_setcsr	open	host_cpu.h host_fpmode_set()
-port/native/app/app_races.c	immintrin.h	open	host_cpu.h
-port/native/app/app_worker.cpp	REG_RIP	open	fault pc: uc_mcontext.pc on AArch64
-port/native/app/app_worker.cpp	REG_RSP	open	fault sp: uc_mcontext.sp on AArch64
-port/native/app/app_worker.cpp	_mm_getcsr	open	host_cpu.h host_fpmode_get(): the rollback worker's float mode (race-relevant)
-port/native/app/app_worker.cpp	_mm_setcsr	open	host_cpu.h host_fpmode_set()
-port/native/app/app_worker.cpp	xmmintrin.h	open	host_cpu.h
-port/native/app/tools/threadcpu.c	__rdtsc	open	host_cpu.h host_ticks(): CNTVCT_EL0 on AArch64 (a measuring tool)
-port/native/gfx/gfx_dev.c	__builtin_ia32_rdtsc	open	host_cpu.h host_ticks()
+port/native/app/tools/threadcpu.c	__rdtsc	win	a Windows measuring tool (windows.h): Windows is x86-64 only
 port/native/ppc/ppc_mtx.c	_mm_setr_ps	macro	the old code (MTX_FAST 0): ppc_mtx.c "the fast paths"
 port/native/ppc/ppc_mtx.c	_mm_setzero_ps	macro	the old code (MTX_FAST 0)
-port/native/render/graphics/aurora/lib/fzr/stagecpu.cpp	__rdtsc	open	std::chrono::steady_clock (the renderer's stage clock)
-port/native/render/graphics/aurora/lib/fzr/stagecpu.cpp	x86intrin.h	open	none needed
 port/native/render/graphics/aurora/lib/thread.cpp	__rdtsc	win	Windows only (the TSC anchor of QueryThreadCycleTime)
-port/native/tools/hotbench/main.c	__builtin_ia32_rdtsc	open	host_cpu.h host_ticks() (a measuring tool)
-port/native/tools/simrun.c	__builtin_ia32_rdtsc	open	host_cpu.h host_ticks() (simrun runs the exact gate's steps headless: L-ARM.6)
+port/native/tools/hotbench/main.c	__builtin_ia32_rdtsc	tool	the hot-function bench, x86-64 Linux only by its build.sh (ptrace of x86 registers): never built for arm64

@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: MPL-2.0
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# build-fast.sh linux|win|both [--to DIR]: the native program, built incrementally (tools/fastbuild.py says how).
+# build-fast.sh linux|win|both|linux-arm64|android-arm64 [--to DIR]: the native program, built incrementally
+# (tools/fastbuild.py says how).
 #   linux  OUT/linux/piconet-native        (the same program as app/gen_tree.sh + sim/build.sh + app/build.sh)
+#   linux-arm64    OUT/linux-arm64/piconet-native (AArch64 Linux; ARM64_SYSROOT; L-ARM.5, fastbuild.py ARM_TARGETS)
+#   android-arm64  OUT/android-arm64/libmain.so   (the library port/android's APK loads; ANDROID_NDK_HOME)
 #   win    OUT/win/piconet-native.exe/.pdb (the same as gen_tree.sh + sim/build.sh's x86-64-v3-win + app/build-win.sh)
 #   both   one tree, both programs
 #   --to DIR  also copy the program into DIR, a new folder (a build to run or hand on stays as it was built)
@@ -29,12 +32,12 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 runner=$(cd "$here/../.." && pwd)
-target=${1:?linux|win|both}; shift
+target=${1:?linux|win|both|linux-arm64|android-arm64}; shift
 TO=
 while [ $# -gt 0 ]; do
   case $1 in --to) TO=${2:?--to DIR}; shift 2;; *) echo "build-fast: unknown argument $1"; exit 2;; esac
 done
-case $target in linux|win|both) ;; *) echo "build-fast: linux, win or both"; exit 2;; esac
+case $target in linux|win|both|linux-arm64|android-arm64) ;; *) echo "build-fast: linux, win, both, linux-arm64 or android-arm64"; exit 2;; esac
 [ -z "$TO" ] || [ ! -e "$TO" ] || { echo "build-fast: $TO exists (never reuse a build name)"; exit 1; }
 wt=$(basename "$runner")
 OUT=${FASTBUILD_OUT:-$(dirname "$runner")/fastbuild$([ "$wt" = runner ] || echo "-$wt")}
@@ -80,7 +83,8 @@ lw=$(python3 -I "$here/tools/lobbywords.py" --gate) \
   || { echo "$lw" | tail -20; echo "build-fast: a lobby screen goes around the record (menu/menu_lobby_words.h)"; exit 1; }
 echo "$lw" | tail -1
 t1=$(now)
-for t in linux win; do
+for t in linux win linux-arm64 android-arm64; do
+  [ "$target" = both ] && [ $t != linux ] && [ $t != win ] && continue
   [ "$target" = both ] || [ "$target" = $t ] || continue
   ts=$(now)
   if [ $t = win ]; then
@@ -93,6 +97,7 @@ for t in linux win; do
   steps=$(grep -c '^\[' "$OUT/$t/ninja.txt" || true)
   failed=$(wc -l < "$OUT/$t/tree-failed.tsv")
   exe=$OUT/$t/piconet-native; [ $t = win ] && exe=$exe.exe
+  if [ $t = android-arm64 ]; then cp -p "$exe" "$OUT/$t/libmain.so"; exe=$OUT/$t/libmain.so; fi
   echo "build-fast: $t: $steps steps in $(python3 -c "print('%.1f' % ($(now) - $ts))") s, $failed tree units did not compile; $exe"
   if [ -n "$TO" ]; then
     d=$TO; [ "$target" = both ] && d=$TO/$t
