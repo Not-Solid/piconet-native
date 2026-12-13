@@ -59,6 +59,7 @@
 #include "app_driver_keys.h"
 #include "app_hang.h"
 #include "app_input.h"
+#include "app_input_touch.h"
 #include "entry_cpu.h"
 #include "menu.h"
 #include "menu_emblem_import.h"
@@ -537,6 +538,7 @@ static bool SDLCALL event_watch(void *user, SDL_Event *e)
     case SDL_EVENT_MOUSE_MOTION: of = e->motion.windowID; break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: of = e->button.windowID; break;
     case SDL_EVENT_MOUSE_WHEEL: of = e->wheel.windowID; break;
+    case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_MOTION: case SDL_EVENT_FINGER_UP: of = e->tfinger.windowID; break;
     case SDL_EVENT_DROP_FILE: of = e->drop.windowID, text = e->drop.data; break;
     default:
         if (e->type >= SDL_EVENT_WINDOW_FIRST && e->type <= SDL_EVENT_WINDOW_LAST)
@@ -652,6 +654,8 @@ static int s_focus;          /* the window has the keyboard focus */
 static int s_mouse_in;       /* the pointer is over the window */
 static float s_mouse_x, s_mouse_y;   /* its last place, window pixels */
 static int s_mouse_held, s_mouse_pressed, s_mouse_released, s_pointer_wanted;
+static app_touch_scroll s_scroll;   /* the menus by touch: a drag scrolls (app_input_touch.h, L-ANDROID.4) */
+static int s_scroll_no_click;       /* the drag's press: its release is no click */
 static float s_mouse_wheel;
 static int s_test_mouse;
 static unsigned s_touches;
@@ -1212,6 +1216,8 @@ static void handle(const queued_event *q)
             menu_tune_button(button, down);   /* (the panel's while it is open; the menu's while it takes the pointer) */
         if (!menu_tune_open() && down)
             s_mouse_held |= 1 << button, s_mouse_pressed |= 1 << button;
+        else if (!down && button == 0 && s_scroll_no_click)
+            s_mouse_held &= ~1, s_scroll_no_click = 0;   /* (a touch's drag ended: no click) */
         else if (!down && (s_mouse_held >> button & 1))
             s_mouse_held &= ~(1 << button), s_mouse_released |= 1 << button;
         if (down)
@@ -1228,6 +1234,18 @@ static void handle(const queued_event *q)
             menu_tune_wheel(n);
         if (!menu_tune_open())
             s_mouse_wheel += n;
+        return;
+    }
+    case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_MOTION: case SDL_EVENT_FINGER_UP: {
+        /* the menus by touch: SDL makes taps the left button; a drag up or down is the wheel while the menu takes the
+           pointer (a race's fingers are the touch pad's, app_input_touch_sdl.c) */
+        const int ev = e->type == SDL_EVENT_FINGER_DOWN ? APP_TOUCH_EV_DOWN
+                       : e->type == SDL_EVENT_FINGER_UP ? APP_TOUCH_EV_UP : APP_TOUCH_EV_MOVE;
+        int n = 0;
+        if (app_touch_scroll_step(&s_scroll, ev, (uint64_t)e->tfinger.fingerID, e->tfinger.y, &n) && s_pointer_wanted)
+            s_scroll_no_click = 1;
+        if (n && s_pointer_wanted && !menu_tune_open())
+            s_mouse_wheel += (float)n, s_touches++;
         return;
     }
     case SDL_EVENT_DROP_FILE:   /* a file dropped on the window: an emblem import (menu_emblem_import.h) */
