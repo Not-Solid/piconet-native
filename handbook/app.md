@@ -157,6 +157,11 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   entry point, then `mainCRTStartup`; Linux: `.preinit_array`). Without x86-64-v3 it says "Piconet can't run on this
   PC: its processor doesn't have AVX2." and exits 75 (the box by the rule above; on Linux only the helpers:
   aurora-present is v3 code). `APP_TEST_NO_AVX2=1` forces it (logged).
+  On arm64 (L-ARM.4) the floor is ARMv8.0-A with FP and ASIMD (FMA is base; nothing above v8.0 is asked of the
+  compiler): `entry_cpu.c` reads AT_HWCAP, the words are "Piconet can't run on this device: its processor doesn't
+  have ARMv8 floating point.", `APP_TEST_NO_ARMV8=1` forces it, and the build line ends `Linux arm64` / `Android
+  arm64`. On Android the program is a shared library: the latch and the check run from its first constructor (no
+  .preinit_array), with no box. `port/native/app/tools/entry-cpu-test.sh` runs both branches (CI: x86-64 and arm64).
 - Recordings name the program: engine `decomp 0.7.0 COMMIT12`, `module_sha1` the program file's SHA-1; with no bundle
   `mod_sha1` f5e1d70c (the own image), `mod_commit` the build's commit.
 

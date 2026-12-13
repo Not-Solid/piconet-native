@@ -26,7 +26,7 @@ extern "C" {
  * caller, README-windows.md "Calls") */
 const char *app_build_commit(void);   /* the commit, 40 hex digits (+ "+changes"), or "unknown" */
 const char *app_build_short(void);    /* its first 12 digits (+ "+changes") */
-/* "Piconet 0.7.0 (build 1a2b3c4d5e6f, Windows x86-64-v3)": the log's first line and --version's answer */
+/* "Piconet 0.7.0 (build 1a2b3c4d5e6f, Windows x86-64-v3)" (arm64 builds: "Linux arm64", "Android arm64"): the log's first line and --version's answer */
 const char *app_build_line(void);
 #ifdef __cplusplus
 }

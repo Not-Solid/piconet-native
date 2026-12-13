@@ -16,6 +16,15 @@
  * aurora-present's, itself x86-64-v3 code), and the end (exit 75).
  * APP_TEST_NO_AVX2=1 (a test) takes the failing branch on any processor, and the log says so.
  *
+ * AArch64 (L-ARM.4: Linux arm64, Android): the floor is ARMv8.0-A with its floating point and Advanced SIMD (the
+ * compiler's default -march=armv8-a; FMA, the one instruction the sim's exactness needs beyond IEEE arithmetic, is
+ * part of the base architecture). Nothing above v8.0 is used (no LSE atomics, no FP16, no dot product: the build
+ * never asks for them). Every AArch64 Linux and Android system has FP and ASIMD (the ABI assumes them), so the test
+ * reads AT_HWCAP for both and is a guard against an odd system, not a market split; the build line says "arm64".
+ * APP_TEST_NO_ARMV8=1 (a test) takes the failing branch there, as APP_TEST_NO_AVX2 does on x86-64. On Android the
+ * program is a shared library loaded by the app (no .preinit_array): the latch and the check run from a constructor,
+ * and the failing branch ends the process with the log line only (the APK's abiFilters already hold arm64-v8a).
+ *
  * Also here, as they must be readable from every unit (a host function to all): the build's commit and the line that
  * names the build (app_version.h), and the words that make a player's start (entry_cpu.h).
  *
@@ -35,6 +44,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+#if defined(__aarch64__) && !defined(_WIN32)
+#include <sys/auxv.h>
+#endif
 
 #include "entry_cpu.h"
 #include "app_version.h"
@@ -50,15 +62,25 @@
 
 #if defined(_WIN32)
 #define APP_PLATFORM "Windows"
+#elif defined(__ANDROID__)
+#define APP_PLATFORM "Android"
 #else
 #define APP_PLATFORM "Linux"
+#endif
+/* the processor the build is compiled for (the build line's last word; the check below holds the processor to it) */
+#if defined(__aarch64__)
+#define APP_CPU_FLOOR "arm64"
+#define APP_CPU_TEST "APP_TEST_NO_ARMV8"
+#else
+#define APP_CPU_FLOOR "x86-64-v3"
+#define APP_CPU_TEST "APP_TEST_NO_AVX2"
 #endif
 
 const char *app_build_commit(void) { return APP_BUILD_COMMIT; }
 const char *app_build_short(void) { return APP_BUILD_SHORT; }
 const char *app_build_line(void)
 {
-    return APP_NAME " " APP_VERSION " (build " APP_BUILD_SHORT ", " APP_PLATFORM " x86-64-v3)";
+    return APP_NAME " " APP_VERSION " (build " APP_BUILD_SHORT ", " APP_PLATFORM " " APP_CPU_FLOOR ")";
 }
 
 /* ---- the environment, before the C library has started (Windows: the system's; Linux: the start's envp) ---- */
@@ -486,6 +508,22 @@ static void say(const char *text)
 #endif
 }
 
+#if defined(__aarch64__)
+/* the features of the arm64 floor the processor lacks ("" when none): AT_HWCAP's FP (bit 0) and ASIMD (bit 1) */
+static void missing(char *out, size_t n)
+{
+    out[0] = 0;
+    const unsigned long hw = getauxval(AT_HWCAP);
+    if (!(hw & (1ul << 0)))
+        strncat(out, "FP", n - 1);
+    if (!(hw & (1ul << 1))) {
+        if (out[0])
+            strncat(out, ", ", n - strlen(out) - 1);
+        strncat(out, "ASIMD", n - strlen(out) - 1);
+    }
+}
+static const char s_no_avx2[] = APP_NAME " can't run on this device: its processor doesn't have ARMv8 floating point.";
+#elif defined(__x86_64__) || defined(_M_X64)
 static void cpuid(unsigned leaf, unsigned sub, unsigned r[4])
 {
     __asm__ volatile("cpuid" : "=a"(r[0]), "=b"(r[1]), "=c"(r[2]), "=d"(r[3]) : "a"(leaf), "c"(sub));
@@ -537,21 +575,32 @@ static void missing(char *out, size_t n)
 
 /* The player's words (as the launcher's play buttons said it: HostCpu.NotSupported) */
 static const char s_no_avx2[] = APP_NAME " can't run on this PC: its processor doesn't have AVX2.";
+#else
+#error "entry_cpu.c: no processor check for this target"
+#endif
 
 static int check(int argc, char *const *argv)
 {
     char lacks[256];
     missing(lacks, sizeof lacks);
+#if defined(__aarch64__)
+    const int forced = env_on("APP_TEST_NO_ARMV8");
+#else
     const int forced = env_on("APP_TEST_NO_AVX2");
+#endif
     if (!lacks[0] && !forced)
         return 0;
     say("piconet-native: the processor check: ");
-    say(forced ? "made to fail by APP_TEST_NO_AVX2=1 (a test)" : "this processor lacks ");
+    say(forced ? "made to fail by " APP_CPU_TEST "=1 (a test)" : "this processor lacks ");
     if (!forced)
         say(lacks);
-    say(" (the program is compiled for x86-64-v3): \"");
+    say(" (the program is compiled for " APP_CPU_FLOOR "): \"");
     say(s_no_avx2);
     say("\"\n");
+#if defined(__ANDROID__)
+    (void)argc, (void)argv;
+    return 1;   /* (no box: the app's own window is not up yet; the log line is logcat's) */
+#endif
     const char *no = app_start_no_box(argc, argv);
     if (!no)
         app_cpu_box(s_no_avx2);
@@ -597,6 +646,14 @@ unsigned long app_cpu_entry(void *peb)
             ExitProcess(75);
     }
     return mainCRTStartup(peb);
+}
+#elif defined(__ANDROID__)
+/* a shared library: no .preinit_array; the first constructor of the library instead (before SDL_main) */
+__attribute__((constructor(101))) static void preinit(void)
+{
+    latch();
+    if (check(0, NULL))
+        _exit(75);
 }
 #else
 static void preinit(int argc, char **argv, char **envp)
