@@ -1496,29 +1496,9 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   edge, the dots across), the placed sounds (`app_sound_dir.c` `mirror_voice`: az negated, the record's main and aux
   L/R pairs, their enable bits and written bits swapped; the game's PBs untouched; in split screen, where nothing is
   placed, `mirror_pair` swaps the pairs alone), the menu's course cards (`menu_trackmap.c` via `menu_mirrored`).
-- **A game mode's mirror** (party-1): while the viewed racer's TEXT part reads exactly `MIRROR` (a mode's
-  `show_text seat, "MIRROR"`: the mode HUD pass's window word `SIM_IMG_MODE_HUD_TEXT`, the address of one of the window's
-  texts), `app_mirror_on` is the setting turned over. It is read once a shown frame at the post point (`columns`,
-  `mode_says_mirror`) and is 0 on a frame with no race view, so nothing a mode said stays into the menus. The text is the
-  mode block's (SIM: the same in every game of the race and in its replay, put back by a rollback); only the picture and
-  the pad's reading follow it, so a game without the hook shows the word and races the same race. The menu's course
-  cards follow the setting alone (`app_mirror_setting_on`). The fork's Party mode (below) uses it.
 - **Not mirrored**: the TV screen (`app_tv_on`: `app_mirror_on` answers 0 there), the Garage, menus, pauses.
-- **Logs**: `mirror: Mirror mode on|off`, `mirror: the game mode's mirror on|off`, `mirror: the first mirrored picture:
-  N views, C columns`, at the end `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
-
-## Party mode (party-1, 2026-12-13)
-
-`app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): every interval (a parameter, 30 s
-by default) one random effect for every racer, announced by `say` 3 s before, the time to the next draw on the TIMER
-clock. Effects: 1 HP (energy back at its end), free boosts (`boost_energy` 0), ghosts (no contact, ghost look; solid
-again only with no machine within 20 m), ice rink (grip and drift friction 40%), bumper cars, heavyweights, hyperdrive,
-pinball (walls), mirror world (the TEXT `MIRROR`, above). The draw is a bag: every allowed effect once before any
-again, the last one never straight after a refill; 1 HP is off by a parameter and never drawn once the leader is on
-the last lap. `restore on` and `boost_start on`. Everything is the mode language's own: no protocol word is new.
-`gen_modes.py` adds every `app/modes/*.fzmode` after Quick Play's built-ins (Practice's list); online, a host races
-it as their own mode file. Unverified in the real program (no disc here): the effects' feel, whether a stat pack holds
-`boost_energy` above 0, the service taking the host's file.
+- **Logs**: `mirror: Mirror mode on|off`, `mirror: the first mirrored picture: N views, C columns`, at the end
+  `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
 ## Menu and app boundary
 
@@ -1552,7 +1532,7 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 | `app_core.cpp/.h` (+ `app_minimap.inc`, `app_replays_list.inc`) | the core as host: launch file, settings.json, races, replays, practice, minimap, high refresh; the course map; the Replays list |
 | `app_replays.c`, `app_pause.c`, `app_gameopts.c` | the Replays page's program side; the practice pause menu; the game's controller screen |
 | `app_solo.c/.h`, `app_timeattack.c`, `app_grandprix.c`, `app_solo_machine.c` | the visit of a Solo mode of the game's own (save loaded, set-up, the demo again after); Solo's TIME ATTACK; Solo's GRAND PRIX (its set-up, modes 14 and 16 let run, the Master ending movie's stand-in, each race in an instance of its own with the cup's state carried (gp_carry), the test switch APP_GP_TEST: drive, out, over, race, laps, win, cleared, inplace, late); the Garage build laid as the machine select does (app_solo_machine) |
-| `app_modes.cpp/.h`, `gen_modes.py` | Practice's modes (built-in and `.fzmode`, compiled by `port/native/fzmode` on a worker; a mode's stat pack from `app_balance.h`'s list, the main page's Stats when its file states none: `follow`); the built-ins' header `gen/app_modes.g.h` (Quick Play's set, then the fork's `app/modes/*.fzmode`) |
+| `app_modes.cpp/.h`, `gen_modes.py` | Practice's modes (built-in and `.fzmode`, compiled by `port/native/fzmode` on a worker; a mode's stat pack from `app_balance.h`'s list, the main page's Stats when its file states none: `follow`); the built-ins' header `gen/app_modes.g.h` |
 | `app_balance.cpp/.h` | THE list of stat packs (Create's Balance: GX Unleashed first, Stock, `.fzstats` of `APP_PATH_BALANCE`, read by the core's `fzgx/stat_pack_text.h` on a worker; a view's texts stay for the program's life) |
 | `app_mods.cpp/.h`, `app_create.c` | the player's mods over `port/native/mods` (the launcher's Mods folder, manifests, `mods.json`; list, order, import on one worker; the start's overlay: Classic's offline set, else the guarded set, `restart` when the list differs; `app_mods_machine` for the Garage's MODS shelf); Create's C side (the Add dialogs, the disc as the import reads it `app_create_disc_*`, `app_create_boot`; tests `CREATE_TEST_MOD`, `CREATE_TEST_PACK`) |
 | `app_partial.cpp`, `app_worker.cpp`, `app_audit.c` | per-machine rollback; the rollback worker's host; the re-run audit |

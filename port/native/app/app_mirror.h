@@ -14,12 +14,6 @@
  *                   (no spatial placing) the main pair's left and right alone
  *   the course cards the menu's course pictures (menu_trackmap.c, through menu.h menu_mirrored) drawn swapped too
  *
- * A GAME MODE can mirror too (the fork's party.fzmode, port/native/app/modes): while the viewed racer's TEXT part reads MIRROR
- * (`show_text seat, "MIRROR"`), the picture and the steering above are turned over from what the setting gives, read once a
- * shown frame at the post point (app_mirror.c mode_says_mirror). The text is the mode's block's, the same in every game of the
- * race and in its replay, and the race is untouched as ever: a game without this hook shows the word and races unmirrored.
- * The menu's course cards follow the setting alone.
- *
  * It applies at once and only with an Aurora that draws it (AURORA_FEATURE_MIRROR: no row otherwise, and nothing above is
  * mirrored). A replay plays as recorded; with the setting on it is watched mirrored. Left as drawn: text in the world itself
  * (the course's signs, the machines' liveries) reads backwards, as in any mirror mode; the acoustics' reflections (directions from the course's geometry); the
@@ -33,6 +27,4 @@
 void app_mirror_start(void);      /* app_menu.c, with the other gfx hooks: the views seen and the columns given to gfx */
 void app_mirror_set(int on);      /* the setting (app_menu.c apply_now): at once */
 int app_mirror_available(void);   /* this Aurora draws it (Options shows the row only then) */
-int app_mirror_on(void);          /* the setting (turned over by a mode's MIRROR), with an Aurora that draws it: the steering,
-                                   * tags, map and sound read this */
-int app_mirror_setting_on(void);  /* the setting alone, with an Aurora that draws it: the menu's course cards */
+int app_mirror_on(void);          /* the setting, with an Aurora that draws it: the steering, tags, map and sound read this */

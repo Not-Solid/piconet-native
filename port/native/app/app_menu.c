@@ -2771,7 +2771,7 @@ void app_menu_start(void)
     gfx_set_overlay_hook(menu_overlay, 0);
     app_hud_start();                        /* the game's HUD: one answer a frame (app_hud.h) */
     app_mirror_start();                     /* Mirror mode's views and columns (app_mirror.h) */
-    menu_mirrored = app_mirror_setting_on;  /* (and the course cards' tracks, menu_trackmap.c: the setting, never a mode's) */
+    menu_mirrored = app_mirror_on;          /* (and the course cards' tracks, menu_trackmap.c) */
     s_on = 1, s_frame = 0, s_last = now_s();
     if (app_tv_on()) {   /* Piconet TV (app_tv.h): the menu's parts over races (the observer's, the HUD's), no page */
         menu_hide();
