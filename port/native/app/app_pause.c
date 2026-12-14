@@ -85,6 +85,17 @@ static struct {
     int kind;       /* its kind while it was there (menu_ctl.h MCTL_*) */
     int dropped;    /* the menu is up for a drop: the pad drawn until it closes */
 } PD;
+/* the app in the background (L-ANDROID.7: Android's home key, a call; app_window_sdl.c from SDL's
+ * SDL_EVENT_DID_ENTER_BACKGROUND / WILL_ENTER_FOREGROUND): a practice pauses as for a dropped pad (the core's own
+ * pause: a paused race is the straight race, P4); a race of the lobby goes on with the pad at rest */
+static int s_background, s_background_seen;
+void app_pause_background(int on)
+{
+    if (on != s_background)
+        app_say("pause: the app %s the background", on ? "goes to" : "comes back from");
+    s_background = on != 0;
+}
+int app_pause_in_background(void) { return s_background; }
 
 static int retry_on(void);   /* ("The retry as a scene load" below) */
 int app_pause_owns_pad(void) { return S.open || S.quitting || L.open || L.quitting || retry_on(); }
@@ -365,6 +376,11 @@ void app_pause_frame(uint32_t held, double dt)
         PD.was = live;
         v.pad_shown = PD.dropped, v.pad_kind = PD.kind, v.pad_out = !live, v.pad_port = 0;
     }
+    if (s_background && !s_background_seen && !S.open && !S.quitting && cv.heard && !cv.paused) {
+        app_pad_press(0x1000);
+        app_say("pause: in the background at step %u: the race pauses", cv.shown);
+    }
+    s_background_seen = s_background;
     /* the window's Esc in the race: Start, as a PC game's (the pause menu's key: app_padowner.c R_PRACTICE) */
     const uint32_t keys = app_menu_script ? 0 : app_pad_owner_keys_of(PO_PAUSE);
     if (!S.open && !S.quitting && cv.heard && (keys & ~S.keys_was & MENU_BTN_BACK))

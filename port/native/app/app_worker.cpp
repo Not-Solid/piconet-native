@@ -33,7 +33,7 @@
 #include <string>
 #include <thread>
 #include <utility>
-#include <xmmintrin.h>
+#include "host_cpu.h"  // host_fpmode_get/set, host_uc_call (L-ARM.5)
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -292,8 +292,7 @@ void OnFault(int sig, siginfo_t* info, void* context)
     if (t_s->front && info->si_code == SEGV_ACCERR && rf::OwnFault(info->si_addr))
       return;
     auto* uc = static_cast<ucontext_t*>(context);
-    uc->uc_mcontext.gregs[REG_RSP] = ((uc->uc_mcontext.gregs[REG_RSP] - 512) & ~static_cast<greg_t>(15)) - 8;
-    uc->uc_mcontext.gregs[REG_RIP] = reinterpret_cast<greg_t>(&FaultExit);
+    host_uc_call(uc, &FaultExit);
     return;
   }
   if ((s_before.sa_flags & SA_SIGINFO) != 0 && s_before.sa_sigaction != nullptr)
@@ -340,7 +339,7 @@ void ThreadMain(int slot)
       return;
     x.go = false;
     lock.unlock();
-    _mm_setcsr(x.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
+    host_fpmode_set(x.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
     if (rw::TakeBase(slot))
       RunJob(x);
     rw::Left(slot);
@@ -359,7 +358,7 @@ void StartThreaded(int slot)
   sim_arena_inst_into(x.arena.bias);
   {
     const std::lock_guard lock(x.m);
-    x.mxcsr = _mm_getcsr();
+    x.mxcsr = host_fpmode_get();
     x.go = true;
   }
   if (!x.thread.joinable())
@@ -452,7 +451,7 @@ void FrontThread()
 #else
   setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 5);
 #endif
-  _mm_setcsr(x.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
+  host_fpmode_set(x.mxcsr);  // (rounding and flush-to-zero: the game's thread's)
   rf::ThreadStarts();
   RunFront(x);
   rf::ThreadEnds();
@@ -473,7 +472,7 @@ bool FrontStart()
   x.cwd = app_dvd_cwd();
   app_os_mapping_into(x.arena.bias);
   sim_arena_inst_into(x.arena.bias);
-  x.mxcsr = _mm_getcsr();
+  x.mxcsr = host_fpmode_get();
   x.aram = app_aram;
   x.gave_up.clear();
   x.stop = false;

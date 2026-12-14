@@ -146,6 +146,12 @@ typedef struct app_settings {
                               * for the player (app_direct.c app_intro_skip); a race of the lobby always skips it */
     int mirror_mode;         /* "mirrorMode" (native's own, off by default): Options' GAME "Mirror mode": every course raced
                               * left and right swapped, picture and steering, the race itself untouched (app_mirror.h) */
+    int touch_pad;           /* "touchPad" (native's own, on by default on Android, off elsewhere): Options' GAME "Touch
+                              * pad": the on-screen pad, a virtual gamepad "Piconet Touch" (app_input_touch.h) */
+    int tilt_steering;       /* "tiltSteering" (native's own, off by default): Options' GAME "Tilt steering": the
+                              * device's tilt steers the touch pad's stick across (app_input_touch.h) */
+    int tilt_range;          /* "tiltRange": degrees of tilt for full lock, 5..90 (default 30; no row) */
+    int tilt_dead;           /* "tiltDeadZone": degrees of tilt that steer nothing, 0..range-1 (default 3; no row) */
     int storage_advanced;    /* "storageAdvanced" (native's own, off by default): Options' STORAGE "Advanced": every
                               * folder's row shown, not only Game disc, Your files and Replays (menu/menu_storage.h) */
     int record_replays;      /* "recordReplays" (on by default): online races recorded */

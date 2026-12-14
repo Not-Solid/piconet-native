@@ -290,6 +290,9 @@ enum {
                                  * app/app_sound.c) */
     MENU_OPT_MIRROR_MODE,       /* GAME: Mirror mode (every course left and right swapped, picture and steering: app/app_mirror.h;
                                  * no row with an Aurora without it) */
+    MENU_OPT_TOUCH_PAD,         /* GAME: Touch pad (the on-screen pad: app/app_input_touch.h; no row without a touch screen) */
+    MENU_OPT_TILT_STEERING,     /* GAME: Tilt steering (the device's tilt steers: app/app_input_touch.h; no row without an
+                                 * accelerometer) */
     MENU_OPTS
 };
 #define MENU_OPT_CONTROLS 20
@@ -368,6 +371,17 @@ void menu_set_frame_rate(float pictures_a_second);
 void menu_set_pad_raw(const struct menu_pad_view *pad);
 int menu_pad_raw(struct menu_pad_view *out);
 void menu_set_pad_view(const struct menu_pad_view *pad);
+/* the touch pad over the race (app/app_input_touch.h): its controls as discs in window fractions (x of the width, y and
+ * r of the height), each lit while held; the stick's ring and knob while a finger holds it. NULL: not shown. */
+struct menu_touch_view {
+    int n;
+    float disc[8][3];
+    int held[8];
+    int stick;
+    float stick_at[4];   /* where the finger went down, where it is */
+    float stick_r;
+};
+void menu_set_touch_view(const struct menu_touch_view *t);
 /* The input display (menu_inputs.c: m-overlay's default skin, 2 wide to 1 high). Into the picture, between
  * menu_gx_begin and menu_gx_end in 2D: the pad (NULL at rest), its top left and width in EFB pixels. Into a picture of
  * the program's own (the Inputs window, app_inputs_window.c): w x h pixels of B G R A, top row first, the skin fitted

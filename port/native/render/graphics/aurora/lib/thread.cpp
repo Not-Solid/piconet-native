@@ -78,7 +78,11 @@ bool find_shared(CpuSet& set) noexcept {
   const int cpu = sched_getcpu();
   cpu_set_t allowed;
   CPU_ZERO(&allowed);
+#ifdef __ANDROID__
+  if (cpu < 0 || sched_getaffinity(0, sizeof allowed, &allowed) != 0)  // (bionic has no pthread_getaffinity_np; 0: this thread)
+#else
   if (cpu < 0 || pthread_getaffinity_np(pthread_self(), sizeof allowed, &allowed) != 0)
+#endif
     return false;
   int best = 0;
   for (int i = 0; i < 16; ++i) {
@@ -114,7 +118,11 @@ bool find_shared(CpuSet& set) noexcept {
   }
   return best != 0;
 }
+#ifdef __ANDROID__
+bool join_set(const CpuSet& set) noexcept { return sched_setaffinity(0, sizeof set, &set) == 0; }
+#else
 bool join_set(const CpuSet& set) noexcept { return pthread_setaffinity_np(pthread_self(), sizeof set, &set) == 0; }
+#endif
 #else
 struct CpuSet {};
 bool find_shared(CpuSet&) noexcept { return false; }

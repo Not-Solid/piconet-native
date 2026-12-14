@@ -157,6 +157,11 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   entry point, then `mainCRTStartup`; Linux: `.preinit_array`). Without x86-64-v3 it says "Piconet can't run on this
   PC: its processor doesn't have AVX2." and exits 75 (the box by the rule above; on Linux only the helpers:
   aurora-present is v3 code). `APP_TEST_NO_AVX2=1` forces it (logged).
+  On arm64 (L-ARM.4) the floor is ARMv8.0-A with FP and ASIMD (FMA is base; nothing above v8.0 is asked of the
+  compiler): `entry_cpu.c` reads AT_HWCAP, the words are "Piconet can't run on this device: its processor doesn't
+  have ARMv8 floating point.", `APP_TEST_NO_ARMV8=1` forces it, and the build line ends `Linux arm64` / `Android
+  arm64`. On Android the program is a shared library: the latch and the check run from its first constructor (no
+  .preinit_array), with no box. `port/native/app/tools/entry-cpu-test.sh` runs both branches (CI: x86-64 and arm64).
 - Recordings name the program: engine `decomp 0.7.0 COMMIT12`, `module_sha1` the program file's SHA-1; with no bundle
   `mod_sha1` f5e1d70c (the own image), `mod_commit` the build's commit.
 
@@ -565,6 +570,52 @@ line; the round trip at the start only (the signal action is the process's).
   a race of the core's by `boot.cpp WriteControllerOptions` and the menu's race driven by `DriveControllerOptions`
   (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
   Test: `driver/tests/bugs/test_drive_game_controls.py` (and Piconet's own layout in the drive).
+
+## Building for arm64 (L-ARM.5)
+
+The same tree builds for AArch64: `build-fast.sh linux-arm64` (an executable; `ARM64_SYSROOT` an arm64 sysroot for
+the cross link) and `build-fast.sh android-arm64` (`libmain.so`, the library port/android's APK loads; the NDK's clang
+from `ANDROID_NDK_HOME`, API `ANDROID_API` 29). One manifest generator for all (fastbuild.py `gen_linux`, P14): the
+arm64 targets take the x86-64 manifest with the target triple, no `-march` (the floor is ARMv8.0-A, entry_cpu.c),
+Embree's lowest-ISA kernels only, and on Android position-independent code, a shared library and static libc++
+(fastbuild.py `ARM_TARGETS`, `arm_text`).
+- What changed in the host code for it: `sim/host_cpu.h` (pause, a measuring counter, the thread's float mode word
+  MXCSR/FPCR, a fault's pc and sp and the jump out of a handler), used by app_races.c, app_music.c, app_worker.cpp,
+  app_partial.cpp, gfx_dev.c, simrun.c; sim_arena.c's `sim_ctx_switch` for AArch64 (x19-x30, d8-d15: two races on
+  one thread); port/core mode.cpp's float mode on AArch64 (FPCR 0); the renderer's stage clock. The single-step
+  watches (`GFX_TEX_WATCH`, the re-run audit `APP_RERUN_AUDIT`, simrun `--watch`) use x86's trap flag and are
+  x86-64 only.
+- Hosted proof (CI): `tools/hostcheck.py x86-64|linux-arm64|android-arm64` compiles every host unit of the program
+  to an object for the target from this repository alone (346 units: ppc, sim, app, menu, gfx, the mixer, port/core,
+  fzmode, disc), the third-party headers fetched by `tools/hostcheck-deps.sh`; linux-arm64 runs natively on the arm64
+  runner, android-arm64 with the runner's NDK. `sim/tests/ctx_check.sh` runs the context switch on both. What it does
+  not reach: the game's tree (generated from the decomp), net/ and Embree (their third-party sources), the renderer.
+- Not proven yet (needs the owner's machine: the decomp, the split and the third-party sources): the arm64 link
+  itself and a headless `--frames` run of the step on linux-arm64 (L-ARM.5's evidence), the Embree arm64 build
+  (its config headers are x86's), net/'s curl and mbed TLS for Android, the renderer (L-ANDROID.3).
+
+## Android (L-ANDROID)
+
+`port/android` is the app: a Gradle project whose one activity (`PiconetActivity`) is SDL3's `SDLActivity`, loading
+`libSDL3.so` and `libmain.so`; the program's `main` runs as `SDL_main` on SDL's thread, the same main as on PC
+(L-ANDROID.1). SDL's Java glue comes from the SDL checkout at build time (`-PsdlDir`), never copied into the repository.
+- Build: `port/android/build-native.sh ABI [--libmain FILE]` puts `libSDL3.so` (SDL_DIR, the NDK's CMake toolchain)
+  and `libmain.so` in `build/native/ABI`: the program (`build-fast.sh android-arm64`'s `libmain.so`, built where the
+  decomp is) or, without `--libmain`, the shell's stand-in (`shell/main.c` with `app/entry_cpu.c`: the build line,
+  the start's lines, a frame loop, the lifecycle events logged). Then `./gradlew assembleDebug -PsdlDir=... -Pabis=...`.
+  Application id `io.github.not_solid.piconet`, minSdk 29 (Vulkan 1.1), landscape, Vulkan required, gyroscope and
+  touchscreen optional. A release APK is signed with the owner's key outside the repository.
+- CI (`.github/workflows/android.yml`): the APK with the stand-in for arm64-v8a and x86_64, started on an x86_64
+  emulator (API 30); `tools/emulator-smoke.sh` waits for the build line, the start's lines, 240 frames and a
+  background/foreground cycle in the log. The APK is the run's artifact. arm64 is built, not started (no hosted arm64
+  emulator): a device run is L-ANDROID.8. On a failure the smoke test prints the device's log about it; the processor
+  check says itself in that log too (tag `piconet`, liblog: an app's standard error goes nowhere). The shell's
+  lifecycle lines come from an event watch (SDL3 hands the app events to a watch at once; the queue missed them). The emulator
+  runs with `-qemu -cpu host`: its own processor model has no AVX2, and the x86-64 floor is v3 (the first run said so).
+- Not yet (each its issue): the program's own windowing on Android (it binds the SDL that aurora-present loads,
+  app_window_sdl.c, and talks X11 on Linux: on Android SDL3 is the app's own and there is no X11), aurora-present on
+  Dawn/Vulkan (L-ANDROID.3), the disc picked with the system's file picker (L-ANDROID.2), touch and gyro (L-ANDROID.4
+  to 6), the lifecycle in the frame loop (L-ANDROID.7).
 
 ## Paths
 
@@ -1507,6 +1558,52 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
 - **Logs**: `mirror: Mirror mode on|off`, `mirror: the game mode's mirror on|off`, `mirror: the first mirrored picture:
   N views, C columns`, at the end `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
+## The app in the background (L-ANDROID.7, 2026-12-13)
+
+- SDL's `SDL_EVENT_DID_ENTER_BACKGROUND` / `WILL_ENTER_FOREGROUND` (Android's home key, a call, the screen off) reach
+  `app_window_sdl.c`, which tells `app_pause_background` (app_pause.c) and drops held keys and buttons (`focus_lost`).
+- A practice (Solo, a race from the menu) pauses the way a dropped pad pauses it: Start on the game's pad, the core's
+  own pause, so the race after a background/resume cycle is the straight race (P4; the core's practice pause is the one
+  already proven). The pause menu is up when the player comes back.
+- A race of the lobby goes on (it never stands); while the app is away the touch pad gives no finger and no tilt
+  (`app_input_touch_sdl.c`), so the seat's machine rolls on unsteered, as for a pad at rest. Leaving cleanly after a
+  long absence is open.
+- Sound: SDL pauses the audio device itself while an Android app is in the background (its activity's onPause).
+- Logs: `pause: the app goes to the background`, `pause: in the background at step N: the race pauses`.
+- Unverified: no background/resume cycle has been run with the program (the emulator runs the shell's stand-in only,
+  which logs `lifecycle: background|foreground`).
+
+## Touch and tilt (L-ANDROID.5, L-ANDROID.6, 2026-12-13)
+
+- **What it is**: Options > GAME "Touch pad" (settings.json `touchPad`: on by default on Android, off elsewhere) and
+  "Tilt steering" (`tiltSteering`, off; `tiltRange` and `tiltDeadZone` in whole degrees, default 30 and 3, no row).
+  Each row shows only when SDL knows a touch screen, an accelerometer. While either is on, `app_input_touch_sdl.c`
+  plugs an SDL virtual gamepad "Piconet Touch" and sets its buttons and axes once a field (app_input.c poll_frame, after
+  the test pads). The ports read and map it like any other pad: the game sees ordinary pad input, and only the port's
+  pad bytes enter a race, a replay or the net. A race with touch or tilt is as exact as any other.
+- **The rules** (`app_input_touch.c/.h`, pure, no SDL): the stick floats, taken by a finger going down left of 0.45 of
+  the width under the top band, centred where it went down, full lock at 0.12 of the height away (clamped to the
+  circle). A, B, X, Y and Z are discs measured from the right edge in window heights; the top band (0.22) is L on the
+  left half and R on the right (triggers full), Start a disc at its middle. Tilt: the gravity vector in the window's axes
+  gives s = gx / |(gx, gy)|, smoothed (`s_f += (s - s_f) * 0.35`), less the centre; dead zone and range are the sines of
+  whole degrees from a table (no libm); under 2 m/s^2 (flat) it fades back to straight. Straight is the tilt when tilt
+  turns on (`app_input_tilt_recentre`). Tilt steers the stick across while no finger holds the on-screen stick.
+- **Axes**: SDL gives the accelerometer in the device's natural (portrait) axes; `window_gravity` turns them by
+  `SDL_GetCurrentDisplayOrientation` (landscape: right side up). Unverified on a device: if steering is the wrong way
+  round on one, the orientation table is where to look.
+- **The look**: `hud_frame` (app_menu.c) hands the discs to the menu (`menu_set_touch_view`), drawn over the race only
+  (menu_options.c `opt_hud_draw`), held controls lit. The menu itself is not touch-driven yet (L-ANDROID.4).
+- **Evidence**: `port/native/app/vectors/touch/check.sh`: fixed checks (a finger on A is A, full lock, dead zone,
+  invert, flat, calibration) and 31 seeded runs of 2400 frames, every frame's pad state hashed against `touch.tsv`
+  recorded on x86-64, built at -O2 and -O0 with gcc and clang. CI runs it on x86-64 and on the arm64 runner: the same
+  hashes. Both files turn off fused multiply-add themselves (`#pragma STDC FP_CONTRACT OFF`, GCC's `fp-contract=off`):
+  without it AArch64 gave 6 different runs (checked under qemu).
+- **Known open**: not run on a device (no emulator touch or sensor test yet); the discs are placed in window fractions
+  while the picture may be letterboxed (a picture shape other than the window's draws them off their touch areas);
+  tilt steers only the touch pad, not a Bluetooth controller beside it; "a replay recorded with touch plays back
+  equal" (the issues' evidence) needs the program and a disc: it follows from the pad bytes being what is recorded, not
+  shown here.
+
 ## Party mode (party-1, 2026-12-13)
 
 `app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): a timed race for distance, scored
@@ -1883,8 +1980,8 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   whether it reaches the CRT's qsort on Windows is unverified).
 - A first start (no controller settings) keeps the adapter's thread enumerating HID devices each half second for the
   whole run (off the game thread; its time is said at the end).
-- Win32 code inline across many units (no platform module); ARM gaps (`sim_ctx_switch` has no AArch64 version, per the
-  review; unverified).
+- Win32 code inline across many units (no platform module); ARM gaps (per the review; L-ARM.5 closed the host code's:
+  handbook "Building for arm64").
 - land.sh's inputs and reference traces live in `~/projects/mode-notes/land/`, wincheck's output in
   `~/projects/mode-notes/wincheck/`. Outside `app_paths.h`: `menu-tune.txt` beside the program, the pipeline build's
   `<user-dir>/Logs`, the start file's last-run.txt.

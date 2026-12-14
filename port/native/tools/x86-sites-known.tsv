@@ -1,0 +1,14 @@
+# x86-sites-known.tsv: the unguarded x86 spots of the C/C++ sources (tools/x86_sites.py --gate; handbook/sim.md
+# "x86-only spots", L-ARM.2). A spot not listed here fails CI; a row whose spot is gone fails it too.
+# status: open = breaks an arm64 (Linux or Android) build, its twin is still to be written (L-ARM.5);
+#         win = inside an _WIN32-only branch (Windows is x86-64 only: no arm64 Windows target);
+#         macro = an argument of MTX_PATH/MTX_PATH2, which drop their fast-path arguments when MTX_FAST is 0;
+#         tool = a measuring tool whose own build is x86-64 only
+# (L-ARM.5 took out every open row: the twins are sim/host_cpu.h, the AArch64 context switch and fault registers)
+# file	token	status	the portable twin (what an arm64 build does instead)
+port/native/app/app_main.c	__builtin_ia32_rdtsc	win	thread cycles: Windows only (QueryThreadCycleTime's unit)
+port/native/app/tools/threadcpu.c	__rdtsc	win	a Windows measuring tool (windows.h): Windows is x86-64 only
+port/native/ppc/ppc_mtx.c	_mm_setr_ps	macro	the old code (MTX_FAST 0): ppc_mtx.c "the fast paths"
+port/native/ppc/ppc_mtx.c	_mm_setzero_ps	macro	the old code (MTX_FAST 0)
+port/native/render/graphics/aurora/lib/thread.cpp	__rdtsc	win	Windows only (the TSC anchor of QueryThreadCycleTime)
+port/native/tools/hotbench/main.c	__builtin_ia32_rdtsc	tool	the hot-function bench, x86-64 Linux only by its build.sh (ptrace of x86 registers): never built for arm64

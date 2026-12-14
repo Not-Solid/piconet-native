@@ -19,6 +19,7 @@ its columns and how its inputs were chosen (random rows: splitmix64 with the see
 | `fmadds_d.tsv` | ppc_fmadds_d / ppc_fmsubs_d (doubles in, single out, the sim's mode: flush to zero) | 34,096 |
 | `fmadds_single.tsv` | ppc_fmadds_slow (singles in, single out, the sim's mode) | 32,000 |
 | `singlefma_mode.tsv` | the mode interpreter's once-rounded single fused multiply-add (IEEE mode, denormals kept) | 40,000 |
+| `mtx/mtx.tsv` | the matrix library (ppc_mtx.c), every entry: hashes of 20,000 calls each, recorded from the x86-64-v3 fast paths (mtx/mtx_check.c; L-ARM.3) | 76 |
 | `gamesqrt.tsv` | GameSqrt (port/core and fzmode), plus a hash over all 2^32 inputs | 65,553 |
 
 The full sets (about 62 MB: 200,000 random rows per estimate, 204,096 / 236,555 / 250,000 fused rows, 196,620 GameSqrt rows)
