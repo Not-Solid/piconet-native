@@ -2197,6 +2197,35 @@ static int chat_key(int ready)
 /* the race shown is after its go (menu.h menu_race_go): the game's phase, read only (sim_image.h: 0x28 the countdown,
  * 0x29 the race) */
 static int race_go(void) { return app_r16(SIM_PHASE) >= 0x29; }
+/* a game mode's `say` line (menu.h menu_mode_say): the core's (app_core.h app_core_mode_say), through a function of this
+ * unit: the menu calls its hooks through pointers, which take the program's own convention on Windows (tools/winabi.py),
+ * and app_core.cpp's functions are the host's: handed over as the pointer itself its arguments arrive in the wrong
+ * registers (2026-12-13: the line was never read) */
+static int mode_say(char *buf, int cap) { return app_core_mode_say(buf, cap); }
+/* a distance mode's board (menu.h menu_mode_board): the core's rows, a player's name the image's (the name tags' room,
+ * app_tags.c: 32 bytes a seat, none in an offline race), else the machine's; the followed racer with neither is YOU */
+static int mode_board(menu_board_row *rows, int cap)
+{
+    app_core_board_row r[30];
+    const int n = app_core_mode_board(r, cap < 30 ? cap : 30);
+    for (int i = 0; i < n; i++) {
+        menu_board_row *const o = &rows[i];
+        memset(o, 0, sizeof *o);
+        o->seat = r[i].seat, o->out = r[i].out, o->own = r[i].own, o->metres = r[i].metres;
+        const uint32_t at = SIM_IMG_NAMES + (uint32_t)r[i].seat * 32u;
+        uint32_t b = 0;
+        for (; b + 1 < sizeof o->name; b++) {
+            const uint8_t c = sim_g8(at + b);
+            if (c < 0x20 || c > 0x7E)
+                break;
+            o->name[b] = (char)c;
+        }
+        o->name[b] = 0;
+        if (!o->name[0])
+            snprintf(o->name, sizeof o->name, "%s", r[i].name[0] ? r[i].name : o->own ? "YOU" : "RACER");
+    }
+    return n;
+}
 /* where a plate of ours over a race sits clear of the game's race HUD (menu.h menu_hud_clear): the core's HudClearTop
  * (app_core.h app_core_hud_clear), in the game's 640 x 480 screen, which the race's picture spans */
 static float hud_clear(float half_across, float height, float from)
@@ -2712,6 +2741,51 @@ void app_menu_settings_start(void)
     }
 }
 /* (also the original game's first frame, app_original.c: the player's settings and save, no menu) */
+/* The program's own symbol for the menu (menu.h menu_app_icon): the executable's icon (piconet-native.rc: icon 1,
+ * piconet.ico) at size x size, as straight R G B A rows in a block the caller frees. Windows alone: elsewhere the
+ * program carries no icon in itself, and the menu shows its words without the symbol. */
+static uint8_t *app_icon_rgba(int size)
+{
+#ifdef _WIN32
+    if (size <= 0 || size > 512)
+        return 0;
+    HICON ic = (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
+    ICONINFO ii;
+    if (!ic || !GetIconInfo(ic, &ii)) {
+        if (ic)
+            DestroyIcon(ic);
+        return 0;
+    }
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = size, bi.bmiHeader.biHeight = -size;   /* (top row first) */
+    bi.bmiHeader.biPlanes = 1, bi.bmiHeader.biBitCount = 32, bi.bmiHeader.biCompression = BI_RGB;
+    uint8_t *px = malloc((size_t)size * (size_t)size * 4);
+    HDC dc = GetDC(NULL);
+    const int ok = px && dc && ii.hbmColor && GetDIBits(dc, ii.hbmColor, 0, (UINT)size, px, &bi, DIB_RGB_COLORS) == size;
+    if (dc)
+        ReleaseDC(NULL, dc);
+    if (ii.hbmColor)
+        DeleteObject(ii.hbmColor);
+    if (ii.hbmMask)
+        DeleteObject(ii.hbmMask);
+    DestroyIcon(ic);
+    if (!ok) {
+        free(px);
+        return 0;
+    }
+    for (size_t i = 0, n = (size_t)size * (size_t)size; i < n; i++) {   /* B G R A to R G B A */
+        const uint8_t b = px[4 * i];
+        px[4 * i] = px[4 * i + 2], px[4 * i + 2] = b;
+    }
+    return px;
+#else
+    (void)size;
+    return 0;
+#endif
+}
+
 void app_menu_start(void)
 {
     app_menu_settings_start();
@@ -2808,6 +2882,21 @@ void app_menu_start(void)
     menu_chat_key = chat_key, menu_race_go = race_go;   /* the race's chat (menu.h; menu_social.c) */
         menu_race_overlay = race_overlay;       /* our course map over a race (menu.h; app_minimap.inc) */
     menu_hud_clear = hud_clear;             /* the told line's place over a race (menu.h) */
+    menu_mode_say = mode_say;               /* a game mode's `say` line over a race (menu.h) */
+    menu_mode_look = app_mirror_mode_look;  /* a game mode's blink and tunnel over a race (menu.h) */
+    menu_mode_rush = app_mirror_mode_rush;  /* a game mode's speed lines over a race (menu.h) */
+    menu_mode_next = app_mirror_mode_next;  /* a game mode's line names what is to come (menu.h) */
+    menu_mode_left = app_mirror_mode_left;  /* a timed mode's seconds left (menu.h) */
+    menu_mode_board = mode_board;           /* a distance mode's board at the left (menu.h) */
+    menu_mode_bomb = app_mirror_mode_bomb;  /* a mode's speed bomb: its fuse's seconds, its blast (menu.h) */
+    menu_app_icon = app_icon_rgba;             /* the program's symbol (the wreck's screen) */
+    menu_mode_dead = app_mirror_mode_dead;     /* a mode's wreck: black and a notice over the race (menu.h) */
+    menu_mode_boost = app_mirror_mode_boost;   /* the seconds until a mode gives the boost (menu.h) */
+    menu_mode_raw = app_mirror_mode_raw;    /* a mode's raw flight: no map, frame rate or Now playing (menu.h) */
+    {
+        void app_sound_cue(int cue);        /* app_sound.c */
+        menu_mode_cue = app_sound_cue;      /* a game mode's cue as its `say` line changes (menu.h) */
+    }
     menu_tv = app_tv_on();                  /* Piconet TV: the observer's parts only (menu.h) */
     fprintf(stderr, "menu chat: the keyboard's Enter opens the chat's line wherever the box shows and confirms nothing; "
                     "on keyboard and mouse the main page, ONLINE, QUICK PLAY and the lobby are the pointer's (Esc, Enter, Tab)\n");

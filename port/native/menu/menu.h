@@ -580,6 +580,64 @@ extern int (*menu_race_go)(void);
  * of the middle and `height` 1080ths high, at `from` or below, under the HUD's parts that stand on the screen where the
  * widescreen HUD, the race's mode and the HUD layout put them; no clear place: `from`. NULL: `from` (menu_told.c). */
 extern float (*menu_hud_clear)(float half_across, float height, float from);
+/* A game mode's message (`say "TEXT";`): copies the line the shown race's mode says now into buf, 1; 0 when it says
+ * none (app_menu.c: mode_say over app_core_mode_say). Shown as a plate at the bottom's middle of the race's picture
+ * (menu.c draw_mode_say), until the mode's next `say` or `say off`. NULL: never shown. */
+extern int (*menu_mode_say)(char *buf, int cap);
+/* A game mode's cue: a short tone as the mode's `say` line changes (menu.c mode_say_frame; app_sound.c app_sound_cue).
+ * The line's own words pick it, a convention of this program's (the fork's party.fzmode writes it): a line that begins
+ * "(+)" is good news (2) and one that begins "(-)" bad (3), the mark itself not shown on the plate; any other line 1.
+ * While menu_mode_next says the line names what is still to come (app_mirror.h app_mirror_mode_next), the plate reads
+ * NEXT: before the words and the cue is the heads-up (0); when that ends with the line unchanged, the line's own cue
+ * sounds: the thing named has begun. NULL: no tone; never to come. */
+extern void (*menu_mode_cue)(int cue);
+extern int (*menu_mode_next)(void);
+/* The line may carry one or two short lines more after a `|` each ("ICE RINK|Hardly any grip"): what the thing named
+ * does, drawn small under the name once it has begun (not while it is still to come).
+ * A timed mode's seconds left (app_mirror.h app_mirror_mode_left; -1 none, NULL never): at 30 a short notice
+ * ("30 SECONDS LEFT") with the heads-up cue; through the last 10 the seconds large at the picture's upper middle, a
+ * red rim round the picture beating each second, and at 10 the alarm (cue 4). */
+extern int (*menu_mode_left)(void);
+/* A distance mode's board (the owner, 2026-12-13: "a scoreboard at the left with the players and their distance, the
+ * farthest first, the top 3 larger"): the racers whose metres the mode gives (`show_distance`), most first; the rows
+ * written, at most `cap`. The race overlay lists the first BOARD_ROWS at the picture's left, the first three larger,
+ * the followed racer's row marked and, when it is further down, shown in the last row with its own place. NULL or 0
+ * rows: no board (a mode without `show_distance`, or one that hid its HUD: app_core.h app_core_mode_board). */
+/* A game mode's speed bomb for the racer the picture follows (app_mirror.h app_mirror_mode_bomb): its fuse's seconds
+ * left (1 to 9: a large red digit at the picture's middle, a tick as each comes), 0 its blast (a flash over the
+ * picture and a low thud), -1 none. And a mode's raw flight (app_mirror_mode_raw): 1 while the program's own course
+ * map, frame rate and inputs, and Now playing are not drawn over the race; back the frame it reads 0 again.
+ * A `say` line that begins "(=N)" is a mode's wait before the start (party.fzmode: the race stands paused for N
+ * seconds): the overlay draws the line's name and words large over a dimmed picture with the seconds counting down
+ * from N on its own clock, a tick each second (higher through the last five) and a chord at the end; such a line is
+ * never the plate's. */
+/* The seconds until a mode gives the boost (app_mirror.h app_mirror_mode_boost), -1 none: through the last five the
+ * overlay says BOOST IN n at the top's middle, and BOOST READY with the good cue as it ends. */
+extern int (*menu_mode_boost)(void);
+/* 1 while the followed racer is a wreck in a mode that says so (app_mirror.h app_mirror_mode_dead): the overlay cuts
+ * to black at once, with the program's symbol, PICONET and the notice TECHNICAL DIFFICULTIES. REPLACING DRIVER...,
+ * until the machine drives again
+ * (the mode's `say` plate and a bomb's picture stay over it). */
+extern int (*menu_mode_dead)(void);
+/* The program's own symbol (its icon), size x size texels as straight R G B A rows in a block the caller frees; NULL
+ * when the host has none to give. The wreck's screen shows it over the title PICONET. */
+extern uint8_t *(*menu_app_icon)(int size);
+extern int (*menu_mode_bomb)(void);
+extern int (*menu_mode_raw)(void);
+typedef struct menu_board_row {
+    int seat, out, own;
+    float metres;
+    char name[24];
+} menu_board_row;
+extern int (*menu_mode_board)(menu_board_row *rows, int cap);
+/* A game mode's look over the race's picture and its HUD, by a word of the mode's (app_mirror.h app_mirror_mode_look:
+ * the fork's party.fzmode): 1 the viewed racer's eyes shut (two eyelids shut while it holds and open after), 2 a
+ * tunnel (only the picture's middle seen, the rest black, opening again after); 0 none. NULL: never. And its speed
+ * lines (app_mirror_mode_rush): 0 to 99, how fast the viewed racer is by the mode's own word (20 km/h a point); -1 none.
+ * Bright streaks run from the picture's middle to its edges, more, longer and faster with the number (menu.c
+ * mode_look_frame, draw_mode_look). */
+extern int (*menu_mode_look)(void);
+extern int (*menu_mode_rush)(void);
 /* 1 once the flight from X has landed on the game's race camera, until START (the owner, 2026-11-15: the CPU drives on
  * until the camera is in place; the seat is the pad's only from then) */
 int menu_drive_seated(void);

@@ -16,6 +16,7 @@
 #include <format>
 #include <limits>
 #include <numbers>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -275,6 +276,15 @@ void Flush(Guest& g)
       now[part[i]].Add(Corners(g, queue + i * PACKET));
   for (std::size_t p = 0; p < PARTS.size(); ++p)
     s_state.seen[p].Add(now[p]);
+  // The fork's: while the program holds a game mode's boost off (the block's BOOST_OFF_SEATS with bit 30, which is no
+  // seat's: app_step.c), the energy bar is drawn as the game draws it before the boost is given, whatever the lap:
+  // the boost's fill (0x9416: the game draws it from lap 2 or under the first-lap rule) is not drawn.
+  // (The owner, 2026-12-13: the coloured bar came at the first lap line, before the mode's 45 seconds.)
+  if (const u32 block = g.Read32(layout::MODES + 4);
+      block >= 0x80000000u && block < 0x81800000u && (g.Read32(block + mode::BOOST_OFF_SEATS) & 0x40000000u))
+    for (u32 i = 0; i < count; ++i)
+      if (g.Read32(queue + i * PACKET + IMAGE) == 0x9416)
+        g.Write32(queue + i * PACKET + FLAGS, g.Read32(queue + i * PACKET + FLAGS) | NOT_DRAWN);
   if (l.faces_hidden)
     for (u32 i = 0; i < count; ++i)
       if (part[i] == FACES)
@@ -286,9 +296,20 @@ void Flush(Guest& g)
     if (now[p].Empty())
       continue;
     const std::size_t from = p == BOOST && !l.parts[BOOST].given ? ENERGY : p;  // the lightning goes with the meter
-    const Move m = Effective(l, s_mode, from);
-    if (!m.given)
+    Move m = Effective(l, s_mode, from);
+    // (the fork's: the story's speed gauge shown by a game mode, never the story's own, at half its size where it is)
+    const bool gauge = PARTS[p] == std::string_view("SPEED_GAUGE") && g.Read32(layout::MODES + 4) >= 0x80000000u;
+    // (the fork's Party mode, known by bit 31 of the block's BOOST_OFF_SEATS, which the program sets for it and no
+    // seat has (app_step.c): its DISTANCE part a little to the right and a touch lower. The owner, 2026-12-13)
+    constexpr float NUDGE_X = 14, NUDGE_Y = 5;
+    const bool nudged = PARTS[p] == std::string_view("DISTANCE") && !m.given && [&] {
+      const u32 block = g.Read32(layout::MODES + 4);
+      return block >= 0x80000000u && block < 0x81800000u && (g.Read32(block + mode::BOOST_OFF_SEATS) & 0x80000000u) != 0;
+    }();
+    if (!m.given && !gauge && !nudged)
       continue;
+    if (gauge)
+      m.scale = 0.5f;
     float px = m.px, py = m.py;
     if (!m.has_pivot)
     {
@@ -305,7 +326,18 @@ void Flush(Guest& g)
       const u32 a = queue + i * PACKET;
       Packet k{F(g, a + X), F(g, a + Y), static_cast<s16>(g.Read16(a + ROT_Z)), g.Read32(a + FLAGS),
                F(g, a + U0),  F(g, a + V0),  F(g, a + U1), F(g, a + V1), F(g, a + ANCHOR)};
-      k = Apply(m, px, py, widescreen && (k.flags & SQUEEZED), k);
+      if (!m.given)   // (the gauge's size alone: its centre stays where it is)
+      {
+        k.x = px + (k.x - px) * m.scale + (nudged ? NUDGE_X : 0);
+        k.y = py + (k.y - py) * m.scale + (nudged ? NUDGE_Y : 0);
+      }
+      else
+        k = Apply(m, px, py, widescreen && (k.flags & SQUEEZED), k);
+      if (m.scale != 1)
+      {
+        g.Write32(a + SCALE_X, std::bit_cast<u32>(F(g, a + SCALE_X) * m.scale));
+        g.Write32(a + SCALE_Y, std::bit_cast<u32>(F(g, a + SCALE_Y) * m.scale));
+      }
       if (m.to_point && (k.flags & SQUEEZED))
         g.Write32(a + ANCHOR, std::bit_cast<u32>(k.anchor));
       g.Write32(a + X, std::bit_cast<u32>(k.x));
@@ -414,7 +446,7 @@ Packet Apply(const Move& m, float px, float py, bool squeezed, const Packet& p)
   const float dx = m.to_point ? m.tx - px : squeezed ? m.dx / SQUEEZE : m.dx, dy = m.to_point ? m.ty - py : m.dy;
   if (m.to_point && (p.flags & SQUEEZED))
     k.anchor = m.tx;
-  float rx = p.x - px, ry = p.y - py;
+  float rx = (p.x - px) * m.scale, ry = (p.y - py) * m.scale;
   if (m.flip_x)
     rx = -rx;
   if (m.flip_y)

@@ -903,6 +903,18 @@ int (*menu_mirrored)(void);   /* menu.h */
 int (*menu_chat_key)(int ready);      /* menu.h */
 int (*menu_race_go)(void);            /* menu.h */
 float (*menu_hud_clear)(float half_across, float height, float from);   /* menu.h */
+int (*menu_mode_say)(char *buf, int cap);   /* menu.h */
+int (*menu_mode_look)(void);                /* menu.h */
+int (*menu_mode_rush)(void);                /* menu.h */
+void (*menu_mode_cue)(int cue);             /* menu.h */
+int (*menu_mode_next)(void);                /* menu.h */
+int (*menu_mode_left)(void);                /* menu.h */
+int (*menu_mode_board)(menu_board_row *rows, int cap);   /* menu.h */
+int (*menu_mode_bomb)(void);                /* menu.h */
+int (*menu_mode_boost)(void);               /* menu.h */
+int (*menu_mode_dead)(void);                /* menu.h */
+uint8_t *(*menu_app_icon)(int size);        /* menu.h */
+int (*menu_mode_raw)(void);                 /* menu.h */
 int menu_driving(void) { return M.on && M.drive; }
 /* the menu's pages or its title view over the race (menu.h; app_hud.c's one answer: no race HUD, none of ours): the menu on,
  * anything but the drive's page at rest (a game page whose view is the game's own: menu_view) */
@@ -6949,6 +6961,507 @@ static void draw_saved(float a)
         m2_tree_rect(x0, y0, x0 + width, y1);
     }
 }
+/* A game mode's message over a race (menu.h menu_mode_say; protocol MODE-REFERENCE.md `say`: shown "until the next
+ * say or say off"): a plate with the accent's dot at the bottom's middle, where no part of the race's HUD stands; a
+ * race is raced at speed, so it is one short line, large, in the display face. A new line fades in (T_SAY), a line
+ * that goes fades out with its last words kept. mode_say_frame reads the line once a frame (it says whether the plate
+ * shows), draw_mode_say draws it; not under the pause menu (its own page stands there). */
+#define T_SAY 0.15
+static struct {
+    char now[192], shown[208];
+    char more[3][96]; /* the lines under the name (menu.h: after a `|` each), none while it is still to come */
+    int n_more;
+    int next;         /* the line names what is still to come (menu.h menu_mode_next): NEXT: before its words */
+    double changed;   /* when the line last changed (s_rs_now) */
+    int on;           /* a line is said now */
+    float a;          /* the plate's share now */
+} s_say = {.changed = -1e9};
+static int mode_say_frame(double now)
+{
+    if (!menu_mode_say)
+        return 0;
+    char buf[192];
+    const int on = menu_mode_say(buf, (int)sizeof buf) && buf[0] && !(buf[0] == '(' && buf[1] == '=');   /* (a wait's: mode_hold_frame) */
+    const int next = on && menu_mode_next && menu_mode_next();
+    if (on != s_say.on || (on && (strcmp(buf, s_say.now) != 0 || next != s_say.next))) {
+        s_say.changed = now, s_say.on = on;
+        if (on) {
+            /* the line's mark (menu.h menu_mode_cue): its cue, and the plate shows the words after it */
+            const int good = strncmp(buf, "(+)", 3) == 0, bad = strncmp(buf, "(-)", 3) == 0;
+            const char *words = buf + (good || bad ? 3 : 0);
+            while (*words == ' ')
+                words++;
+            s_say.next = next;
+            snprintf(s_say.now, sizeof s_say.now, "%s", buf);
+            char name[192];
+            snprintf(name, sizeof name, "%s", words);
+            s_say.n_more = 0;
+            for (char *bar = strchr(name, '|'); bar;) {   /* the name, then a line after each `|` */
+                *bar++ = 0;
+                char *const end = strchr(bar, '|');
+                if (!next && s_say.n_more < 3 && *bar)
+                    snprintf(s_say.more[s_say.n_more++], sizeof s_say.more[0], "%.*s", end ? (int)(end - bar) : (int)strlen(bar), bar);
+                bar = end;
+            }
+            snprintf(s_say.shown, sizeof s_say.shown, "%s%s", next ? "NEXT: " : "", name);
+            if (menu_mode_cue)
+                menu_mode_cue(next ? 0 : good ? 2 : bad ? 3 : 1);
+        }
+    }
+    const double age = now - s_say.changed;
+    s_say.a = (float)(s_say.on ? (age < T_SAY ? age / T_SAY : 1.0) : (age < T_SAY ? 1.0 - age / T_SAY : 0.0));
+    return s_say.a > 0.002f && s_say.shown[0];
+}
+static void draw_mode_say(void)
+{
+    const float a = s_say.a;
+    if (!(a > 0.002f) || !s_say.shown[0])
+        return;
+    const char *const words = s_say.shown;
+    const float W = m2_frame(M.aspect, M.picture_width);
+    m2_group(0, 1, 1);
+    const float pad = 30, dot = 10, gap = 18, h = 100;   /* (the owner, 2026-12-13, twice: larger) */
+    const float more_size = 34, more_h = 44;             /* the lines under the name: small, read in a glance */
+    float size = 68, tw = m2_tw(MENU_DISPLAY, words, size);
+    if (pad * 2 + (dot * 2 + gap) * 2 + tw > W * 0.6f) {   /* (a long line: smaller, never under 28) */
+        size = fmaxf(28, size * (W * 0.6f - pad * 2 - (dot * 2 + gap) * 2) / tw);
+        tw = m2_tw(MENU_DISPLAY, words, size);
+    }
+    float width = pad * 2 + (dot * 2 + gap) * 2 + tw;   /* (the accent's dot at both ends) */
+    for (int i = 0; i < s_say.n_more; i++)
+        width = fmaxf(width, pad * 2 + m2_tw(MENU_UI, s_say.more[i], more_size));
+    /* the bottom's middle: no race HUD and no reserved zone stands there (hud_move.cpp RESERVED; "Screenshot saved"
+     * and the D-pad's course use the same band, a line above). The band menu_hud_clear gives at the top is where a
+     * mode's TIMER clock stands (2026-12-13: Party's line lay in its clock). The plate's foot is near the picture's
+     * foot, in the CHECK sign's row (hud_move's (320, 445) of 480: a mode that says much moves that sign away, as
+     * Party does); with lines under the name it grows upward. */
+    const float tall = h + (s_say.n_more ? s_say.n_more * more_h + 12 : 0);
+    const float x0 = (W - width) / 2, y1 = 1064, y0 = y1 - tall, ty = y0 + h / 2;   /* (the owner, 2026-12-13: lower, twice) */
+    m2_rrect(x0, y0, x0 + width, y1, 8, with_alpha(0x171917FFu, 0.80f * a));
+    m2_disc(x0 + pad + dot, ty, dot, with_alpha(TC(MENU_ACCENT), a));
+    m2_disc(x0 + width - pad - dot, ty, dot, with_alpha(TC(MENU_ACCENT), a));
+    m2_tx((W - tw) / 2, ty, MENU_DISPLAY, words, size, 0, with_alpha(TC(MENU_WHITE), a));
+    for (int i = 0; i < s_say.n_more; i++)
+        m2_tx((W - m2_tw(MENU_UI, s_say.more[i], more_size)) / 2, y0 + h - 6 + more_h * ((float)i + 0.5f), MENU_UI, s_say.more[i],
+              more_size, 0, with_alpha(TC(MENU_WHITE), 0.82f * a));
+    if (MT_ON) {   /* (the driver's tree: the mode's line, its words) */
+        mt_node_("mode_say", MT_TEXT, words, 0, 0, NULL);
+        m2_tree_rect(x0, y0, x0 + width, y1);
+    }
+}
+/* A game mode's wait before the start (menu.h: a `say` line that begins "(=N)"): the line's name and words large at
+ * the picture's middle over a dimmed picture, and the N seconds counting down on the overlay's own clock (the race
+ * stands paused meanwhile and its own clock with it), each second a tick, the last five higher and the digit in the
+ * accent, a chord at the end. mode_hold_frame reads the line once a frame, draw_mode_hold draws it. */
+#define T_HOLD_FADE 0.25
+static struct {
+    int on, secs, left;
+    double from, tick, gone;   /* when the wait began, when the seconds last changed, when the line went */
+    char title[48], line[128];
+} s_hold;
+static int mode_hold_frame(double now)
+{
+    char buf[192];
+    const int on = menu_mode_say && menu_mode_say(buf, (int)sizeof buf) && buf[0] == '(' && buf[1] == '=';
+    if (on && !s_hold.on) {
+        const char *close = strchr(buf, ')');
+        const char *words = close ? close + 1 : buf;
+        const char *bar = strchr(words, '|');
+        s_hold.secs = atoi(buf + 2);
+        s_hold.secs = s_hold.secs < 1 ? 1 : s_hold.secs > 99 ? 99 : s_hold.secs;
+        snprintf(s_hold.title, sizeof s_hold.title, "%.*s", bar ? (int)(bar - words) : (int)strlen(words), words);
+        snprintf(s_hold.line, sizeof s_hold.line, "%s", bar ? bar + 1 : "");
+        for (char *c = s_hold.line; *c; c++)   /* (one line here: a further `|` reads as a space) */
+            if (*c == '|')
+                *c = ' ';
+        s_hold.from = now, s_hold.left = s_hold.secs + 1;
+        fprintf(stderr, "menu: a game mode's wait before the start: %d s (%s)\n", s_hold.secs, s_hold.title);
+    }
+    if (!on && s_hold.on)
+        s_hold.gone = now;
+    s_hold.on = on;
+    if (on) {
+        int left = (int)ceil((double)s_hold.secs - (now - s_hold.from));
+        left = left < 0 ? 0 : left;
+        if (left != s_hold.left) {
+            if (menu_mode_cue)
+                menu_mode_cue(left == 0 ? 7 : left <= 5 ? 6 : 5);
+            s_hold.left = left, s_hold.tick = now;
+        }
+    }
+    return on || now - s_hold.gone < T_HOLD_FADE;
+}
+static void draw_mode_hold(double now)
+{
+    const float W = m2_frame(M.aspect, M.picture_width), cx = W / 2;
+    m2_group(0, 1, 1);
+    const float a = s_hold.on ? clamp01((float)((now - s_hold.from) / T_HOLD_FADE)) : clamp01(1 - (float)((now - s_hold.gone) / T_HOLD_FADE));
+    if (!(a > 0.002f))
+        return;
+    m2_rrect(-4, -4, W + 4, 1084, 0, with_alpha(0x000000FFu, 0.55f * a));
+    const float p = clamp01((float)(now - s_hold.tick)), beat = (1 - p) * (1 - p);
+    const int late = s_hold.left <= 5;
+    m2_tx(cx - m2_tw(MENU_DISPLAY, s_hold.title, 80) / 2, 150, MENU_DISPLAY, s_hold.title, 80, 0, with_alpha(TC(MENU_ACCENT), a));
+    /* the words very large at the picture's middle (the owner, 2026-12-13): two lines when they are two sentences,
+     * each as large as the picture's width lets it be */
+    {
+        char one[128], two[128] = "";
+        snprintf(one, sizeof one, "%s", s_hold.line);
+        for (char *c = one; *c; c++)   /* (the display face has capitals and figures alone: seen 2026-12-13, "M ." of the line) */
+            if (*c >= 'a' && *c <= 'z')
+                *c = (char)(*c - 'a' + 'A');
+        char *cut = strstr(one, ". ");
+        if (cut) {
+            snprintf(two, sizeof two, "%s", cut + 2);
+            cut[1] = 0;
+        }
+        const float most = W - 200;
+        const float w1 = m2_tw(MENU_DISPLAY, one, 120), w2 = two[0] ? m2_tw(MENU_DISPLAY, two, 120) : 0;
+        const float wide = w1 > w2 ? w1 : w2, size = wide > most ? 120 * most / wide : 120;
+        const float y1 = two[0] ? 400 : 470;
+        m2_tx(cx - m2_tw(MENU_DISPLAY, one, size) / 2, y1, MENU_DISPLAY, one, size, 0, with_alpha(TC(MENU_WHITE), a));
+        if (two[0])
+            m2_tx(cx - m2_tw(MENU_DISPLAY, two, size) / 2, y1 + size * 1.15f, MENU_DISPLAY, two, size, 0, with_alpha(TC(MENU_ACCENT), a));
+    }
+    static const char label[] = "RACE STARTS IN";
+    m2_tx(cx - m2_tw(MENU_DISPLAY, label, 30) / 2, 700, MENU_DISPLAY, label, 30, 0, with_alpha(TC(MENU_WHITE), 0.62f * a));
+    char n[8];
+    snprintf(n, sizeof n, "%d", s_hold.left > s_hold.secs ? s_hold.secs : s_hold.left);
+    const float size = 190 * (1 + (late ? 0.30f : 0.10f) * beat);
+    m2_tx(cx - m2_tw(MENU_DISPLAY, n, size) / 2, 830, MENU_DISPLAY, n, size, 0, with_alpha(late ? TC(MENU_ACCENT) : TC(MENU_WHITE), a));
+    /* the wait as a bar that runs out */
+    const float bw = 640, done = s_hold.on ? clamp01((float)((now - s_hold.from) / (double)s_hold.secs)) : 1;
+    m2_rrect(cx - bw / 2, 960, cx + bw / 2, 972, 6, with_alpha(TC(MENU_WHITE), 0.18f * a));
+    if (done < 0.995f)
+        m2_rrect(cx - bw / 2, 960, cx - bw / 2 + bw * (1 - done), 972, 6, with_alpha(TC(MENU_ACCENT), a));
+    if (MT_ON) {   /* (the driver's tree: the wait, its seconds left) */
+        char b[96];
+        snprintf(b, sizeof b, "%s: %d s left of %d", s_hold.title, s_hold.left, s_hold.secs);
+        mt_node_("mode_hold", MT_TEXT, b, 0, 0, NULL);
+        m2_tree_rect(0, 0, W, 1080);
+    }
+}
+/* A distance mode's board (menu.h menu_mode_board) at the picture's left, where the game's six faces stand in a race
+ * with places (such a mode hides them): a row a racer, the most metres first; the first three larger, their place in
+ * gold, silver and bronze; the followed racer's row marked with the accent, and shown in the last row with its own
+ * place when it is further down; a racer out dimmed. mode_board_frame reads the rows once a frame. */
+#define BOARD_ROWS 10
+static struct {
+    menu_board_row rows[30];
+    int n;
+} s_board;
+static int mode_board_frame(void)
+{
+    s_board.n = menu_mode_board ? menu_mode_board(s_board.rows, 30) : 0;
+    return s_board.n > 0;
+}
+static void draw_mode_board(void)
+{
+    if (s_board.n <= 0)
+        return;
+    m2_frame(M.aspect, M.picture_width);
+    m2_group(0, 1, 1);
+    static const uint32_t medal[3] = {0xFFD24AFFu, 0xCDD3DBFFu, 0xD9925AFFu};
+    const int shown = s_board.n < BOARD_ROWS ? s_board.n : BOARD_ROWS;
+    int own = -1;
+    for (int i = 0; i < s_board.n; i++)
+        if (s_board.rows[i].own)
+            own = i;
+    /* the picture's top left corner, on the top plates' line (menu_nowplaying.c TOP) and clear of Now playing's box
+     * (from 354 across): the owner, 2026-12-13, "less wide", "all the way up at the top left with fitting paddings" */
+    const float x0 = 28, y_top = 24;
+    float y = y_top;
+    for (int k = 0; k < shown; k++) {
+        const int i = k == shown - 1 && own >= shown ? own : k;   /* (the followed racer further down: the last row is its) */
+        const menu_board_row *const r = &s_board.rows[i];
+        const int big = i < 3;
+        const float h = big ? 48 : 32, size = big ? 27 : 19, width = big ? 306 : 268, ty = y + (h - 4) / 2;
+        const float dim = r->out ? 0.45f : 1.0f;
+        m2_rrect(x0, y, x0 + width, y + h - 4, 6, with_alpha(0x171917FFu, r->own ? 0.86f : 0.62f));
+        if (r->own)
+            m2_rrect(x0, y, x0 + 5, y + h - 4, 2.5f, TC(MENU_ACCENT));
+        char b[32];
+        snprintf(b, sizeof b, "%d", i + 1);
+        m2_tx(x0 + 14, ty, MENU_DISPLAY, b, size, 0, with_alpha(i < 3 ? medal[i] : TC(MENU_WHITE), dim));
+        char name[24];
+        snprintf(name, sizeof name, "%.*s", big ? 11 : 13, r->name);
+        m2_tx(x0 + (big ? 50 : 44), ty, MENU_UI, name, size * (big ? 0.84f : 1.0f), 0,
+              with_alpha(r->own ? TC(MENU_ACCENT) : TC(MENU_WHITE), dim));
+        snprintf(b, sizeof b, "%.1f km", (double)r->metres / 1000.0);
+        m2_tx(x0 + width - 12 - m2_tw(MENU_DISPLAY, b, size * 0.86f), ty, MENU_DISPLAY, b, size * 0.86f, 0, with_alpha(TC(MENU_WHITE), dim));
+        y += h;
+    }
+    if (MT_ON) {   /* (the driver's tree: the board, its leader) */
+        char b[64];
+        snprintf(b, sizeof b, "%d rows, first %s %d m", s_board.n, s_board.rows[0].name, (int)s_board.rows[0].metres);
+        mt_node_("mode_board", MT_TEXT, b, 0, 0, NULL);
+        m2_tree_rect(x0, y_top, x0 + 306, y);
+    }
+}
+/* A game mode's look (menu.h menu_mode_look, menu_mode_rush) over the race's picture and its HUD, under the mode's
+ * `say` line, which stays readable; not under the pause menu. mode_look_frame moves each part once a frame (it says
+ * whether any shows), draw_mode_look draws them: the speed lines first, then the tunnel, then the eyelids.
+ *   the eyelids  shut in T_LID_SHUT while the mode holds the eyes shut and open in T_LID_OPEN after; each lid's edge
+ *                is an arc, its ends at the picture's corners and its middle ahead, as an eye's (shut, the two overlap
+ *                along the middle line and nothing is seen)
+ *   the tunnel   a round opening at the picture's middle, TUNNEL_R across at its narrowest, in plain black (its thin
+ *                white ring is gone too: the owner, 2026-12-13) (the owner, 2026-12-13: the rifled gun barrel of before "looks cheap:
+ *                far more detail, or wholly minimal with no shading"); it closes from beyond the corners in T_TUNNEL
+ *                and opens the same way
+ *   G-force      a red-out by the racer's speed (none under RUSH_FROM km/h, whole at RUSH_FULL): red closing in from
+ *                the rim and over the picture, beating (the owner, 2026-12-13; it was warp speed's lines before)
+ *   the bomb     the fuse's seconds as a large red digit at the middle, beating as each comes; its blast a flash
+ *                of white and orange over the picture (menu.h menu_mode_bomb), and Blood Falcon's own picture from the
+ *                disc at the middle for T_FACE (the owner, 2026-12-13: "a picture of Blood Falcon shown briefly in
+ *                the middle when the speed bomb kills one"): read at the fuse's first second, kept after */
+#define T_LID_SHUT 0.09
+#define T_LID_OPEN 0.16
+#define T_TUNNEL 0.60
+#define TUNNEL_R 250.0f
+#define RUSH_LINES 220
+#define RUSH_FROM 1100.0f   /* (the owner, 2026-12-13: "only from 1100 km/h"; was 400) */
+#define RUSH_FULL 1800.0f
+#define T_BLAST 0.55     /* the bomb's flash */
+#define T_FACE 1.0       /* Blood Falcon's picture as the fuse starts; the blast's state is kept as long */
+#define FACE_FILE "chara/blood_face.tpl"   /* his head's own picture, 128 x 128 (picture 0): the disc's one close picture
+                                            * of his face. He does not smile in it: a smile is in the films alone,
+                                            * and the program decodes no film's picture */
+#define T_END_NOTE 3.0   /* the 30 seconds' notice stays this long */
+static struct {
+    double at;     /* the clock at the frame before (s_rs_now) */
+    float shut;    /* the eyelids: 0 open to 1 shut */
+    float tunnel;  /* the tunnel: 0 open to 1 closed in */
+    float rush;    /* the speed lines: 0 none to 1 all */
+    int left;      /* a timed mode's seconds left at the frame before (menu.h menu_mode_left); -1 none */
+    double tick;   /* when the seconds last changed */
+    double note;   /* when the 30 seconds' notice began; 0 none */
+    int bomb;      /* the speed bomb at the frame before (menu.h menu_mode_bomb) */
+    double fuse;   /* when its seconds last changed */
+    double blast;  /* when it went off; 0 none */
+    menu_gx_image icon;   /* the program's symbol for the wreck's screen (menu.h menu_app_icon), once read */
+    int icon_tried;
+    double lit;    /* the clock when the bomb's fuse started (Blood Falcon's picture for T_FACE from it) */
+    int dead;      /* 1: a wreck's black and notice stand (menu.h menu_mode_dead) */
+    double died;   /* the clock when they came */
+    int boost;     /* the seconds until the boost at the frame before (menu.h menu_mode_boost) */
+    double ready;  /* when it was given; 0 none */
+    menu_gx_image face;   /* Blood Falcon's picture (FACE_FILE), once read */
+    int face_tried;
+} s_mlook = {.left = -1, .bomb = -1, .boost = -1};
+static int mode_look_frame(double now)
+{
+    const int look = menu_mode_look ? menu_mode_look() : 0, level = menu_mode_rush ? menu_mode_rush() : -1;
+    double dt = now - s_mlook.at;
+    s_mlook.at = now;
+    if (!(dt > 0) || dt > 0.25)   /* (the first frame, or a clock that stood: no leap) */
+        dt = 0;
+    s_mlook.shut = look == 1 ? fminf(1, s_mlook.shut + (float)(dt / T_LID_SHUT)) : fmaxf(0, s_mlook.shut - (float)(dt / T_LID_OPEN));
+    s_mlook.tunnel = look == 2 ? fminf(1, s_mlook.tunnel + (float)(dt / T_TUNNEL)) : fmaxf(0, s_mlook.tunnel - (float)(dt / T_TUNNEL));
+    const float want = level < 0 ? 0 : clamp01(((float)level * 20.0f - RUSH_FROM) / (RUSH_FULL - RUSH_FROM));
+    const float step = (float)(dt * 2.5);   /* (the lines follow the speed within about half a second) */
+    s_mlook.rush = want > s_mlook.rush ? fminf(want, s_mlook.rush + step) : fmaxf(want, s_mlook.rush - step);
+    /* the round's end (menu.h menu_mode_left): the notice at 30, the alarm at 10 (each as the seconds come down to it,
+     * not a view that opens there), the seconds' beat */
+    const int left = menu_mode_left ? menu_mode_left() : -1;
+    if (left != s_mlook.left) {
+        if (left == 30 && s_mlook.left == 31) {
+            s_mlook.note = now;
+            if (menu_mode_cue)
+                menu_mode_cue(0);
+        }
+        if (left == 10 && s_mlook.left == 11 && menu_mode_cue)
+            menu_mode_cue(4);
+        s_mlook.left = left, s_mlook.tick = now;
+    }
+    if (s_mlook.note > 0 && (now - s_mlook.note > T_END_NOTE || left < 0))
+        s_mlook.note = 0;
+    {
+        const int dead = menu_mode_dead && menu_mode_dead();
+        if (dead && !s_mlook.dead)
+            s_mlook.died = now;
+        s_mlook.dead = dead;
+    }
+    const int boost = menu_mode_boost ? menu_mode_boost() : -1;
+    if (boost != s_mlook.boost) {
+        if (boost == 5 && s_mlook.boost == 6 && menu_mode_cue)
+            menu_mode_cue(0);
+        /* (given: the game's own YOU GOT BOOST POWER says so, raised by the mode. No note or cue of ours: the owner,
+         * 2026-12-13, "the announcement, not merely a green text") */
+        s_mlook.boost = boost;
+    }
+    if (s_mlook.ready > 0 && now - s_mlook.ready > T_END_NOTE)
+        s_mlook.ready = 0;
+    const int bomb = menu_mode_bomb ? menu_mode_bomb() : -1;
+    if (bomb != s_mlook.bomb) {
+        if (bomb == 0)
+            s_mlook.blast = now;
+        if (bomb >= 0 && !s_mlook.face_tried) {   /* (once: before the blast needs it) */
+            int w = 0, h = 0;
+            s_mlook.face_tried = 1;
+            s_mlook.face = title_art_picture(FACE_FILE, 0, &w, &h);
+            fprintf(stderr, "menu: a game mode's speed bomb: Blood Falcon's picture %s: %s (%d x %d)\n", FACE_FILE,
+                    s_mlook.face ? "read" : "none", w, h);
+        }
+        if (bomb >= 0 && menu_mode_cue)
+            menu_mode_cue(bomb == 0 ? 8 : 6);
+        if (bomb > 0 && s_mlook.bomb <= 0)
+            s_mlook.lit = now;   /* (the fuse starts) */
+        s_mlook.bomb = bomb, s_mlook.fuse = now;
+    }
+    if (s_mlook.blast > 0 && now - s_mlook.blast > T_FACE)
+        s_mlook.blast = 0;
+    return s_mlook.shut > 0.002f || s_mlook.tunnel > 0.002f || s_mlook.rush > 0.002f || s_mlook.note > 0 ||
+           (left >= 1 && left <= 10) || bomb > 0 || s_mlook.blast > 0 || (boost >= 1 && boost <= 5) || s_mlook.ready > 0 || s_mlook.dead;
+}
+static void draw_mode_look(void)
+{
+    const float W = m2_frame(M.aspect, M.picture_width), cx = W / 2, cy = 540;
+    m2_group(0, 1, 1);
+    if (s_mlook.dead) {
+        /* a wreck: black at once, and a broadcaster's notice (the owner, 2026-12-13: "a funny text such as Technical
+         * difficulties. Will be back shortly!"), its second line blinking slowly. Under everything else of the look. */
+        static const char name[] = "PICONET", one[] = "TECHNICAL DIFFICULTIES.", two[] = "REPLACING DRIVER...";
+        const float age = (float)(s_mlook.at - s_mlook.died), blink = 0.55f + 0.45f * cosf(age * 5.0f);
+        m2_rrect(-4, -4, W + 4, 1084, 0, 0x000000FFu);
+        if (!s_mlook.icon_tried) {   /* the program's own symbol (menu.h menu_app_icon), once */
+            enum { ICON = 256 };
+            s_mlook.icon_tried = 1;
+            uint8_t *px = menu_app_icon ? menu_app_icon(ICON) : 0;
+            if (px && (s_mlook.icon = menu_gx_image_new(ICON, ICON, MENU_GX_RGBA8, 0)))
+                menu_gx_image_write(s_mlook.icon, 0, 0, ICON, ICON, px, ICON * 4);
+            fprintf(stderr, "menu: a game mode's wreck screen: the program's symbol: %s\n", s_mlook.icon ? "read" : "none");
+            free(px);
+        }
+        const float top = s_mlook.icon ? 0 : -150;   /* (no symbol: the words alone, higher) */
+        if (s_mlook.icon && !menu_gx_mask_pass) {
+            const float half = 170, my = 300;
+            if (s_nq)
+                flush();
+            menu_gx_image_rect(m2_x_efb(cx - half), m2_y_efb(my - half), m2_x_efb(cx + half), m2_y_efb(my + half), s_mlook.icon, NULL,
+                               0xFFFFFFFFu);
+        }
+        m2_tx(cx - m2_tw(MENU_DISPLAY, name, 96) / 2, 560 + top, MENU_DISPLAY, name, 96, 0, TC(MENU_ACCENT));
+        m2_tx(cx - m2_tw(MENU_DISPLAY, one, 66) / 2, 690 + top, MENU_DISPLAY, one, 66, 0, TC(MENU_WHITE));
+        m2_tx(cx - m2_tw(MENU_DISPLAY, two, 48) / 2, 775 + top, MENU_DISPLAY, two, 48, 0, with_alpha(TC(MENU_WHITE), blink));
+    }
+    if (s_mlook.rush > 0.002f && !s_mlook.dead) {
+        /* G-force (the owner, 2026-12-13: "red, as G-forces are in flight simulators such as War Thunder; tie it to
+         * the speed"): a red-out. Red closes in from the picture's rim, further and deeper the faster, the whole
+         * picture tinted red with it, beating like a pulse. No lines. */
+        const float k = s_mlook.rush, beat = 0.5f + 0.5f * sinf((float)(s_mlook.at * (5.0 + 6.0 * k)));
+        const uint32_t red = 0xB00010FFu;
+        m2_rrect(-4, -4, W + 4, 1084, 0, with_alpha(red, k * k * (0.16f + 0.06f * beat)));
+        /* (thin faint steps from the rim to the picture's very middle, most of them near the rim: the red falls
+         * off as a square and ends at nothing, so no edge shows where it stops. The owner, 2026-12-13: "less
+         * step-like, smoother", then "the middle is plainly free of red with no transition") */
+        enum { RIM = 48 };
+        const float a = k * 1.2f / RIM * (0.85f + 0.15f * beat);
+        for (int i = 0; i < RIM; i++) {
+            const float in = 1 - sqrtf(((float)i + 0.5f) / RIM), dx = cx * in, dy = cy * in;   /* (the first the widest) */
+            m2_rrect(0, 0, W, dy, 0, with_alpha(red, a));
+            m2_rrect(0, 1080 - dy, W, 1080, 0, with_alpha(red, a));
+            m2_rrect(0, dy, dx, 1080 - dy, 0, with_alpha(red, a));
+            m2_rrect(W - dx, dy, W, 1080 - dy, 0, with_alpha(red, a));
+        }
+    }
+    if (s_mlook.tunnel > 0.002f) {
+        /* plain black round a round opening; it closes from beyond the picture's
+         * corners. Each piece of the black a convex quad, a little over its share so that no seam shows. */
+        const float t = s_mlook.tunnel, e = t * t * (3 - 2 * t), far = sqrtf(cx * cx + cy * cy) + 60;
+        const float r = far + (TUNNEL_R - far) * e, out = far + 120;
+        enum { SEG = 72 };
+        for (int i = 0; i < SEG; i++) {
+            const float a0 = 6.2831853f * ((float)i - 0.06f) / SEG, a1 = 6.2831853f * ((float)i + 1.06f) / SEG;
+            const float q[4][2] = {{cx + cosf(a0) * r, cy + sinf(a0) * r}, {cx + cosf(a1) * r, cy + sinf(a1) * r},
+                                   {cx + cosf(a1) * out, cy + sinf(a1) * out}, {cx + cosf(a0) * out, cy + sinf(a0) * out}};
+            m2_poly(q, 4, 0x000000FFu);
+        }
+    }
+    if (s_mlook.shut > 0.002f) {
+        const float t = s_mlook.shut, e = t * t * (3 - 2 * t);   /* (eased) */
+        enum { ARC = 24 };
+        const float bulge = 150, edge = e * (540 + bulge);     /* the lid's edge at the middle of the picture's width */
+        float top[ARC + 3][2], foot[ARC + 3][2];
+        int n = 0;
+        top[n][0] = -8, top[n][1] = -8, foot[n][0] = -8, foot[n][1] = 1088, n++;
+        top[n][0] = W + 8, top[n][1] = -8, foot[n][0] = W + 8, foot[n][1] = 1088, n++;
+        for (int i = 0; i <= ARC; i++) {   /* the arc, right to left */
+            const float u = 1 - 2 * (float)i / ARC, x = (W + 16) * (u + 1) / 2 - 8, y = edge - bulge * u * u;
+            top[n][0] = x, top[n][1] = y, foot[n][0] = x, foot[n][1] = 1080 - y, n++;
+        }
+        m2_poly((const float (*)[2])top, n, 0x000000FFu);
+        m2_poly((const float (*)[2])foot, n, 0x000000FFu);
+    }
+    /* the round's end, over all of it (a blink does not hide the count): the last 10 seconds large at the upper
+     * middle, under the mode's clock and clear of the race's own parts, each beating as it comes, and a red rim
+     * round the picture that fades through the second; the 30 seconds' notice on a small plate at the same place */
+    if (s_mlook.left >= 1 && s_mlook.left <= 10) {
+        const float p = clamp01((float)(s_mlook.at - s_mlook.tick)), beat = (1 - p) * (1 - p);
+        const uint32_t red = 0xFF3B30FFu;
+        const float rim = 16 + 10 * beat, ra = 0.20f + 0.55f * beat;
+        m2_rrect(0, 0, W, rim, 0, with_alpha(red, ra));
+        m2_rrect(0, 1080 - rim, W, 1080, 0, with_alpha(red, ra));
+        m2_rrect(0, rim, rim, 1080 - rim, 0, with_alpha(red, ra));
+        m2_rrect(W - rim, rim, W, 1080 - rim, 0, with_alpha(red, ra));
+        char n[8];
+        snprintf(n, sizeof n, "%d", s_mlook.left);
+        const float size = 190 * (1 + 0.28f * beat);
+        m2_tx((W - m2_tw(MENU_DISPLAY, n, size)) / 2 + 4, 344, MENU_DISPLAY, n, size, 0, with_alpha(0x000000FFu, 0.45f));
+        m2_tx((W - m2_tw(MENU_DISPLAY, n, size)) / 2, 340, MENU_DISPLAY, n, size, 0,
+              with_alpha(s_mlook.left <= 3 ? red : TC(MENU_WHITE), 0.70f + 0.30f * beat));
+    } else if (s_mlook.note > 0) {
+        static const char note[] = "30 SECONDS LEFT";
+        const double age = s_mlook.at - s_mlook.note;
+        const float na = (float)(age < 0.15 ? age / 0.15 : age > T_END_NOTE - 0.3 ? (T_END_NOTE - age) / 0.3 : 1.0);
+        const float size = 52, tw = m2_tw(MENU_DISPLAY, note, size), x0 = (W - tw) / 2 - 30;
+        m2_rrect(x0, 300, x0 + tw + 60, 380, 8, with_alpha(0x171917FFu, 0.80f * clamp01(na)));
+        m2_tx(x0 + 30, 340, MENU_DISPLAY, note, size, 0, with_alpha(TC(MENU_WHITE), clamp01(na)));
+    }
+    /* the boost's last seconds before a mode gives it (menu.h menu_mode_boost) */
+    if (s_mlook.boost >= 1 && s_mlook.boost <= 5) {
+        char note[32];
+        snprintf(note, sizeof note, "BOOST IN %d", s_mlook.boost);
+        const float size = 52, tw = m2_tw(MENU_DISPLAY, note, size), x0 = (W - tw) / 2 - 30;
+        m2_rrect(x0, 300, x0 + tw + 60, 380, 8, with_alpha(0x171917FFu, 0.80f));
+        m2_tx(x0 + 30, 340, MENU_DISPLAY, note, size, 0, TC(MENU_WHITE));
+    }
+    /* the speed bomb: its blast, then (while it burns) the fuse's seconds */
+    if (s_mlook.blast > 0) {
+        const float since = (float)(s_mlook.at - s_mlook.blast);
+        const float p = clamp01(since / (float)T_BLAST), q = (1 - p) * (1 - p);
+        if (p < 1) {
+            m2_rrect(-4, -4, W + 4, 1084, 0, with_alpha(0xFF7A1AFFu, 0.55f * (1 - p)));
+            m2_rrect(-4, -4, W + 4, 1084, 0, with_alpha(0xFFFFFFFFu, 0.95f * q));
+        }
+    }
+    if (s_mlook.bomb > 0) {
+        const float p = clamp01((float)(s_mlook.at - s_mlook.fuse)), beat = (1 - p) * (1 - p);
+        const float shown = (float)(s_mlook.at - s_mlook.lit);
+        if (s_mlook.face && !menu_gx_mask_pass && shown < (float)T_FACE) {
+            /* his face behind the digit as the fuse starts, for T_FACE (the owner, 2026-12-13: "show Blood Falcon
+             * while the timer runs", then "much smaller, and shown for one second only"): see-through, small */
+            const float a = 0.40f * clamp01(shown / 0.08f) * clamp01(((float)T_FACE - shown) / 0.25f);
+            const float half = 190 * (1 + 0.06f * shown / (float)T_FACE), my = 540;
+            static const float face[4] = {0.06f, 0.04f, 0.94f, 0.92f};   /* (the picture without its dark rim) */
+            if (s_nq)
+                flush();
+            menu_gx_image_rect(m2_x_efb(cx - half), m2_y_efb(my - half), m2_x_efb(cx + half), m2_y_efb(my + half), s_mlook.face, face,
+                               0xFFFFFF00u | (uint32_t)(255 * a));
+        }
+        char n[8];
+        snprintf(n, sizeof n, "%d", s_mlook.bomb);
+        const float size = 300 * (1 + 0.30f * beat), x = (W - m2_tw(MENU_DISPLAY, n, size)) / 2;
+        m2_tx(x + 6, 546, MENU_DISPLAY, n, size, 0, with_alpha(0x000000FFu, 0.55f));
+        m2_tx(x, 540, MENU_DISPLAY, n, size, 0, with_alpha(0xFF3B30FFu, 0.80f + 0.20f * beat));
+    }
+    if (MT_ON) {   /* (the driver's tree: the look, how far each part is on) */
+        char b[96];
+        snprintf(b, sizeof b, "lids %.2f tunnel %.2f rush %.2f left %d bomb %d", (double)s_mlook.shut, (double)s_mlook.tunnel,
+                 (double)s_mlook.rush, s_mlook.left, s_mlook.bomb);
+        mt_node_("mode_look", MT_TEXT, b, 0, 0, NULL);
+        m2_tree_rect(0, 0, W, 1080);
+    }
+}
 /* the D-pad's course picked (section "The D-pad's course"): its venue in the display face and its course's name, in
  * "Screenshot saved"'s plate with the accent's dot, at the bottom's middle a line above that notice (no page, no race
  * HUD, no reserved zone stands there: hud_move.cpp RESERVED); on the main page at rest and in the drive at rest */
@@ -7289,10 +7802,19 @@ static void overlay_frame(void)
         /* the race's own overlay (our course map): over a race, never under the menu's pages nor with the race's HUD
          * held, as the game's own map was part of that HUD; under the lobby's column over a watched race the game's HUD
          * is off and ours kept (the HUD's one answer, app_hud.h: its map; its opacity, the scene load's fade, its own) */
-        const int hud_ours = hud_map();
+        /* (a game mode's raw flight, menu.h menu_mode_raw: none of ours either, the map and Now playing; the frame rate stays) */
+        const int raw = !M.on && menu_mode_raw && menu_mode_raw();
+        const int hud_ours = hud_map() && !raw;
         const int race_own = !M.on && M.arena && M.atlas_ok && menu_race_overlay && hud_ours && menu_race_overlay(0);
         const float saved = M.arena && M.atlas_ok ? saved_amount() : 0;   /* the screenshot key's notice */
         const int told = !M.on && M.arena && M.atlas_ok && mtd_wanted(s_rs_now, MTD_RACE);   /* what the player is told (menu_told.c) */
+        /* a game mode's `say` line (draw_mode_say): over a race with its HUD, never under the pause menu */
+        /* (raw flight: the running effect's own plate is not drawn either; the name of the next one is. The owner, 2026-12-13) */
+        const int said_now = !M.on && M.arena && M.atlas_ok && !pause && hud_shown() && mode_say_frame(s_rs_now);
+        const int said = said_now && !(raw && !(menu_mode_next && menu_mode_next()));
+        const int lids = !M.on && M.arena && M.atlas_ok && !pause && mode_look_frame(s_rs_now);
+        const int board = !M.on && M.arena && M.atlas_ok && !pause && hud_shown() && mode_board_frame();
+        const int hold = !M.on && M.arena && M.atlas_ok && !pause && mode_hold_frame(s_rs_now);   /* a mode's wait before the start */
         /* the drive at rest, or a practice's race with its HUD and no pause menu: the C-stick rewind's hint, timeline,
          * figure (README "Rewinding with the C-stick") */
         app_core_practice_view prv;
@@ -7360,7 +7882,7 @@ static void overlay_frame(void)
         }
         const int playing = M.arena && M.atlas_ok && (M.on || hud_ours);   /* Now playing: the drive, a race's view with its HUD */
         /* (the name tags are drawn before the game's HUD, not here: menu_hud_piece) */
-        if (M.arena && M.atlas_ok && (opt_hud_wanted() || pause || bar || race_own || saved > 0.002f || told || chat || drive || playing || lobbycol || resclock)) {   /* over the race: the map, the frame rate, the inputs */
+        if (M.arena && M.atlas_ok && (opt_hud_wanted() || pause || bar || race_own || saved > 0.002f || told || chat || drive || playing || lobbycol || resclock || said || lids || board || hold)) {   /* over the race: the map, the frame rate, the inputs */
             menu_gx_frame f;
             memset(&f, 0, sizeof f);
             menu_projection(f.proj);
@@ -7398,6 +7920,22 @@ static void overlay_frame(void)
                 menu_gx_load_projection(f.proj);
             }
             pc_mark(PC_MAP);
+            if (said || lids || board || hold) {   /* a game mode's board, its look (draw_mode_look) over that, its `say` line over all */
+                RACE_IN();
+                if (board && !hold)
+                    draw_mode_board();
+                if (lids)
+                    draw_mode_look();
+                if (said)
+                    draw_mode_say();
+                if (hold)
+                    draw_mode_hold(s_rs_now);
+                RACE_OUT();
+                if (s_nq)
+                    flush();
+                menu_gx_3d();
+                menu_gx_load_projection(f.proj);
+            }
             if (pause) {                                   /* the pause menu (menu_pause.c): flat, fixed to the view */
                 mpz_draw(mpz_now(), M.aspect, M.picture_width);
                 if (s_nq)

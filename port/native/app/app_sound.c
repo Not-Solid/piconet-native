@@ -1424,6 +1424,25 @@ int app_sound_playing(void) { return s_sdl.stream != NULL; }
 static void host_mix(int16_t *lr, int frames);
 static void said_game(const int16_t *lr, int frames);
 static void lf_mix_dev(int16_t *lr, int frames);
+/* A game mode's silence (app_step.c: a wreck in the fork's Party mode): every sound of the device cut off and cut in
+ * again, abruptly (the owner, 2026-12-13), over 4 ms each way so that no click is heard. On the device's thread, over
+ * the last mix. */
+static _Atomic int s_mode_muted;
+void app_sound_mode_mute(int on) { atomic_store(&s_mode_muted, on ? 1 : 0); }
+static void mode_mute(int16_t *b, int ch, int frames)
+{
+    static float g = 1;
+    const float want = atomic_load(&s_mode_muted) ? 0.0f : 1.0f;
+    if (g == 1 && want == 1)
+        return;
+    const float step = 1.0f / 192.0f;   /* (a frame's step at the device's 48 kHz: 4 ms) */
+    for (int i = 0; i < frames; i++) {
+        g = want < g ? (g - step < want ? want : g - step) : (g + step > want ? want : g + step);
+        for (int c = 0; c < ch; c++)
+            b[ch * i + c] = (int16_t)((float)b[ch * i + c] * g);
+    }
+}
+
 /* the device's thread (SDL's stream callback, through app_core.cpp's thunk): `additional` bytes wanted now */
 void app_sound_pull(void *stream, int additional, int total)
 {
@@ -1454,6 +1473,7 @@ void app_sound_pull(void *stream, int additional, int total)
             if (end)   /* (the other channels faded alike) */
                 end_fade_more(mc, ch, n, g0);
         }
+        mode_mute(ch == 2 ? lr : mc, ch, n);   /* (a game mode's silence over everything: app_sound_mode_mute) */
         capture_pull(ch == 2 ? lr : mc, n, end);
         s_sdl.put(stream, ch == 2 ? lr : mc, n * 2 * ch);
         left -= n;
@@ -1823,19 +1843,35 @@ static _Atomic unsigned s_tone_serial;   /* bumped by each tone asked: the mix s
 static unsigned s_tone_seen;             /* (the mix's) */
 static int s_tone_at = TONE_MOST;        /* (the mix's) the next sample; past the end: none sounds */
 /* LobbyTones.Notes: a question for the vote (E5, A5), a double tap and a step up for the machines (G5, G5, C6), a
- * rising chord for the start (C5, E5, G5, C6); an urgent notice two quick high taps (B5, B5). {Hz, start, length} */
-static const double s_tone_notes[4][4][3] = {
+ * rising chord for the start (C5, E5, G5, C6); an urgent notice two quick high taps (B5, B5). {Hz, start, length}
+ * Then a game mode's cues (app_sound_cue below, menu.h menu_mode_cue), by what its `say` line tells: a heads-up for
+ * what comes next, two quick notes up (A5, D6); a line with no mark, a bell's fifth (C6 with G6); a good one, a quick
+ * major run up (E5, G#5, B5, E6); a bad one, three notes down (Eb5, Bb4, Eb4); the round's last seconds, an alarm
+ * of four quick high notes (A5, E6, A5, E6); a second's tick (A5), a late second's (E6 with its octave); the wait's
+ * end, a bright chord (C6, G6, C7); a blast, three low notes together (E2, A1, A2). */
+#define TONES 13
+#define TONE_CUES 4   /* the first of a mode's cues */
+static const double s_tone_notes[TONES][4][3] = {
     {{659.26, 0.00, 0.16}, {880.00, 0.11, 0.24}},
     {{783.99, 0.00, 0.12}, {783.99, 0.14, 0.12}, {1046.50, 0.28, 0.26}},
     {{523.25, 0.00, 0.14}, {659.26, 0.12, 0.14}, {783.99, 0.24, 0.14}, {1046.50, 0.36, 0.34}},
     {{987.77, 0.00, 0.07}, {987.77, 0.10, 0.09}},
+    {{880.00, 0.00, 0.09}, {1174.66, 0.10, 0.16}},
+    {{1046.50, 0.00, 0.34}, {1567.98, 0.00, 0.34}},
+    {{659.26, 0.00, 0.08}, {830.61, 0.07, 0.08}, {987.77, 0.14, 0.08}, {1318.51, 0.21, 0.30}},
+    {{622.25, 0.00, 0.13}, {466.16, 0.12, 0.13}, {311.13, 0.24, 0.36}},
+    {{880.00, 0.00, 0.10}, {1318.51, 0.11, 0.10}, {880.00, 0.22, 0.10}, {1318.51, 0.33, 0.28}},
+    {{880.00, 0.00, 0.07}},
+    {{1318.51, 0.00, 0.11}, {2637.02, 0.00, 0.11}},
+    {{1046.50, 0.00, 0.55}, {1567.98, 0.00, 0.55}, {2093.00, 0.00, 0.55}},
+    {{82.41, 0.00, 0.60}, {55.00, 0.00, 0.65}, {110.00, 0.00, 0.30}},
 };
-static const int s_tone_count[4] = {2, 3, 4, 2};
+static const int s_tone_count[TONES] = {2, 3, 4, 2, 2, 2, 4, 3, 4, 1, 2, 3, 3};
 /* LobbyTones.Samples: each note a sine with a soft second partial, a 6 ms rise and a fall to nothing, the whole at
  * Peak (0.32) of full scale times volume / 100 */
-void app_sound_tone(int tone, int volume)
+static void tone_make(int tone, int volume, double peak)
 {
-    if (tone < 0 || tone > 3)
+    if (tone < 0 || tone >= TONES)
         return;
     static float mix[TONE_MOST];
     const double rate = s_hm_on_device ? s_hm_rate : app_sound_rate;   /* (the rate it is mixed at) */
@@ -1857,13 +1893,32 @@ void app_sound_tone(int tone, int volume)
     for (int i = 0; i < n; i++)
         top = fmaxf(top, fabsf(mix[i]));
     const double v = volume < 0 ? 0 : volume > 100 ? 100 : volume;
-    const double scale = top > 0 ? 32767.0 * 0.32 * (v / 100.0) / top : 0;
+    const double scale = top > 0 ? 32767.0 * peak * (v / 100.0) / top : 0;
     const unsigned next = atomic_load(&s_tone_serial) + 1;
     int16_t *out = s_tone_buf[next & 1];
     for (int i = 0; i < n; i++)
         out[i] = (int16_t)lrint(mix[i] * scale);
     s_tone_len[next & 1] = n;
     atomic_store(&s_tone_serial, next);
+}
+void app_sound_tone(int tone, int volume)
+{
+    if (tone >= 0 && tone < TONE_CUES)
+        tone_make(tone, volume, 0.32);
+}
+/* A game mode's cue (menu.h menu_mode_cue: 0 a heads-up, 1 a line, 2 a good one, 3 a bad one, 4 the alarm, 5 a
+ * second's tick, 6 a late second's, 7 the wait's end, 8 a blast), from the menu's race
+ * overlay when the mode's `say` line changes: a tone over the race's sound, louder than the lobby's (0.55 of full
+ * scale: an engine runs under it), at Options' "Lobby sounds volume" and silent with those sounds muted. */
+void app_sound_cue(int cue)
+{
+    if (cue < 0 || cue >= TONES - TONE_CUES)
+        return;
+    app_settings st;
+    app_settings_get(&st);
+    if (st.sound_muted || st.sound_volume <= 0)
+        return;
+    tone_make(TONE_CUES + cue, st.sound_volume, 0.55);
 }
 static int tone_heard(void) { return atomic_load(&s_tone_serial) != s_tone_seen || s_tone_at < s_tone_len[s_tone_seen & 1]; }
 static void tone_mix(int16_t *lr, int frames)
@@ -1876,6 +1931,210 @@ static void tone_mix(int16_t *lr, int frames)
     for (int i = 0; i < frames && s_tone_at < len; i++, s_tone_at++) {
         lr[2 * i] = clip16((float)lr[2 * i] + t[s_tone_at]);
         lr[2 * i + 1] = clip16((float)lr[2 * i + 1] + t[s_tone_at]);
+    }
+}
+
+/* ---- the laugh (app_sound.h app_sound_laugh): Blood Falcon's, from the film before story chapter 6, where Black
+ * Shadow has the bomb put on the Blue Falcon (the owner, 2026-12-13: "his laugh from the cutscene of the mission
+ * with the speed bomb"; the start of his interview answer blood_16.ahx, tried first, was "the wrong laugh"). The film
+ * is movie/story06A.sfd, a Sofdec stream: an MPEG program stream whose audio packets (stream 0xC0) carry one ADX
+ * (24 kHz, two channels, 66.5 s). Its subtitles (movie/story06Ae.txt, in frames of a 30th) end with "You and Blue
+ * Falcon can die together." at 53.3 s; from 55.55 to 58.95 s a voice at the picture's middle (the two channels alike,
+ * as every spoken line of the film is) comes in five bursts half a second apart with no subtitle: the laugh. The
+ * place is measured from the sound's level, not heard: LAUGH_FROM and LAUGH_TO are the two numbers to move if it is
+ * off. Read from the player's own disc once, on a thread of its own (38 MB), the two channels' sum decoded and
+ * brought to the mix's rate, and played by the host's mix at Options' Sound Effects Volume; nothing of a race reads
+ * it. */
+#ifndef _WIN32
+#include <pthread.h>
+#endif
+#define LAUGH_PATH "/movie/story06A.sfd"
+/* (2026-12-13: the owner picked this place by ear from six cut out as WAV files, "53.2 to 55.6 fits, a second
+ * shorter": the second is taken from its end) */
+#define LAUGH_FROM 53.20
+#define LAUGH_TO 54.60
+static int16_t *s_laugh;                 /* the samples, at the mix's rate, once ready */
+static int s_laugh_len;
+static _Atomic int s_laugh_state;        /* 0 not asked, 1 being read, 2 ready, -1 none (no file, not the stream expected) */
+static _Atomic int s_laugh_wanted;       /* asked for while it was being read: played when ready */
+static _Atomic unsigned s_laugh_serial;  /* bumped by each laugh asked: the mix starts it from its first sample */
+static unsigned s_laugh_seen;            /* (the mix's) */
+static int s_laugh_at = 1 << 30;         /* (the mix's) the next sample; past the end: none sounds */
+/* the audio stream of an MPEG program stream: every packet 0xC0's payload, in order (MPEG-1 packet headers: stuffing,
+ * the buffer's two bytes, the time stamps) */
+static uint8_t *sfd_audio(const uint8_t *d, size_t n, size_t *len)
+{
+    uint8_t *out = (uint8_t *)malloc(n / 8 + 4096);
+    size_t cap = n / 8 + 4096, at = 0, i = 0;
+    while (out && i + 6 <= n) {
+        if (d[i] != 0 || d[i + 1] != 0 || d[i + 2] != 1) {
+            i++;
+            continue;
+        }
+        const uint8_t id = d[i + 3];
+        if (id == 0xB9)
+            break;
+        if (id == 0xBA) {
+            i += 12;
+            continue;
+        }
+        if (id < 0xBB) {
+            i += 4;
+            continue;
+        }
+        const size_t ln = (size_t)d[i + 4] << 8 | d[i + 5], body = i + 6, end = body + ln;
+        if (end > n)
+            break;
+        if (id == 0xC0) {
+            size_t k = body;
+            while (k < end && d[k] == 0xFF)
+                k++;
+            if (k + 1 < end && (d[k] & 0xC0) == 0x40)
+                k += 2;
+            if (k < end)
+                k += (d[k] & 0xF0) == 0x20 ? 5 : (d[k] & 0xF0) == 0x30 ? 10 : 1;
+            if (k < end) {
+                if (at + (end - k) > cap) {
+                    cap = (at + (end - k)) * 2;
+                    uint8_t *more = (uint8_t *)realloc(out, cap);
+                    if (!more) {
+                        free(out);
+                        return NULL;
+                    }
+                    out = more;
+                }
+                memcpy(out + at, d + k, end - k);
+                at += end - k;
+            }
+        }
+        i = end;
+    }
+    *len = at;
+    return out;
+}
+static void laugh_read(void)
+{
+    int ok = 0;
+    const int32_t n = app_disc_entry_of(&app_the_disc, LAUGH_PATH);
+    uint8_t *file = NULL, *adx = NULL;
+    size_t adx_len = 0;
+    if (n >= 0) {
+        const uint32_t len = app_the_disc.e[n].length;
+        file = (uint8_t *)malloc(len);
+        if (file && app_disc_read(&app_the_disc, (uint32_t)n, 0, file, len) == (int64_t)len)
+            adx = sfd_audio(file, len, &adx_len);
+        free(file);
+    }
+    nax_adx a;
+    if (adx && nax_adx_open(&a, adx, adx_len) && a.channels >= 1 && a.channels <= 2 && a.rate >= 8000) {
+        const double rate = s_hm_on_device ? s_hm_rate : app_sound_rate;
+        const uint32_t b0 = (uint32_t)(LAUGH_FROM * a.rate) / 32u, b1 = (uint32_t)(LAUGH_TO * a.rate) / 32u + 1u;
+        const uint32_t lead = b0 > 8u ? 8u : b0;   /* (blocks decoded before it for the decoder's history) */
+        const uint32_t blocks = b1 - b0;
+        float *mono = (float *)calloc((size_t)blocks * 32u + 32u, sizeof(float));
+        nax_adx_channel ch[2];
+        memset(ch, 0, sizeof ch);
+        uint32_t got = 0;
+        for (uint32_t b = b0 - lead; mono && b < b1; b++) {
+            int16_t pcm[2][32];
+            int full = 1;
+            for (int c = 0; c < a.channels; c++)
+                if (!nax_adx_decode_block(&a, &ch[c], c, b, pcm[c]))
+                    full = 0;
+            if (!full)
+                break;
+            if (b >= b0) {
+                for (int i = 0; i < 32; i++)
+                    mono[got + (uint32_t)i] = a.channels == 2 ? ((float)pcm[0][i] + (float)pcm[1][i]) * 0.5f : (float)pcm[0][i];
+                got += 32u;
+            }
+        }
+        if (mono && got > a.rate / 2u && rate > 8000) {
+            float top = 1;
+            for (uint32_t i = 0; i < got; i++)
+                top = fmaxf(top, fabsf(mono[i]));
+            const int len = (int)((double)got * rate / a.rate);
+            int16_t *out = (int16_t *)malloc((size_t)len * sizeof(int16_t));
+            const int edge = (int)(rate * 0.03);   /* (30 ms in and out: the cut is inside the film's sound) */
+            for (int i = 0; out && i < len; i++) {
+                const double at = (double)i * a.rate / rate;
+                const uint32_t k = (uint32_t)at;
+                const float f = (float)(at - k), v = mono[k] + (mono[k + 1 < got ? k + 1 : k] - mono[k]) * f;
+                const float env = i < edge ? (float)i / (float)edge : i > len - edge ? (float)(len - i) / (float)edge : 1.0f;
+                out[i] = (int16_t)lrintf(v / top * 29000.0f * env);
+            }
+            if (out) {
+                s_laugh = out, s_laugh_len = len;
+                ok = 1;
+                app_say("sound: the laugh is ready: %s, %.2f to %.2f s, %u Hz, %d samples at %.0f Hz", LAUGH_PATH, LAUGH_FROM,
+                        LAUGH_TO, a.rate, len, rate);
+            }
+        }
+        free(mono);
+    }
+    free(adx);
+    if (!ok)
+        app_say("sound: no laugh: %s is not on the disc or not the stream expected", LAUGH_PATH);
+    atomic_store(&s_laugh_state, ok ? 2 : -1);
+    if (ok && atomic_exchange(&s_laugh_wanted, 0))
+        atomic_fetch_add(&s_laugh_serial, 1);
+}
+#ifdef _WIN32
+static DWORD WINAPI laugh_thread(LPVOID arg)
+{
+    (void)arg;
+    laugh_read();
+    return 0;
+}
+#else
+static void *laugh_thread(void *arg)
+{
+    (void)arg;
+    laugh_read();
+    return NULL;
+}
+#endif
+/* play 0: have it read (once; nothing more while it is being read or there is none); 1: the laugh, from its start */
+void app_sound_laugh(int play)
+{
+    int none = 0;
+    if (atomic_compare_exchange_strong(&s_laugh_state, &none, 1)) {
+#ifdef _WIN32
+        HANDLE h = CreateThread(NULL, 256 * 1024, laugh_thread, NULL, 0, NULL);
+        if (!h)
+            atomic_store(&s_laugh_state, -1);
+        else
+            CloseHandle(h);
+#else
+        pthread_t th;
+        if (pthread_create(&th, NULL, laugh_thread, NULL) != 0)
+            atomic_store(&s_laugh_state, -1);
+        else
+            pthread_detach(th);
+#endif
+    }
+    if (!play)
+        return;
+    const int st = atomic_load(&s_laugh_state);
+    if (st == 2)
+        atomic_fetch_add(&s_laugh_serial, 1);
+    else if (st == 1)
+        atomic_store(&s_laugh_wanted, 1);
+}
+static int laugh_heard(void)
+{
+    return atomic_load(&s_laugh_state) == 2 && (atomic_load(&s_laugh_serial) != s_laugh_seen || s_laugh_at < s_laugh_len);
+}
+static void laugh_mix(int16_t *lr, int frames)
+{
+    const unsigned serial = atomic_load(&s_laugh_serial);
+    if (serial != s_laugh_seen)
+        s_laugh_seen = serial, s_laugh_at = 0;
+    const float gain = (float)s_mix_effects / 100.0f;
+    for (int i = 0; i < frames && s_laugh_at < s_laugh_len; i++, s_laugh_at++) {
+        const float v = (float)s_laugh[s_laugh_at] * gain;
+        lr[2 * i] = clip16((float)lr[2 * i] + v);
+        lr[2 * i + 1] = clip16((float)lr[2 * i + 1] + v);
     }
 }
 
@@ -2423,7 +2682,7 @@ static void host_mix(int16_t *lr, int frames)
     const uint64_t over0 = s_host_over;
     hm_lock();
     const int decks = decks_heard();
-    if (decks || hm_heard(&s_fe) || tone_heard())
+    if (decks || hm_heard(&s_fe) || tone_heard() || laugh_heard())
         s_host_frames += (uint64_t)frames;
     hm_volume_step(frames, decks || hm_heard(&s_fe));
     if (decks)
@@ -2434,6 +2693,8 @@ static void host_mix(int16_t *lr, int frames)
     hm_unlock();
     if (tone_heard())
         tone_mix(lr, frames);
+    if (laugh_heard())
+        laugh_mix(lr, frames);
     said_take(lr, frames);
     if (s_host_over != over0) {   /* (fidelity-1: a moment over full scale: 100 ms after the last) */
         if (s_host_at - s_host_last_over >= (uint64_t)(0.1 * s_dev_rate) || s_host_last_over == (uint64_t)1 << 62)
@@ -2503,7 +2764,7 @@ static void sound_out(const int16_t *lr_game, int frames)
     int16_t mixed[2 * 4096];
     const int16_t *lr = lr_game;
     /* the host's music here, on the game's clock, only with no device to play it (or a --wav file: s_hm_on_device) */
-    const int host = !s_hm_on_device && (decks_heard() || hm_heard(&s_fe) || tone_heard());
+    const int host = !s_hm_on_device && (decks_heard() || hm_heard(&s_fe) || tone_heard() || laugh_heard());
     const int fade = s_out != 1 || s_out_to != 1;
     const int outgoing = s_lf_r != s_lf_w;
     if ((fade || outgoing || host) && frames <= 4096) {

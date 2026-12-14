@@ -41,6 +41,7 @@
 #include "app_start.h"
 #include "app_version.h"
 #include "ppc_mtx_check.h"
+#include "app_mirror.h"
 
 /* the control block's words the host writes (port/facts/game.tsv; the core's names) */
 #define CTL(off) (SIM_IMG_CONTROL + (uint32_t)(off))
@@ -1193,6 +1194,142 @@ static int step_site_body(void)
         }
     }
     const int running = app_r32(CTL_RUNNING) != 0;
+    /* A game mode's first person view (app_mirror.h app_mirror_mode_fpv: the fork's party.fzmode, the viewed racer's
+     * TEXT reads FPV): the shown race's camera held in view 0 by the game's own setter (fn_1_715C, as the demo's drive
+     * below; the view is the record's +0xA4), and the view it had given back when the word goes. The race does not
+     * read the view (raceview.py: a replay in another view gives the same checksums). */
+    if (running && !app_race_background) {
+        static int16_t s_fp_was = -1;   /* the view before the mode took it; -1: not taken */
+        const uint32_t cr = app_r32(SIM_BSS(0xF6C));
+        if (cr) {
+            typedef void (*fn_view)(int32_t, int32_t);
+            const int16_t v = (int16_t)app_r16(cr + 0xA4);
+            if (app_mirror_mode_fpv()) {
+                if (v != 0) {
+                    if (s_fp_was < 0) {
+                        s_fp_was = v;
+                        app_say("step %u: the game mode's first person view: from view %d", app_r32(CTL_STEP), v);
+                    }
+                    ((fn_view)sim_fn_host(SIM_MAIN_REL + SIM_REL_TEXT + 0x715Cu))(0, 0);
+                }
+            } else if (s_fp_was >= 0) {
+                /* given back, and again through FP_BACK frames should the view read as the first person's once more
+                 * (the owner, 2026-12-13: an effect must be undone "even while the machine is being restored": a
+                 * wreck's and a restore's cameras are the game's own, and the view word may be written under them) */
+                enum { FP_BACK = 240 };
+                static int s_fp_left;
+                if (s_fp_left == 0) {
+                    s_fp_left = FP_BACK;
+                    app_say("step %u: the game mode's first person view is over: back to view %d", app_r32(CTL_STEP), s_fp_was);
+                }
+                if (v != s_fp_was && (v == 0 || s_fp_left == FP_BACK))
+                    ((fn_view)sim_fn_host(SIM_MAIN_REL + SIM_REL_TEXT + 0x715Cu))(0, s_fp_was);
+                if (--s_fp_left == 0)
+                    s_fp_was = -1;
+            }
+        }
+    }
+    /* A game mode's speed bomb begins to burn for the viewed racer (app_mirror.h app_mirror_mode_bomb: the fork's
+     * party.fzmode): Blood Falcon laughs (the owner, 2026-12-13), the laugh of the film before story chapter 6
+     * (app_sound.c app_sound_laugh: read from the disc while such a mode's race runs, so it is there when wanted).
+     * Not again within LAUGH_GAP steps. Sound alone: nothing of the race is read from it. */
+    if (running && !app_race_background) {
+        enum { LAUGH_GAP = 420 };
+        void app_sound_laugh(int play);
+        static uint32_t s_step_was, s_laugh_next;
+        static int s_bomb_was;
+        const uint32_t step = app_r32(CTL_STEP);
+        if (step < s_step_was)   /* (another race) */
+            s_laugh_next = 0, s_bomb_was = 0;
+        s_step_was = step;
+        if (app_mirror_mode_left() >= 0 || app_mirror_mode_boost() >= 0)   /* (a timed mode of the fork's: have the laugh read) */
+            app_sound_laugh(0);
+        /* A wreck in a mode that says so (app_mirror.h app_mirror_mode_dead; the owner, 2026-12-13: "the black death
+         * screen, going black and mute abruptly, with a funny text"): every sound out while the sign stands, never
+         * longer than DEAD_MOST steps in a row (a sign left standing must not leave the program silent) */
+        {
+            enum { DEAD_MOST = 20 * 60 };
+            void app_sound_mode_mute(int on);
+            static uint32_t s_dead_steps;
+            s_dead_steps = app_mirror_mode_dead() ? s_dead_steps + 1 : 0;
+            app_sound_mode_mute(s_dead_steps > 0 && s_dead_steps < DEAD_MOST);
+        }
+        /* The own machine's alarm at its last energy in such a mode (the owner, 2026-12-13: "in critical state I do
+         * not hear my own machine beep, only the others"; then, of a tick of ours, "the wrong sound"). The game's
+         * alarm (fn_1_A3C78, called from each car's effects under 25 energy, every 15 frames under 15) plays its
+         * sound 0xA9090F00 only for a car one of its sound channels holds as a player's (main.rel .bss 0x6EA98:
+         * +0x82C the channels, +0x74C each 0x14: +1 the car, +2 in use). Where no channel holds the own machine
+         * the program plays that same sound through the game's own player (fn_1_A2D84), at the game's pace, while
+         * the own machine drives at 1.5 energy or less in a race whose TIME LEFT or BOOST IN label reads. */
+        {
+            static uint32_t s_low_steps;
+            static int s_low_said;
+            const int own = sim_seat_own();
+            int low = 0, games = 0;
+            if ((app_mirror_mode_left() >= 0 || app_mirror_mode_boost() >= 0) && own >= 0 && !app_mirror_mode_dead()) {
+                const uint32_t M = sim_img_machine((uint32_t)own), sound = SIM_BSS(0x6EA98);
+                const uint32_t car = app_r16(M + 4);
+                low = sim_gf(M + SIM_IMG_MACHINE_ENERGY) <= 1.5f && !(app_r32(M) & (0x80u | 0x800u | 0x10000u));
+                const int n = (int8_t)(uint32_t)sim_g8(sound + 0x82C);
+                for (int i = 0; i < n && i < 4; i++)
+                    games |= (uint32_t)sim_g8(sound + 0x74C + 0x14u * (uint32_t)i + 1) == car && (uint32_t)sim_g8(sound + 0x74C + 0x14u * (uint32_t)i + 2) != 0;
+                if (low && !s_low_said) {
+                    s_low_said = 1;
+                    app_say("step %u: the own machine's alarm: seat %d, car %u, the game's %d sound channels hold cars %u %u %u %u "
+                            "(in use %u %u %u %u): the alarm is %s",
+                            step, own, car, n, (uint32_t)sim_g8(sound + 0x74D), (uint32_t)sim_g8(sound + 0x761), (uint32_t)sim_g8(sound + 0x775), (uint32_t)sim_g8(sound + 0x789),
+                            (uint32_t)sim_g8(sound + 0x74E), (uint32_t)sim_g8(sound + 0x762), (uint32_t)sim_g8(sound + 0x776), (uint32_t)sim_g8(sound + 0x78A),
+                            games ? "the game's own" : "played by the program");
+                    fflush(stderr);
+                }
+            }
+            if (!low)
+                s_low_said = 0;
+            s_low_steps = low ? s_low_steps + 1 : 0;
+            if (low && !games && s_low_steps % 15 == 1)
+                ((void (*)(uint32_t))sim_fn_host(SIM_TEXT(0xA2D84)))(0xA9090F00u);
+        }
+        /* The boost held off while a mode's label reads BOOST IN (app_mirror.h app_mirror_mode_boost; the owner,
+         * 2026-12-13: "unlock the boost only after 45 seconds"): the mode language can take a seat's boost for the
+         * rest of a race (`boost s off`) and has no word that gives it back, so the program sets that word's bits for
+         * every seat each step while the label reads and clears them the step it is gone. A function of the race's
+         * own memory, step by step: a rewind and a replay see the same. Only a race whose label read so is touched.
+         * The game's own first-lap rule (the rule word's bit 0x10: app_core.h app_core_boost_from_start) is cleared
+         * each step the label reads and set the step it goes, so the game's YOU GOT BOOST POWER and its coloured
+         * bar come then and not at the start (the owner, 2026-12-13); the mode shows the label from the countdown
+         * on, so the bit is gone before GO. */
+        {
+            /* (s_held: 0 a race without the label, 1 held, 2 given. Given, the rule's bit is set again every step
+             * of that race, while the mode's TIME LEFT reads: whatever clears it must not take the boost back) */
+            static int s_held;
+            const int hold = app_mirror_mode_boost() >= 0;
+            const int given = !hold && s_held && app_mirror_mode_left() >= 0;
+            if (hold || given) {
+                const uint32_t word = app_core_mode_boost_word();
+                if (word)
+                    /* (bits 30 and 31 are no seat's, for hud_move.cpp: 30 the held bar's look, 31 this mode's own
+                     * places, the DISTANCE part's nudge) */
+                    app_w32(word, hold ? 0xFFFFFFFFu : 0x80000000u);
+                const uint32_t rules = app_core_boost_from_start(!hold);
+                if ((hold ? 1 : 2) != s_held) {
+                    app_say("step %u: the game mode's boost is %s (the rule word was %08x)", step,
+                            hold ? "held off (BOOST IN)" : "given", rules);
+                    fflush(stderr);
+                }
+            }
+            s_held = hold ? 1 : given ? 2 : 0;
+        }
+        const int bomb = app_mirror_mode_bomb() > 0;
+        if (bomb && !s_bomb_was && step >= s_laugh_next) {
+            app_sound_laugh(1);
+            s_laugh_next = step + LAUGH_GAP;
+            app_say("step %u: the game mode's speed bomb burns: the laugh", step);
+        }
+        s_bomb_was = bomb;
+    } else {
+        void app_sound_mode_mute(int on);
+        app_sound_mode_mute(0);   /* (no race shown: nothing of a mode's mutes) */
+    }
     if (s_rewinding && !app_race_background && (!running || !s_demo || core)) {   /* (the drive's race gone under it) */
         app_core_drive_stop();
         s_rewinding = 0;
