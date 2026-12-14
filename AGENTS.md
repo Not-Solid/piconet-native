@@ -48,11 +48,11 @@ A change is trusted for what was checked, not for who wrote it. Three layers, ea
 
 | Layer | What it shows | Where it runs | Task |
 |---|---|---|---|
-| Hosted gates | `switches`, `race-sites`, float and input vectors, fzmode | CI on every push and PR | in `ci.yml` |
+| Hosted gates | `switches`, `race-sites`, float and input vectors (x86-64 and `arm64-vectors`), fzmode | CI on every push and PR | in `ci.yml` |
 | Evidence check | the PR names its issue and its evidence table is filled in | CI (`pr-evidence.yml`, `port/native/tools/agents/pr_evidence.py`) | T-WF.2 |
 | The real program | the driver's start report and smoke run, the exact gate; on arm64 and Android the same runs, compared with x86 | the owner's machine (or an arm64 box with the disc), before `land.sh` | L-ANDROID.8, L-ARM.6 |
 
-A pull request is merged only when the hosted gate (`checks`) and the evidence check are green.
+A pull request is merged only when the hosted gates (`checks`, `arm64-vectors`) and the evidence check are green.
 What a hosted runner cannot run (disc, GPU) is in the evidence table with where it was run, or marked unverified.
 
 ## For an agent: the commands
