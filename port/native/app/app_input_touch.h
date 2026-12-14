@@ -74,23 +74,6 @@ void app_tilt_calibrate(app_tilt_state *t, float gx, float gy);
 /* the stick's x (-32768..32767 as SDL's axis; 0 straight) */
 int16_t app_tilt_step(app_tilt_state *t, const app_tilt_cfg *c, float gx, float gy);
 
-/* ---- the menus by touch (L-ANDROID.4): a finger dragged up or down scrolls, as the mouse's wheel ----
- * SDL makes a tap the left button's press and release (SDL_HINT_TOUCH_MOUSE_EVENTS), so taps need nothing here. A
- * finger that moves more than APP_TOUCH_DRAG_START of the height from where it went down is a drag: from then on each
- * APP_TOUCH_NOTCH of the height it moves is one notch of the wheel (down: +, the list follows the finger), and the
- * press it began with is no click (app_window_sdl.c drops its release). One finger at a time: the first one down. */
-#define APP_TOUCH_DRAG_START 0.03f
-#define APP_TOUCH_NOTCH 0.06f
-typedef struct app_touch_scroll {
-    uint64_t id;
-    int down, dragging;
-    float y0, y_used;   /* where it went down; how far the notches given so far took it */
-} app_touch_scroll;
-enum { APP_TOUCH_EV_DOWN, APP_TOUCH_EV_MOVE, APP_TOUCH_EV_UP };
-/* one finger event (y: 0..1 of the window); *notches: the wheel's notches it gives (whole); returns 1 at the moment a
- * drag starts (the press is no click then) */
-int app_touch_scroll_step(app_touch_scroll *s, int ev, uint64_t id, float y, int *notches);
-
 /* ---- the program's side (app_input_touch_sdl.c): SDL's touch screens and accelerometer -> the virtual gamepad ----
  * Options > GAME "Touch pad" (settings.json touchPad: on by default on Android, off elsewhere) and "Tilt steering"
  * (tiltSteering, off by default; tiltRange and tiltDeadZone in whole degrees, default 30 and 3). The pad "Piconet

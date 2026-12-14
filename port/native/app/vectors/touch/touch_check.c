@@ -91,25 +91,6 @@ static void fixed(void)
     app_touch_step(&s, &l, aspect, &stt, 1, &o);
     CHECK(o.buttons == 1u << APP_TOUCH_BTN_START && o.axis[APP_TOUCH_AXIS_TRIGGER_L] == 0, "Start");
 
-    /* the menus' drag: a tap is no drag; 0.2 of the height down is a drag and 3 notches (0.06 each) */
-    app_touch_scroll sc = {0};
-    int notch, got = 0;
-    app_touch_scroll_step(&sc, APP_TOUCH_EV_DOWN, 5, 0.5f, &notch);
-    CHECK(!app_touch_scroll_step(&sc, APP_TOUCH_EV_MOVE, 5, 0.51f, &notch) && notch == 0, "tap wobble");
-    CHECK(app_touch_scroll_step(&sc, APP_TOUCH_EV_MOVE, 5, 0.54f, &notch) == 1 && notch == 0, "drag starts");
-    for (int k = 1; k <= 20; k++) {
-        app_touch_scroll_step(&sc, APP_TOUCH_EV_MOVE, 5, 0.54f + 0.008f * (float)k, &notch);
-        got += notch;
-    }
-    CHECK(got == 3, "drag notches %d", got);
-    app_touch_scroll_step(&sc, APP_TOUCH_EV_MOVE, 6, 0.1f, &notch);
-    CHECK(notch == 0, "a second finger scrolls nothing");
-    app_touch_scroll_step(&sc, APP_TOUCH_EV_UP, 5, 0.7f, &notch);
-    CHECK(!sc.down, "lifted");
-    app_touch_scroll_step(&sc, APP_TOUCH_EV_DOWN, 7, 0.8f, &notch);
-    app_touch_scroll_step(&sc, APP_TOUCH_EV_MOVE, 7, 0.6f, &notch);
-    CHECK(notch == -3 && sc.dragging, "up: %d", notch);
-
     /* tilt */
     CHECK(app_tilt_sine(30) == 0.5f && app_tilt_sine(90) == 1.0f && app_tilt_sine(0) == 0.0f, "sine table");
     app_tilt_cfg c;

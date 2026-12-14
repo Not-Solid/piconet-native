@@ -106,39 +106,6 @@ void app_touch_step(app_touch_state *s, const app_touch_layout *l, float aspect,
     }
 }
 
-/* ---- the menus by touch ---- */
-int app_touch_scroll_step(app_touch_scroll *s, int ev, uint64_t id, float y, int *notches)
-{
-    *notches = 0;
-    if (ev == APP_TOUCH_EV_DOWN) {
-        if (!s->down)
-            s->down = 1, s->dragging = 0, s->id = id, s->y0 = y, s->y_used = y;
-        return 0;
-    }
-    if (!s->down || id != s->id)
-        return 0;
-    if (ev == APP_TOUCH_EV_UP) {
-        s->down = 0, s->dragging = 0;
-        return 0;
-    }
-    int started = 0;
-    if (!s->dragging) {
-        const float d = y - s->y0;
-        if (d > APP_TOUCH_DRAG_START || d < -APP_TOUCH_DRAG_START)
-            s->dragging = 1, started = 1, s->y_used = s->y0;
-    }
-    if (s->dragging) {
-        const float d = y - s->y_used;
-        const int n = (int)(d / APP_TOUCH_NOTCH);   /* (toward 0: the rest waits for more movement) */
-        if (n) {
-            const float step = (float)n * APP_TOUCH_NOTCH;
-            s->y_used = s->y_used + step;
-            *notches = n;
-        }
-    }
-    return started;
-}
-
 /* ---- tilt ---- */
 static const float k_sine[91] = {
 0.0f, 0.017452405765652657f, 0.03489949554204941f, 0.0523359552025795f, 0.06975647062063217f, 0.08715574443340302f,
