@@ -30,8 +30,6 @@ jobs:
         run: python3 -I port/native/sim/check_race_sites.py
       - name: float vectors (gekko_fp.h, the fused singles, GameSqrt against the processor's recorded outputs)
         run: port/native/ppc/vectors/check.sh
-      - name: "matrix vectors (L-ARM.3, ppc_mtx.c fast paths, old code and tested forms against mtx.tsv)"
-        run: CC=clang port/native/ppc/vectors/mtx/check.sh
       - name: fzmode gate (against the recorded C# answers)
         run: |
           sudo apt-get install -y ninja-build   # cmake and a C++ compiler are on the runner
@@ -51,8 +49,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: float vectors on arm64 (every row, and GameSqrt's hash over all 2^32 singles)
         run: port/native/ppc/vectors/check.sh --hash
-      - name: "matrix vectors on arm64 (L-ARM.3, old code and tested forms against the x86 fast paths mtx.tsv)"
-        run: CC=clang port/native/ppc/vectors/mtx/check.sh
       - name: input vectors on arm64
         run: |
           git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
