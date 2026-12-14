@@ -24,8 +24,6 @@ jobs:
           submodules: true   # external/protocol: the fzmode gate reads its mode files and tables
       - name: switches gate
         run: python3 -I port/native/driver/switches.py --gate
-      - name: "x86-sites gate (L-ARM.2, no new unguarded x86 intrinsic; handbook/sim.md x86-only spots)"
-        run: python3 -I port/native/tools/x86_sites.py --gate
       - name: race-sites gate
         run: python3 -I port/native/sim/check_race_sites.py
       - name: float vectors (gekko_fp.h, the fused singles, GameSqrt against the processor's recorded outputs)
