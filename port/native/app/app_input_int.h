@@ -69,20 +69,9 @@ typedef struct app_input_sdl {
     int (SIM_HOSTCALL *GetVersion)(void);
     const char *(SIM_HOSTCALL *GetRevision)(void);
     SDL_hid_device_info *(SIM_HOSTCALL *hid_get_device_info)(SDL_hid_device *);   /* (optional: NULL when SDL has none) */
-    /* (optional, all: the touch pad and tilt, app_input_touch_sdl.c; NULL when SDL has none) */
-    SDL_TouchID *(SIM_HOSTCALL *GetTouchDevices)(int *);
-    SDL_Finger **(SIM_HOSTCALL *GetTouchFingers)(SDL_TouchID, int *);
-    SDL_SensorID *(SIM_HOSTCALL *GetSensors)(int *);
-    SDL_SensorType (SIM_HOSTCALL *GetSensorTypeForID)(SDL_SensorID);
-    SDL_Sensor *(SIM_HOSTCALL *OpenSensor)(SDL_SensorID);
-    bool (SIM_HOSTCALL *GetSensorData)(SDL_Sensor *, float *, int);
-    SDL_DisplayID (SIM_HOSTCALL *GetPrimaryDisplay)(void);
-    SDL_DisplayOrientation (SIM_HOSTCALL *GetCurrentDisplayOrientation)(SDL_DisplayID);
 } app_input_sdl;
 extern app_input_sdl app_input_sdl_fns;
 extern int app_input_sdl_on;   /* the table is bound and SDL's gamepads are up */
-/* the touch pad and tilt (app_input_touch_sdl.c): once a field, after the test pads; HIDDEN: a test's start (never) */
-void app_input_touch_frame(int hidden);
 
 /* ---- devices (app_input.c): BACKEND/INDEX/NAME, the names the launcher writes ---- */
 #define APP_INPUT_DEVICES 16

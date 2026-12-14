@@ -36,8 +36,6 @@ jobs:
         run: port/native/ppc/vectors/check.sh
       - name: "matrix vectors (L-ARM.3, ppc_mtx.c fast paths, old code and tested forms against mtx.tsv)"
         run: CC=clang port/native/ppc/vectors/mtx/check.sh
-      - name: "touch and tilt vectors (L-ANDROID.5/6, app_input_touch.c against touch.tsv)"
-        run: port/native/app/vectors/touch/check.sh && CC=clang port/native/app/vectors/touch/check.sh
       - name: fzmode gate (against the recorded C# answers)
         run: |
           sudo apt-get install -y ninja-build   # cmake and a C++ compiler are on the runner
@@ -86,8 +84,6 @@ jobs:
         run: CC=clang port/native/app/tools/entry-cpu-test.sh
       - name: "context switch on arm64 (L-ARM.5, sim_arena.c's AArch64 sim_ctx_switch)"
         run: CC=clang port/native/sim/tests/ctx_check.sh
-      - name: "touch and tilt vectors on arm64 (L-ANDROID.5/6, against the x86-64 touch.tsv)"
-        run: port/native/app/vectors/touch/check.sh && CC=clang port/native/app/vectors/touch/check.sh
       - name: "host units on arm64 (L-ARM.5, every host unit compiled natively)"
         run: |
           sudo apt-get install -y -q clang-19 > /dev/null

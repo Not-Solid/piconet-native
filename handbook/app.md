@@ -1558,37 +1558,6 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
 - **Logs**: `mirror: Mirror mode on|off`, `mirror: the game mode's mirror on|off`, `mirror: the first mirrored picture:
   N views, C columns`, at the end `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
-## Touch and tilt (L-ANDROID.5, L-ANDROID.6, 2026-12-13)
-
-- **What it is**: Options > GAME "Touch pad" (settings.json `touchPad`: on by default on Android, off elsewhere) and
-  "Tilt steering" (`tiltSteering`, off; `tiltRange` and `tiltDeadZone` in whole degrees, default 30 and 3, no row).
-  Each row shows only when SDL knows a touch screen, an accelerometer. While either is on, `app_input_touch_sdl.c`
-  plugs an SDL virtual gamepad "Piconet Touch" and sets its buttons and axes once a field (app_input.c poll_frame, after
-  the test pads). The ports read and map it like any other pad: the game sees ordinary pad input, and only the port's
-  pad bytes enter a race, a replay or the net. A race with touch or tilt is as exact as any other.
-- **The rules** (`app_input_touch.c/.h`, pure, no SDL): the stick floats, taken by a finger going down left of 0.45 of
-  the width under the top band, centred where it went down, full lock at 0.12 of the height away (clamped to the
-  circle). A, B, X, Y and Z are discs measured from the right edge in window heights; the top band (0.22) is L on the
-  left half and R on the right (triggers full), Start a disc at its middle. Tilt: the gravity vector in the window's axes
-  gives s = gx / |(gx, gy)|, smoothed (`s_f += (s - s_f) * 0.35`), less the centre; dead zone and range are the sines of
-  whole degrees from a table (no libm); under 2 m/s^2 (flat) it fades back to straight. Straight is the tilt when tilt
-  turns on (`app_input_tilt_recentre`). Tilt steers the stick across while no finger holds the on-screen stick.
-- **Axes**: SDL gives the accelerometer in the device's natural (portrait) axes; `window_gravity` turns them by
-  `SDL_GetCurrentDisplayOrientation` (landscape: right side up). Unverified on a device: if steering is the wrong way
-  round on one, the orientation table is where to look.
-- **The look**: `hud_frame` (app_menu.c) hands the discs to the menu (`menu_set_touch_view`), drawn over the race only
-  (menu_options.c `opt_hud_draw`), held controls lit. The menu itself is not touch-driven yet (L-ANDROID.4).
-- **Evidence**: `port/native/app/vectors/touch/check.sh`: fixed checks (a finger on A is A, full lock, dead zone,
-  invert, flat, calibration) and 31 seeded runs of 2400 frames, every frame's pad state hashed against `touch.tsv`
-  recorded on x86-64, built at -O2 and -O0 with gcc and clang. CI runs it on x86-64 and on the arm64 runner: the same
-  hashes. Both files turn off fused multiply-add themselves (`#pragma STDC FP_CONTRACT OFF`, GCC's `fp-contract=off`):
-  without it AArch64 gave 6 different runs (checked under qemu).
-- **Known open**: not run on a device (no emulator touch or sensor test yet); the discs are placed in window fractions
-  while the picture may be letterboxed (a picture shape other than the window's draws them off their touch areas);
-  tilt steers only the touch pad, not a Bluetooth controller beside it; "a replay recorded with touch plays back
-  equal" (the issues' evidence) needs the program and a disc: it follows from the pad bytes being what is recorded, not
-  shown here.
-
 ## Party mode (party-1, 2026-12-13)
 
 `app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): every interval (a parameter, 30 s

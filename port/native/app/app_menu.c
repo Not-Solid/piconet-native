@@ -34,7 +34,6 @@
 #include "app_core.h"
 #include "app_hud.h"
 #include "app_mirror.h"
-#include "app_input_touch.h"
 #include "app_boot.h"
 #include "app_card.h"
 #include "app_paths.h"
@@ -1888,18 +1887,6 @@ static int option_look(int item, int port, menu_opt_look *o)
         else
             toggle(o, s.mirror_mode);
         break;
-    case MENU_OPT_TOUCH_PAD:   /* (no row without a touch screen: app_input_touch.h) */
-        if (!app_input_touch_available())
-            o->kind = MENU_OPT_HIDE;
-        else
-            toggle(o, s.touch_pad);
-        break;
-    case MENU_OPT_TILT_STEERING:   /* (no row without an accelerometer) */
-        if (!app_input_tilt_available())
-            o->kind = MENU_OPT_HIDE;
-        else
-            toggle(o, s.tilt_steering);
-        break;
     case MENU_OPT_MONITOR: {   /* (one value between arrows: the screens' words are long) */
         const int at = display_at(s.display);
         if (s_ndisplay < 2)
@@ -2248,7 +2235,6 @@ static void apply_now(const app_settings *s)
     gfx_set_motion_blur_shutter_ms(s->motion_blur_shutter);   /* (and its shutter, the same way) */
     gfx_set_per_pixel_lighting(s->per_pixel_lighting);   /* Per-pixel lighting (gfx.h): once its pipelines are made */
     app_mirror_set(s->mirror_mode);   /* Mirror mode (app_mirror.h): the picture, the steering, the tags, map and sound at once */
-    app_input_touch_set(s->touch_pad, s->tilt_steering, s->tilt_range, s->tilt_dead);   /* Touch pad, Tilt steering: at once */
     progress_set_follow(s->follow_progression);
     emblem_show_others(s->show_other_emblems);   /* from the next race's set-up (menu_emblem.h) */
     app_presence_setting(s->show_on_discord);    /* Discord status: the card shown or cleared at once (app_presence.h) */
@@ -2351,16 +2337,6 @@ static void option_step(int item, int port, int step)
         if (!app_mirror_available())
             return;   /* (hidden: this Aurora has no mirror; the setting kept as it is) */
         flag = &s.mirror_mode;
-        break;
-    case MENU_OPT_TOUCH_PAD:
-        if (!app_input_touch_available())
-            return;
-        flag = &s.touch_pad;
-        break;
-    case MENU_OPT_TILT_STEERING:   /* (turned on: straight is the tilt then, app_input_touch_set) */
-        if (!app_input_tilt_available())
-            return;
-        flag = &s.tilt_steering;
         break;
     case MENU_OPT_SKIP_COURSE_INTRO: flag = &s.skip_course_intro; break;   /* (read at each race's entry: app_direct.c) */
     case MENU_OPT_DISCORD: flag = &s.show_on_discord; break;   /* (apply_now tells app_presence.c) */
@@ -2661,31 +2637,6 @@ static void hud_frame(double t)
     const struct menu_pad_view v = {pad.button, pad.stick_x, pad.stick_y, pad.substick_x, pad.substick_y, pad.trigger_l,
                                     pad.trigger_r};
     menu_set_pad_view(inputs_on && pad.connected ? &v : NULL);
-    {   /* the touch pad's look (app_input_touch.h): its discs over the race */
-        app_touch_layout l;
-        uint32_t held;
-        int stick;
-        float st[4];
-        if (app_input_touch_overlay(&l, &held, &stick, st)) {
-            const float aspect = app_window_width > 0 && app_window_height > 0
-                                     ? (float)app_window_width / (float)app_window_height : 16.0f / 9.0f;
-            struct menu_touch_view tv = {0};
-            const app_touch_zone *z[5] = {&l.a, &l.b, &l.x, &l.y, &l.z};
-            static const unsigned bit[5] = {APP_TOUCH_BTN_SOUTH, APP_TOUCH_BTN_EAST, APP_TOUCH_BTN_WEST, APP_TOUCH_BTN_NORTH,
-                                            APP_TOUCH_BTN_RSHOULDER};
-            for (int i = 0; i < 5; i++) {   /* (x measured from the right edge, in heights) */
-                tv.disc[tv.n][0] = (aspect - z[i]->x) / aspect, tv.disc[tv.n][1] = z[i]->y, tv.disc[tv.n][2] = z[i]->r;
-                tv.held[tv.n++] = (held >> bit[i] & 1) != 0;
-            }
-            tv.disc[tv.n][0] = 0.5f + l.start.x / aspect, tv.disc[tv.n][1] = l.start.y, tv.disc[tv.n][2] = l.start.r;
-            tv.held[tv.n++] = (held >> APP_TOUCH_BTN_START & 1) != 0;
-            tv.stick = stick, tv.stick_r = l.stick_radius;
-            for (int i = 0; i < 4; i++)
-                tv.stick_at[i] = st[i];
-            menu_set_touch_view(&tv);
-        } else
-            menu_set_touch_view(NULL);
-    }
     if (!(app_menu_script && s_spad.on))   /* (a script's pad: its own, script_events) */
         menu_set_pad_raw(pad.connected ? &v : NULL);
     /* the window: live while a race reads the pad (the menu off, or the player driving the demo), at rest otherwise, as
