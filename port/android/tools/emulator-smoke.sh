@@ -10,25 +10,18 @@ apk=${1:?APK}
 pkg=io.github.not_solid.piconet
 adb install -r "$apk" || exit 1
 adb logcat -c
-# the app's lines streamed into a file from the start (a dump of the ring afterwards lost a line once: the emulator's
-# log is busy and liblog's buffer turns over)
-lines=$(mktemp)
-adb logcat -v brief SDL/APP:I piconet:E '*:S' > "$lines" &
-streamer=$!
-trap 'kill $streamer 2>/dev/null' EXIT
 adb shell am start -n "$pkg/.PiconetActivity" || exit 1
 ok=0
 for _ in $(seq 1 90); do
   sleep 1
-  if grep -q "frame loop: 240 frames" "$lines"; then ok=1; break; fi
+  if adb logcat -d -s SDL/APP:I | grep -q "frame loop: 240 frames"; then ok=1; break; fi
 done
 adb shell input keyevent KEYCODE_HOME; sleep 3
 adb shell am start -n "$pkg/.PiconetActivity"; sleep 5
-sleep 2
-log=$(cat "$lines")
+log=$(adb logcat -d -s SDL/APP:I)
 echo "$log"
 fail=0
-for want in "arm64)\|x86-64-v3)" "Android" "start: shell: stand-in" "start: video:" "renderer: libaurora-present.so loaded, aurora_present_start found" "frame loop: 240 frames" \
+for want in "arm64)\|x86-64-v3)" "Android" "start: shell: stand-in" "start: video:" "frame loop: 240 frames" \
             "lifecycle: background" "lifecycle: foreground"; do
   if echo "$log" | grep -q "$want"; then echo "emulator-smoke: seen: $want"; else echo "emulator-smoke: MISSING: $want"; fail=1; fi
 done

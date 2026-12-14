@@ -126,11 +126,7 @@ bool start(const char* title, uint32_t width, uint32_t height) noexcept {
   // (SDL's hints are the process's: the host's windows and pads take them too)
   SDL_SetHint(SDL_HINT_SCREENSAVER_INHIBIT_ACTIVITY_NAME, title);
   SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE_RUMBLE_BRAKE, "1");
-#ifdef __ANDROID__
-  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");  // (L-ANDROID.4: a tap is the left button, the menus' pointer)
-#else
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");  // (touch and mouse as separate sources)
-#endif
   SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
   if (!SDL_InitSubSystem(SDL_INIT_EVENTS | SDL_INIT_VIDEO)) {
     Log.error("Error initializing SDL: {}", SDL_GetError());

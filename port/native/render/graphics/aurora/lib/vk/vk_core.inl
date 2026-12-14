@@ -45,8 +45,6 @@ bool open_loader() {
 #else
   void* m = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
   if (m == nullptr)
-    m = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);  // (Android's loader has no .1)
-  if (m == nullptr)
     return false;
   vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(m, "vkGetInstanceProcAddr"));
 #endif

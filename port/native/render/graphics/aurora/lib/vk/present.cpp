@@ -21,8 +21,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <vulkan/vulkan_win32.h>
-#elif defined(__ANDROID__)
-#include <vulkan/vulkan_android.h>  // (L-ANDROID.3: the surface of SDL's ANativeWindow)
 #elif defined(__linux__)
 #include <X11/Xlib.h>
 #include <vulkan/vulkan_xlib.h>
@@ -484,8 +482,6 @@ std::vector<const char*> instance_extensions() {
   add(VK_KHR_SURFACE_EXTENSION_NAME);
 #ifdef _WIN32
   add(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-#elif defined(__ANDROID__)
-  add(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
 #elif defined(__linux__)
   add(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
   add(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
@@ -511,13 +507,6 @@ VkSurfaceKHR make_surface(const Instance& in, SDL_Window* window, void* hostWind
   const auto create = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(gipa(instance, "vkCreateWin32SurfaceKHR"));
   if (info.hwnd != nullptr && create != nullptr)
     r = create(instance, &info, nullptr, &s), how = hostWindow != nullptr ? "the host's window (win32)" : "the SDL window (win32)";
-#elif defined(__ANDROID__)
-  (void)hostWindow;  // (Android: always SDL's own window, its ANativeWindow)
-  VkAndroidSurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-  info.window = static_cast<ANativeWindow*>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr));
-  const auto create = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(gipa(instance, "vkCreateAndroidSurfaceKHR"));
-  if (create != nullptr && info.window != nullptr)
-    r = create(instance, &info, nullptr, &s), how = "the SDL window (android)";
 #elif defined(__linux__)
   const char* driver = SDL_GetCurrentVideoDriver();
   if (driver != nullptr && std::strcmp(driver, "wayland") == 0 && window != nullptr) {
