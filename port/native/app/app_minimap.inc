@@ -13,8 +13,6 @@
 //     Made once a course and size on a thread of its own (a few milliseconds: never on the game's thread). The view
 //     is always the game's own: the recomp's C-stick turn and tilt of the map is not here (the owner, 2026-11-17: the
 //     C-stick does nothing in a race).
-//   - The turn (the fork's owner, 2026-12-13: "the minimap should turn with the way driven, up always ahead"): the
-//     road's picture and every dot are turned about the square's middle so that your dot's way is up (Draw).
 //   - The dots: the recomp's sizes (a racer 0.011 of the square, you and the leader 0.0175, a dark rim 0.005 at 0.85,
 //     your white ring) in the core's order, each one textured quad (a disc image made at the dot's size in the frame
 //     buffer's pixels, its fill white and its rim black, times the machine's colour: one draw for all the small dots,
@@ -313,12 +311,6 @@ struct Drawing
   u32 frames = 0;
   double draw_ms = 0, draw_most = 0;  // the drawing's own time on the game thread (its calls to menu_gx included)
   bool told_char = false;
-  // the map turned so that the way the followed machine moves is up (the owner, 2026-12-13): the turn drawn, the
-  // turn it eases to, and that machine's dot at the drawing before
-  float turn = 0, turn_to = 0;
-  bool you_seen = false;
-  float you_x = 0, you_y = 0;
-  double turn_at = 0;
 };
 Drawing s_d;
 
@@ -513,8 +505,6 @@ int Draw(int ask_only)
   {
     s_d.course_seen = course;
     s_d.fade_from = s_d.fade_to = 0;
-    s_d.turn = s_d.turn_to = 0;
-    s_d.you_seen = false;
   }
   if (ask_only)
     return course && (on || s_d.fade_to > 0 || s_d.fade_from > 0.004f) ? 1 : 0;
@@ -535,50 +525,10 @@ int Draw(int ask_only)
   // Mirror mode (app_mirror.h): the course as the player sees it, left and right swapped: the road's picture read from its right
   // edge, each dot across the square's middle
   const bool mirrored = app_mirror_on() != 0;
-  // The turn: your dot's way since the drawing before, as the map shows it, is up. Eased (0.2 s), held while the dot
-  // stands, never taken from a jump across the map (a restore). The whole map is drawn about the square's middle,
-  // TURNED of its size so that its corners stay near the square.
-  constexpr float TURNED = 0.86f;
-  {
-    for (u32 i = 0; i < show.count && i < show.dots.size(); ++i)
-    {
-      const fzgx::MinimapDot& d = show.dots[i];
-      if (d.role != fzgx::MinimapDot::You)
-        continue;
-      if (s_d.you_seen)
-      {
-        const float dx = (mirrored ? -1.0f : 1.0f) * (d.x - s_d.you_x), dy = d.y - s_d.you_y, len = std::sqrt(dx * dx + dy * dy);
-        if (len > 0.0008f && len < 0.15f)
-          s_d.turn_to = std::atan2(dx, dy);
-      }
-      s_d.you_seen = true, s_d.you_x = d.x, s_d.you_y = d.y;
-      break;
-    }
-    float diff = s_d.turn_to - s_d.turn;
-    while (diff > 3.14159265f)
-      diff -= 6.2831853f;
-    while (diff < -3.14159265f)
-      diff += 6.2831853f;
-    const double dt = std::min(0.1, std::max(0.0, s_d.now - s_d.turn_at));
-    s_d.turn_at = s_d.now;
-    s_d.turn += diff * (1.0f - std::exp(-static_cast<float>(dt) / 0.2f));
-  }
-  const float turn_c = std::cos(s_d.turn), turn_s = std::sin(s_d.turn);
-  const float mid_x = (b.x0 + b.x1) / 2, mid_y = (b.y0 + b.y1) / 2;
-  // a place given from the square's middle in the picture's pixels (y down), turned
-  const auto turned = [&](float ox, float oy) -> P2 {
-    return {mid_x + (ox * turn_c + oy * turn_s) * TURNED, mid_y + (-ox * turn_s + oy * turn_c) * TURNED};
-  };
+  static const float kMirroredUv[4] = {1, 0, 0, 1};
   if (s_d.road.id && s_d.road_course == course)  // (the road's opacity is in its pixels: the mark's is whole)
-  {
-    const float hs = side / 2;
-    const u32 rgba = Rgba(0xFFFFFF, alpha);
-    const float u0 = mirrored ? 1.0f : 0.0f, u1 = mirrored ? 0.0f : 1.0f;
-    const P2 c0 = turned(-hs, -hs), c1 = turned(hs, -hs), c2 = turned(hs, hs), c3 = turned(-hs, hs);
-    const menu_gx_vert quad[4] = {{c0.x * s.ex, c0.y * s.ey, -0.5f, rgba, u0, 0}, {c1.x * s.ex, c1.y * s.ey, -0.5f, rgba, u1, 0},
-                                  {c2.x * s.ex, c2.y * s.ey, -0.5f, rgba, u1, 1}, {c3.x * s.ex, c3.y * s.ey, -0.5f, rgba, u0, 1}};
-    menu_gx_draw(MENU_GX_QUADS, quad, 4, s_d.road.id);
-  }
+    menu_gx_image_rect(b.x0 * s.ex, b.y0 * s.ey, b.x1 * s.ex, b.y1 * s.ey, s_d.road.id, mirrored ? kMirroredUv : nullptr,
+                       Rgba(0xFFFFFF, alpha));
   // the dots, in the core's order (the last on top), placed at the road's fit
   const float edge = std::max(1.0f, EDGE * side);
   const float r_small = DOT * side + edge, r_big = BIG_DOT * side + edge;
@@ -586,7 +536,7 @@ int Draw(int ask_only)
   DotPicture(s_d.small, s_d.small_px, s, r_small, DOT * side / r_small, false);
   DotPicture(s_d.big, s_d.big_px, s, r_big, BIG_DOT * side / r_big, false);
   DotPicture(s_d.ring, s_d.ring_px, s, ring_out, ring_in / ring_out, true);
-  const float half = side / 2 * s_d.road_scale;
+  const float half = side / 2 * s_d.road_scale, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
   Quads small, big, ring;
   struct Marked
   {
@@ -599,8 +549,7 @@ int Draw(int ask_only)
   {
     const fzgx::MinimapDot& d = show.dots[i];
     const float x = d.x, y = d.y;
-    const P2 at = turned((mirrored ? -x : x) * half, -y * half);
-    const float px = at.x, py = at.y;
+    const float px = mirrored ? cx - x * half : cx + x * half, py = cy - y * half;
     const bool you = d.role == fzgx::MinimapDot::You;
     if (d.symbol != 0 && (d.symbol == fzgx::MinimapDot::SYMBOL_CROWN || (d.symbol >= 0x21 && d.symbol < 0x7F)))
     {

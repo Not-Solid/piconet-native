@@ -66,10 +66,6 @@ struct Move
   // each squeezed packet gets tx as its Wide Screen anchor, so the part stays centred on tx in Wide Screen too
   bool to_point = false;
   float tx = 0, ty = 0;
-  // the part drawn this much of its size about its centre (1: as the game draws it). The fork's: a game mode's
-  // SPEED_GAUGE is drawn at half (hud_move.cpp Frame: the owner, 2026-12-13, "scale the vertical speed bar down by
-  // 50%, far too long"); no word of the mode language asks for it.
-  float scale = 1;
 };
 
 struct Layout

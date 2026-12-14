@@ -54,7 +54,6 @@ static struct {
     int layout;                /* the last read was the port's layout's (racing), not the standard buttons' */
     int racing;                /* the last read raced (its layout's), 0 after a read that was not the game's: app_pad_racing */
     int stood;                 /* the race stands for its pause, the pad away from it (ours) or the game's own pause */
-    int counting;              /* a race's countdown was seen and its GO not yet (app_pad_status) */
 } s_pad[4];
 #define PAD_BUTTONS 0x1F7Fu          /* the buttons alone (no PAD_USE_ORIGIN, PAD_GET_ORIGIN) */
 #include "app_padowner.h"   /* ONE OWNER OF THE PAD: what the game takes of each port */
@@ -158,20 +157,6 @@ void app_pad_status(int port, uint8_t out[12])
     app_pad_owner_game(port, &route);
     const int race = route.reads && route.owner == PO_GAME ? race_state() : RACE_NONE;
     const int layout = race == RACE_DRIVEN;
-    /* GO: the controls held as the countdown ends are the race's from its first step, as a console's level read gives
-     * them (the fork's owner, 2026-12-13: "if I hold A before the race begins there is no acceleration; I have to press
-     * it again once it runs"): a button held since before the game had it (the press that started the race, one made
-     * while the menu still covered the countdown) stayed unread until let go. The same rule as a pause's end, below. */
-    int go = 0;
-    {
-        const int16_t ph = !app_core_playback() && (int16_t)app_r16(SIM_BSS(0x960)) == 2 ? (int16_t)app_r16(SIM_PHASE) : 0;
-        if (ph == 0x28)
-            s_pad[port].counting = 1;
-        else if (ph != 0x29)
-            s_pad[port].counting = 0;
-        if (ph == 0x29 && s_pad[port].counting && layout && route.reads)
-            go = 1, s_pad[port].counting = 0;
-    }
     if (route.paused || race == RACE_STOOD)
         s_pad[port].stood = 1;   /* (the race stands for its pause: the controls still held come back with it) */
     else if (!layout)
@@ -218,10 +203,7 @@ void app_pad_status(int port, uint8_t out[12])
     }
     const uint16_t newly = pressed & (uint16_t)~s_pad[port].down;
     s_pad[port].mine = (uint16_t)(((s_pad[port].mine & pressed) | newly) & route.buttons);
-    const int resume = layout && (s_pad[port].stood || go);   /* (the race back from its pause, or its GO: above, RESUME_HELD) */
-    if (go)
-        app_say("input: port %d: GO with buttons %04X down, %04X of them the race's already, the route's %04X", port + 1, pressed,
-                s_pad[port].mine & pressed, route.buttons);
+    const int resume = layout && s_pad[port].stood;   /* (the race back from its pause: above, RESUME_HELD) */
     if (layout != s_pad[port].layout) {   /* the switch: a button that only the new mapping reads held stays unread until let go */
         s_pad[port].mine &= (uint16_t)~(pressed & (uint16_t)~(other.button & PAD_BUTTONS) & (resume ? ~RESUME_HELD : 0xFFFFu));
         s_pad[port].layout = layout;
@@ -229,8 +211,8 @@ void app_pad_status(int port, uint8_t out[12])
     if (resume) {
         const uint16_t held = (uint16_t)(pressed & route.buttons & RESUME_HELD);
         if (held & (uint16_t)~s_pad[port].mine)
-            app_say("input: port %d: the race %s with buttons %04X held: the race's from its first "
-                    "step (a pause never changes the race)", port + 1, go ? "starts" : "comes back from its pause", held);
+            app_say("input: port %d: the race comes back from its pause with buttons %04X held: the race's from its first "
+                    "step (a pause never changes the race)", port + 1, held);
         s_pad[port].mine |= held;
         s_pad[port].stood = 0;
     }
@@ -273,7 +255,7 @@ void app_pad_status(int port, uint8_t out[12])
     }
     if (!route.cstick)
         cx = 0, cy = 0;   /* (the rewind's, or another owner's: the game reads it centred) */
-    if (layout && app_mirror_steer()) {   /* (Mirror mode's, or a game mode's inverted controls: app_mirror.h) */
+    if (layout && app_mirror_on()) {
         /* MIRROR MODE (app_mirror.h): a driven race's steering is the mirrored course's, so the record the race, its replays and
          * the online inputs carry is what the course as it is needs: the stick across negated (-128 as 127: the game's clamp is
          * symmetric), L and R swapped, their triggers too. The menus, a pause and a replay's controls read the pad as it is. */

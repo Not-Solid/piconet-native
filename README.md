@@ -67,11 +67,6 @@ checks it. The command-line options are listed at the top of `port/native/app/ap
 
 ## Checks
 
-What needs no disc and no GPU (the hosted CI's `checks` job: `switches`, `race-sites`, float vectors, `fzmode`,
-input vectors) runs on any Linux or WSL machine with Python 3, CMake, Ninja and a C/C++ compiler:
-
-    port/native/tools/ci-local.sh              # all of them; or name some: switches race-sites float fzmode input
-
 A change lands only after the gates in `port/native/app/tools/land-gates.txt` pass on the built Windows program, in
 this order:
 

@@ -1,120 +1,54 @@
-// Party (the fork's own mode, Not-Solid/piconet-native; not one of the protocol's Quick Play set): a timed race for
-// distance (as Overdrive's scoring: the metres made from GO, no laps), and every interval a random effect hits every
-// racer at once, drawn and named 5 s before (NEXT: ...), its name said while it runs (short words: they are read at
-// speed), a beep each of the last 5 seconds before it starts. Everything here is the mode language's own, so the
+// Party (the fork's own mode, Not-Solid/piconet-native; not one of the protocol's Quick Play set): every interval a
+// random effect hits every racer at once, announced 3 s before. Everything here is the mode language's own, so the
 // effects are the race's (the mode's random numbers are drawn alike by every game in the race and by its replay; the
 // mode's block is undone with the race in a rollback): no word of the protocol is new.
 //
-// Five effects the language has no word for are words of the TEXT part, and the fork's program reads them
-// (app_mirror.c): MIRROR mirrors the picture and steering; INVERT swaps the steering alone; BLINK shuts two eyelids
-// over the picture and TUNNEL leaves only its middle seen (the menu's race overlay, menu.c draw_mode_look); FPV holds
-// the game's first person view and gives the player's own back after (app_step.c). More signs go to the program
-// by the OBJECTS part's words, which no player sees (the part is never shown): `show_objects seat, n, of` with of 84
-// and a sum of 1, n is the seat's speed for WARP SPEED's lines (20 km/h a point); 2, the `say` line names the effect
-// to come (the program writes NEXT: before it and sounds its heads-up); 4, the seat's speed bomb counts down (the
-// program plays a laugh). So an effect's name is one text, said once when it is drawn (a mode may hold 32 texts);
-// after a `|` each it carries the one or two short lines the program draws under the name while the effect runs.
-// The round's seconds left are the SCORE part's number under the label TIME LEFT: the program reads them for its
-// notice at 30 s and its count through the last 10, so blind flight moves that part off the screen and never turns
-// it off. A game
-// without those hooks shows the names and races on: the race is the same either way.
+// The one effect the language has no word for is the mirror. It is shown as the TEXT part's word MIRROR, and the
+// fork's program (app_mirror.c) mirrors the picture and steering while the viewed racer's TEXT reads MIRROR. A game
+// without that hook shows the word and races on unmirrored: the race is the same either way.
 //
-// The draw: a bag. Every effect switched on comes once before any comes again, and the effect that just ran never
-// comes straight after itself when the bag is refilled.
+// The draw: a bag. Every effect allowed by the parameters comes once before any comes again, and the effect that just
+// ran never comes straight after itself when the bag is refilled. 1 HP is never drawn for the last lap.
 
 mode "Party" {
   api 0.6.5;
   badge "PARTY";
-  about "A timed race for distance. Every 20 s a random effect hits everyone: ice, bombs, jumps, blink and more.";
+  about "Every 30 s a random effect hits everyone: 1 HP, free boosts, ghosts, ice, mirror world and more.";
 }
 
-// The settings, few rows: the race, the effects' pace, then the effects by kind (a switch for each of the ten made a
-// list too long to read: the owner, 2026-12-13).
-param length "Race length" delay 2min..10min step 30s default 5min;   // (the owner, 2026-12-13: 5 min, an effect every 20 s)
-param interval "Effect every" delay 15s..60s step 5s default 20s;
-param beeps "Countdown beeps" switch default on;
-param fx_speed "Speed effects" switch default on;     // free boost, overdrive, hyperdrive, double distance, warp speed
-param fx_chaos "Chaos effects" switch default on;     // ghosts, ice rink, bumper cars, jump, inverted controls
-param fx_vision "Vision effects" switch default on;   // mirror world, blink, tunnel vision, blind flight, first person
-param fx_energy "Energy effects" switch default on;   // 1 HP, full heal, speed bomb
-// the CPUs' two rows last and written as Quick Play's modes write them (Death Race, the competitive race): Practice
-// shows the first as its CPU racers stepper (Off, 1, 2, ...), a lobby as Off, Vote, Always
+param interval "Effect every" delay 15s..60s step 5s default 30s;
+param harsh "1 HP effect" switch default on;
+param mirror "Mirror world effect" switch default on;
 param cpu_racers "CPU racers" choice ["Off", "Vote", "Always"] default "Vote";
-param cpu_skill  "CPU level"  choice ["Novice", "Standard", "Expert", "Master"] default "Master";
 
 cpus cpu_racers;
-cpu_level cpu_skill;
-laps unlimited;          // no finish line: the clock ends the race (the rule "Time")
-// (no `boost_start`: with it the game shows YOU GOT BOOST POWER and the coloured bar at the start. The program gives
-// the game's first-lap boost rule when BOOST IN ends instead, and holds the boost off until then: app_step.c)
+boost_start on;          // free boosts mean something on the first lap too
 restore on;              // a party wreck is restored, never the end of the race
-race_waits everyone;     // the race goes on until the clock ends it
-results_title "DISTANCE IN TEN METRES";   // (the page holds 65535 at the most: metres ran over it. Seen 2026-12-13)
-results points;          // the points are the metres made from GO, and the places go by them
-results_times off;
-live_places;             // the place at the top and the faces follow the metres made
-distance_label off;      // the metres shown are the metres made, not the metres left: no REST over them
-progress time_left length;
 
-const int N = 18;         // the effects, 1 to N (0: none running)
-const int WARN = 5s;      // the next effect drawn and named this long before it starts
-const int BOOST_AT = 45s;    // no boost before this much of the round (the program holds it off: the rule "Distance")
-const real TIMER_Y = 43.0;   // the clock's centre: the HUD's top row (the energy bar's and the laps' height)
-const int BLINK_EVERY = 3s;
-const int BLINK_SHUT = 24;   // steps the eyes are shut each blink (0.4 s)
-const real BOMB_BELOW = 1000.0;   // the speed bomb: under this speed (km/h) its fuse burns, BOMB_COUNT seconds in all
-const int BOMB_COUNT = 5;
-const int BOMB_FLASH = 24;       // steps the program shows the blast after the bomb went off
-const real BOMB_KICK = 350.0;    // the blast's push on the wreck, along its up (km/h)
-const real OVER_FROM = 1500.0;   // overdrive: the speed held at its start and at its most (km/h), and the rise's steps
-const real OVER_TOP = 2000.0;
-const real JUMP = 520.0;         // a hop's push along the machine's up (km/h; 150 was "extremely short", 700 flew a machine
-                                 // off the course on a slope: the owner, 2026-12-13)
+const int N = 9;          // the effects, 1 to N (0: none running)
+const int WARN = 3s;      // the announcement before each draw
 
 global int fx;            // the effect running
-global int next_fx;       // the effect drawn and named for the next start (0: none drawn yet)
 global int last;          // the effect that ran last (no repeat straight after a refill)
-global int bag1; global int bag2; global int bag3; global int bag4; global int bag5; global int bag6;
-global int bag7; global int bag8; global int bag9; global int bag10; global int bag11; global int bag12;
-global int bag13; global int bag14; global int bag15; global int bag16; global int bag17;
-global int bag18;         // 1: already drawn from this bag
-global int placed;        // 1: the clock has ended the race, the final places are given
-global int hold_until;    // a player's FINISH! and place have their 8 s before the results
-global int round;         // the sweep's round (the rule "Sweep")
+global int bag1; global int bag2; global int bag3; global int bag4; global int bag5;
+global int bag6; global int bag7; global int bag8; global int bag9;   // 1: already drawn from this bag
+global bool late;         // the leader is on the last lap: no 1 HP now
 seat real saved;          // the energy before 1 HP
-seat int hp;              // 1: 1 HP has this seat's energy (a wreck under way at its start has not: it joins when restored)
-seat int bomb;            // the speed bomb: 0 none, 1 on, 2 gone for this effect (the machine was wrecked under it)
-seat int fuse;            // the steps its fuse has burnt (under BOMB_BELOW; back to 0 at that speed)
-seat int ticking;         // the fuse's seconds left, 0 none (the rule "Signs": the program's digit and laugh)
-seat int wreck;           // 1: a wreck until it drives again (the rule "Distance"; the program's black and silence)
-seat int blast;           // steps the program still shows the blast (the rule "Signs")
-seat real kept;           // jump: the speed at the brake's press, held while it is down (the brake does not brake)
-seat int swept;           // the sweep's round this seat was last put right in (the rule "Sweep")
 seat int ghosting;        // 1: made a ghost by the effect, not yet solid again
-seat real before;         // the seat's distance at the step before: the score adds each step's metres
-seat real score;          // the metres made from GO (each step's twice under DOUBLE DISTANCE)
-seat int braking;         // 1: the brake was held at the step before (a hop is a fresh press)
 
-// whether effect i may be drawn now (its kind's switch, the bag)
+// whether effect i may be drawn now (the parameters, the bag, the last lap for 1 HP)
 sub bool allowed(int i) {
-  if (i == 1) { return fx_energy and bag1 == 0; }
-  if (i == 2) { return fx_speed and bag2 == 0; }
-  if (i == 3) { return fx_chaos and bag3 == 0; }
-  if (i == 4) { return fx_chaos and bag4 == 0; }
-  if (i == 5) { return fx_chaos and bag5 == 0; }
-  if (i == 6) { return fx_speed and bag6 == 0; }
-  if (i == 7) { return fx_speed and bag7 == 0; }
-  if (i == 8) { return fx_vision and bag8 == 0; }
-  if (i == 9) { return fx_energy and bag9 == 0; }
-  if (i == 10) { return fx_vision and bag10 == 0; }
-  if (i == 11) { return fx_energy and bag11 == 0; }
-  if (i == 12) { return fx_vision and bag12 == 0; }
-  if (i == 13) { return fx_vision and bag13 == 0; }
-  if (i == 14) { return fx_speed and bag14 == 0; }
-  if (i == 15) { return fx_chaos and bag15 == 0; }
-  if (i == 16) { return fx_vision and bag16 == 0; }
-  if (i == 17) { return fx_chaos and bag17 == 0; }
-  return fx_speed and bag18 == 0;
+  if (i == 1 and (not harsh or late)) { return false; }
+  if (i == 9 and not mirror) { return false; }
+  if (i == 1) { return bag1 == 0; }
+  if (i == 2) { return bag2 == 0; }
+  if (i == 3) { return bag3 == 0; }
+  if (i == 4) { return bag4 == 0; }
+  if (i == 5) { return bag5 == 0; }
+  if (i == 6) { return bag6 == 0; }
+  if (i == 7) { return bag7 == 0; }
+  if (i == 8) { return bag8 == 0; }
+  return bag9 == 0;
 }
 
 sub take(int i) {
@@ -127,21 +61,10 @@ sub take(int i) {
   if (i == 7) { bag7 = 1; }
   if (i == 8) { bag8 = 1; }
   if (i == 9) { bag9 = 1; }
-  if (i == 10) { bag10 = 1; }
-  if (i == 11) { bag11 = 1; }
-  if (i == 12) { bag12 = 1; }
-  if (i == 13) { bag13 = 1; }
-  if (i == 14) { bag14 = 1; }
-  if (i == 15) { bag15 = 1; }
-  if (i == 16) { bag16 = 1; }
-  if (i == 17) { bag17 = 1; }
-  if (i == 18) { bag18 = 1; }
 }
 
 sub refill() {
-  bag1 = 0; bag2 = 0; bag3 = 0; bag4 = 0; bag5 = 0; bag6 = 0;
-  bag7 = 0; bag8 = 0; bag9 = 0; bag10 = 0; bag11 = 0; bag12 = 0;
-  bag13 = 0; bag14 = 0; bag15 = 0; bag16 = 0; bag17 = 0; bag18 = 0;
+  bag1 = 0; bag2 = 0; bag3 = 0; bag4 = 0; bag5 = 0; bag6 = 0; bag7 = 0; bag8 = 0; bag9 = 0;
   call take(last);        // the one that just ran waits for the next bag
 }
 
@@ -149,7 +72,7 @@ sub refill() {
 sub int open_count() {
   int n = 0;
   int i = 1;
-  repeat 18 {
+  repeat 9 {
     if (allowed(i)) { n += 1; }
     i += 1;
   }
@@ -160,7 +83,7 @@ sub int open_count() {
 sub int nth_open(int k) {
   int i = 1;
   int found = 0;
-  repeat 18 {
+  repeat 9 {
     if (found == 0 and allowed(i)) {
       if (k == 0) { found = i; }
       k -= 1;
@@ -170,378 +93,101 @@ sub int nth_open(int k) {
   return found;
 }
 
-// the running effect's changes undone: only the words that effect set. A step may queue 256 actions on the game
-// (MODE-REFERENCE.md, limits) and a write for each of 30 racers is 30 of them: setting every word back for every racer
-// (244) and starting the next effect in the same step (up to 60) ended the race with a mode error at the second draw.
-// The most now: 90 undone and 90 set, and the speed bomb's 30 put on by its own rule. (A ghost's contact comes back by the rule "Solid again", one racer a step.)
+// every effect's changes undone (each word set back whatever ran: a word another effect did not touch is set to what it is)
 sub stop_fx() {
-  if (fx == 1) {
-    // (a wreck or a machine being restored is left alone: the game gives it its energy when it drives again)
-    for each seat where seat.hp == 1 {
-      if (seat.racing and not seat.restoring and not seat.broken and not seat.fallen) {
-        seat.energy = max(seat.energy, seat.saved);
-      }
-      seat.hp = 0;
-    }
-  } else if (fx == 2) {
-    for each seat { seat.stat.boost_energy = seat.stat.base.boost_energy; }
-  } else if (fx == 3) {
-    for each seat { seat.look = normal; }
-  } else if (fx == 4) {
-    for each seat {
-      seat.stat.grip = seat.stat.base.grip;
-      seat.stat.drift_friction = seat.stat.base.drift_friction;
-    }
-  } else if (fx == 5) {
-    race.knockback = 100%;
-    race.damage = 100%;
-    race.wall_bounce = 100%;
-    race.wall_damage = 100%;
-  } else if (fx == 6) {
-    for each seat {
-      seat.stat.boost_strength = seat.stat.base.boost_strength;
-      seat.stat.boost_length = seat.stat.base.boost_length;
-    }
-  } else if (fx == 7) {
-    for each seat {
-      seat.stat.max_speed = seat.stat.base.max_speed;
-      seat.stat.accel = seat.stat.base.accel;
-      seat.stat.boost_strength = seat.stat.base.boost_strength;
-    }
-  } else if (fx == 8 or fx == 10 or fx == 13 or fx == 16 or fx == 17) {
-    for each seat { show_text seat off; }
-  } else if (fx == 11) {
-    for each seat { hide seat, SPEED_GAUGE; seat.bomb = 0; seat.fuse = 0; seat.ticking = 0; }
-  } else if (fx == 12) {
-    for each seat where racing {
-      show seat, SPEED; show seat, ENERGY; show seat, DISTANCE; show seat, TIMER;
-    }
-    for each seat { hud_move seat, SCORE off; show_text seat off; }
+  say off;
+  race.damage = 100%;
+  race.knockback = 100%;
+  race.wall_damage = 100%;
+  race.wall_bounce = 100%;
+  for each seat {
+    if (fx == 1 and seat.racing) { seat.energy = max(seat.energy, seat.saved); }
+    seat.stat.boost_energy = seat.stat.base.boost_energy;
+    seat.stat.grip = seat.stat.base.grip;
+    seat.stat.drift_friction = seat.stat.base.drift_friction;
+    seat.stat.weight = seat.stat.base.weight;
+    seat.stat.max_speed = seat.stat.base.max_speed;
+    seat.stat.accel = seat.stat.base.accel;
+    seat.look = normal;
+    show_text seat off;
   }
 }
 
 sub start_fx() {
   if (fx == 1) {
-    // (never a wreck's or a restoring machine's energy: the rule "1 HP again" takes it when it drives again)
-    for each seat where racing and not seat.restoring and not seat.broken and not seat.fallen {
-      seat.saved = seat.energy;
-      seat.energy = 1.0;
-      seat.hp = 1;
-    }
+    say "PARTY: 1 HP! One hit and you wreck.";
+    for each seat where racing { seat.saved = seat.energy; seat.energy = 1.0; }
   } else if (fx == 2) {
+    say "PARTY: Free boosts! Boosting costs no energy.";
     for each seat { seat.stat.boost_energy = 0.0; }
-    // (the owner, 2026-12-13: "free boost gives some energy when one is at 1": a machine under a quarter of its
-    // energy is brought to that quarter, so that the free boosts can be used; never a wreck's)
-    for each seat where racing and not seat.restoring and not seat.broken and not seat.fallen {
-      if (seat.energy < seat.max_energy * 0.25) { seat.energy = seat.max_energy * 0.25; }
-    }
   } else if (fx == 3) {
+    say "PARTY: Ghosts! Nobody touches anybody.";
     for each seat { no_contact seat; seat.ghosting = 1; seat.look = ghost; }
   } else if (fx == 4) {
+    say "PARTY: Ice rink! Hardly any grip.";
     for each seat {
       seat.stat.grip = seat.stat.base.grip * 0.4;
       seat.stat.drift_friction = seat.stat.base.drift_friction * 0.4;
     }
   } else if (fx == 5) {
-    // machines and walls both (the owner, 2026-12-13: Pinball's walls taken in, and "drastically" more): the pushes
-    // at 700% (1000%, the most the language takes, was too much), the damage at its least
-    race.knockback = 700%;
+    say "PARTY: Bumper cars! Huge pushes, little damage.";
+    race.knockback = 400%;
     race.damage = 10%;
-    race.wall_bounce = 700%;
-    race.wall_damage = 10%;
   } else if (fx == 6) {
-    for each seat {
-      seat.stat.boost_strength = seat.stat.base.boost_strength * 8.0;   // (the owner, 2026-12-13: many times faster; was 2, then 3.5; held to the stat's most)
-      seat.stat.boost_length = seat.stat.base.boost_length * 2.0;
-    }
+    say "PARTY: Heavyweights! Every machine three times as heavy.";
+    for each seat { seat.stat.weight = seat.stat.base.weight * 3.0; }
+    race.knockback = 200%;
   } else if (fx == 7) {
+    say "PARTY: Hyperdrive! Faster and quicker off the mark.";
     for each seat {
-      seat.stat.max_speed = seat.stat.base.max_speed * 2.0;   // (the owner, 2026-12-13: 200%; was 150%)
-      seat.stat.accel = seat.stat.base.accel * 2.0;
-      seat.stat.boost_strength = seat.stat.base.boost_strength * 2.0;
+      seat.stat.max_speed = seat.stat.base.max_speed * 1.5;
+      seat.stat.accel = seat.stat.base.accel * 1.5;
     }
   } else if (fx == 8) {
-    for each seat where racing { show_text seat, "MIRROR"; }
-  } else if (fx == 9) {
-    // (a wreck stays one: energy written into a machine that broke down would leave it neither)
-    for each seat where racing and not seat.restoring and not seat.broken and not seat.fallen { seat.energy = seat.max_energy; }
-  } else if (fx == 10) {
-  } else if (fx == 11) {
-    // (the rule "Bomb" puts it on, seat by seat)
-  } else if (fx == 12) {
-    for each seat {
-      hide seat, SPEED; hide seat, ENERGY; hide seat, DISTANCE; hide seat, TIMER;
-      hud_move seat, SCORE, 552, -900, 0;   // (the seconds left stay the program's: the file's head)
-    }
-    // (the owner, 2026-12-13: "raw flight", and the program's own map, frame rate and Now playing go too: the word
-    // RAW is the program's, as MIRROR is; they are back the frame the word goes)
-    for each seat where racing { show_text seat, "RAW"; }
-  } else if (fx == 13) {
-    for each seat where racing { show_text seat, "TUNNEL"; }
-  } else if (fx == 14) {
-  } else if (fx == 15) {
-  } else if (fx == 16) {
-    for each seat where racing { show_text seat, "FPV"; }
-  } else if (fx == 17) {
-    for each seat where racing { show_text seat, "INVERT"; }
-  }
-  // (10 blink: the rule "Blink"; 14 double distance: "Distance"; 15 jump: "Jump"; 18 warp speed: "Warp")
-}
-
-// the drawn effect's name, said once, WARN before it starts, and kept while it runs (the file's head: the program
-// writes NEXT: before it until the start). A line's mark is the program's cue (menu.h menu_mode_cue): "(+)" good
-// news, "(-)" bad, never shown on its plate; a game without that hook shows the mark with the words. Under the name
-// one short line each (the owner, 2026-12-13: "give every effect a short one-line description").
-sub say_name() {
-  if (next_fx == 1) {
-    say "(-)CRITICAL STATE|Don't get hit";
-  } else if (next_fx == 2) {
-    say "(+)FREE BOOST|Boost all you want";
-  } else if (next_fx == 3) {
-    say "GHOSTS|Nobody can touch you";
-  } else if (next_fx == 4) {
-    say "(-)ICE|Slippery!";
-  } else if (next_fx == 5) {
-    say "BUMPER CARS|Everything bounces";
-  } else if (next_fx == 6) {
-    say "(+)OVERDRIVE|Way too fast";
-  } else if (next_fx == 7) {
-    say "(+)HYPERDRIVE|Everyone is faster";
-  } else if (next_fx == 8) {
-    say "(-)MIRROR WORLD|Everything is flipped";
-  } else if (next_fx == 9) {
-    say "(+)FULL RECHARGE|Energy is back";
-  } else if (next_fx == 10) {
-    say "(-)BLINK|Try not to blink";
-  } else if (next_fx == 11) {
-    say "(-)SPEED BOMB|Slow down and you blow up";
-  } else if (next_fx == 12) {
-    say "(-)RAW FLIGHT|No instruments";
-  } else if (next_fx == 13) {
-    say "(-)TUNNEL VISION|Narrow view";
-  } else if (next_fx == 14) {
-    say "(+)DOUBLE DISTANCE|Distance counts double";
-  } else if (next_fx == 15) {
-    say "JUMP|Brake to jump";
-  } else if (next_fx == 16) {
-    say "(-)FIRST PERSON|From the cockpit";
-  } else if (next_fx == 17) {
-    say "(-)INVERTED CONTROLS|Left and right swapped";
-  } else if (next_fx == 18) {
-    say "(-)G-FORCE|Speed makes you see red";
-  }
-}
-
-// the next effect drawn from the bag (0 when none may be drawn: every effect switched off)
-sub pick_next() {
-  if (open_count() == 0) { call refill(); }
-  int n = open_count();
-  if (n > 0) {
-    next_fx = nth_open(random(n));
-    call take(next_fx);
-    last = next_fx;
+    say "PARTY: Pinball! Walls bounce hard and hardly hurt.";
+    race.wall_bounce = 300%;
+    race.wall_damage = 10%;
   } else {
-    next_fx = 0;
+    say "PARTY: Mirror world! Left is right.";
+    for each seat { show_text seat, "MIRROR"; }
   }
 }
 
 rule "Announce" {
   event every step;
-  // (none for a start the round's end would meet: the rule "Draw")
-  when race.started and placed == 0 and race.steps % interval == interval - WARN
-       and race.steps + WARN < length;
-  do {
-    call pick_next();
-    if (next_fx != 0) {
-      call say_name();   // (the rule "Signs" tells the program it names what comes)
-    }
-  }
+  when race.started and race.steps % interval == interval - WARN;
+  do { say "PARTY: next effect in 3 s"; }
 }
 
 rule "Draw" {
   event every step;
-  // (the race's end too, the rule "Time": the running effect undone here, the one place, and none started; a second
-  // copy of stop_fx in that rule cost a fifth of the step's budget)
-  // No start at the round's last step: the rule "Time" ends the race in that same step, after this one, and a `when`
-  // that held at that step would not fire again at the next for the end's undoing: the effect started there stayed
-  // on through the player's FINISH! and the results' wait (2026-12-13).
-  when race.started and ((placed == 0 and race.steps > 0 and race.steps < length
-                          and race.steps % interval == 0)
-                         or (placed == 1 and fx != 0));
+  when race.started and race.steps > 0 and race.steps % interval == 0;
   do {
     call stop_fx();
-    if (placed == 1) {
-      fx = 0;
-      next_fx = 0;
+    late = race.laps > 0 and max(seat.lap for each seat where racing) >= race.laps - 1;
+    if (open_count() == 0) { call refill(); }
+    int n = open_count();
+    if (n > 0) {
+      fx = nth_open(random(n));
+      call take(fx);
+      last = fx;
+      call start_fx();
     } else {
-      // the effect the rule "Announce" drew and named WARN ago (an interval is never shorter than WARN): its name
-      // stands already, and the sign that it was still to come goes
-      fx = next_fx;
-      next_fx = 0;
-      if (fx != 0) { call start_fx(); } else { say off; }
+      fx = 0;
     }
   }
 }
-
 
 // the time to the next draw, on the timed race's clock
 rule "Clock on" {
   event game_start;
-  do {
-    // the TEXT part's words are for the program alone (the file's head): the TEXT part stands off the screen,
-    // where the game drew it over the clock's digits (the effect's name is the `say` line's)
-    // (the owner, 2026-12-13: the own place and the six faces off the HUD altogether; the places go by the metres
-    // and are the results')
-    for each seat {
-      hud_move seat, TEXT, 320, -900, 0; hide seat, RANK; hide seat, FACES;
-      // (the owner, 2026-12-13: the clock up at the picture's top edge; the effect's plate lower, so the CHECK sign,
-      // which stood in its row, is moved off the screen: the program's board at the left says who is where)
-      hud_move seat, TIMER, 320, TIMER_Y, 0;
-      hud_move seat, CHECK, 320, 900, 0;
-      // BOOST IN from the first picture on: while the label reads the program clears the game's first-lap boost
-      // rule (the game shows its boost bar and banner at GO otherwise) and refuses the game's own BOOST POWER
-      show_score seat, 45, "BOOST IN";
-      bag2 = 1;   // (no free boost before the boost is given: the rule "Clock")
-    }
-  }
+  do { for each seat { show seat, TIMER; } }
 }
 
 rule "Clock" {
   event every step;
-  while race.started and placed == 0;
-  do {
-    show_clock interval - race.steps % interval;
-    // (free boost is out of the first bag, the rule "Clock on", and back for the first draw whose effect starts
-    // with the boost given: a draw is WARN before its start. The owner, 2026-12-13: "no free boost drawn before
-    // the boost phase". A bag refilled before that, with few effects switched on, may still hold it.)
-    if (race.steps == BOOST_AT - WARN) { bag2 = 0; }
-  }
-}
-
-// the timed race's beep each of the last 5 seconds before an effect starts (5, 4, 3, 2 and 1 s to go), and through
-// the round's last 10 seconds
-rule "Beep" {
-  event every step;
-  while race.started and placed == 0 and beeps;
-  do {
-    int left = interval - race.steps % interval;
-    int rest = length - race.steps;   // (the round's own end: each of its last 10 seconds, the last 3 twice)
-    if ((left <= WARN and left % 60 == 0) or (rest <= 10s and rest % 60 == 0) or (rest <= 3s and rest % 60 == 30)) {
-      for each seat { stock_banner seat, TICK; }
-    }
-  }
-}
-
-// Blink: every BLINK_EVERY the word BLINK for BLINK_SHUT steps, the first 1 s into the effect; the program shuts the
-// eyelids over the picture while it stands (the file's head)
-rule "Blink" {
-  event every step;
-  while race.started and placed == 0 and fx == 10;
-  do {
-    int t = (race.steps % interval) % BLINK_EVERY;
-    if (t == 60) { for each seat where racing { show_text seat, "BLINK"; } }
-    if (t == 60 + BLINK_SHUT) { for each seat { show_text seat off; } }
-  }
-}
-
-// WRECKS. A machine that explodes, falls or breaks down is restored (`restore on`), and the effects take that into
-// account: 1 HP and full heal write no energy into a wreck; 1 HP takes a restored machine's energy when it drives
-// again; a machine wrecked under the speed bomb carries none for the rest of that effect; the jump is for
-// a machine that drives; the metres stand still from the wreck to the restore's end (the rule "Distance"). The stats,
-// the looks and the program's words (mirror, blink and the rest) are the mode's own and stay through a restore.
-
-// 1 HP for a machine restored while the effect runs: the game gave it its full energy (a wreck was the way out of
-// 1 HP, and a machine being restored at the effect's start never had it)
-rule "1 HP again" {
-  event respawned(s);
-  do {
-    if (fx == 1 and placed == 0) {
-      if (s.hp == 0) { s.saved = s.max_energy; }
-      s.energy = 1.0;
-      s.hp = 1;
-    }
-  }
-}
-
-// The speed bomb, the mode's own count (the game's `danger_zone` never counted on a machine that had not reached
-// its arming speed since the bomb came, its count once begun ran out whatever the speed, and its end only took the
-// machine away: the owner, 2026-12-13). On every machine that drives when the effect starts: under BOMB_BELOW the
-// fuse burns, BOMB_COUNT seconds in all, and at that speed again it is whole; burnt down, the machine breaks down
-// as after a last hit (the game's own wreck, its smoke and sound) and the blast throws it up. A machine wrecked
-// under the effect, by its bomb or anything else, carries none for the rest of it. The story's speed gauge shows
-// while the bomb is on; the program draws the fuse's seconds and the blast (the rule "Signs").
-rule "Bomb" {
-  event each seat;
-  while race.started and placed == 0 and fx == 11 and seat.racing;
-  do {
-    bool down = seat.restoring or seat.broken or seat.fallen or seat.destroyed;
-    if (seat.bomb == 0 and not down) { seat.bomb = 1; seat.fuse = 0; show seat, SPEED_GAUGE; }
-    if (seat.bomb == 1 and down) { seat.bomb = 2; seat.fuse = 0; seat.ticking = 0; hide seat, SPEED_GAUGE; }
-    if (seat.bomb == 1) {
-      // (once lit it burns to the end: the owner, 2026-12-13, "the timer should not be resettable")
-      if (seat.speed < BOMB_BELOW or seat.fuse > 0) { seat.fuse += 1; }
-      if (seat.fuse >= BOMB_COUNT * 60) {
-        break_down seat;
-        push seat, seat.up * BOMB_KICK;
-        seat.bomb = 2; seat.fuse = 0; seat.ticking = 0; seat.blast = BOMB_FLASH;
-        hide seat, SPEED_GAUGE;
-      } else if (seat.fuse > 0) {
-        seat.ticking = BOMB_COUNT - floor(seat.fuse / 60.0);
-      } else {
-        seat.ticking = 0;
-      }
-    }
-  }
-}
-
-// The signs to the program, a seat's own (the file's head): its speed under warp speed, the name still to come, its
-// bomb's fuse (4, with the seconds left as n; n 0: the blast)
-rule "Signs" {
-  event each seat;
-  while race.started and placed == 0;
-  do {
-    int bits = 0;
-    int n = 0;
-    if (fx == 18 and seat.racing) { bits += 1; n = floor(min(1820.0, seat.speed) / 20.0); }
-    if (next_fx != 0) { bits += 2; }
-    if (seat.ticking > 0) { bits += 4; n = seat.ticking; }
-    if (seat.blast > 0) { seat.blast -= 1; if (seat.ticking == 0) { bits += 4; } }
-    // (8: a wreck, until it drives again: the program cuts to black with a notice and mutes every sound. The owner,
-    // 2026-12-13)
-    if (seat.wreck == 1) { bits += 8; }   // (the rule "Distance" finds it, for the metres too)
-    if (bits == 0) { show_objects seat off; } else { show_objects seat, n, 84 + bits; }
-  }
-}
-
-// Overdrive (the owner, 2026-12-13: "start from 1500 km/h and build the speed up fast to 2000"; then "overdrive
-// forces the accelerator and takes the brake away"): every machine is held at 1500 km/h from the effect's start,
-// rising evenly to 2000 at the effect's end ("accelerate so that the top speed is reached at the end"), whatever its pedals say; a machine already faster keeps its own speed, a wreck is
-// left alone (a held speed does not hold one)
-rule "Overdrive" {
-  event each seat;
-  while race.started and placed == 0 and fx == 6 and seat.racing;
-  do {
-    int t = race.steps % interval;
-    real least = OVER_FROM + (OVER_TOP - OVER_FROM) * t / interval;
-    if (seat.speed < least and not seat.restoring and not seat.broken and not seat.fallen) { seat.speed = least; }
-  }
-}
-
-// Jump: a fresh press of the brake hops a machine on the ground, a push along its own up; a CPU hops now and then
-rule "Jump" {
-  event each seat;
-  while race.started and placed == 0 and fx == 15 and seat.racing;
-  do {
-    bool down = seat.pad.brake > 0.5;
-    bool hop = down and seat.braking == 0;
-    if (not seat.is_human and random(300) == 0) { hop = true; }
-    if (hop and not seat.airborne and not seat.restoring and not seat.broken and not seat.fallen) { push seat, seat.up * JUMP; }
-    // the brake hops and does not brake (the owner, 2026-12-13): while it is held the machine keeps the speed it
-    // had at the press
-    if (down and seat.braking == 0) { seat.kept = seat.speed; }
-    if (down and seat.speed < seat.kept and not seat.restoring and not seat.broken and not seat.fallen) { seat.speed = seat.kept; }
-    if (down) { seat.braking = 1; } else { seat.braking = 0; }
-  }
+  while race.started;
+  do { show_clock interval - race.steps % interval; }
 }
 
 // a ghost turns solid again only once no other machine is near, so that no pair overlapping is pushed apart hard; one
@@ -556,118 +202,5 @@ rule "Solid again" {
       for each s in seats where s != g and s.racing { near = min(near, dist(g, s)); }
       if (near > 20.0 or not g.racing) { no_contact g off; g.ghosting = 0; }
     }
-  }
-}
-
-// The sweep (the owner, 2026-12-13: "every effect reliably undone once its time is up, even for a machine that is
-// being restored or is breaking down then"): one seat a step, round and round, is put right for the effect that runs
-// now: every stat, look, word and HUD part an effect other than this one changes goes back to the machine's own. So
-// whatever a restore or a wreck did with what stop_fx wrote, the machine is right again half a second later.
-rule "Sweep" {
-  event every step;
-  while race.started;
-  do {
-    seat c = first(seats where seat.swept != round);
-    if (c == none) {
-      round += 1;
-    } else {
-      c.swept = round;
-      if (fx != 2) { c.stat.boost_energy = c.stat.base.boost_energy; }
-      if (fx != 4) { c.stat.grip = c.stat.base.grip; c.stat.drift_friction = c.stat.base.drift_friction; }
-      if (fx != 6 and fx != 7) { c.stat.boost_strength = c.stat.base.boost_strength; }
-      if (fx != 6) { c.stat.boost_length = c.stat.base.boost_length; }
-      if (fx != 7) { c.stat.max_speed = c.stat.base.max_speed; c.stat.accel = c.stat.base.accel; }
-      if (fx != 3 and c.ghosting == 0) { c.look = normal; }
-      if (fx != 8 and fx != 10 and fx != 12 and fx != 13 and fx != 16 and fx != 17) { show_text c off; }
-      if (fx != 11) { hide c, SPEED_GAUGE; c.bomb = 0; c.fuse = 0; c.ticking = 0; }
-      if (fx != 12 and placed == 0 and c.racing) {
-        show c, SPEED; show c, ENERGY; show c, DISTANCE; show c, TIMER;
-        hud_move c, SCORE off;
-      }
-      if (fx != 1 and c.hp == 1) {
-        if (c.racing and not c.restoring and not c.broken and not c.fallen) { c.energy = max(c.energy, c.saved); }
-        c.hp = 0;
-      }
-    }
-  }
-}
-
-// The race is for distance (as Overdrive): the metres made from GO in place of the laps, the places by them.
-rule "Distance on" {
-  event each seat;
-  when race.started;
-  do { seat.before = seat.distance; hide seat, LAPS; hide seat, LAP_TIMES; hide seat, RACE_TIME; show seat, DISTANCE; show seat, TIMER; }
-}
-
-// (the program refuses the game's own BOOST POWER of the first lap line and its coloured bar until then.) At
-// BOOST_AT the game's own YOU GOT BOOST POWER, as it raises it (the owner, 2026-12-13): the rule "Distance"
-
-rule "Distance" {
-  event each seat;
-  while race.started and seat.racing and placed == 0;
-  do {
-    // a step's metres, none from a wreck to its restore's end (the restore sets the machine back on the course: that
-    // jump is no driving) and never more than a machine can drive in a step
-    real made = seat.distance - seat.before;
-    seat.before = seat.distance;
-    seat.wreck = 0;
-    if (seat.restoring or seat.broken or seat.fallen or seat.destroyed) { made = 0.0; seat.wreck = 1; }
-    made = max(-60.0, min(60.0, made));
-    if (fx == 14) { made = made * 2.0; }
-    seat.score += made;
-    show_distance seat, seat.score;
-    // the round's time left in whole seconds, where the race time stood (the TIMER clock is the next effect's)
-    // Until BOOST_AT the label reads BOOST IN with the seconds to it: the program holds every boost off while it
-    // does (the language has no word that gives a boost back), says so through the last 5 and at the end.
-    if (race.steps == BOOST_AT) { stock_banner seat, BOOST_POWER; }
-    // no healing in critical state (the owner, 2026-12-13): a pit strip's or any other energy over 1 is taken again
-    if (fx == 1 and seat.hp == 1 and seat.energy > 1.0) { seat.energy = 1.0; }
-    if (race.steps < BOOST_AT) {
-      show_score seat, floor((BOOST_AT - race.steps + 59) / 60.0), "BOOST IN";
-    } else {
-      show_score seat, floor((length - race.steps + 59) / 60.0), "TIME LEFT";
-    }
-  }
-}
-
-rule "Places by distance" {
-  event every step;
-  while race.started and placed == 0;
-  do {
-    int n = 1;
-    for each seat by seat.racing desc, seat.score desc { seat.place = n; n += 1; }
-  }
-}
-
-rule "Out" {
-  event out(s);
-  do {
-    award s, floor(s.score / 10.0);   // points: the metres driven, in tens (the page's total stops at 65535)
-    // a racer whose own race is over sees no effect's look and none of the mode's displays (the effects' words are
-    // given to racing seats alone)
-    show_text s off; show_objects s off; show_score s off; hide s, TIMER; hide s, SPEED_GAUGE;
-    s.ticking = 0; s.blast = 0; s.bomb = 2;
-  }
-}
-
-// The clock ends the race (as Overdrive's "Last alive" ends its own): the running effect undone, the kilometres of
-// the racers still in as their points, the places by the metres, a player's FINISH! and place, then the results.
-rule "Time" {
-  event every step;
-  when race.started and placed == 0 and (race.steps >= length or count(seats where racing) == 0);
-  do {
-    say off;
-    for each seat { hide seat, TIMER; show_score seat off; show_objects seat off; seat.ticking = 0; }
-    for each seat where seat.racing { award seat, floor(seat.score / 10.0); }
-    placed = 1;
-    wait 1;
-    int n = 1;
-    for each seat by seat.score desc { seat.place = n; n += 1; }
-    for each seat where seat.racing and seat.is_human {
-      finish_seat seat;
-      hold_until = race.steps + 8s;
-    }
-    if (hold_until > race.steps) { wait hold_until - race.steps; }
-    end_race;
   }
 }

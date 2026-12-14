@@ -32,10 +32,6 @@ float title_art_prompt_bottom(float scale);
  * menu_gx image), made from the disc's file at the first ask and kept until title_art_venues_release; 0 when the disc
  * has none for it or eight venues are kept; uv the part to draw (u0 v0 u1 v1). -1: Random course's (no venue's) */
 menu_gx_image title_art_venue(int course, float uv[4]);
-/* picture `index` of a game picture file (a path under the disc's root with no leading slash, e.g.
- * "bmp_e/bmp_cha_blood.tpl.lz": read as the game's bitmap loader reads it) as an image of ours; 0 when the disc has no
- * such file or picture. The caller keeps the image. */
-menu_gx_image title_art_picture(const char *name, uint32_t index, int *w, int *h);
 void title_art_venues_release(void);   /* every copy given back (a vote's end) */
 
 #endif

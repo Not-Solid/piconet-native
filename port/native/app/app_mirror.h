@@ -35,25 +35,4 @@ void app_mirror_set(int on);      /* the setting (app_menu.c apply_now): at once
 int app_mirror_available(void);   /* this Aurora draws it (Options shows the row only then) */
 int app_mirror_on(void);          /* the setting (turned over by a mode's MIRROR), with an Aurora that draws it: the steering,
                                    * tags, map and sound read this */
-int app_mirror_steer(void);       /* the steering swapped as the pad is read: app_mirror_on, turned over while the viewed
-                                   * racer's TEXT reads INVERT (party.fzmode's inverted controls) */
-int app_mirror_mode_look(void);   /* a game mode's look over the race's picture, by the viewed racer's TEXT (party.fzmode):
-                                   * 1 BLINK (the eyelids), 2 TUNNEL (the middle alone seen); 0 none (menu.h menu_mode_look) */
-int app_mirror_mode_rush(void);   /* a game mode's speed lines: 0 to 99 by the viewed racer's hidden OBJECTS words; -1 none
-                                   * (menu.h menu_mode_rush) */
-int app_mirror_mode_next(void);   /* a game mode's `say` line names what is still to come, by the same hidden words (menu.h
-                                   * menu_mode_next) */
-int app_mirror_mode_bomb(void);   /* the viewed racer's speed bomb, by the same hidden words: its fuse's seconds left, 0 the
-                                   * blast, -1 none (menu.h menu_mode_bomb; app_step.c: the laugh) */
-int app_mirror_mode_dead(void);   /* the viewed racer is a wreck until it drives again (the sign 8 of the hidden words, a sum
-                                   * over 84): the overlay cuts to black with a notice (menu.h menu_mode_dead) and every
-                                   * sound is muted (app_sound.c app_sound_mode_mute, from app_step.c) */
-int app_mirror_mode_boost(void);  /* the seconds until a mode gives the boost: its SCORE label reads BOOST IN (the fork's
-                                   * party.fzmode); -1 none. While it reads, app_step.c holds every seat's boost off
-                                   * (the core's `boost s off` bits) and gives it back when it is gone */
-int app_mirror_mode_raw(void);    /* the viewed racer's TEXT reads RAW: the program's map, frame rate and Now playing are
-                                   * off (menu.h menu_mode_raw) */
-int app_mirror_mode_left(void);   /* a timed mode's seconds left, by its SCORE part labelled TIME LEFT; -1 none (menu.h
-                                   * menu_mode_left) */
-int app_mirror_mode_fpv(void);    /* the viewed racer's TEXT reads FPV: the step holds the first person view (app_step.c) */
 int app_mirror_setting_on(void);  /* the setting alone, with an Aurora that draws it: the menu's course cards */
