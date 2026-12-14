@@ -74,6 +74,7 @@ bool IsDisplay(u8 id)
     case ACTION_MAPCHAROFF:
     case ACTION_SHOWSCORE:
     case ACTION_SHOWSCOREOFF:
+    case ACTION_SHOWTIME:
     case ACTION_SHOWTEXT:
     case ACTION_SHOWTEXTOFF:
       return true;
@@ -247,6 +248,16 @@ bool Apply(Guest& g, u32 block, u8 id, u32 seat, u32 value, u32 second, u32 thir
       g.Write32(sc + SCORE_LABEL, PackText(second >= 1 && second <= TAG_TEXTS ? second : 0, third < FONT_COUNT ? third : 0));
       return true;
     }
+    case ACTION_SHOWTIME:
+    {
+      // (api 0.7.60) the record as show_score's, the number a time in thousandths, held to 99'59"999 (a negative
+      // number reads 0); the label word says it is a time
+      const u32 sc = block + SCORES + seat * SCORE_RECORD;
+      const u32 ms = static_cast<s32>(value) < 0 ? 0 : std::min(value, TIME_MOST);
+      g.Write32(sc + SCORE_VALUE, ms + 1);
+      g.Write32(sc + SCORE_LABEL, PackText(second >= 1 && second <= TAG_TEXTS ? second : 0, third < FONT_COUNT ? third : 0) | SCORE_TIME);
+      return true;
+    }
     case ACTION_SHOWSCOREOFF:
       g.Write32(block + SCORES + seat * SCORE_RECORD + SCORE_VALUE, 0);
       g.Write32(block + SCORES + seat * SCORE_RECORD + SCORE_LABEL, 0);
@@ -361,7 +372,8 @@ u32 WindowFlags(const Package& p)
          (p.results_points ? POINTS_ONLY : 0) | (p.rolling ? ROLLING : 0) | (p.start_gap && *p.start_gap == 0.0f ? SAME_SPOT : 0) |
          ((p.start_gap && *p.start_gap > 0.0f) || p.start_gap_even ? SPREAD : 0) |
          (NeedsGhostTask(p.code) ? GHOST_TASK : 0) | (p.hud_clean ? HUD_CLEAN : 0) | (p.hud_ax ? HUD_AX : 0) |
-         (p.distance_label_off ? NO_DISTANCE_LABEL : 0) | (p.results_times_off ? NO_RESULTS_TIMES : 0);
+         (p.distance_label_off ? NO_DISTANCE_LABEL : 0) | (p.results_times_off ? NO_RESULTS_TIMES : 0) |
+         (p.clock_beeps_off ? NO_CLOCK_BEEPS : 0);
 }
 
 void ShowFault(Guest& g, const Package& p, bool broken)
@@ -412,8 +424,9 @@ Frame Read(const Guest& g, u32 block, u32 viewed)
   if (const u32 sc = g.Read32(block + SCORES + viewed * SCORE_RECORD + SCORE_VALUE); sc != 0)
   {
     f.score_shown = true;
-    f.score = std::min(sc - 1, SCORE_MOST);
     const u32 label = g.Read32(block + SCORES + viewed * SCORE_RECORD + SCORE_LABEL);
+    f.score_time = (label & SCORE_TIME) != 0;
+    f.score = std::min(sc - 1, f.score_time ? TIME_MOST : SCORE_MOST);
     f.score_label = TextOf(label) >= 1 && TextOf(label) <= TAG_TEXTS ? TextOf(label) : 0;
     f.score_font = FontOf(label);
   }
@@ -603,6 +616,7 @@ void Hud(Guest& g)
   for (u32 k = 0; k < WINDOW_SCORE_TEXT_SIZE; ++k)
     g.Write8(window + WINDOW_SCORE_TEXT + k, k < sizeof(DEFAULT_SCORE_LABEL) ? static_cast<u8>(DEFAULT_SCORE_LABEL[k]) : 0);
   g.Write32(window + WINDOW_SCORE_FONT, FONT_IDS[f.score_font]);
+  g.Write32(window + WINDOW_SCORE_TIME, f.score_shown && f.score_time ? 1 : 0);
   // TEXT: the text's address (0: none) and its font, the game's font number, for the same routine
   g.Write32(window + WINDOW_TEXT, f.text_shown ? window + WINDOW_TAG_TEXTS + (f.text - 1) * WINDOW_TAG_TEXT : 0);
   g.Write32(window + WINDOW_TEXT_FONT, FONT_IDS[f.text_font]);

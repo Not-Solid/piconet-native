@@ -255,6 +255,21 @@ static void TestRealRecordingsWrittenAgain()
   {
     const std::vector<u8> d = Bytes(path);
     const replay::Parts p = replay::Parse(d.data(), d.size());
+    // a compact file (version 8): expanded, and made compact again byte for byte; its summary is its recording's
+    if (d.size() > 6 && d[4] == 0 && d[5] == replay::COMPACT_VERSION)
+    {
+      std::vector<u8> e, again;
+      std::string why, json, error;
+      picojson::value info;
+      const bool back = replay::Expand(d.data(), d.size(), &e, &why) && replay::Compact(e.data(), e.size(), &again, &why) &&
+                        again == d && ReplayInfo(path, &json, &error) && picojson::parse(info, json).empty() &&
+                        info.get("steps").get<double>() == static_cast<double>(replay::Parse(e.data(), e.size()).Steps());
+      if (back)
+        ++same;
+      else
+        std::printf("  a compact recording read otherwise: %s (%s%s)\n", path.c_str(), why.c_str(), error.c_str()), ++differ;
+      continue;
+    }
     if (!p.marked || !p.frames || !p.Whole())
       continue;
     if (WrittenAgain(d) == d)
@@ -264,6 +279,94 @@ static void TestRealRecordingsWrittenAgain()
   }
   std::printf("  real recordings written again: %u the same, %u otherwise\n", same, differ);
   CHECK(differ == 0 && same > 0);
+}
+
+// A compact file's body is the part a file can state much of and hold little (the audit gamesec-1's M2): every number
+// it states is checked before memory is taken for it, and its summary (ReplayInfo) never unpacks its steps.
+static void TestAHostileCompactFileIsRefusedBeforeItsMemory()
+{
+  const std::filesystem::path folder = ProtocolFile("protocol/tests/vectors/replays");
+  const std::vector<u8> good = Sample(folder, "v8.fzrp"), six = Sample(folder, "v6.fzrp");
+  // the body of part i (0 header, 1 frames, 2 lineup, 3 inputs, 4 checksums) and its length
+  const auto part = [](const std::vector<u8>& f, int i, size_t* length)
+  {
+    size_t at = replay::COMPACT_HEAD;
+    for (int k = 0; k < i; ++k)
+      at += 8 + replay::detail::Get32(f.data() + at + 4);
+    *length = replay::detail::Get32(f.data() + at + 4);
+    return at + 8;
+  };
+  const auto refused = [](const std::vector<u8>& f, const char* said)
+  {
+    std::vector<u8> out{1, 2, 3};
+    std::string why;
+    replay::CompactParts c;
+    const bool ok = !replay::ReadCompact(f.data(), f.size(), &c, &why) && why.find(said) != std::string::npos &&
+                    !replay::Expand(f.data(), f.size(), &out, &why) && out.capacity() <= 3;
+    if (!ok)
+      std::printf("  a hostile compact file: %s\n", why.c_str());
+    return ok;
+  };
+  size_t length = 0;
+  // a seat past MAX_SEATS (the mask's bit 30 or 31): refused, whatever else the file holds
+  for (const u32 bit : {30u, 31u})
+  {
+    std::vector<u8> f = good;
+    const size_t frames = part(f, 1, &length);
+    replay::detail::Put32(f.data() + frames, replay::detail::Get32(f.data() + frames) | 1u << bit);
+    CHECK(refused(f, "MAX_SEATS"));
+  }
+  // more steps than the steps' stream holds (its xz index says what it holds), and the most a file may state: refused
+  // by the index, before a byte is unpacked; more than MAX_STEPS: refused
+  for (const u32 steps : {241u, static_cast<u32>(replay::MAX_STEPS), static_cast<u32>(replay::MAX_STEPS) + 1, 0xFFFFFFFFu})
+  {
+    std::vector<u8> f = good;
+    replay::detail::Put32(f.data() + part(f, 3, &length), steps);
+    CHECK(refused(f, steps > replay::MAX_STEPS ? "MAX_STEPS" : "another length than the steps"));
+  }
+  // a steps' or checksums' part that is no xz stream at all, or one cut short (its index gone): refused by the index
+  for (const int i : {3, 4})
+  {
+    std::vector<u8> f = good;
+    const size_t at = part(f, i, &length) + (i == 3 ? 4 : 0);
+    std::fill(f.begin() + at, f.begin() + at + 16, 0x55);
+    CHECK(refused(f, "does not read"));
+    std::vector<u8> cut = good;
+    replay::detail::Put32(cut.data() + at - (i == 3 ? 4 : 0) - 4, static_cast<u32>(length - 13));
+    cut.erase(cut.begin() + at + (length - (i == 3 ? 4 : 0)) - 13, cut.begin() + at + (length - (i == 3 ? 4 : 0)));
+    CHECK(refused(cut, "does not read"));
+  }
+  // a steps' stream whose index is whole and whose packed data is damaged: the summary reads (its steps are not
+  // unpacked), the playback's reader refuses it
+  {
+    std::vector<u8> f = good;
+    const size_t at = part(f, 3, &length) + 4;
+    f[at + (length - 4) / 2] ^= 0x40;
+    replay::CompactParts c;
+    std::string why;
+    std::vector<u8> out;
+    CHECK(replay::ReadCompact(f.data(), f.size(), &c, &why) && c.steps == 240 && c.Seats() == 1);
+    CHECK(!replay::Expand(f.data(), f.size(), &out, &why));
+    const std::filesystem::path temp = std::filesystem::temp_directory_path() / "fzgx-replay-hostile";
+    std::filesystem::create_directories(temp);
+    std::ofstream(temp / "damaged.fzrp", std::ios::binary)
+        .write(reinterpret_cast<const char*>(f.data()), static_cast<std::streamsize>(f.size()));
+    std::string json, error;
+    picojson::value info;
+    CHECK(ReplayInfo((temp / "damaged.fzrp").string(), &json, &error) && picojson::parse(info, json).empty() &&
+          info.get("steps").get<double>() == 240 && info.get("compact").get<bool>());
+    std::filesystem::remove_all(temp);
+  }
+  // Expand writes the steps' columns into the rows a band at a time: any band (one column, a few with the last one
+  // short, all) gives the same recording
+  std::vector<u8> compact, whole;
+  std::string why;
+  CHECK(replay::Compact(six.data(), six.size(), &compact, &why) && replay::Expand(compact.data(), compact.size(), &whole, &why));
+  for (const size_t band : {size_t{1}, size_t{240 * 7}, size_t{240 * 180}})
+  {
+    std::vector<u8> banded;
+    CHECK(replay::Expand(compact.data(), compact.size(), &banded, &why, band) && banded == whole);
+  }
 }
 
 // The runner's --replay-info: what the file holds, as one JSON object, for every sample.
@@ -297,11 +400,12 @@ static void TestTheReplayInfoOfEverySample()
   std::filesystem::remove_all(temp);
 }
 
-// The three above, run by TestARecordingRoundTrip (test_recording.cpp).
+// The four above, run by TestARecordingRoundTrip (test_recording.cpp).
 void TestTheReplayFilesSamples()
 {
   BEGIN_TEST();
   TestTheReplaySamplesOfEveryVersion();
   TestRealRecordingsWrittenAgain();
   TestTheReplayInfoOfEverySample();
+  TestAHostileCompactFileIsRefusedBeforeItsMemory();
 }

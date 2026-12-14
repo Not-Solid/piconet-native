@@ -58,7 +58,7 @@ constexpr u32 ROLL_PLACE = 256;           // the mode point puts the machine at 
 // writes TOUCH (the pair gate, a contact answered), reads MOVES (site L) and ROLL_SAVE (the stand-in routine).
 constexpr u32 ENGINE = 5 * PAGE;
 constexpr u32 WAITS = ENGINE + 0x0;       // race_waits: not 0, the race-over test counts every seat
-constexpr u32 CLOCK = ENGINE + 0x4;       // clock_limit in steps (0: none)
+constexpr u32 CLOCK = ENGINE + 0x4;       // the clock's limit in steps (0: none): race.clock_limit + CLOCK_EARNED
 constexpr u32 FLAGS = ENGINE + 0x8;       // 1 race.started at the last run; 2 rolling start written; 4 its pack placed (ROLL_PLACED)
 constexpr u32 NC_ANY = ENGINE + 0xC;      // the OR of the no-contact rows: 0, the pair gate takes the stock path
 constexpr u32 NC = ENGINE + 0x10;         // a seat's no-contact row: bit 0x80000000 >> j, the game's own order (+0x514's)
@@ -99,6 +99,18 @@ constexpr u32 MOST_RESUME = 18000;             // `resume after`'s steps at most
 // the rest: the undo log and the checksum have them; a race without the word never writes them (all 0).
 constexpr u32 ROLL_PLACED = 4;            // (a bit of FLAGS)
 constexpr u32 ROLL_GIVEN = ENGINE + 0xF48, ROLL_OWN = ROLL_GIVEN + 30;
+// Side and spin attacks per machine (api 0.7.60's seat.side_attacks, seat.spin_attacks), after ROLL_OWN in the engine
+// page's tail: bit i of *_OWN, seat i has a value of its own (bit i of *_OFF: off), else the race's word (COMBAT +
+// C_SIDE_OFF, C_SPIN_OFF) holds for it. race.side_attacks / race.spin_attacks clear *_OWN: every machine follows the
+// race's again. The native combat sites (port/native/sim/sim_rules_mode.c combat_side, combat_spin; memmap.MODE_SIDE_OWN
+// ...) read them with the machine in hand. 0 in a mode that never writes a seat's value: its block is as before.
+constexpr u32 SPIN_OWN = ROLL_OWN + 30, SPIN_OFF = SPIN_OWN + 4, SIDE_OWN = SPIN_OWN + 8, SIDE_OFF = SPIN_OWN + 12;
+static_assert(SPIN_OWN == ENGINE + 0xF84 && SIDE_OFF + 4 <= 6 * PAGE);
+// seat.disqualified (api 0.7.60), after SIDE_OFF in the engine page's tail: bit i, the mode has disqualified seat i. Only
+// the end clause (mode.cpp EndClause) acts on it: the seat's results record's state is the game's 0xFE, DISQUALIFIED in
+// the times list, no time, its row after every other; HoldOrder keeps it. 0 in a mode that never writes it.
+constexpr u32 DISQUALIFIED = SIDE_OFF + 4;
+static_assert(DISQUALIFIED + 4 <= 6 * PAGE);
 constexpr u32 ROLL_SPOTS = 4 * PAGE + 0xF10, ROLL_SPOT = 8, ROLL_SPOT_DISTANCE = 0, ROLL_SPOT_ACROSS = 4;
 static_assert(STATS_ON + 4 <= PAUSED && SAY + 4 <= ROLL_GIVEN && ROLL_OWN + 30 <= 6 * PAGE &&
               TEAM_PAGE + modes::TEAMS * 0x80 <= ROLL_SPOTS && ROLL_SPOTS + 30 * ROLL_SPOT <= ENGINE);
@@ -111,6 +123,11 @@ static_assert(STATS_ON + 4 <= PAUSED && SAY + 4 <= ROLL_GIVEN && ROLL_OWN + 30 <
 constexpr u32 STATS = 6 * PAGE + 0x400, STAT = 0x60, STAT_VALUES = 4, STAT_BASE = 0x2C, STAT_DAMAGE = 0x54;
 static_assert(STAT_VALUES + 40 <= STAT_BASE && STAT_BASE + 40 <= STAT_DAMAGE && STAT_DAMAGE + 4 <= STAT &&
               STATS + 30 * STAT <= BLOCK);
+// seat.result_time (api 0.7.60), the last word of the seat's stat record (after mode_hud.h's STAT_GHOST_TINT): the time
+// the results list shows for the seat, in thousandths + 1 (0: none, the seat's own time), which the end clause (mode.cpp
+// EndClause) writes into the seat's results record in place of the time it would write. 0 in a mode that never writes it.
+constexpr u32 RESULT_TIME = 0x5C, MOST_RESULT_TIME = 5999999;   // (99'59"999)
+static_assert(RESULT_TIME + 4 <= STAT && STAT_DAMAGE + 4 <= RESULT_TIME);
 // The live combat values, after the stat records (port/image/sites_combat.py reads them in the step; memmap.py the same
 // offsets). A word of 0 is the game's own, so a mode that names none of them changes nothing. C_DAMAGE, C_KNOCK... as a
 // factor of the game's; C_FACTOR and C_CAP the game's 0.002 and 20 at that factor; C_ONE 1.0 for the bounce's sum.
@@ -272,6 +289,7 @@ struct Package
   bool hud_clean = false;           // `hud clean`: no CHECK sign and no name tags (clean_picture.h)
   bool results_times_off = false;   // `results_times off`: the results without the page of race times (mode_hud.h NO_RESULTS_TIMES)
   bool distance_label_off = false;  // `distance_label off`: DISTANCE without the game's REST label (mode_hud.h NO_DISTANCE_LABEL)
+  bool clock_beeps_off = false;     // `clock_beeps off`: clock_limit's last ten seconds without the tick (mode_hud.h NO_CLOCK_BEEPS)
   bool hud_ax = false;              // `hud_layout ax`: the race HUD in F-Zero AX's layout (mode_hud.h HUD_AX)
   bool results_points = false;      // `results points`: the first results page passes by itself
   std::string results_heading;      // `results_heading "TEXT"`: the string for the game's PRACTICE page; empty, RESULTS
@@ -351,6 +369,10 @@ void Step(Guest& g, bool quiet = false);
 void TraceJob(bool adopted, int slot = 0);
 // Seat `seat`'s record in the block; 0 without a block.
 u32 Record(const Guest& g, u32 seat);
+// The race's laps now, as the game's finish test reads them (race.laps: a mode may raise or lower them during the race,
+// api 0.7.60): the race block's 0 in a race of laps unlimited; the race block's start value before main.rel is linked.
+// What the lap counter's "of N" and the views' laps show.
+u32 Laps(const Guest& g);
 // Seat `seat`'s move (MOVES: read by the image's mode_speed in the machine's step) and its rolling start's saved
 // steering (ROLL_SAVE: written and read by the stand-in's rule hook wrapper in the machine's task); 0 without a mode.
 u32 Move(const Guest& g, u32 seat);

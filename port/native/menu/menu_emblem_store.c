@@ -172,11 +172,7 @@ static int store_write(void)
         ok = fwrite(buf, 1, ENTRY_BYTES, f) == ENTRY_BYTES;
     }
     ok = (fclose(f) == 0) && ok;
-#ifdef _WIN32
-    if (ok)
-        remove(path);
-#endif
-    if (!ok || rename(tmp, path) != 0) {
+    if (!ok || app_file_replace(tmp, path) != 0) {   /* (never a moment with neither: app_paths.h) */
         remove(tmp);
         fprintf(stderr, "emblem: %s cannot be written: the emblems are kept until the program ends\n", path);
         return -1;

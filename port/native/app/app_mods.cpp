@@ -71,6 +71,7 @@ namespace
 {
 constexpr int PIC_W = 512, PIC_H = 288;            // a card's picture at most (the mod's own, scaled to fit)
 constexpr std::uintmax_t PIC_FILE = 8u << 20;      // the import keeps no picture larger (ModImport's rule)
+constexpr int PIC_SIDE = 8192;                      // nor one wider or taller (the renderer's PNG reader's too: png_io.hpp kMaxSide)
 
 struct TheDisc : mods::Disc
 {
@@ -493,7 +494,7 @@ std::optional<Picture> Decode(const mods::InstalledMod& mod)
   if (!f.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
     return std::nullopt;
   int w = 0, h = 0, n = 0;
-  if (!stbi_info_from_memory(bytes.data(), static_cast<int>(size), &w, &h, &n) || w <= 0 || h <= 0 || w > 8192 || h > 8192)
+  if (!stbi_info_from_memory(bytes.data(), static_cast<int>(size), &w, &h, &n) || w <= 0 || h <= 0 || w > PIC_SIDE || h > PIC_SIDE)
     return std::nullopt;
   stbi_uc* px = stbi_load_from_memory(bytes.data(), static_cast<int>(size), &w, &h, &n, 4);
   if (!px)

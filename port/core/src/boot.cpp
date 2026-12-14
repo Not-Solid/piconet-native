@@ -21,8 +21,14 @@ namespace fzgx::boot
 {
 namespace
 {
-// netframe.py: control block +520, rule flag 0x10 (boosting on the first lap) set from the race's first step
+// netframe.py: control block +520, rule flag 0x10 (boosting on the first lap): 1 set from the race's first step;
+// 2 cleared from the race's start (sim_frame.c rt_cam), for a mode of rule set 3 (api 0.7.60) and later that does not
+// say `boost_start on`: the game's free run (race type 3, `laps unlimited`) sets the flag in its own set-up
+// (fn_1_36330), so without the clear such a race boosts from GO whatever the mode says. From api 0.7.60 boost_start
+// holds in every race type; an older mode keeps the game's own way (modes.toml boost_start)
 constexpr u32 BOOST_FROM_START = table::BOOST_FROM_START_AT;
+constexpr u32 BOOST_ON = 1, BOOST_NOT_ON_LAP_ONE = 2;
+constexpr u32 BOOST_START_HOLDS_SINCE = 3;   // the rule set from which boost_start holds in every race type
 // othersound.py: control block +548, the scale (of 256) + 1 for other racers' player-only sounds
 constexpr u32 OTHER_SOUNDS = table::OTHER_SOUNDS_AT;
 // True widescreen (port/image/sites_view.py): 0, the game's own Wide Screen; a float's bits, the aspect of true
@@ -408,7 +414,9 @@ void OnFrame(Guest& g)
   if (!m)
     return;
   g.Write32(OTHER_SOUNDS, m->other_sounds);
-  g.Write32(BOOST_FROM_START, m->boost_from_start ? 1 : 0);
+  g.Write32(BOOST_FROM_START, m->boost_from_start ? BOOST_ON
+                              : m->game_mode && m->game_mode->api >= BOOST_START_HOLDS_SINCE ? BOOST_NOT_ON_LAP_ONE
+                                                                                             : 0);
   // The game's own 16:9 mode: the screen option is set every frame, since these boots never load the player's
   // options. (The fork did this with a Gecko code.)
   if (TheOptions().widescreen)

@@ -56,12 +56,22 @@ static __attribute__((noinline)) void say_stack(void)
         }
 }
 
+/* a stop of the sim's own (a missing function, the memory rule) ends the program as a fault does: the program's crash
+ * hook (app_crash.c: its line, the dump, the player's message) before the exit. Until 0.7.53 these two only said their
+ * lines and ended, so a player saw the game close with no message and no report (fix-2: Classic's ATTACH EMBLEM) */
+static void stop_as_crash(void)
+{
+    if (sim_os_crash_hook)
+        sim_os_crash_hook(0);
+}
+
 void sim_missing(const char *what)
 {
     char h[11];
     say2("sim: MISSING, stopping: ", what);
     say2("sim:   from ", sim_hex32(h, (uint32_t)(uintptr_t)__builtin_return_address(0)));
     say_stack();
+    stop_as_crash();
     sim_os_exit(71);
 }
 
@@ -73,6 +83,7 @@ void sim_mem_fault(const char *what, uint64_t value)
     say2("sim:         ", sim_hex32(l, (uint32_t)value));
     say2("sim:   from ", sim_hex32(h, (uint32_t)(uintptr_t)__builtin_return_address(0)));
     say_stack();
+    stop_as_crash();
     sim_os_exit(72);
 }
 

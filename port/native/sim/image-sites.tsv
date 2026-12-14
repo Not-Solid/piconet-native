@@ -173,7 +173,7 @@ address	what	function	site file	class	key	native
 801F2354	present_draw	fn_1_37AA8	port/image/sites_present.py	presentation	MODE, PLAIN_DRAW, DRAW_ASK, DRAW_SKIP	app-sites.tsv (app_core.cpp app_present_*)
 801F23B0	tags	fn_1_37AA8	port/image/sites.py	presentation	MODE	-
 801F4AA8	mode_timer	fn_1_3A330	port/image/sites_mode.py	race	MODES+4, MODE_CLOCK (rule word 0x40000)	rule-sites-mode.tsv
-801F4B84	mode_beep	fn_1_3A330	port/image/sites_modehud.py	presentation	MODES+4, MODE_CLOCK	rule-sites-modehud.tsv
+801F4B84	mode_beep	fn_1_3A330	port/image/sites_modehud.py	presentation	MODES+4, MODE_CLOCK, MODE_HUD_FLAGS	rule-sites-modehud.tsv
 801F5070	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801F50B4	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)
 801F50D8	fo_f27_0	fn_1_3A330	port/image/routines/follow.py	presentation	MODE (installed by the frame routine), SLOT+4 (local seat), CONTROL+264	rule-sites-follow.tsv (sim_rules_follow.c)

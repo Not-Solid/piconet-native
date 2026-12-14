@@ -5,6 +5,13 @@
 // (vectors/rules.tsv, written by record/: Record rules from rules.cases, make_rules.py): each case's '>' lines must be
 // the C#'s, line for line. A row is written as record/Rules.cs Describe writes it.
 //   test_rules TRANSCRIPT
+// The recorded C# is the 0.6.5 launcher's (record/Record.csproj: release-065's Launcher.App and Online.Protocol), so a
+// refusal that names the newest game version a build knows ("api 0.6.5;", "past api 0.6.5's 65536") names 0.6.5 there
+// and this build's newest here: the protocol's mode_words.g.h API_VERSION, as the mode compiler's ModeWords::ApiVersion
+// (rule set 3, api 0.7.60 since modeprop-1 e76ebb6f; the protocol's own C#, Online.Protocol ModeLevels, says the same as
+// this build). Only that word is read as the recording's: every such line is counted and said, and any other difference
+// still fails.
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -12,6 +19,11 @@
 
 #include "custom_rules.h"
 #include "host_mode_file.h"
+#include "mode_words.g.h"
+
+// the newest game version the recording's C# knew (the 0.6.5 launcher: rule set 2) and this build's (the protocol's table,
+// as the mode compiler's ModeWords::ApiVersion)
+const std::string kRecordedNewest = fzgx::modes::RULE_SET_2_VERSION, kNewest = fzgx::modes::API_VERSION;
 
 namespace lobby = fzgx::net::lobby;
 namespace cr = fzgx::net::rules;
@@ -391,7 +403,7 @@ int main(int argc, char** argv)
   for (std::string line; std::getline(in, line);)
     if (!line.empty() && line[0] != '#')
       lines.push_back(line);
-  int cases = 0, failures = 0, compared = 0;
+  int cases = 0, failures = 0, compared = 0, newestNamed = 0;
   for (std::size_t i = 0; i < lines.size();)
   {
     std::vector<std::string> want;
@@ -409,6 +421,17 @@ int main(int argc, char** argv)
     }
     ++cases;
     compared += static_cast<int>(want.size());
+    // (the newest game version a refusal names: this build's where the recording has the 0.6.5 launcher's; above)
+    for (std::size_t k = 0; k < got.size() && k < want.size(); ++k)
+      if (got[k] != want[k] && got[k].rfind("problem\t", 0) == 0 && kNewest != kRecordedNewest)
+      {
+        std::string g = got[k];
+        for (const char* after : {";", "'s "})
+          for (std::size_t at; (at = g.find("api " + kNewest + after)) != std::string::npos;)
+            g.replace(at + 4, kNewest.size(), kRecordedNewest);
+        if (g == want[k])
+          got[k] = g, ++newestNamed;
+      }
     if (got != want)
     {
       if (++failures <= 12)
@@ -424,6 +447,10 @@ int main(int argc, char** argv)
     }
     i = j;
   }
-  std::cout << "rules (C++): " << cases << " cases, " << compared << " lines compared, " << failures << " cases differ\n";
+  std::cout << "rules (C++): " << cases << " cases, " << compared << " lines compared, " << failures << " cases differ";
+  if (newestNamed)
+    std::cout << " (" << newestNamed << " refusals name this build's newest version, api " << kNewest
+              << ", where the recorded 0.6.5 launcher names api " << kRecordedNewest << ")";
+  std::cout << "\n";
   return failures == 0 && cases > 0 ? 0 : 1;
 }

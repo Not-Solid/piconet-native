@@ -407,6 +407,23 @@ void TestWaitsRunInTheBlock()
   }
   mode::Run(g2, *p, BLOCK, MODULE);  // run 6
   CHECK(g2.Read32(BLOCK + mode::GLOBALS) != 0 && g2.Read32(BLOCK + mode::WAITING + 8) == 0);
+
+  // a wait record that says it keeps more locals than a wait keeps (WAIT_LOCALS; Wait never writes one): the step
+  // faults (FAULT_CODE) and no local is read past the record's (gamesec-1's I1: 64 read 8 of the stack's and 56 past)
+  for (const u32 live : {static_cast<u32>(modes::WAIT_LOCALS) + 1, 64u, 0xFFFFFFu})
+  {
+    TestHost host3;
+    ModData data3;
+    Guest g3(host3, data3);
+    FakeModeRace(g3, 4, 100);
+    mode::Run(g3, *p, BLOCK, MODULE);  // run 1: Plain waits 2 on every seat
+    const u32 r = BLOCK + mode::WAIT_RECORDS;
+    CHECK(g3.Read32(r) != 0);
+    g3.Write32(r + 8, (g3.Read32(r + 8) & 0xFF) | live << 8);
+    mode::Run(g3, *p, BLOCK, MODULE);
+    mode::Run(g3, *p, BLOCK, MODULE);
+    CHECK(g3.Read32(BLOCK + mode::FAULT) == mode::FAULT_CODE);
+  }
 }
 
 // The language vector (subs, waits, teams, sets, vecs, random numbers, the library's every, at, gap_to and dist) on
@@ -2344,4 +2361,421 @@ void TestTwoSeatsVoteWhileStanding()
   const auto changed = [&](u32 seat) { return g.Read32(BLOCK + mode::STATS + seat * mode::STAT); };
   CHECK(changed(0) == 1u << 2 && changed(1) == 1u << 7);  // and no other stat of either
   CHECK(value(1, 7) == static_cast<float>(0.5 * 1.2) || value(1, 7) == 0.5f * 1.2f);
+}
+
+// The race's clock as a property (api 0.7.60; clock_time_up.fzmode): race.clock_limit reads clock_limit's start, a
+// write moves the shown clock and the end from the next step, shortened and lengthened; time_up comes at the step the
+// clock runs out, its places stand in the end clause, and a write in it moves the clock on (held to the next step at the
+// soonest: the race goes on one step and time_up comes again). A step run again from the same memory is the same.
+void TestTheClockIsAProperty()
+{
+  BEGIN_TEST();
+  std::string why;
+  const std::optional<mode::Package> p = mode::Read(Vector("clock_time_up.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  TestHost host;
+  ModData data;
+  Guest g(host, data);
+  FakeModeRace(g, 4, 0);
+  const auto run = [&](u32 clock) {
+    g.Write32(MODULE + game::RACE_CLOCK, clock);
+    mode::Run(g, *p, BLOCK, MODULE);
+  };
+  const auto global = [&](u32 i) { return g.Read32(BLOCK + mode::GLOBALS + 4 * i); };   // seen, ups
+  const auto again = [&](u32 clock) {   // the step run, then rolled back and run again: the same block
+    const std::vector<u8> before = BlockOf(g);
+    run(clock);
+    const std::vector<u8> after = BlockOf(g);
+    g.CopyTo(BLOCK, before.data(), before.size());
+    run(clock);
+    CHECK(BlockOf(g) == after);
+  };
+  run(0);
+  CHECK(g.Read32(BLOCK + mode::CLOCK) == 7200 && g.Read16(R + 0xA4) == 7200);
+  run(1);
+  CHECK(global(0) == 7200);
+  again(600);   // shortened to 1 min
+  CHECK(g.Read32(BLOCK + mode::CLOCK) == 3600 && g.Read16(R + 0xA4) == 3600 - 600);
+  run(601);
+  CHECK(global(0) == 3600 && g.Read16(R + 0xA4) == 3600 - 601);
+  again(1200);   // lengthened by 30 s from the value read
+  run(1201);
+  CHECK(global(0) == 5400 && g.Read16(R + 0xA4) == 5400 - 1201);
+  run(5399);
+  CHECK(global(1) == 0 && g.Read32(BLOCK + mode::END) == 0);
+  again(5400);   // time_up: the places, and race.clock_limit = 0 held to the next step: no end
+  CHECK(global(1) == 1 && g.Read32(BLOCK + mode::END) == 0 && g.Read32(BLOCK + mode::CLOCK) == 5401);
+  CHECK(g.Read8(BLOCK + mode::PLACES + 3) == 1 && g.Read8(BLOCK + mode::PLACES + 0) == 4);
+  run(5401);   // time_up again, no write: the end clause with the mode's places
+  CHECK(global(1) == 2 && g.Read32(BLOCK + mode::END) == 2);
+  for (u32 k = 0; k < 4; ++k)
+    CHECK(g.Read8(BLOCK + mode::END_ORDER + k) == 3 - k);
+}
+
+// A race the mode ends hands its racing seats to the CPU as a finish does (rule set 3, api 0.7.60): at the clock's end
+// (result_time.fzmode, 10 s) every seat neither finished nor out gets the block's HANDED bit and its record's HAND, which
+// the stand-in reads from the step after the end; none before the end; a finished seat and an out seat are not handed;
+// the runs after the end keep it (no run fills the records again); a step run again from the same memory is the same. An
+// older package (combat.fzmode, api 1, clock_limit 2 min) ends as before: no seat handed.
+void TestTheEndHandsRacingSeatsToTheCpu()
+{
+  BEGIN_TEST();
+  std::string why;
+  const auto hand = [](Guest& g, u32 seat) { return (g.Read32(BLOCK + mode::RECORDS + seat * mode::RECORD) & mode::HAND) != 0; };
+  for (const auto& [file, end] : {std::pair<const char*, u32>{"result_time.mode.json", 600}, {"combat.mode.json", 7200}})
+  {
+    const std::optional<mode::Package> p = mode::Read(Vector(file), &why);
+    CHECK(p.has_value());
+    if (!p)
+      continue;
+    const bool hands = p->api >= 3;
+    TestHost host;
+    ModData data;
+    Guest g(host, data);
+    FakeModeRace(g, 4, 0);
+    for (u32 i = 0; i < 4; ++i)
+    {
+      g.Write8(R + 0xE + i, static_cast<u8>(i));
+      g.Write8(R + 0xD4 + 0xA0 * i + 0xE, 0xFF);
+    }
+    SetFlags(g, 1, game::MACHINE_FLAG_FINISHED);   // seat 1 finished, seat 2 out (retired), seats 0 and 3 racing
+    SetFlags(g, 2, 0x08000000);
+    const auto run = [&](u32 clock) {
+      g.Write32(MODULE + game::RACE_CLOCK, clock);
+      mode::Run(g, *p, BLOCK, MODULE);
+    };
+    run(0);
+    run(1);
+    run(end - 1);
+    CHECK(g.Read32(BLOCK + mode::END) == 0 && g.Read32(BLOCK + mode::HANDED) == 0);
+    for (u32 seat = 0; seat < 4; ++seat)
+      CHECK(!hand(g, seat));
+    const std::vector<u8> before = BlockOf(g);
+    run(end);
+    const std::vector<u8> after = BlockOf(g);
+    g.CopyTo(BLOCK, before.data(), before.size());
+    run(end);
+    CHECK(BlockOf(g) == after);
+    CHECK(g.Read32(BLOCK + mode::END) == 2);
+    CHECK(g.Read32(BLOCK + mode::HANDED) == (hands ? 0x9u : 0u));
+    CHECK(hand(g, 0) == hands && !hand(g, 1) && !hand(g, 2) && hand(g, 3) == hands);
+    run(end + 1);
+    run(end + 600);
+    CHECK(hand(g, 0) == hands && !hand(g, 1) && !hand(g, 2) && hand(g, 3) == hands);
+  }
+}
+
+// A machine disqualified in the results (api 0.7.60; disqualified.fzmode, as fast_lap.fzmode: the places by the best lap,
+// the best lap as the results time, at the clock every seat with no lap disqualified). Every seat disqualified at the
+// first second and taken back at the second: read back, and nothing of the race changes. At the clock (10 s) the two
+// seats with no lap, one racing and one out (retired, booked 0xFE by the game), get the game's DISQUALIFIED (0xFE) and
+// no time, after the two with a lap (their best laps as their times, in their places), among themselves in the mode's
+// places (the standing); the racing one is handed to the CPU as any racing seat, the out one is not; the runs after the
+// end keep the rows (HoldOrder gives no place back); a step run again from the same memory is the same.
+void TestTheMachineDisqualifiedAtTheEnd()
+{
+  BEGIN_TEST();
+  std::string why;
+  const std::optional<mode::Package> p = mode::Read(Vector("disqualified.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  TestHost host;
+  ModData data;
+  Guest g(host, data);
+  FakeModeRace(g, 4, 0);
+  const auto record = [](u32 seat) { return R + 0xD4 + 0xA0 * seat; };
+  for (u32 i = 0; i < 4; ++i)
+  {
+    g.Write8(R + 0xE + i, static_cast<u8>(i));                            // the standing: 0, 1, 2, 3
+    g.Write8(record(i) + 0xE, 0xFF);                                      // racing
+    g.Write32(record(i) + 0x24, 0x12345);                                 // a time the end must not leave on a racing row
+  }
+  SetFlags(g, 1, 0x08000000);                                             // seat 1 retired, booked out by the game
+  g.Write8(record(1) + 0xE, 0xFE);
+  // the game's best laps: seat 2's 1'02"345, seat 3's 1'02"340; seats 0 and 1 none
+  for (const auto& [seat, ms] : {std::pair<u32, u32>{2, 345}, {3, 340}})
+  {
+    g.Write8(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 8, 1);
+    g.Write8(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 9, 2);
+    g.Write16(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 10, static_cast<u16>(ms));
+  }
+  const auto run = [&](u32 clock) {
+    g.Write32(MODULE + game::RACE_CLOCK, clock);
+    mode::Run(g, *p, BLOCK, MODULE);
+  };
+  const auto marked = [&] { return g.Read32(BLOCK + mode::GLOBALS); };
+  const auto dq = [&] { return g.Read32(BLOCK + mode::DISQUALIFIED); };
+  const auto state = [&](u32 seat) { return g.Read8(record(seat) + 0xE); };
+  run(0);
+  run(1);
+  CHECK(dq() == 0 && marked() == 0);
+  run(60);     // every seat disqualified: the word only, the rows as they were
+  run(61);
+  CHECK(dq() == 0xF && marked() == 4 && g.Read32(BLOCK + mode::END) == 0);
+  CHECK(state(0) == 0xFF && state(2) == 0xFF && state(3) == 0xFF && state(1) == 0xFE);
+  run(120);    // taken back
+  run(121);
+  CHECK(dq() == 0 && marked() == 0);
+  run(599);
+  CHECK(g.Read32(BLOCK + mode::END) == 0 && dq() == 0);
+  // the clock: run, rolled back (the block, the records and the standing the end clause holds its order in) and run
+  // again: the same
+  const std::array<std::pair<u32, u32>, 8> standing{{{R + 0xE, 30}, {R + 0x2C, 4 * 30}, {CM + 0x21C, 30}, {CM + 0x23C, 30},
+      {PROGRESS + 0 * game::PROGRESS_SIZE + 0x115, 1}, {PROGRESS + 1 * game::PROGRESS_SIZE + 0x115, 1},
+      {PROGRESS + 2 * game::PROGRESS_SIZE + 0x115, 1}, {PROGRESS + 3 * game::PROGRESS_SIZE + 0x115, 1}}};
+  const std::vector<u8> before = BlockOf(g);
+  std::array<u8, 4 * 0xA0> records{};
+  g.CopyFrom(records.data(), record(0), records.size());
+  std::vector<std::vector<u8>> held;
+  for (const auto& [at, size] : standing)
+  {
+    held.emplace_back(size);
+    g.CopyFrom(held.back().data(), at, size);
+  }
+  run(600);
+  const std::vector<u8> after = BlockOf(g);
+  std::array<u8, 4 * 0xA0> records_after{};
+  g.CopyFrom(records_after.data(), record(0), records_after.size());
+  g.CopyTo(BLOCK, before.data(), before.size());
+  g.CopyTo(record(0), records.data(), records.size());
+  for (size_t i = 0; i < standing.size(); ++i)
+    g.CopyTo(standing[i].first, held[i].data(), held[i].size());
+  run(600);
+  CHECK(BlockOf(g) == after);
+  std::array<u8, 4 * 0xA0> records_again{};
+  g.CopyFrom(records_again.data(), record(0), records_again.size());
+  CHECK(records_again == records_after);
+  CHECK(g.Read32(BLOCK + mode::END) == 2 && dq() == 0x3);
+  const auto rows = [&] {
+    CHECK(state(3) == 0 && state(2) == 1 && state(0) == 0xFE && state(1) == 0xFE);
+    CHECK(g.Read32(record(3) + 0x24) == (1u << 20 | 2u << 12 | 340));     // the best laps as the times
+    CHECK(g.Read32(record(2) + 0x24) == (1u << 20 | 2u << 12 | 345));
+    CHECK(g.Read32(record(0) + 0x24) == 0x12345 && g.Read32(record(1) + 0x24) == 0x12345);   // no time written
+    for (const auto& [k, seat] : {std::pair<u32, u32>{0, 3}, {1, 2}, {2, 0}, {3, 1}})
+      CHECK(g.Read8(BLOCK + mode::END_ORDER + k) == seat);                // the disqualified last, seat 0 before 1
+  };
+  rows();
+  // the racing seats handed to the CPU, the disqualified one among them; the out seat not
+  CHECK(g.Read32(BLOCK + mode::HANDED) == 0xDu);
+  run(601);
+  run(1200);
+  rows();
+}
+
+// Side and spin attacks per machine (api 0.7.60; attacks.fzmode): a seat's own value after its own first lap, one seat
+// without spin attacks from GO, read back the next step; race.side_attacks gives every machine the race's again. A mode
+// that gives no seat a value of its own leaves the words 0 (the combat vector: its block as before).
+void TestTheAttacksAreTheMachines()
+{
+  BEGIN_TEST();
+  std::string why;
+  const std::optional<mode::Package> p = mode::Read(Vector("attacks.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  TestHost host;
+  ModData data;
+  Guest g(host, data);
+  FakeModeRace(g, 4, 0);
+  const auto run = [&](u32 clock) {
+    g.Write32(MODULE + game::RACE_CLOCK, clock);
+    mode::Run(g, *p, BLOCK, MODULE);
+  };
+  const auto word = [&](u32 at) { return g.Read32(BLOCK + at); };
+  const auto global = [&](u32 i) { return g.Read32(BLOCK + mode::GLOBALS + 4 * i); };   // first_side, second_spin, race_side
+  run(0);
+  run(1);
+  CHECK(word(mode::SPIN_OWN) == 1u << 2 && word(mode::SPIN_OFF) == 1u << 2 && word(mode::SIDE_OWN) == 0);
+  run(2);
+  CHECK(global(0) == 1 && global(1) == 0 && global(2) == 1);
+  // seat 0's first lap: its side attacks off, the others' as the race's
+  g.Write32(ProgressAt(0) + game::PROGRESS_LAPS, 1);
+  const std::vector<u8> before = BlockOf(g);
+  run(300);
+  const std::vector<u8> after = BlockOf(g);
+  g.CopyTo(BLOCK, before.data(), before.size());
+  run(300);
+  CHECK(BlockOf(g) == after);
+  CHECK(word(mode::SIDE_OWN) == 1u && word(mode::SIDE_OFF) == 1u && word(mode::COMBAT + mode::C_SIDE_OFF) == 0);
+  run(301);
+  CHECK(global(0) == 0 && global(2) == 1);
+  // a minute in: race.side_attacks = on, for every machine
+  run(3600);
+  run(3601);
+  CHECK(word(mode::SIDE_OWN) == 0 && global(0) == 1 && word(mode::SPIN_OWN) == 1u << 2);
+  // the combat vector names only the race's values: no seat's own word is ever written
+  const std::optional<mode::Package> combat = mode::Read(Vector("combat.mode.json"), &why);
+  CHECK(combat.has_value());
+  if (!combat)
+    return;
+  TestHost host2;
+  ModData data2;
+  Guest g2(host2, data2);
+  FakeModeRace(g2, 4, 0);
+  for (u32 clock : {0u, 1u, 60u, 61u})
+  {
+    g2.Write32(MODULE + game::RACE_CLOCK, clock);
+    mode::Run(g2, *combat, BLOCK, MODULE);
+  }
+  for (u32 at : {mode::SPIN_OWN, mode::SPIN_OFF, mode::SIDE_OWN, mode::SIDE_OFF})
+    CHECK(g2.Read32(BLOCK + at) == 0);
+}
+
+// The race's laps as a property (api 0.7.60; laps_live.fzmode): race.laps reads the game's own R+0x4; written below
+// what a racing machine has completed it is held to that + 1 (a finished machine does not count), raised it is taken;
+// in a race with no finish line (the race block's laps 0) nothing is written and race.laps reads 0.
+void TestTheLapsAreAProperty()
+{
+  BEGIN_TEST();
+  std::string why;
+  const std::optional<mode::Package> p = mode::Read(Vector("laps_live.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  for (const u32 race_laps : {5u, 0u})
+  {
+    TestHost host;
+    ModData data;
+    Guest g(host, data);
+    FakeModeRace(g, 4, 0);
+    g.Write32(layout::RACE_LAPS_AT, race_laps);
+    g.Write8(R + 0x4, static_cast<u8>(race_laps));
+    g.Write32(ProgressAt(0) + game::PROGRESS_LAPS, 3);
+    g.Write32(ProgressAt(1) + game::PROGRESS_LAPS, 4);
+    SetFlags(g, 1, game::MACHINE_FLAG_FINISHED);
+    const auto run = [&](u32 clock) {
+      g.Write32(MODULE + game::RACE_CLOCK, clock);
+      mode::Run(g, *p, BLOCK, MODULE);
+    };
+    const auto seen = [&] { return g.Read32(BLOCK + mode::GLOBALS); };
+    run(0);
+    run(1);
+    CHECK(seen() == race_laps);
+    run(600);   // race.laps = 1: held to seat 0's 3 + 1 (seat 1 finished)
+    CHECK(g.Read8(R + 0x4) == (race_laps ? 4 : 0));
+    run(601);
+    CHECK(seen() == (race_laps ? 4u : 0u));
+    run(1200);   // += 4
+    run(1201);
+    CHECK(g.Read8(R + 0x4) == (race_laps ? 8 : 0) && seen() == (race_laps ? 8u : 0u));
+  }
+}
+
+// A machine's results time (api 0.7.60; result_time.fzmode), in thousandths: seat.result_time written from the first
+// second, read back the next step, given back by a negative number, held to 99'59"999; at the clock the end clause
+// writes each seat's given time into its results record in place of the race's clock (the seat given back: the clock);
+// show_time's record is the time as written. seat.best_lap_time reads the game's own best lap (the progress record's
+// minutes, seconds and thousandths; 0 with no lap). A step run again from the same memory is the same. A mode without
+// the word never writes the seats' words (its block as before).
+void TestTheResultsTimeIsTheModes()
+{
+  BEGIN_TEST();
+  std::string why;
+  const std::optional<mode::Package> p = mode::Read(Vector("result_time.mode.json"), &why);
+  CHECK(p.has_value());
+  if (!p)
+    return;
+  TestHost host;
+  ModData data;
+  Guest g(host, data);
+  FakeModeRace(g, 4, 0);
+  for (u32 i = 0; i < 4; ++i)
+  {
+    g.Write8(R + 0xE + i, static_cast<u8>(i));                            // the standing: 0, 1, 2, 3
+    g.Write8(R + 0xD4 + 0xA0 * i + 0xE, 0xFF);                           // every seat racing
+  }
+  const auto run = [&](u32 clock) {
+    g.Write32(MODULE + game::RACE_CLOCK, clock);
+    mode::Run(g, *p, BLOCK, MODULE);
+  };
+  // the standing the end clause holds its order in (mode.cpp WriteStanding: R's order and its records' pointers, each
+  // progress record's place, CM's order and ranks), which a rollback puts back with the rest of the game's memory
+  const std::array<std::pair<u32, u32>, 8> standing{{{R + 0xE, 30}, {R + 0x2C, 4 * 30}, {CM + 0x21C, 30}, {CM + 0x23C, 30},
+      {PROGRESS + 0 * game::PROGRESS_SIZE + 0x115, 1}, {PROGRESS + 1 * game::PROGRESS_SIZE + 0x115, 1},
+      {PROGRESS + 2 * game::PROGRESS_SIZE + 0x115, 1}, {PROGRESS + 3 * game::PROGRESS_SIZE + 0x115, 1}}};
+  const auto again = [&](u32 clock) {   // the step run, then rolled back and run again: the same block and records
+    const std::vector<u8> before = BlockOf(g);
+    std::array<u8, 4 * 0xA0> records{};
+    g.CopyFrom(records.data(), R + 0xD4, records.size());
+    std::vector<std::vector<u8>> held;
+    for (const auto& [at, size] : standing)
+    {
+      held.emplace_back(size);
+      g.CopyFrom(held.back().data(), at, size);
+    }
+    run(clock);
+    const std::vector<u8> after = BlockOf(g);
+    std::array<u8, 4 * 0xA0> records_after{};
+    g.CopyFrom(records_after.data(), R + 0xD4, records_after.size());
+    g.CopyTo(BLOCK, before.data(), before.size());
+    g.CopyTo(R + 0xD4, records.data(), records.size());
+    for (size_t i = 0; i < standing.size(); ++i)
+      g.CopyTo(standing[i].first, held[i].data(), held[i].size());
+    run(clock);
+    CHECK(BlockOf(g) == after);
+    std::array<u8, 4 * 0xA0> records_again{};
+    g.CopyFrom(records_again.data(), R + 0xD4, records_again.size());
+    CHECK(records_again == records_after);
+  };
+  const auto given = [&](u32 seat) { return g.Read32(BLOCK + mode::STATS + seat * mode::STAT + mode::RESULT_TIME); };
+  const auto seen = [&] { return static_cast<s32>(g.Read32(BLOCK + mode::GLOBALS)); };
+  const auto best = [&] { return static_cast<s32>(g.Read32(BLOCK + mode::GLOBALS + 4)); };
+  // the game's best laps: seat 2's 1'02"345 (the progress record's +8 minutes, +9 seconds, +10 thousandths, as the
+  // game splits its time: fn_1_8A1B4), seat 3's 1'02"340, inside the same step (3740 steps both); seats 0 and 1 none
+  for (const auto& [seat, ms] : {std::pair<u32, u32>{2, 345}, {3, 340}})
+  {
+    g.Write8(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 8, 1);
+    g.Write8(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 9, 2);
+    g.Write16(PROGRESS + seat * game::PROGRESS_SIZE + game::PROGRESS_BEST_LAP + 10, static_cast<u16>(ms));
+  }
+  run(0);
+  run(1);
+  CHECK(seen() == -4 && given(0) == 0 && given(3) == 0);
+  CHECK(best() == 62345 + 62340);
+  // the places by the best lap (fast_lap.fzmode's rule): seat 3 before seat 2 by 5 thousandths, then the seats with no
+  // lap by the standing
+  CHECK(g.Read8(BLOCK + mode::PLACES + 3) == 1 && g.Read8(BLOCK + mode::PLACES + 2) == 2 &&
+        g.Read8(BLOCK + mode::PLACES + 0) == 3 && g.Read8(BLOCK + mode::PLACES + 1) == 4);
+  // show_time: 62345 thousandths, 1'02"345, in every seat's score record with the time's mark
+  CHECK(g.Read32(BLOCK + mode::hud::SCORES + 2 * mode::hud::SCORE_RECORD + mode::hud::SCORE_VALUE) == 62346);
+  CHECK(g.Read32(BLOCK + mode::hud::SCORES + 2 * mode::hud::SCORE_RECORD + mode::hud::SCORE_LABEL) == (mode::hud::PackText(1, 0) | mode::hud::SCORE_TIME));
+  again(60);   // from the first second: 20 s, + 1.017 s a seat
+  CHECK(given(0) == 20001 && given(1) == 21018 && given(2) == 22035 && given(3) == 23052);
+  run(61);
+  CHECK(seen() == 20000 + 21017 + 22034 + 23051);
+  run(120);    // seat 1's given back
+  run(121);
+  CHECK(given(1) == 0 && seen() == 20000 - 1 + 22034 + 23051);
+  again(180);  // seat 3's past the top: held to 5,999,999 thousandths
+  run(181);
+  CHECK(given(3) == mode::MOST_RESULT_TIME + 1 && seen() == 20000 - 1 + 22034 + 5999999);
+  run(599);
+  CHECK(g.Read32(BLOCK + mode::END) == 0);
+  again(600);  // the clock: the end clause, every seat's time its given one, seat 1's the race's clock
+  CHECK(g.Read32(BLOCK + mode::END) == 2);
+  CHECK(g.Read32(R + 0xD4 + 0xA0 * 0 + 0x24) == (20u << 12));                        // 20000: 20.000 s
+  CHECK(g.Read32(R + 0xD4 + 0xA0 * 1 + 0x24) == (10u << 12));                        // the clock's 600 steps: 10.000 s
+  CHECK(g.Read32(R + 0xD4 + 0xA0 * 2 + 0x24) == (22u << 12 | 34));                   // 22034: 22.034 s
+  CHECK(g.Read32(R + 0xD4 + 0xA0 * 3 + 0x24) == (99u << 20 | 59u << 12 | 999));       // 5,999,999: 99'59"999
+  for (const auto& [seat, row] : {std::pair<u32, u32>{3, 0}, {2, 1}, {0, 2}, {1, 3}})
+    CHECK(g.Read8(R + 0xD4 + 0xA0 * seat + 0xE) == row);                              // the rows as the places
+  // the clock vector names no results time: its seats' words stay 0, and its end writes the clock as before
+  const std::optional<mode::Package> clock = mode::Read(Vector("clock_time_up.mode.json"), &why);
+  CHECK(clock.has_value());
+  if (!clock)
+    return;
+  TestHost host2;
+  ModData data2;
+  Guest g2(host2, data2);
+  FakeModeRace(g2, 4, 0);
+  for (u32 step : {0u, 1u, 600u, 601u, 1200u})
+  {
+    g2.Write32(MODULE + game::RACE_CLOCK, step);
+    mode::Run(g2, *clock, BLOCK, MODULE);
+  }
+  for (u32 seat = 0; seat < 4; ++seat)
+    CHECK(g2.Read32(BLOCK + mode::STATS + seat * mode::STAT + mode::RESULT_TIME) == 0);
 }

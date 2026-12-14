@@ -48,6 +48,10 @@ void CameraView(Guest& g, bool racing);
 // The chase view CameraView last saw in this race (1 to 3, 4 first person; 0 none yet), with a board or without one: the
 // native program keeps it as the launcher keeps the board's Camera event (LauncherSettings.RaceCamera)
 u32 RaceView();
+// The race's laps at Race's last snapshot (mode::Laps: the game's own laps byte, which race.laps may change during the
+// race; 0 a race with no finish line, or no snapshot yet in this race), on any thread: the lobby's report says them
+// (RaceSnapshot.laps), so the Quick Play page's "lap of N" follows a mode that changes the laps.
+u32 RaceLaps();
 // board.cpp's side for CameraView: the event.
 void Camera(u32 view, u32 before);
 // The launcher asked for the stop through the mailbox: the game stopped because the launcher wanted it, so no race

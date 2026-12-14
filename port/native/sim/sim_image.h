@@ -142,6 +142,28 @@ int32_t sim_img_race_over(void);
 int sim_img_raceend(uint32_t behind);
 /* the race's mines that went off and came back (sim_rules_mines.c); 0: no countdowns' block (the rule off) */
 int sim_img_mines_counts(uint32_t *went_off, uint32_t *came_back);
+/* the results' points page, row by row as it draws them while it is open (sim_rules_results.c); 0: no such row */
+typedef struct {
+    int32_t seat;    /* the row's racer: the page's order, R+0x1394 */
+    int32_t place;   /* its place, 1 first: the record's +0x8 (the sort's) + 1 */
+    int32_t gain;    /* the +N drawn: the seat's points from award, 0 to 999 (mode_gain); -1 none drawn (a racer RUNNING) */
+    int32_t total;   /* the total drawn: the record's +0x4 */
+    int32_t award;   /* award's points of that seat, the mode's block (signed) */
+} sim_points_row;
+int sim_img_points_row(uint32_t row, sim_points_row *out);
+/* a racer's lap times in thousandths, for the driver's state (sim_rules_results.c): nothing written */
+typedef struct {
+    int32_t best;     /* the game's own best lap (the progress record's +0x1CC, as its lap list shows it); 0 no lap */
+    int32_t laps[8];  /* the game's lap list: 1 to 8 laps ago (+0x16C, +0x178, ...); 0 none */
+    int32_t given;    /* the results time the mode gave the seat (seat.result_time, api 0.7.60); -1 none */
+    int32_t column;   /* the results list's time of the seat (its record's +0x24 for the race's slot); -1 none written */
+    int32_t row;      /* the results list's state of the seat (its record's +0xE for the race's slot): its place from 0,
+                         255 RUNNING, 254 DISQUALIFIED (the game's two words for no time) */
+    int32_t order;    /* the seat in the standing's row `seat` (R+0xE + seat: the order the end holds), read as a row */
+} sim_lap_times;
+int sim_img_lap_times(uint32_t seat, sim_lap_times *out);
+/* the HUD's SCORE as a time in thousandths (show_time, api 0.7.60) for the seat the HUD shows; -1 none or a number */
+int32_t sim_img_score_time(void);
 int sim_img_endtest(uint32_t behind);
 /* The ghost task (sites_ghostdraw.py ghost_disp; sim_rules_ghost.c): a Ghost race's draw task, which the race's set-up
  * puts in the draw tasks' set at this key (the native program's own, in the image's range, beside sim_demo.h's) */

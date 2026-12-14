@@ -1,5 +1,6 @@
-/* app_modes.h: the modes Practice lists (menu/README.md "Practice"): the race with no mode, the built-in modes (Quick
- * Play's set from the protocol, gen/app_modes.g.h by app/gen_modes.py) and the player's own (every .fzmode file in the
+/* app_modes.h: the modes Practice lists (menu/README.md "Practice"): the race with no mode, the built-in modes (the
+ * server's official lobby modes from the protocol's quickplay.toml, gen/app_modes.g.h by app/gen_modes.py; the
+ * custom lobby's create page lists those the server names) and the player's own (every .fzmode file in the
  * data folder's Modes folder), each compiled by port/native/fzmode, with the parameters' values the player set. The
  * menu reads them through menu.h's menu_modes_* hooks (app_menu.c sets them); a Practice race is started from them
  * (app_modes_race).

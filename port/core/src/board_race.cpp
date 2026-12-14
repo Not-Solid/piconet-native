@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -28,6 +29,10 @@ namespace
 std::array<u32, 30> s_kos{};
 std::array<u8, 30> s_attack{};
 Snapshot s_snapshot;
+// the race's laps now (mode::Laps: race.laps may change them, api 0.7.60) at the last snapshot, for the lobby's report
+// (net_lobby.cpp ReportRace, on the link's thread: RaceLaps); stored before the snapshot is put, so a snapshot read after
+// it carries its own frame's laps or a later one's
+std::atomic<u32> s_laps{0};
 u32 s_view = 0;  // the view last said (CameraView, as the launcher keeps it: 1 to 3, 4 first person): 0, none yet in this race
 }  // namespace
 
@@ -91,6 +96,7 @@ void Race(Guest& g, u32 step, int local_seat)
   }
   const boot::Match* match = boot::Get();
   ModeOnTheSnapshot(g, match && match->game_mode ? &*match->game_mode : nullptr, g.Read32(layout::MODES + 4), s);
+  s_laps.store(mode::Laps(g), std::memory_order_release);
   ++s.serial;
   PutSnapshot(s);
 }
@@ -212,12 +218,18 @@ u32 RaceView()
   return s_view;
 }
 
+u32 RaceLaps()
+{
+  return s_laps.load(std::memory_order_acquire);
+}
+
 void ResetRace()
 {
   s_view = 0;
   s_kos = {};
   s_attack = {};
   s_snapshot = {};
+  s_laps.store(0, std::memory_order_release);
 }
 }  // namespace fzgx::board
 

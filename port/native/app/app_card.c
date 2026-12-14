@@ -554,12 +554,8 @@ static int put_file(card_file *f, const char *how)
     int ok = o && fwrite(f->bytes, 1, all, o) == all;
     if (o && fclose(o) != 0)
         ok = 0;
-    if (ok) {
-#if defined(_WIN32)
-        remove(path);   /* (rename does not replace on Windows) */
-#endif
-        ok = rename(tmp, path) == 0;
-    }
+    if (ok)
+        ok = app_file_replace(tmp, path) == 0;   /* (never a moment with neither: app_paths.h) */
     if (!ok) {
         remove(tmp);
         app_say("card: %s not written to %s (%s)", name, path, how);
@@ -1281,12 +1277,8 @@ int app_card_ghost_export(const char *file, const char *path, char *why, size_t 
     if (o && fclose(o) != 0)
         ok = 0;
     free(b);
-    if (ok) {
-#if defined(_WIN32)
-        remove(path);   /* (rename does not replace on Windows) */
-#endif
-        ok = rename(tmp, path) == 0;
-    }
+    if (ok)
+        ok = app_file_replace(tmp, path) == 0;   /* (never a moment with neither: app_paths.h) */
     if (!ok) {
         remove(tmp);
         snprintf(why, n, "The file could not be written there.");

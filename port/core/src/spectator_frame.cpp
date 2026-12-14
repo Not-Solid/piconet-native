@@ -33,6 +33,7 @@
 
 #include "net_internal.h"
 #include "files.h"
+#include "mode.h"
 #include "out_test.h"
 
 #include <algorithm>
@@ -66,7 +67,6 @@ constexpr u32 CHASE_RACER = 2, TV_RACER = 8;  // the chase record's racer, the T
 constexpr u32 CHASE_STATE = 0xA8, CHASE_TIMER = 0x78, CHASE_FINISHED = 2, CHASE_TIMER_HOLD = 46;
 constexpr u32 CARS = BSS + 0x6D83C;      // the car objects (0x440 each, by a machine's +5; fn_1_868C0)
 constexpr u32 TV_MODE = 9;               // [CAMERA_MODE] + 0x48: the TV cameras
-constexpr u32 RACE_LAPS = 16;            // in the race block: the race's laps (observer_frame.cpp)
 
 // The image's mode for a TV kind (frame_spectate.py: 0 automatic, 1 the course's cameras, 2 to 5 a manual shot).
 u32 ImageMode(sp::Kind kind)
@@ -108,7 +108,7 @@ sp::Racers ReadRacers(Guest& g, u32 module, u32 machines, u32 count)
 // mode.cpp's GonePlayers). Read from every row up to the step shown, so a frame that skipped steps reads the same.
 void ReadForTheDirector(Guest& g, const Session& s, SpectatorState& st, sp::Racers& racers, u32 machines, u32 count, u32 step)
 {
-  const float laps = static_cast<float>(g.Read32(boot::RACE + RACE_LAPS));
+  const float laps = static_cast<float>(mode::Laps(g));
   for (u32 i = 0; i < count; ++i)
   {
     sp::Racer& r = racers[i];

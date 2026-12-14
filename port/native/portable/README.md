@@ -90,6 +90,7 @@ OUT/tables/diff.tsv           diffcheck.py's line classes per file
 OUT/tables/calltypes.tsv      calls whose float or result types disagree with the definition (calltypes.py): cast,
                               flagged, listed
 OUT/tables/results.tsv        reads of a result the callee never sets, each with its verdict (calls-known.tsv)
+OUT/tables/uninit.tsv         reads of a local before it is set (clang's uninitialized warnings), closure, listed or not
 OUT/tables/signatures.tsv     functions whose declarations disagree across units where it changes values natively:
                               a float that is a double, an integer or missing elsewhere; a call through `f()`
                               to a float parameter; a pointer that is a 32-bit integer elsewhere (signatures.py)
@@ -339,6 +340,29 @@ rewritten the prototypes the units write out:
   lists the reads. Where the asm says what the console's caller gets, the repair is a site row (fn_80013428,
   fn_12_A7B0, fn_12_2FA90, fn_12_354BC at d81aab3f0); the result rows marked `baseline` were in the tree when the gate
   came and are listed, not read off the asm.
+
+### Locals read before they are set (`astpass.uninit_reads`, `uninit-known.tsv`)
+
+The tree's compile turns every warning off (`-w`), so a local the decomp's C reads on a path that never set it was
+invisible. On the console such a read takes whatever its register or stack slot last held (a nonvolatile register:
+the caller's value); natively clang may fold it to a constant or read a leftover, and the two targets need not
+agree. fn_1_24A4C's `contact` (the restore's +90 test) was one: the console's r30 is never 0 there, and clang
+happened to fold the read to 1 on both targets (wreck-2, now a site row).
+
+- **The pass.** The AST pass's own clang parse carries -Wuninitialized, -Wsometimes-uninitialized and
+  -Wconditional-uninitialized; each warning in the unit becomes [function, variable, line, kind] (line of the unit as
+  the decomp writes it, site rows applied). The results ride in the AST cache and the memo with the unit's others.
+- **The gate.** A hit in the race's closures (`UNINIT_RACE_CLOSURES`: step, frame, setup, ghost, uncertain) stops
+  the generator unless `uninit-known.tsv` lists its function and variable with a verdict read off the asm:
+  `cannot happen` (no path that runs reads it unset), `cannot matter` (read, value unused), `explicit by site row`,
+  or `open` (real; what to do changes a race and is the owner's call). Every hit, race or not, is a row of
+  `tables/uninit.tsv`. At d81aab3f0: 186 hits, 59 in the race's closures (all listed: 2 open, both outside the race state).
+- **Cost.** clang's analysis runs inside the parse the pass already does. Measured 2026-12-09 (PC not quiet, 4 jobs):
+  clang over all 5372 units 47.6 s CPU without the three warnings, 51.2 s with (+3.6 s, about +1 s wall); the whole
+  generator with no cache 152.9 s before, 140.1 s and 153.3 s after (no difference beyond noise). With the AST cache
+  or the memo only changed units are parsed again, and their results carry the hits.
+- The decomp's text and the generated tree can differ in what clang flags (fn_1_1EBD4's `t`, `t2` show only in the
+  generated tree); both are listed.
 
 ## Tests
 

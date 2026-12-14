@@ -51,7 +51,6 @@ namespace
 namespace ob = observer;
 namespace hd = mode::hud;
 constexpr u32 R_TIMER = 0x1BDC70 + 0xA4;  // the timed mode's clock (u16, steps), the race record's: mode.cpp R_BASE + R_TIMER
-constexpr u32 RACE_LAPS = 16;             // in the race block: the race's laps (observer_frame.cpp)
 constexpr u16 PHASE_INTRO = 0x27, PHASE_RACE = 0x29;
 constexpr u32 STEP_MS_NUM = 1000, STEPS = 60;
 constexpr u32 CLOCK_RED_MS = 10000;       // the game draws TIMER red below 10 s (modes.toml show_clock)
@@ -120,7 +119,7 @@ void TvFrame(Guest& g, Session& s, u32 step, u32 module)
   TvShow show;
   show.status = over ? 3 : phase < PHASE_RACE ? 1 : 2;
   show.steps = phase >= PHASE_RACE ? g.Read32(module + RACE_CLOCK) : 0;
-  show.laps = g.Read32(boot::RACE + RACE_LAPS);
+  show.laps = mode::Laps(g);
   const boot::Match* match = boot::Get();
   const mode::Package* p = match && match->game_mode ? &*match->game_mode : nullptr;
   const u32 block = p ? g.Read32(layout::MODES + 4) : 0;
@@ -277,7 +276,8 @@ void TvFrame(Guest& g, Session& s, u32 step, u32 module)
         std::snprintf(b, sizeof b, "%d", static_cast<s32>(g.Read32(block + mode::POINTS + 4 * i)));
       else
         std::snprintf(b, sizeof b, "%s", BoardText(*c.line, static_cast<s32>(g.Read32(block + mode::SeatWord(i, c.line->word)))).c_str());
-      std::snprintf(show.rows[k].cells[h], sizeof show.rows[k].cells[h], "%s", b);
+      // (a cell shows what fits: the precision says so, which g++ 13's truncation warning, an error here, asks for)
+      std::snprintf(show.rows[k].cells[h], sizeof show.rows[k].cells[h], "%.*s", static_cast<int>(sizeof show.rows[k].cells[h] - 1), b);
     }
   }
 

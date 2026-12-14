@@ -1102,11 +1102,7 @@ int garage_saved_rewrite(const int *order, int n)
     }
     ok = ok && fprintf(f, "\n]\n") > 0;
     ok = (fclose(f) == 0) && ok;
-#ifdef _WIN32
-    if (ok)
-        remove(path);
-#endif
-    if (!ok || rename(tmp, path) != 0) {
+    if (!ok || app_file_replace(tmp, path) != 0) {   /* (never a moment with neither: app_paths.h) */
         remove(tmp);
         return -1;
     }
@@ -1159,11 +1155,7 @@ int garage_save(const garage_build *build)
         ok = fprintf(f, "[\n%s\n]\n", one) > 0;
     ok = (fclose(f) == 0) && ok;
     free(old);
-#ifdef _WIN32
-    if (ok)
-        remove(path);
-#endif
-    if (!ok || rename(tmp, path) != 0) {
+    if (!ok || app_file_replace(tmp, path) != 0) {   /* (never a moment with neither: app_paths.h) */
         remove(tmp);
         return -1;
     }
@@ -1352,11 +1344,7 @@ static void launcher_customs(void)
         char *back = ok ? file_text(part, &back_n) : NULL;
         ok = back && back_n == t && !memcmp(back, text, t) && app_core_garage_builds(part, NULL, 0) == (keep ? had : 0) + n;
         free(back);
-#ifdef _WIN32
-        if (ok && there)
-            ok = remove(path) == 0;
-#endif
-        if (!ok || rename(part, path) != 0) {
+        if (!ok || app_file_replace(part, path) != 0) {   /* (never a moment with neither: app_paths.h) */
             remove(part);
             ok = 0;
         }
