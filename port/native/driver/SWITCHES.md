@@ -277,7 +277,6 @@ script or page uses).
 | `APP_TEST_FLAT_LOG` | app/app_flat.c flat_hook | the flat parts in the log | handbook/gfx.md:683 | observe | never |
 | `APP_TEST_FRAME_HOLD` | app/app_window.c app_window_frame | frames A-B held MS each (a slow frame on purpose) | app/tools/film.sh:5 | fault | never |
 | `APP_TEST_HANG` | app/app_hang.c app_hang_frame | a hang on purpose | driver/README.md:67, driver/selftest/real/test_hang.py:1, handbook/app.md:135 | fault | never; README "Test-only decisions" |
-| `APP_TEST_NO_ARMV8` | app/entry_cpu.c check | (arm64 builds) the start behaves as on a processor without ARMv8 FP/ASIMD: the log line, rc 75 | handbook/app.md:159 | fault | never |
 | `APP_TEST_NO_AVX2` | app/entry_cpu.c app_cpu_entry; app/entry_cpu.c check | the start behaves as on a CPU without AVX2 | handbook/app.md:139 | fault | never |
 | `APP_TEST_ONLINE_CHIP` | app/app_menu.c app_menu_frame; app/app_pause.c app_pause_frame | an offline race taken as online here (the online chip, no pause) | - | decide | after: the online chip read from an online race on a local server (smoke/test_online.py reaches one) |
 | `APP_TEST_PASS_LATE_MS` | app/app_races.c test_pass_late | the hand-over to a new race's thread made late by N ms | handbook/gfx.md:801 | fault | never |

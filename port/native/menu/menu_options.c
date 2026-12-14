@@ -138,10 +138,6 @@ static const opt_row s_game[] = {
      "On: races start at the countdown. Off: the view of the course first, as in the original game. Online races always skip it."},
     {MENU_OPT_MIRROR_MODE, "Mirror mode",
      "Every course left and right swapped, as in a mirror: you see it and steer it mirrored. Online you race anyone, mirrored or not."},
-    {MENU_OPT_TOUCH_PAD, "Touch pad",
-     "Buttons and a stick on the screen. The stick is where your left thumb goes down; L and R along the top."},
-    {MENU_OPT_TILT_STEERING, "Tilt steering",
-     "Tilt the device to steer. Straight is how you hold it when you turn this on."},
     {MENU_OPT_AUTO_UPDATE, "Update automatically",
      "New versions download while you play and install when you close the game."},
     {MENU_OPT_UPDATE_CHECK, "Check for updates", 0},
@@ -255,8 +251,6 @@ const char *opt_item_key(int item)
         [MENU_OPT_SPATIAL_AUDIO] = "spatial_audio",
         [MENU_OPT_ACOUSTICS] = "acoustics",
         [MENU_OPT_MIRROR_MODE] = "mirror_mode",
-        [MENU_OPT_TOUCH_PAD] = "touch_pad",
-        [MENU_OPT_TILT_STEERING] = "tilt_steering",
     };
     static char k[MENU_OPTS][24];
     if (item >= MENU_OPT_CONTROL0 && item < MENU_OPT_CONTROL0 + MENU_OPT_CONTROLS)
@@ -1449,15 +1443,7 @@ int menu_pad_raw(struct menu_pad_view *out)
         *out = s_raw;
     return s_raw_on;
 }
-static struct menu_touch_view s_touch;
-static int s_touch_on;
-void menu_set_touch_view(const struct menu_touch_view *t)
-{
-    s_touch_on = t != NULL;
-    if (t)
-        s_touch = *t;
-}
-int opt_hud_wanted(void) { return s_fps >= 0 || s_pad_on || s_touch_on; }
+int opt_hud_wanted(void) { return s_fps >= 0 || s_pad_on; }
 /* the left edge of the frame rate's box at the top right, less a gap (W when it is not shown): words standing at the
  * top right keep clear of it. The widest the box gets (three digits), so they stand still as the number changes */
 float opt_fps_clear(float W)
@@ -1491,17 +1477,6 @@ void opt_hud_draw(float aspect, uint32_t picture_width, int menu_shown)
         const float across = picture_width ? (float)picture_width : (float)menu_gx_efb_width() * 2.0f;
         m2_group(0, 1, 1);
         menu_inputs_draw(&s_pad, m2_x_efb(x0), m2_y_efb(y1 - w * 0.5f), m2_x_efb(x0 + w), m2_y_efb(y1), w * across / W, 1);
-    }
-    if (s_touch_on && !menu_shown) {   /* the touch pad (app/app_input_touch.h): window fractions to 1080ths */
-        m2_group(0, 1, 1);
-        for (int i = 0; i < s_touch.n && i < 8; i++)
-            m2_disc(s_touch.disc[i][0] * W, s_touch.disc[i][1] * 1080.0f, s_touch.disc[i][2] * 1080.0f,
-                    s_touch.held[i] ? with_a(TC(MENU_WHITE), 0.55f) : with_a(WELL, 0.45f));
-        if (s_touch.stick) {
-            const float r = s_touch.stick_r * 1080.0f;
-            m2_disc(s_touch.stick_at[0] * W, s_touch.stick_at[1] * 1080.0f, r, with_a(WELL, 0.30f));
-            m2_disc(s_touch.stick_at[2] * W, s_touch.stick_at[3] * 1080.0f, r * 0.45f, with_a(TC(MENU_WHITE), 0.55f));
-        }
     }
     m2_group(0, 1, 1);
 }

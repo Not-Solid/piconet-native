@@ -481,15 +481,8 @@ flush-to-zero, denormals-are-zero). Two operations need more, and each has two f
   `fres_index.tsv`: never edit the table by hand), the multiplier's 25 bits `gekko_round25` (its rule in the header) and
   the once-rounded single fused multiply-add `gekko_fma_single_d` (the host's double FMA; only a result on a midpoint
   between singles takes the exact integer path). The check: `port/native/ppc/vectors/check.sh [FULL-SET-FOLDER]`
-  (every row of every vectors file, CI's "float vectors"; `--hash` runs GameSqrt over all 2^32 singles; CI's job
-  `arm64-vectors` runs both on an arm64 runner, L-ARM.1), and port/core's
+  (every row of every vectors file, CI's "float vectors"; `--hash` runs GameSqrt over all 2^32 singles), and port/core's
   `TestTheGamesSquareRootIsTheProcessors`. A change there must keep every row; the exact gate is the race's proof.
-- NaN results of `ppc_fmadds_d` / `ppc_fmsubs_d` on hosts other than x86 (`ppc_fp.c` `PPC_NAN_BY_RULE`): AArch64's
-  fused instruction picks and signs NaNs differently from x86 (the addend's NaN first, a negated NaN addend in
-  fnmsub, a positive default NaN; 748 rows of fmadds_d.tsv on the arm64 runner), so there a NaN result is written
-  out by the reference's rule: the first NaN of frA, the rounded frC, frB (its own sign), made quiet; else the
-  negative default NaN. x86's machine code is unchanged (the rule is compiled out); check.sh also builds the rule on
-  x86 and holds it to the same rows. The single forms (`ppc_fmadds_tested`) are not covered on AArch64 yet (L-ARM.3).
   Cost (clean-float-1, 2026-12-06, one core, gcc -O2 x86-64-v3, quiet: no): gekko_frsqrte 0.8 ns a call over an empty
   loop (5.2 ns more than a multiply-add when each call waits for the one before), gekko_fres 1.4 ns (4.7 ns),
   gekko_round25 and the fused single's common path 0.0 to 0.1 ns. The demo race of the exact gate against the release
@@ -535,59 +528,7 @@ ppc/ppc_mtx.c is the game's own math (main.dol 0x8006D044..0x8006E5B4), about a 
   players') adds `APP_MTX=ab` (each step on the old code or the fast paths by a coin, `app: mtx ab` lines) and `old`.
 - Tests: `APP_MTX=check` (above) on recorded races, and the exact gate. Until 2026-12-07 a harness in ppc/test also
   held both ways to the old recompiled game's bodies and the fast paths to the old code on random and edge inputs
-  under both float modes; it was removed with the GPL-derived code (native/mpl-2).
-- The matrix vectors (L-ARM.3, `port/native/ppc/vectors/mtx/check.sh`, CI on x86-64 and arm64): every entry of
-  ppc_mtx.h, 20,000 calls each on chosen inputs (normal singles of moderate exponent, zeros, denormals, infinities,
-  quiet and signalling NaNs, every angle), everything it can change hashed (result, the locked cache's block, the
-  buffers, the matrix stack) into `mtx.tsv`, recorded from the x86-64-v3 fast paths. Held to it: x86-64-v3 in modes
-  0, 1 (0 DIFFERING) and 2, NaN bits included; x86-64 with `-DPPC_TINY_GUARD=1` (the tested forms) and AArch64 (old
-  code, tested forms, the host's FMA and FPCR) with every NaN counted as one value. The stand-in tables are exact
-  values, not the game's (the code is tested, not the data). Result 2026-12-13: every entry equal on all of them; on
-  the tested forms 32 entries (x86) and 36 (AArch64 under qemu; the arm64 runner's count is in CI's log) differ only
-  in a NaN's sign or payload: the default NaN's sign and which NaN operand survives are the host's (ppc_ops.h
-  "NaNs"). So two hosts give the same bits as long as no NaN is made; that a race never makes one is the exact gate's
-  to show on arm64 (L-ARM.6, Known open).
-
-## x86-only spots (L-ARM.2)
-
-Every place that only builds or only behaves on x86-64, and what an ARM (AArch64: Linux arm64, Android) build does
-instead. The C/C++ list is made by `python3 -I port/native/tools/x86_sites.py` (every spot, guarded or not: x86
-intrinsics and their headers, the time stamp counter, CPUID/XGETBV, MXCSR, x86 register names in a fault handler); CI's
-`x86-sites` step (`--gate`) fails on an unguarded spot that `port/native/tools/x86-sites-known.tsv` does not list, and on
-a listed one that is gone. A spot is guarded when it sits in a branch taken only on x86 (`__x86_64__`, `_M_X64`,
-`__SSE*__`, `__AVX*__`, `__FMA__`, `PPC_HOST_X86`, `MTX_FAST`, `AURORA_RING_SSE`, or the `#else` of their negation).
-Third-party code (`third_party/`, `render/backends`) keeps its own guards.
-
-Guarded (an ARM build compiles the twin):
-
-| Where (grep) | x86 | ARM twin |
-|---|---|---|
-| ppc/ppc_mtx.c:16 `MTX_FAST` | the matrix library's AVX2/FMA fast paths | `X_old`, the plain C every copy has; bit-equal by the matrix vectors (L-ARM.3) |
-| ppc/ppc_ops.h:63 `PPC_HOST_X86` | the fused forms on x86's FMA under MXCSR FTZ/DAZ | the tested forms (`PPC_TINY_GUARD`, `PPC_PLAIN_FORMS` 0) |
-| ppc/ppc_fp.c:88 `PPC_HOST_X86` | the sim's float mode in MXCSR (0x9FC0) | FPCR (FZ, round to nearest); `PPC_NAN_BY_RULE` writes a fused NaN by the x86 rule (L-ARM.1) |
-| sim/sim_mem.h:50 `__x86_64__` | `SIM_BIAS` read by `movq %fs:` | `ldr` from the thread slot |
-| sim/sim_arena.c:324 `__x86_64__` | `sim_ctx_switch` (two races on one thread) | AArch64's own (x19-x30, d8-d15; L-ARM.5, sim/tests/ctx_check.sh) |
-| sim/sim_step.h:102, sim_frame.c:97, sim_rules_geom.c:708, gfx/gfx_fzr.c:490 | `rdtsc` (measuring) | CNTVCT_EL0 or 0 |
-| sim/sim_os_posix.c:18,267 | the fault handler's x86 registers | AArch64's `uc_mcontext` |
-| app/app_partial.cpp:488, gfx/gfx_dev.c:1244 | the fault's pc and stack | no pc in the log line |
-| app/app_input_expr.c:221, app_kdiag.cpp:110, app_main.c:505 | x86-only measurements | none |
-| port/core/src/mode.cpp:37 | the mode interpreter's MXCSR (IEEE, 0x1F80) | the host's default mode (IEEE) |
-| render/.../gfx/upload_read.hpp:9 | streaming loads from write-combined memory | `memcpy` |
-| render/.../vk/ring.cpp:13 `AURORA_RING_SSE` | ImGui's rsqrt estimate (a picture, not a race) | `1/sqrt` (a rim's normal may differ by an ulp) |
-| render/.../gx/redraw.cpp:51 | `rdtsc` (measuring) | none |
-
-Unguarded (each a row of x86-sites-known.tsv with its twin; `open` rows were L-ARM.5's work, all done there, `win` rows sit in
-Windows-only code, Windows being x86-64 only, `macro` rows are MTX_PATH arguments dropped when `MTX_FAST` is 0): the
-float mode of the rollback worker, the lanes and the view runners (`_mm_getcsr` / `_mm_setcsr` in app_worker.cpp,
-app_partial.cpp, app_races.c: race-relevant, the twin is FPCR), spin-wait `pause` (app_races.c, app_music.c), the fault
-handlers' `REG_RIP` / `REG_RSP` (app_worker.cpp, app_partial.cpp, app_audit.c), `rdtsc` (gfx_dev.c, simrun.c,
-hotbench, threadcpu, the renderer's stagecpu.cpp), entry_cpu.c's XGETBV (the CPU floor: L-ARM.4).
-
-Build lines (not C; `grep -rnE 'x86-64-v3|--target=x86_64' port --include=*.sh --include=*.py`): tools/fastbuild.py
-(the program's build: `-march=x86-64-v3`, `--target=x86_64-unknown-linux-gnu` / `x86_64-pc-windows-msvc`),
-app/build.sh, gfx/build.sh, disc/build.sh, net/build-net.sh, mods/tests/run.sh, tools/win-toolchain.sh,
-hotbench/build.sh, fzmode/tests/gate.sh. sim/build.sh already builds `aarch64` objects; portable/check.py compiles
-every unit for both. The arm64 and android-arm64 targets are L-ARM.5.
+  under both float modes; it was removed with the GPL-derived code (native/mpl-2) and has no replacement yet.
 
 ## The rolling start on the racing lines
 
@@ -646,10 +587,6 @@ spots, with no run-up. Both are latched at the start (app/entry_cpu.c) and reach
 | build.sh, gen_tree.sh | the library (x86-64-v3, AArch64 objects; OBJCACHE, SIM_COVERAGE); the tree with rule rows |
 
 ## Known open
-- NaN bits across hosts (L-ARM.3): the matrix vectors are equal on x86-64 and AArch64 for every number, but a NaN's
-  sign and payload are the host's (default NaN negative on x86, positive on AArch64; the surviving operand). A race
-  that made a NaN and wrote it to memory would checksum differently on the two; none is known to (ppc_ops.h), and
-  L-ARM.6's exact gate on arm64 is the proof still to run.
 
 From the 2026-11-16 reviews (review 2/4 and the merged plan:
 /tmp/scratch/fable-review-1116.md).
@@ -699,6 +636,7 @@ From the 2026-11-16 reviews (review 2/4 and the merged plan:
 - Lanes (above) are off by default: on a real Linux PC they are unmeasured (only WSL, where they lose), and on Windows
   auto gains only with the rollback worker off. Their cost per batch on lanes (records, merge, waking cold helpers)
   about equals what the parallel jobs save on a quiet PC; a cheaper lane batch would move that.
+- `sim_ctx_switch` on AArch64 is a stub that stops (sim_arena.c): two races at once is x86-64 only.
 - The tree and the core build with `-w` (sim/build.sh); no warning class for uninitialised locals.
 - A main-thread thread_local read at exit (core Mode()'s two strings) is a known hazard (README-rollback.md).
 

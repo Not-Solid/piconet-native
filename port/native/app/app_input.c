@@ -343,15 +343,6 @@ static int bind_sdl(void)
     BIND(hid_read_timeout, "SDL_hid_read_timeout");
     BIND(hid_write, "SDL_hid_write");
     *(void **)&f->hid_get_device_info = sym(lib, "SDL_hid_get_device_info");   /* (optional: the adapter's driver word) */
-    /* (optional: the touch pad and tilt, app_input_touch_sdl.c) */
-    *(void **)&f->GetTouchDevices = sym(lib, "SDL_GetTouchDevices");
-    *(void **)&f->GetTouchFingers = sym(lib, "SDL_GetTouchFingers");
-    *(void **)&f->GetSensors = sym(lib, "SDL_GetSensors");
-    *(void **)&f->GetSensorTypeForID = sym(lib, "SDL_GetSensorTypeForID");
-    *(void **)&f->OpenSensor = sym(lib, "SDL_OpenSensor");
-    *(void **)&f->GetSensorData = sym(lib, "SDL_GetSensorData");
-    *(void **)&f->GetPrimaryDisplay = sym(lib, "SDL_GetPrimaryDisplay");
-    *(void **)&f->GetCurrentDisplayOrientation = sym(lib, "SDL_GetCurrentDisplayOrientation");
     BIND(GetKeyboardState, "SDL_GetKeyboardState");
     BIND(GetJoystickProperties, "SDL_GetJoystickProperties");
     BIND(GetBooleanProperty, "SDL_GetBooleanProperty");
@@ -1152,7 +1143,6 @@ static void poll_frame(uint64_t frame)
     if (app_input_sdl_on) {
         virtual_plug(frame);
         virtual_frame(frame);
-        app_input_touch_frame(hidden_run());
         if (s_drv_used)
             driver_pads_frame();
         /* a pad plugged in or out must never stall the game (decision 41): one line at each add or remove with what

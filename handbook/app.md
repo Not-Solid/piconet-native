@@ -157,11 +157,6 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   entry point, then `mainCRTStartup`; Linux: `.preinit_array`). Without x86-64-v3 it says "Piconet can't run on this
   PC: its processor doesn't have AVX2." and exits 75 (the box by the rule above; on Linux only the helpers:
   aurora-present is v3 code). `APP_TEST_NO_AVX2=1` forces it (logged).
-  On arm64 (L-ARM.4) the floor is ARMv8.0-A with FP and ASIMD (FMA is base; nothing above v8.0 is asked of the
-  compiler): `entry_cpu.c` reads AT_HWCAP, the words are "Piconet can't run on this device: its processor doesn't
-  have ARMv8 floating point.", `APP_TEST_NO_ARMV8=1` forces it, and the build line ends `Linux arm64` / `Android
-  arm64`. On Android the program is a shared library: the latch and the check run from its first constructor (no
-  .preinit_array), with no box. `port/native/app/tools/entry-cpu-test.sh` runs both branches (CI: x86-64 and arm64).
 - Recordings name the program: engine `decomp 0.7.0 COMMIT12`, `module_sha1` the program file's SHA-1; with no bundle
   `mod_sha1` f5e1d70c (the own image), `mod_commit` the build's commit.
 
@@ -483,8 +478,7 @@ line; the round trip at the start only (the signal action is the process's).
   `Piconet/Accelerator`. The serial words and the origin are `app_pad_words.c` (pure; `app_pad.c` calls it).
   Written fresh in licence-clean A7 (clean-input-1) from SPEC-input.md and the measured vectors: the check is
   `port/native/app/vectors/input/check.sh` (every row of the 27 files; CI's "input vectors" step), constants the data
-  pins are commented "from the vectors". A NaN an expression makes (0 / 0) is x86's negative default NaN on every
-  host (`made`, compiled out on x86; AArch64's own is positive: L-ARM.1).
+  pins are commented "from the vectors".
 - The adapter (`app_input_adapter.c`, 057e:0337) over SDL's hidapi; its USB layout (start byte 0x13, the 37-byte 0x21
   report, 9 bytes a channel, rumble 0x11 + 4 bytes, no rumble to a wireless pad) is SDL's
   `src/joystick/hidapi/SDL_hidapi_gamecube.c` (zlib; commit c8a9c6d5). Its read is counted (for reports of input
@@ -566,56 +560,15 @@ line; the round trip at the start only (the signal action is the process's).
   (`RESUME_HELD`: A B X Y Z L R; START and the D-pad keep "a new press only"); before 0.7.34 A pressed on CONTINUE and held
   was unread until let go. Log: `input: port N: the race comes back from its pause with buttons ... held`. Test:
   `driver/tests/bugs/test_pause_resume_held.py`.
+- The controls held at GO are the race's (2026-12-13, the same rule as a pause's end): `app_pad.c` sees the
+  countdown's phase 0x28, then the first racing read in 0x29, and takes the buttons held then as the race's from its
+  first step (`RESUME_HELD`). The owner: "if I hold A before the race begins there is no acceleration". Log: `input:
+  port N: GO with buttons ... down`. Every race of the program; not behind a switch, and the exactness gate was not
+  run with it.
 - The game's own controller options (button settings, stick calibration, dead zones, saved in the game's record) reach
   a race of the core's by `boot.cpp WriteControllerOptions` and the menu's race driven by `DriveControllerOptions`
   (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
   Test: `driver/tests/bugs/test_drive_game_controls.py` (and Piconet's own layout in the drive).
-
-## Building for arm64 (L-ARM.5)
-
-The same tree builds for AArch64: `build-fast.sh linux-arm64` (an executable; `ARM64_SYSROOT` an arm64 sysroot for
-the cross link) and `build-fast.sh android-arm64` (`libmain.so`, the library port/android's APK loads; the NDK's clang
-from `ANDROID_NDK_HOME`, API `ANDROID_API` 29). One manifest generator for all (fastbuild.py `gen_linux`, P14): the
-arm64 targets take the x86-64 manifest with the target triple, no `-march` (the floor is ARMv8.0-A, entry_cpu.c),
-Embree's lowest-ISA kernels only, and on Android position-independent code, a shared library and static libc++
-(fastbuild.py `ARM_TARGETS`, `arm_text`).
-- What changed in the host code for it: `sim/host_cpu.h` (pause, a measuring counter, the thread's float mode word
-  MXCSR/FPCR, a fault's pc and sp and the jump out of a handler), used by app_races.c, app_music.c, app_worker.cpp,
-  app_partial.cpp, gfx_dev.c, simrun.c; sim_arena.c's `sim_ctx_switch` for AArch64 (x19-x30, d8-d15: two races on
-  one thread); port/core mode.cpp's float mode on AArch64 (FPCR 0); the renderer's stage clock. The single-step
-  watches (`GFX_TEX_WATCH`, the re-run audit `APP_RERUN_AUDIT`, simrun `--watch`) use x86's trap flag and are
-  x86-64 only.
-- Hosted proof (CI): `tools/hostcheck.py x86-64|linux-arm64|android-arm64` compiles every host unit of the program
-  to an object for the target from this repository alone (346 units: ppc, sim, app, menu, gfx, the mixer, port/core,
-  fzmode, disc), the third-party headers fetched by `tools/hostcheck-deps.sh`; linux-arm64 runs natively on the arm64
-  runner, android-arm64 with the runner's NDK. `sim/tests/ctx_check.sh` runs the context switch on both. What it does
-  not reach: the game's tree (generated from the decomp), net/ and Embree (their third-party sources), the renderer.
-- Not proven yet (needs the owner's machine: the decomp, the split and the third-party sources): the arm64 link
-  itself and a headless `--frames` run of the step on linux-arm64 (L-ARM.5's evidence), the Embree arm64 build
-  (its config headers are x86's), net/'s curl and mbed TLS for Android, the renderer (L-ANDROID.3).
-
-## Android (L-ANDROID)
-
-`port/android` is the app: a Gradle project whose one activity (`PiconetActivity`) is SDL3's `SDLActivity`, loading
-`libSDL3.so` and `libmain.so`; the program's `main` runs as `SDL_main` on SDL's thread, the same main as on PC
-(L-ANDROID.1). SDL's Java glue comes from the SDL checkout at build time (`-PsdlDir`), never copied into the repository.
-- Build: `port/android/build-native.sh ABI [--libmain FILE]` puts `libSDL3.so` (SDL_DIR, the NDK's CMake toolchain)
-  and `libmain.so` in `build/native/ABI`: the program (`build-fast.sh android-arm64`'s `libmain.so`, built where the
-  decomp is) or, without `--libmain`, the shell's stand-in (`shell/main.c` with `app/entry_cpu.c`: the build line,
-  the start's lines, a frame loop, the lifecycle events logged). Then `./gradlew assembleDebug -PsdlDir=... -Pabis=...`.
-  Application id `io.github.not_solid.piconet`, minSdk 29 (Vulkan 1.1), landscape, Vulkan required, gyroscope and
-  touchscreen optional. A release APK is signed with the owner's key outside the repository.
-- CI (`.github/workflows/android.yml`): the APK with the stand-in for arm64-v8a and x86_64, started on an x86_64
-  emulator (API 30); `tools/emulator-smoke.sh` waits for the build line, the start's lines, 240 frames and a
-  background/foreground cycle in the log. The APK is the run's artifact. arm64 is built, not started (no hosted arm64
-  emulator): a device run is L-ANDROID.8. On a failure the smoke test prints the device's log about it; the processor
-  check says itself in that log too (tag `piconet`, liblog: an app's standard error goes nowhere). The shell's
-  lifecycle lines come from an event watch (SDL3 hands the app events to a watch at once; the queue missed them). The emulator
-  runs with `-qemu -cpu host`: its own processor model has no AVX2, and the x86-64 floor is v3 (the first run said so).
-- Not yet (each its issue): the program's own windowing on Android (it binds the SDL that aurora-present loads,
-  app_window_sdl.c, and talks X11 on Linux: on Android SDL3 is the app's own and there is no X11), aurora-present on
-  Dawn/Vulkan (L-ANDROID.3), the disc picked with the system's file picker (L-ANDROID.2), touch and gyro (L-ANDROID.4
-  to 6), the lifecycle in the frame loop (L-ANDROID.7).
 
 ## Paths
 
@@ -1529,6 +1482,13 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   250 m of lap, the totals every 4000 lists and at the end).
 - **Not tested on Linux** (it builds there).
 
+## The course map's turn (2026-12-13)
+
+The course map turns so that the way the followed machine moves is up (`app_minimap.inc` `Draw`: the road's quad and
+every dot turned about the square's middle, at 0.86 of the size, eased over 0.2 s; held while the dot stands, never
+taken from a jump across the map). The owner: "the minimap should turn with the way driven, up always ahead". Every
+race of the program; drawing only, no step reads it.
+
 ## Mirror mode (mirror-1, 2026-12-13)
 
 - **What it is**: Options > GAME "Mirror mode" (settings.json `mirrorMode`, off: app/OPTIONS.md): every course left and right
@@ -1547,279 +1507,9 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
   edge, the dots across), the placed sounds (`app_sound_dir.c` `mirror_voice`: az negated, the record's main and aux
   L/R pairs, their enable bits and written bits swapped; the game's PBs untouched; in split screen, where nothing is
   placed, `mirror_pair` swaps the pairs alone), the menu's course cards (`menu_trackmap.c` via `menu_mirrored`).
-- **A game mode's mirror** (party-1): while the viewed racer's TEXT part reads exactly `MIRROR` (a mode's
-  `show_text seat, "MIRROR"`: the mode HUD pass's window word `SIM_IMG_MODE_HUD_TEXT`, the address of one of the window's
-  texts), `app_mirror_on` is the setting turned over. It is read once a shown frame at the post point (`columns`,
-  `mode_says_mirror`) and is 0 on a frame with no race view, so nothing a mode said stays into the menus. The text is the
-  mode block's (SIM: the same in every game of the race and in its replay, put back by a rollback); only the picture and
-  the pad's reading follow it, so a game without the hook shows the word and races the same race. The menu's course
-  cards follow the setting alone (`app_mirror_setting_on`). The fork's Party mode (below) uses it.
 - **Not mirrored**: the TV screen (`app_tv_on`: `app_mirror_on` answers 0 there), the Garage, menus, pauses.
-- **Logs**: `mirror: Mirror mode on|off`, `mirror: the game mode's mirror on|off`, `mirror: the first mirrored picture:
-  N views, C columns`, at the end `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
-
-## The app in the background (L-ANDROID.7, 2026-12-13)
-
-- SDL's `SDL_EVENT_DID_ENTER_BACKGROUND` / `WILL_ENTER_FOREGROUND` (Android's home key, a call, the screen off) reach
-  `app_window_sdl.c`, which tells `app_pause_background` (app_pause.c) and drops held keys and buttons (`focus_lost`).
-- A practice (Solo, a race from the menu) pauses the way a dropped pad pauses it: Start on the game's pad, the core's
-  own pause, so the race after a background/resume cycle is the straight race (P4; the core's practice pause is the one
-  already proven). The pause menu is up when the player comes back.
-- A race of the lobby goes on (it never stands); while the app is away the touch pad gives no finger and no tilt
-  (`app_input_touch_sdl.c`), so the seat's machine rolls on unsteered, as for a pad at rest. Leaving cleanly after a
-  long absence is open.
-- Sound: SDL pauses the audio device itself while an Android app is in the background (its activity's onPause).
-- Logs: `pause: the app goes to the background`, `pause: in the background at step N: the race pauses`.
-- Unverified: no background/resume cycle has been run with the program (the emulator runs the shell's stand-in only,
-  which logs `lifecycle: background|foreground`).
-
-## Touch and tilt (L-ANDROID.5, L-ANDROID.6, 2026-12-13)
-
-- **What it is**: Options > GAME "Touch pad" (settings.json `touchPad`: on by default on Android, off elsewhere) and
-  "Tilt steering" (`tiltSteering`, off; `tiltRange` and `tiltDeadZone` in whole degrees, default 30 and 3, no row).
-  Each row shows only when SDL knows a touch screen, an accelerometer. While either is on, `app_input_touch_sdl.c`
-  plugs an SDL virtual gamepad "Piconet Touch" and sets its buttons and axes once a field (app_input.c poll_frame, after
-  the test pads). The ports read and map it like any other pad: the game sees ordinary pad input, and only the port's
-  pad bytes enter a race, a replay or the net. A race with touch or tilt is as exact as any other.
-- **The rules** (`app_input_touch.c/.h`, pure, no SDL): the stick floats, taken by a finger going down left of 0.45 of
-  the width under the top band, centred where it went down, full lock at 0.12 of the height away (clamped to the
-  circle). A, B, X, Y and Z are discs measured from the right edge in window heights; the top band (0.22) is L on the
-  left half and R on the right (triggers full), Start a disc at its middle. Tilt: the gravity vector in the window's axes
-  gives s = gx / |(gx, gy)|, smoothed (`s_f += (s - s_f) * 0.35`), less the centre; dead zone and range are the sines of
-  whole degrees from a table (no libm); under 2 m/s^2 (flat) it fades back to straight. Straight is the tilt when tilt
-  turns on (`app_input_tilt_recentre`). Tilt steers the stick across while no finger holds the on-screen stick.
-- **Axes**: SDL gives the accelerometer in the device's natural (portrait) axes; `window_gravity` turns them by
-  `SDL_GetCurrentDisplayOrientation` (landscape: right side up). Unverified on a device: if steering is the wrong way
-  round on one, the orientation table is where to look.
-- **The look**: `hud_frame` (app_menu.c) hands the discs to the menu (`menu_set_touch_view`), drawn over the race only
-  (menu_options.c `opt_hud_draw`), held controls lit. The menu itself is not touch-driven yet (L-ANDROID.4).
-- **Evidence**: `port/native/app/vectors/touch/check.sh`: fixed checks (a finger on A is A, full lock, dead zone,
-  invert, flat, calibration) and 31 seeded runs of 2400 frames, every frame's pad state hashed against `touch.tsv`
-  recorded on x86-64, built at -O2 and -O0 with gcc and clang. CI runs it on x86-64 and on the arm64 runner: the same
-  hashes. Both files turn off fused multiply-add themselves (`#pragma STDC FP_CONTRACT OFF`, GCC's `fp-contract=off`):
-  without it AArch64 gave 6 different runs (checked under qemu).
-- **Known open**: not run on a device (no emulator touch or sensor test yet); the discs are placed in window fractions
-  while the picture may be letterboxed (a picture shape other than the window's draws them off their touch areas);
-  tilt steers only the touch pad, not a Bluetooth controller beside it; "a replay recorded with touch plays back
-  equal" (the issues' evidence) needs the program and a disc: it follows from the pad bytes being what is recorded, not
-  shown here.
-
-## Party mode (party-1, 2026-12-13)
-
-`app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): a timed race for distance, scored
-as Overdrive (the metres made from GO on DISTANCE, the places by them, the whole kilometres as points; `laps unlimited`,
-the rule "Time" ends it at the parameter `length`, 4 min by default), and every interval (a parameter, 30 s by default)
-one random effect for every racer, drawn 5 s before it starts and named then by `say`, once: the plate reads
-`NEXT: ICE RINK` until the start and `ICE RINK` after, the mode telling the program which by the hidden OBJECTS words
-(`show_objects seat, 0, 98`; a mode holds 32 texts, and a second line a name did not fit 18 effects); the time to
-the next start on the TIMER clock, the round's seconds left where the race time stood (`show_score`, TIME LEFT), and the timed race's beep (`stock_banner seat, TICK`) each of the last 5 seconds (a
-parameter). The native program shows a mode's `say` line as a plate over the bottom's middle, large, in the display
-face (over the CHECK sign's row; the band `menu_hud_clear` gives at the top is where a mode's TIMER clock stands; menu.c
-`draw_mode_say`, through `menu_mode_say`, app_menu.c's `mode_say` over `app_core_mode_say`: a hook's pointer takes the
-program's convention on Windows and app_core.cpp's functions are the host's, so the hook is a function of app_menu.c, as
-every hook; the core's `mode_say` board; before 2026-12-13 no part of the native program drew it, so no mode's message
-was seen). An effect's end undoes only what that effect set: a step may queue 256 actions on the game, and every word
-set back for 30 racers plus the next effect's start in one step ended the race with a mode error ("the step queued more
-actions than the api's") at the second draw. A line's change sounds a short tone over the race (menu.h `menu_mode_cue`,
-app_sound.c `app_sound_cue`, at Options' Lobby sounds volume): a line that names what is to come a heads-up, then at
-its start one that begins `(+)` good news and `(-)` bad (the mark is the program's, not shown on the plate), any other a bell; the mode's own
-beeps run through the round's last 10 seconds too. The settings are few rows (a switch for each effect was a list too
-long to read): the race's length, the CPUs, the effects' pace and beeps, and a switch for each kind of effect: speed
-(free boost, overdrive, hyperdrive, double distance, warp speed), chaos (ghosts, ice rink, bumper cars, jump, inverted
-controls), vision (mirror world, blink, tunnel vision, blind flight, first person), energy (1 HP, full heal, speed
-bomb). Effects: 1 HP (energy back at its end), free
-boosts (`boost_energy` 0), ghosts (no contact, ghost look; solid again only with no machine within 20 m), ice rink (grip
-and drift friction 40%), bumper cars (machines and walls: `race.knockback` and `race.wall_bounce` 700%, both damages
-10%; Pinball's walls were an effect of their own until 2026-12-13), overdrive (a boost 8 times as strong, held to the stat's most, and twice as long),
-hyperdrive (top speed, acceleration and boost strength 200%), mirror world, full heal (every racer's energy full, once,
-at its start), blink, speed bomb (the story's `danger_zone`: under 700 km/h for 5 s and the machine explodes, armed at
-800), blind flight (the HUD's parts hidden), tunnel vision, double distance (each step's metres count twice: the score
-adds the steps' metres, it is no longer the distance less the start's), jump (a fresh press of the brake pushes a
-machine on the ground along its up, 150 km/h; a CPU hops now and then), first person, inverted controls, warp speed
-(speed lines by the racer's speed). Seven are the program's, by words of the TEXT part it reads for the viewed racer
-(app_mirror.c): `MIRROR` (above); `INVERT`, the steering alone swapped as the pad is read (`app_mirror_steer`,
-app_pad.c); `BLINK` for 24 steps every 3 s and `TUNNEL`, the race overlay's eyelids and its black round the picture's
-middle (menu.c `draw_mode_look`, through `menu_mode_look`); `FPV`, the game's view 0 held by its own setter and the
-player's view given back after (app_step.c, fn_1_715C); and warp speed's lines by `show_objects seat, n, 99`
-(`menu_mode_rush`). The mode moves the TEXT part off the screen (`hud_move`), where the game drew the word over the
-clock's digits. Wrecks (every machine is restored): 1 HP and full heal write no energy into a wreck or a machine
-being restored, and 1 HP takes a restored machine's energy when it drives again (`respawned`); the speed bomb is off a
-wreck and is put on again, not yet armed, when the machine drives (left on, it kept its count through the restore and
-the machine, set down at rest, blew up a second time); a hop is for a machine that drives; the metres stand still from
-the wreck to the restore's end and a step adds 60 m at most. The start holds (the owner, 2026-12-13): the guide is said as the 3-2-1 begins and every machine is frozen
-until 7 s after GO (`HOLD`), the mode's clock, pace and metres counting from the hold's end (`pause` would make the
-mode a one-player one); defaults 5 min and an effect every 20 s; the CPUs' two rows stand last, written as Quick
-Play's modes write them. Tunnel vision is a gun barrel seen from inside: a round opening in a rifled wall of eight
-spiral lands that closes as an iris (menu.c `draw_mode_look`). The place and the six faces are off the HUD (the owner, 2026-12-13). In their place the program draws a board at the
-left (menu.c `draw_mode_board`, `menu_mode_board`; app_core.cpp `app_core_mode_board` reads every seat's
-`show_distance` metres from the display page's story records, as the TV's board does): the racers by their metres, ten
-rows, the first three larger, the followed racer's row marked; none while that racer's DISTANCE part is hidden (blind
-flight). The clock is moved up to the picture's top edge and the effect's plate stands near its foot, the CHECK sign
-moved off the screen for it. Overdrive holds a machine whose driver accelerates at 1500 km/h from its start, rising
-to 2000 km/h in 1.5 s (`seat.speed`, written every step). A name's text carries one or two short
-lines after a `|` each, drawn small under the name while the effect runs (menu.c `draw_mode_say`). The hidden OBJECTS
-words are a sum over 92: 1 the speed for the lines, 2 the name is still to come, 4 the seat's speed bomb counts down
-(the mode follows the bomb's arming and count itself); at that last sign's start the program plays Blood Falcon's
-laugh, the first 3.4 s of his interview answer `snd/ahx/blood_16.ahx`, on the game's second ADX player with CRI's AHX
-decoder attached as the interview does (app_step.c; picked by the answer's subtitle, empty for those seconds: not
-heard by anyone yet). The round's seconds left are the SCORE part's number under TIME LEFT, which the program reads
-(`menu_mode_left`): at 30 a notice and the heads-up cue, through the last 10 the seconds large with a red rim and at
-10 an alarm (app_sound.c cue 4); blind flight moves that part off the screen instead of turning it off. No effect starts at the round's last step (the `when` of
-the rule "Draw" would not fire again for the end's undoing), and none is named in its last 5 s. The draw is a bag: every effect of a kind switched on once before any
-again, the last one never straight after a refill. `restore on` and `boost_start on`. Everything is the mode language's
-own: no protocol word is new. Not built, for want of a word: an effect that places a machine elsewhere on the course
-(back to the start, or racers swapping places): the language writes a seat's speed and motion, never its place, and the
-game's own placing is the grid's (image/sites_grid.py), before the race.
-`gen_modes.py` adds every `app/modes/*.fzmode` after Quick Play's built-ins (Practice's list); online, a host races
-it as their own mode file. Unverified in the real program (no disc here): the effects' feel, whether a stat pack holds
-`boost_energy` above 0, the service taking the host's file.
-
-**Second round, 2026-12-13 (the owner's play): what replaced the above.**
-
-- **The start**: the mode pauses the race 6 steps into the countdown (`pause`, `wait 20s`, `resume`), so Party is raced
-  by one player and CPUs (the language refuses a pausing mode with two players); the hold after GO is gone. Its guide
-  is a `say` line that begins `(=20)`: the program never draws such a line as the plate but as the wait's screen (menu.c
-  `mode_hold_frame`, `draw_mode_hold`): the words very large at the middle, the seconds counting down on the overlay's
-  clock, a tick each second (cues 5 and 6, higher through the last five) and a chord at the end (cue 7).
-- **Speed bomb**: the mode's own fuse, not `danger_zone` (that one arms only at 800 km/h, so a machine that stood
-  never blew up, and its end only removed the machine). On every driving machine from the effect's start; the fuse burns
-  under 700 km/h and is new above it; at 5 s `break_down` and a `push` along the machine's up. A machine wrecked under
-  the effect, by the bomb or not, carries none for the rest of it. The sign 4 now carries the fuse's seconds as `n`
-  (0: the blast): the program draws the digit, the flash, a low thud (cue 8) and Blood Falcon's picture from the disc
-  (`bmp_e/bmp_cha_blood.tpl.lz`, picture 0, through `title_art_picture`) for 1.9 s. The story's SPEED_GAUGE part is
-  shown while the bomb is on.
-- **The laugh**: from the film before story chapter 6, `movie/story06A.sfd` (its ADX audio stream demuxed and decoded
-  by app_sound.c `app_sound_laugh` on a thread, 55.55 to 58.95 s, the place measured from the sound's level and not
-  heard by its writer), mixed by the host's mix; `blood_16.ahx` was the wrong laugh.
-- **Raw flight** (was blind flight): the word `RAW` on the TEXT part; the program leaves out its own course map, frame
-  rate and Now playing while it reads (`menu_mode_raw`), and draws them again the frame it is gone.
-- **Overdrive** holds every machine at the speed, whatever its pedals; **free boost** brings a machine under a quarter
-  of its energy to that quarter; a **jump** pushes 520 km/h and the brake held keeps the speed of the press (the
-  language has no word to unbind a pedal).
-- **The rule "Sweep"** puts one seat a step back to neutral for everything the running effect does not own (stats,
-  look, words, HUD parts, bomb, 1 HP), so an effect's end reaches a machine that was a wreck or being restored then; the
-  first person view is given back again for 240 frames after its word goes (app_step.c).
-- **Points** are the metres (`award s, floor(s.score)`), not whole kilometres. The board stands at the top left,
-  narrower, in km with one decimal, and is gone once the followed racer's race is over. The plate's descriptions are one
-  line or none (`ICE`, `MIRROR WORLD` say it all). Tunnel vision is plain black round a round opening with one white
-  ring; warp speed's lines are many more, coloured, with rings and glowing edges.
-- **Not driven by its writer**: none of this round was seen in a race; it compiles and the gates switches, race-sites
-  and fzmode pass.
-
-**Third round, 2026-12-13.**
-
-- **The start's wait** is 10 s (`(=10)`); the display face has capitals and figures alone, so the wait's words are
-  drawn in capitals.
-- **The boost** is held off for the round's first 45 s (`BOOST_AT`): the SCORE label reads `BOOST IN` with the seconds
-  until then, and while it does app_step.c sets every seat's bit of the core's `boost s off` word in the mode block
-  each step (`app_core_mode_boost_word`) and clears the word the step the label is gone; the language can take a boost
-  and has no word that gives it back. The overlay says `BOOST IN n` through the last five and `BOOST READY` after.
-- **Speed bomb**: once lit the fuse burns to the end, whatever the speed after. **Overdrive** rises evenly from 1500 to
-  2000 km/h over the whole effect. **Every effect** has one line under its name.
-- **Raw flight**: the frame rate stays; the running effect's own plate is not drawn (the next one's name is).
-- **Warp speed**: thin white streaks that leave the middle clear and a dimmed rim, a zoom's look; the game's picture
-  itself is not scaled (the overlay cannot).
-- **The course map turns** so that the way the followed machine moves is up (app_minimap.inc `Draw`: the road's quad
-  and every dot turned about the square's middle, at 0.86 of the size, eased over 0.2 s): in every race, not Party's
-  alone.
-- **Not driven by its writer.**
-
-**Fourth round, 2026-12-13 (the owner's, after the third build; nothing of it driven by its writer):**
-
-- **Points.** `award` gives the metres driven in tens (`floor(score / 10)`), under the title DISTANCE IN TEN METRES:
-  the game's points page holds 65535 at the most and metres ran over it for every racer (seen: every row
-  "+99 > 65535 PTS"). The page's "+" column is the game's own two digits and reads +99 for any race over 990 m;
-  no word of the mode language changes it (a patch of the page's drawer would).
-- **Names.** 1 HP is CRITICAL STATE, FULL HEAL is FULL RECHARGE, WARP SPEED is G-FORCE.
-- **G-force.** The speed lines are gone: a red-out by the racer's speed (none under RUSH_FROM, whole at RUSH_FULL),
-  red closing in from the rim and tinting the picture, beating (`menu.c draw_mode_look`).
-- **A wreck: black and silent.** The hidden OBJECTS signs start at 84 now (`of = 84 + bits`), with a fourth bit, 8:
-  the seat is a wreck until it drives again (restoring, broken, fallen or destroyed, while racing). The program lays
-  black over the race (`menu_mode_dead`, in over 0.3 s, out over 0.5 s; the `say` plate and the bomb's picture stay
-  over it) and mutes the device's whole output (`app_sound_mode_mute`, from `app_step.c`; never longer than 20 s in a
-  row, and off whenever no race is shown). Party alone gives the sign.
-- **The speed gauge at half its size.** `hud_move.cpp Frame`: a game mode's SPEED_GAUGE packets are drawn at 0.5 of
-  their size about the part's centre (`Move::scale`; positions and the packets' own scale). The story's own gauge is
-  untouched (no mode block). No word of the mode language asks for it: the fork's alone.
-- **The tunnel's white ring is gone.**
-- **The laugh.** 55.55 to 58.95 s of `story06A.sfd` was "a wholly different sound". Its writer cannot hear: the clip
-  is now 31.60 to 34.70 s (after "Come on out, Blood Falcon!"), a guess, and the candidates lie as WAV files in the
-  play folder's `laugh` for the owner to pick from.
-
-**Fifth round, 2026-12-13 (the owner's, after the fourth build; nothing of it driven by its writer):**
-
-- **The boost's start.** The mode says no `boost_start`, and a race of ours has the game's first-lap boost rule (the
-  rule word's bit 0x10) from its start all the same (seen: the rule word 0c144050 at the hold's first step), so the
-  game showed YOU GOT BOOST POWER and the coloured bar at GO. The mode shows its BOOST IN label from the countdown
-  on; while it reads the program clears the bit every step and holds the seats' boost off, and from the step it
-  goes it sets the bit every step (`app_core_boost_from_start`, `app_step.c`). At BOOST_AT the mode raises the
-  game's own banner (`stock_banner seat, BOOST_POWER`); until then the banners are moved off the screen, since a
-  lap line before the 45 seconds raises the game's own (its rule for lap 2; the boost bar's colour then cannot be
-  held back). The overlay's BOOST READY note and cue are gone.
-- **Critical state heals nobody.** The rule "Distance" takes any energy over 1 again each step (a pit strip's too).
-  The mode's budget stands at 65441 of 65536 operations: a new rule needs room made first.
-- **A wreck's black and silence are gone** (the fourth round's; the owner: "remove it completely"): the sign 8, the
-  overlay's black and `app_sound_mode_mute` are removed, and the hidden signs start at 92 again.
-- **The start's wait is gone** (the rule "Wait" and its `(=N)` text; the overlay's wait screen stays for a mode that
-  says one).
-- **The laugh** is 53.20 to 54.60 s of `story06A.sfd`: the owner picked 53.2 to 55.6 by ear and asked for a second
-  less; the second is taken from its end.
-- **Blood Falcon's picture** is his head's own (`chara/blood_face.tpl`, picture 0, 128 x 128), drawn see-through (0.42)
-  and growing towards the viewer for T_FACE. The disc holds no picture of him smiling outside its films.
-
-**Sixth round, 2026-12-13 (the owner's, after the fifth build; nothing of it driven by its writer):**
-
-- **The boost before BOOST_AT, the whole of it.** The game raises its own YOU GOT BOOST POWER in two places: at GO
-  under the first-lap rule (the rule word's bit 0x10, which a race of ours has), and at the first lap line when the
-  rule is clear (`fn_1_327F8`: laps 1). And it draws the bar's boost fill (image 0x9416) from lap 2 or under the
-  rule. So while the mode's BOOST IN label reads (from the first picture: the rule "Clock on") the program each step
-  clears the rule's bit, sets port 0's HUD entry bit 1 (with which the banner's registration `fn_1_15E540` refuses
-  a second one in a race) and writes the seats' boost-off word with bit 30 (`app_core_boost_from_start`,
-  `app_step.c`); the core's HUD pass draws no boost fill while that bit stands (`hud_move.cpp Flush`). At BOOST_AT
-  the mode raises the game's own banner (`stock_banner seat, BOOST_POWER`, which clears the HUD entry's bit first)
-  and the program sets the rule's bit every step from then. The overlay's BOOST READY note is gone. The owner:
-  "the 45 seconds' announcement works well".
-- **A wreck: a cut to black, silence and a notice** (back, after the fifth round took the fade away). The hidden signs
-  start at 84 again, bit 8 a wreck until it drives again (`seat.wreck`, found by the rule "Distance"). The overlay
-  cuts to black at once with TECHNICAL DIFFICULTIES. / WILL BE BACK SHORTLY! (`menu_mode_dead`, `draw_mode_look`),
-  and the device's whole output is cut within 4 ms (`app_sound_mode_mute`; never longer than 20 s in a row).
-- **The effects' lines** say roughly what is up, no figures ("Slow down and you blow up", "Way too fast").
-- **The budget** stands at 65404 of 65536 operations a step.
-
-**Seventh round, 2026-12-13 (the owner's; the program alone changed, nothing of it driven by its writer):**
-
-- **Blood Falcon's picture** stands behind the fuse's digit while it burns (see-through 0.40, 16 % nearer over the
-  five seconds), no longer at the blast.
-- **G-force** is drawn in 72 faint steps, eased, in place of 14 broad ones ("less step-like, smoother").
-- **The wreck's screen** shows the program's symbol (the executable's icon 1, `app_menu.c app_icon_rgba` through
-  `menu_app_icon`; Windows alone, elsewhere the words without it), PICONET, TECHNICAL DIFFICULTIES. and, blinking,
-  REPLACING DRIVER...
-- **Later the same day.** The seventh round's edit had cut the lids, the tunnel, the round's last seconds, the 30
-  seconds' notice and the BOOST IN note out of `draw_mode_look` by mistake (the owner: "blink no longer works"); they
-  are back as they were. G-force's red now runs to the picture's very middle and falls off as a square (48 steps),
-  so it ends at nothing instead of at an edge. Blood Falcon's picture is small (380 across) and stands for one
-  second from the fuse's start (`T_FACE`, `s_mlook.lit`).
-
-**Eighth round, 2026-12-13 (the owner's; nothing of it driven by its writer):**
-
-- **No free boost before the boost is given.** Effect 2 is out of the first bag (`bag2 = 1` in the rule "Clock on")
-  and back at `BOOST_AT - WARN` (the rule "Clock"), the first draw whose effect starts with the boost given. A test in
-  `allowed()` or a second `pick_next` cost more than the budget had (65836 and 66212 of 65536); it stands at 65472.
-- **The controls held at GO are the race's** (`app_pad.c`: the countdown's phase 0x28 seen, then the first racing read
-  in 0x29, taken as a pause's end is: RESUME_HELD). The owner: "if I hold A before the race begins there is no
-  acceleration". A line "GO with buttons ... down" says what was held, what was the race's already, and the route's
-  buttons. Not Party's alone: every race of the program.
-- **The own machine's alarm in critical state** is a tick of the program's, four a second, while the own machine
-  drives at 1.5 energy or less in a race whose TIME LEFT or BOOST IN label reads (`app_step.c`). The game's own
-  alarm (`fn_1_A3C78`, called from each car's effects under 25 energy) plays only for the car a sound channel holds
-  as a player's; why the own one was silent is not found. The tick was "the wrong sound" (the owner): it is now the
-  game's own alarm, sound 0xA9090F00 through the game's player `fn_1_A2D84` every 15 steps, and only where no
-  channel holds the own machine; a line "the own machine's alarm" says what the channels held.
-- **G-force** starts at 1100 km/h and is whole at 1800 (`RUSH_FROM`, `RUSH_FULL`; were 400 and 1600).
-- **The speed bomb's speed** is 1000 km/h (`BOMB_BELOW`; was 700).
-- **The DISTANCE part** stands 14 right and 5 down of the game's place, in this mode alone: the program sets bit 31 of
-  the block's BOOST_OFF_SEATS (no seat's) while the mode's labels read, and `hud_move.cpp Flush` moves the part's
-  packets by it.
+- **Logs**: `mirror: Mirror mode on|off`, `mirror: the first mirrored picture: N views, C columns`, at the end
+  `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
 
 ## Menu and app boundary
 
@@ -1853,7 +1543,7 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 | `app_core.cpp/.h` (+ `app_minimap.inc`, `app_replays_list.inc`) | the core as host: launch file, settings.json, races, replays, practice, minimap, high refresh; the course map; the Replays list |
 | `app_replays.c`, `app_pause.c`, `app_gameopts.c` | the Replays page's program side; the practice pause menu; the game's controller screen |
 | `app_solo.c/.h`, `app_timeattack.c`, `app_grandprix.c`, `app_solo_machine.c` | the visit of a Solo mode of the game's own (save loaded, set-up, the demo again after); Solo's TIME ATTACK; Solo's GRAND PRIX (its set-up, modes 14 and 16 let run, the Master ending movie's stand-in, each race in an instance of its own with the cup's state carried (gp_carry), the test switch APP_GP_TEST: drive, out, over, race, laps, win, cleared, inplace, late); the Garage build laid as the machine select does (app_solo_machine) |
-| `app_modes.cpp/.h`, `gen_modes.py` | Practice's modes (built-in and `.fzmode`, compiled by `port/native/fzmode` on a worker; a mode's stat pack from `app_balance.h`'s list, the main page's Stats when its file states none: `follow`); the built-ins' header `gen/app_modes.g.h` (Quick Play's set, then the fork's `app/modes/*.fzmode`) |
+| `app_modes.cpp/.h`, `gen_modes.py` | Practice's modes (built-in and `.fzmode`, compiled by `port/native/fzmode` on a worker; a mode's stat pack from `app_balance.h`'s list, the main page's Stats when its file states none: `follow`); the built-ins' header `gen/app_modes.g.h` |
 | `app_balance.cpp/.h` | THE list of stat packs (Create's Balance: GX Unleashed first, Stock, `.fzstats` of `APP_PATH_BALANCE`, read by the core's `fzgx/stat_pack_text.h` on a worker; a view's texts stay for the program's life) |
 | `app_mods.cpp/.h`, `app_create.c` | the player's mods over `port/native/mods` (the launcher's Mods folder, manifests, `mods.json`; list, order, import on one worker; the start's overlay: Classic's offline set, else the guarded set, `restart` when the list differs; `app_mods_machine` for the Garage's MODS shelf); Create's C side (the Add dialogs, the disc as the import reads it `app_create_disc_*`, `app_create_boot`; tests `CREATE_TEST_MOD`, `CREATE_TEST_PACK`) |
 | `app_partial.cpp`, `app_worker.cpp`, `app_audit.c` | per-machine rollback; the rollback worker's host; the re-run audit |
@@ -1980,8 +1670,8 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   whether it reaches the CRT's qsort on Windows is unverified).
 - A first start (no controller settings) keeps the adapter's thread enumerating HID devices each half second for the
   whole run (off the game thread; its time is said at the end).
-- Win32 code inline across many units (no platform module); ARM gaps (per the review; L-ARM.5 closed the host code's:
-  handbook "Building for arm64").
+- Win32 code inline across many units (no platform module); ARM gaps (`sim_ctx_switch` has no AArch64 version, per the
+  review; unverified).
 - land.sh's inputs and reference traces live in `~/projects/mode-notes/land/`, wincheck's output in
   `~/projects/mode-notes/wincheck/`. Outside `app_paths.h`: `menu-tune.txt` beside the program, the pipeline build's
   `<user-dir>/Logs`, the start file's last-run.txt.

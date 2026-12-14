@@ -11,24 +11,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <intrin.h>
-#elif defined(__x86_64__)
+#else
 #include <x86intrin.h>
 #endif
-
-namespace {
-// the time stamp counter, or AArch64's virtual counter (L-ARM.5: a measuring clock only)
-inline std::uint64_t tsc_now() noexcept {
-#if defined(__x86_64__) || defined(_M_X64)
-  return __rdtsc();
-#elif defined(__aarch64__)
-  std::uint64_t v;
-  __asm__ volatile("mrs %0, cntvct_el0" : "=r"(v));
-  return v;
-#else
-#error "stagecpu.cpp: no counter for this host"
-#endif
-}
-}  // namespace
 
 namespace aurora::fzr::stagecpu {
 namespace {
@@ -273,7 +258,7 @@ bool start_once() noexcept {
   (void)thread::thread_cpu_cycles();  // (the anchor of cycles to time, now)
   std::uint64_t oc = ~0ull, ot = ~0ull;
   for (int i = 0; i < 256; ++i) {
-    const std::uint64_t c0 = thread::thread_cpu_cycles(), c1 = thread::thread_cpu_cycles(), t0 = tsc_now(), t1 = tsc_now();
+    const std::uint64_t c0 = thread::thread_cpu_cycles(), c1 = thread::thread_cpu_cycles(), t0 = __rdtsc(), t1 = __rdtsc();
     oc = c1 - c0 < oc ? c1 - c0 : oc, ot = t1 - t0 < ot ? t1 - t0 : ot;
   }
   g_overCycles = oc, g_overTsc = ot;
@@ -290,7 +275,7 @@ bool start() noexcept {
   return v;
 }
 std::uint64_t cycles() noexcept { return thread::thread_cpu_cycles(); }
-std::uint64_t tsc() noexcept { return tsc_now(); }
+std::uint64_t tsc() noexcept { return __rdtsc(); }
 void add(const char* what, std::uint64_t cpu, std::uint64_t wall, std::uint64_t n, std::uint64_t bytes, std::uint64_t one) noexcept {
   if (Row* r = row_of(table(), what)) {
     // (the thread's own sums: a plain load and store each, no locked add; the printer reads them as they are)

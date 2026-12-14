@@ -150,17 +150,6 @@ static menu_gx_image picture(const uint8_t *file, uint32_t size, uint32_t i, int
     return im;
 }
 
-menu_gx_image title_art_picture(const char *name, uint32_t index, int *w, int *h)
-{
-    uint32_t n = 0;
-    uint8_t *file = disc_file(name, &n);
-    if (!file)
-        return 0;
-    const menu_gx_image im = picture(file, n, index, w, h);
-    free(file);
-    return im;
-}
-
 int title_art_load(void)
 {
     if (A.tried)

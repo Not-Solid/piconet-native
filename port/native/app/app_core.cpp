@@ -43,7 +43,6 @@
 #include "fzgx/rollback_worker.h"
 #include "fzgx/runahead.h"
 #include "fzgx/loglines.h"
-#include "fzgx/mode_say.h"   // (a mode's `say` line for the menu's plate over the race: app_core_mode_say)
 #include "fzgx/strip.h"
 #include "fzgx/replay_info.h"   // (the Replays page's playback: the header's emblems)
 
@@ -55,9 +54,6 @@
 #include "rollback.h"    // (net::MODULE_POINTER, MACHINES, MACHINE_COUNT: the machines as the undo log and the board find them)
 #include "internal.h"    // (net::ViewedRacer: the racer the picture follows, for app_core_race_facts_of)
 #include "out_test.h"    // (the game's own verdict of a racer out, for app_core_race_facts_of)
-#include "mode.h"        // (the mode's block: app_core_mode_board)
-#include "mode_hud.h"    // (the display page's story records and parts: app_core_mode_board)
-#include "fzgx/observer.h"   // (observer::MachineName: app_core_mode_board)
 #include "fzgx/panel.h"   // (the race's status board, mapped as the launcher maps it: Mapping)
 
 #include "app_core.h"
@@ -1604,14 +1600,6 @@ app_settings SettingsOf(const picojson::object& o)
   s.skip_title = MemberFlag(o, "skipTitle", true);
   s.skip_course_intro = MemberFlag(o, "skipCourseIntro", true);
   s.mirror_mode = MemberFlag(o, "mirrorMode", false);   // (native's own: Mirror mode, off by default; app_mirror.h)
-#ifdef __ANDROID__
-  s.touch_pad = MemberFlag(o, "touchPad", true);   // (native's own: the on-screen pad, app_input_touch.h)
-#else
-  s.touch_pad = MemberFlag(o, "touchPad", false);
-#endif
-  s.tilt_steering = MemberFlag(o, "tiltSteering", false);
-  s.tilt_range = std::clamp(Member(o, "tiltRange", 30), 5, 90);
-  s.tilt_dead = std::clamp(Member(o, "tiltDeadZone", 3), 0, s.tilt_range - 1);
   s.display = std::max(0, Member(o, "display", 0));
   s.window_mode = MemberWord(o, "displayMode", DISPLAY_MODES, 2, 0);
   if (const picojson::value* w = Find(o, "windowPlace"); w && w->is<picojson::object>())
@@ -1947,10 +1935,6 @@ extern "C" int app_settings_put(const app_settings* s)
   flag("skipTitle", s->skip_title);
   flag("skipCourseIntro", s->skip_course_intro);
   flag("mirrorMode", s->mirror_mode);
-  flag("touchPad", s->touch_pad);
-  flag("tiltSteering", s->tilt_steering);
-  whole("tiltRange", s->tilt_range);
-  whole("tiltDeadZone", s->tilt_dead);
   if (s->display > 0)
     whole("display", s->display);
   else
@@ -4404,98 +4388,6 @@ extern "C" int app_core_catching_up(void)
     return 0;
   const panel::Board& board = panel::TheBoard();
   return board.until_live.load(std::memory_order_relaxed) && board.Now() == panel::Shows::Loading ? 1 : 0;
-}
-
-// A game mode's message (`say "TEXT";`, protocol MODE-REFERENCE.md): the text the core's board holds now (mode_say.cpp
-// publishes it once a drawn frame from the shown race's mode block), copied into buf for the menu's plate over the race
-// (menu.h menu_mode_say). 1 with a text, 0 with none (no mode, `say off`, no race). Drawing only: the board is the
-// shown frame's, nothing of a step reads it.
-extern "C" int app_core_mode_say(char *buf, int cap)
-{
-  if (!buf || cap <= 0)
-    return 0;
-  buf[0] = 0;
-  mode_say::Board& board = mode_say::TheBoard();
-  if (board.shown.load(std::memory_order_relaxed) == 0)
-    return 0;
-  const std::lock_guard<std::mutex> hold(board.lock);
-  std::snprintf(buf, static_cast<size_t>(cap), "%s", board.text.c_str());
-  return buf[0] != 0;
-}
-
-extern "C" uint32_t app_core_mode_boost_word(void)
-{
-  APP_CORE_ENTRY;
-  ModData shown(ppc_mem_bias + layout::WINDOW);
-  Guest g(s_host, shown);
-  const u32 block = g.Read32(layout::MODES + 4);
-  return block < 0x80000000u || block >= 0x81800000u ? 0 : block + mode::BOOST_OFF_SEATS;
-}
-
-extern "C" uint32_t app_core_boost_from_start(int on)
-{
-  APP_CORE_ENTRY;
-  ModData shown(ppc_mem_bias + layout::WINDOW);
-  Guest g(s_host, shown);
-  // the rule word (main.rel .bss 0x3C30, as session.cpp's RULES) and its bit 0x10, boosting on the first lap
-  constexpr u32 RULES = game::REL_BSS_AT + 0x3C30, FIRST_LAP_BOOST = 0x10;
-  const u32 was = g.Read32(RULES);
-  g.Write32(RULES, on ? was | FIRST_LAP_BOOST : was & ~FIRST_LAP_BOOST);
-  // Held: the game's own YOU GOT BOOST POWER at the first lap line (fn_1_327F8: laps 1 and the rule clear) is
-  // refused, by the bit with which its registration (fn_1_15E540) refuses a second one in a race: port 0's HUD
-  // entry (main.rel .bss 0x8FDA8, its first byte), bit 1. A mode's `stock_banner s, BOOST_POWER` clears it first.
-  if (!on)
-  {
-    constexpr u32 HUD_ENTRY_0 = game::REL_BSS_AT + 0x8FDA8;
-    g.Write8(HUD_ENTRY_0, g.Read8(HUD_ENTRY_0) | 1);
-  }
-  return was;
-}
-
-// A distance mode's board (app_core.h): the readers of app_core_race_facts_of over the shown race's memory, and the
-// mode's block as the TV's board reads it (tv_show.cpp: the block's address at layout::MODES + 4, a seat's story
-// record, its parts). Read only.
-extern "C" int app_core_mode_board(app_core_board_row* rows, int cap)
-{
-  APP_CORE_ENTRY;
-  if (!rows || cap <= 0)
-    return 0;
-  namespace hd = mode::hud;
-  ModData shown(ppc_mem_bias + layout::WINDOW);
-  Guest g(s_host, shown);
-  const u32 module = g.Read32(net::MODULE_POINTER);
-  const u32 machines = module ? g.Read32(module + net::MACHINES) : 0;
-  const u32 count = module ? std::min<u32>(g.Read8(module + net::MACHINE_COUNT), 30) : 0;
-  const u32 block = g.Read32(layout::MODES + 4);
-  if (machines == 0 || count == 0 || block < 0x80000000u || block >= 0x81800000u)
-    return 0;
-  const u32 viewed = net::ViewedRacer(g);
-  if (viewed >= count || ((g.Read32(block + hd::SEATS_AT + hd::SEAT_DISPLAY * viewed + hd::PARTS) >> modes::PART_DISTANCE) & 1u) == 0)
-    return 0;
-  // (none once the followed racer's own race is over: the game's results stand there. The owner, 2026-12-13)
-  if (const std::optional<net::RacerRecord> own = net::ReadRacer(g, machines, viewed); !own || own->finished)
-    return 0;
-  int n = 0;
-  for (u32 i = 0; i < count && n < cap; ++i)
-  {
-    const u32 sr = block + hd::STORY + i * hd::STORY_RECORD;
-    if ((g.Read8(sr + hd::STORY_FLAGS) & hd::STORY_DISTANCE) == 0)
-      continue;
-    const std::optional<net::RacerRecord> r = net::ReadRacer(g, machines, i);
-    if (!r)
-      continue;
-    app_core_board_row& row = rows[n++];
-    std::memset(&row, 0, sizeof row);
-    row.seat = static_cast<uint8_t>(i);
-    row.out = net::out_test::Out(g, module, r->block) ? 1 : 0;
-    row.own = i == viewed ? 1 : 0;
-    const float v = std::bit_cast<float>(g.Read32(sr + hd::STORY_METRES));
-    row.metres = std::isfinite(v) ? v : 0.0f;
-    const char* const machine = observer::MachineName(g.Read8(layout::RACE_MACHINES_AT + i));
-    std::snprintf(row.name, sizeof row.name, "%s", machine ? machine : "");
-  }
-  std::stable_sort(rows, rows + n, [](const app_core_board_row& a, const app_core_board_row& b) { return a.metres > b.metres; });
-  return n;
 }
 
 extern "C" int app_core_online_stopped(void) { APP_CORE_ENTRY; return s_started && app_kind_lobby(s_kind) && MenuRace() && s_race_stop_said ? 1 : 0; }

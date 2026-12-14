@@ -34,7 +34,6 @@
 #include "app_core.h"
 #include "app_hud.h"
 #include "app_mirror.h"
-#include "app_input_touch.h"
 #include "app_boot.h"
 #include "app_card.h"
 #include "app_paths.h"
@@ -1888,18 +1887,6 @@ static int option_look(int item, int port, menu_opt_look *o)
         else
             toggle(o, s.mirror_mode);
         break;
-    case MENU_OPT_TOUCH_PAD:   /* (no row without a touch screen: app_input_touch.h) */
-        if (!app_input_touch_available())
-            o->kind = MENU_OPT_HIDE;
-        else
-            toggle(o, s.touch_pad);
-        break;
-    case MENU_OPT_TILT_STEERING:   /* (no row without an accelerometer) */
-        if (!app_input_tilt_available())
-            o->kind = MENU_OPT_HIDE;
-        else
-            toggle(o, s.tilt_steering);
-        break;
     case MENU_OPT_MONITOR: {   /* (one value between arrows: the screens' words are long) */
         const int at = display_at(s.display);
         if (s_ndisplay < 2)
@@ -2197,35 +2184,6 @@ static int chat_key(int ready)
 /* the race shown is after its go (menu.h menu_race_go): the game's phase, read only (sim_image.h: 0x28 the countdown,
  * 0x29 the race) */
 static int race_go(void) { return app_r16(SIM_PHASE) >= 0x29; }
-/* a game mode's `say` line (menu.h menu_mode_say): the core's (app_core.h app_core_mode_say), through a function of this
- * unit: the menu calls its hooks through pointers, which take the program's own convention on Windows (tools/winabi.py),
- * and app_core.cpp's functions are the host's: handed over as the pointer itself its arguments arrive in the wrong
- * registers (2026-12-13: the line was never read) */
-static int mode_say(char *buf, int cap) { return app_core_mode_say(buf, cap); }
-/* a distance mode's board (menu.h menu_mode_board): the core's rows, a player's name the image's (the name tags' room,
- * app_tags.c: 32 bytes a seat, none in an offline race), else the machine's; the followed racer with neither is YOU */
-static int mode_board(menu_board_row *rows, int cap)
-{
-    app_core_board_row r[30];
-    const int n = app_core_mode_board(r, cap < 30 ? cap : 30);
-    for (int i = 0; i < n; i++) {
-        menu_board_row *const o = &rows[i];
-        memset(o, 0, sizeof *o);
-        o->seat = r[i].seat, o->out = r[i].out, o->own = r[i].own, o->metres = r[i].metres;
-        const uint32_t at = SIM_IMG_NAMES + (uint32_t)r[i].seat * 32u;
-        uint32_t b = 0;
-        for (; b + 1 < sizeof o->name; b++) {
-            const uint8_t c = sim_g8(at + b);
-            if (c < 0x20 || c > 0x7E)
-                break;
-            o->name[b] = (char)c;
-        }
-        o->name[b] = 0;
-        if (!o->name[0])
-            snprintf(o->name, sizeof o->name, "%s", r[i].name[0] ? r[i].name : o->own ? "YOU" : "RACER");
-    }
-    return n;
-}
 /* where a plate of ours over a race sits clear of the game's race HUD (menu.h menu_hud_clear): the core's HudClearTop
  * (app_core.h app_core_hud_clear), in the game's 640 x 480 screen, which the race's picture spans */
 static float hud_clear(float half_across, float height, float from)
@@ -2277,7 +2235,6 @@ static void apply_now(const app_settings *s)
     gfx_set_motion_blur_shutter_ms(s->motion_blur_shutter);   /* (and its shutter, the same way) */
     gfx_set_per_pixel_lighting(s->per_pixel_lighting);   /* Per-pixel lighting (gfx.h): once its pipelines are made */
     app_mirror_set(s->mirror_mode);   /* Mirror mode (app_mirror.h): the picture, the steering, the tags, map and sound at once */
-    app_input_touch_set(s->touch_pad, s->tilt_steering, s->tilt_range, s->tilt_dead);   /* Touch pad, Tilt steering: at once */
     progress_set_follow(s->follow_progression);
     emblem_show_others(s->show_other_emblems);   /* from the next race's set-up (menu_emblem.h) */
     app_presence_setting(s->show_on_discord);    /* Discord status: the card shown or cleared at once (app_presence.h) */
@@ -2380,16 +2337,6 @@ static void option_step(int item, int port, int step)
         if (!app_mirror_available())
             return;   /* (hidden: this Aurora has no mirror; the setting kept as it is) */
         flag = &s.mirror_mode;
-        break;
-    case MENU_OPT_TOUCH_PAD:
-        if (!app_input_touch_available())
-            return;
-        flag = &s.touch_pad;
-        break;
-    case MENU_OPT_TILT_STEERING:   /* (turned on: straight is the tilt then, app_input_touch_set) */
-        if (!app_input_tilt_available())
-            return;
-        flag = &s.tilt_steering;
         break;
     case MENU_OPT_SKIP_COURSE_INTRO: flag = &s.skip_course_intro; break;   /* (read at each race's entry: app_direct.c) */
     case MENU_OPT_DISCORD: flag = &s.show_on_discord; break;   /* (apply_now tells app_presence.c) */
@@ -2690,31 +2637,6 @@ static void hud_frame(double t)
     const struct menu_pad_view v = {pad.button, pad.stick_x, pad.stick_y, pad.substick_x, pad.substick_y, pad.trigger_l,
                                     pad.trigger_r};
     menu_set_pad_view(inputs_on && pad.connected ? &v : NULL);
-    {   /* the touch pad's look (app_input_touch.h): its discs over the race */
-        app_touch_layout l;
-        uint32_t held;
-        int stick;
-        float st[4];
-        if (app_input_touch_overlay(&l, &held, &stick, st)) {
-            const float aspect = app_window_width > 0 && app_window_height > 0
-                                     ? (float)app_window_width / (float)app_window_height : 16.0f / 9.0f;
-            struct menu_touch_view tv = {0};
-            const app_touch_zone *z[5] = {&l.a, &l.b, &l.x, &l.y, &l.z};
-            static const unsigned bit[5] = {APP_TOUCH_BTN_SOUTH, APP_TOUCH_BTN_EAST, APP_TOUCH_BTN_WEST, APP_TOUCH_BTN_NORTH,
-                                            APP_TOUCH_BTN_RSHOULDER};
-            for (int i = 0; i < 5; i++) {   /* (x measured from the right edge, in heights) */
-                tv.disc[tv.n][0] = (aspect - z[i]->x) / aspect, tv.disc[tv.n][1] = z[i]->y, tv.disc[tv.n][2] = z[i]->r;
-                tv.held[tv.n++] = (held >> bit[i] & 1) != 0;
-            }
-            tv.disc[tv.n][0] = 0.5f + l.start.x / aspect, tv.disc[tv.n][1] = l.start.y, tv.disc[tv.n][2] = l.start.r;
-            tv.held[tv.n++] = (held >> APP_TOUCH_BTN_START & 1) != 0;
-            tv.stick = stick, tv.stick_r = l.stick_radius;
-            for (int i = 0; i < 4; i++)
-                tv.stick_at[i] = st[i];
-            menu_set_touch_view(&tv);
-        } else
-            menu_set_touch_view(NULL);
-    }
     if (!(app_menu_script && s_spad.on))   /* (a script's pad: its own, script_events) */
         menu_set_pad_raw(pad.connected ? &v : NULL);
     /* the window: live while a race reads the pad (the menu off, or the player driving the demo), at rest otherwise, as
@@ -2741,51 +2663,6 @@ void app_menu_settings_start(void)
     }
 }
 /* (also the original game's first frame, app_original.c: the player's settings and save, no menu) */
-/* The program's own symbol for the menu (menu.h menu_app_icon): the executable's icon (piconet-native.rc: icon 1,
- * piconet.ico) at size x size, as straight R G B A rows in a block the caller frees. Windows alone: elsewhere the
- * program carries no icon in itself, and the menu shows its words without the symbol. */
-static uint8_t *app_icon_rgba(int size)
-{
-#ifdef _WIN32
-    if (size <= 0 || size > 512)
-        return 0;
-    HICON ic = (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
-    ICONINFO ii;
-    if (!ic || !GetIconInfo(ic, &ii)) {
-        if (ic)
-            DestroyIcon(ic);
-        return 0;
-    }
-    BITMAPINFO bi;
-    memset(&bi, 0, sizeof bi);
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = size, bi.bmiHeader.biHeight = -size;   /* (top row first) */
-    bi.bmiHeader.biPlanes = 1, bi.bmiHeader.biBitCount = 32, bi.bmiHeader.biCompression = BI_RGB;
-    uint8_t *px = malloc((size_t)size * (size_t)size * 4);
-    HDC dc = GetDC(NULL);
-    const int ok = px && dc && ii.hbmColor && GetDIBits(dc, ii.hbmColor, 0, (UINT)size, px, &bi, DIB_RGB_COLORS) == size;
-    if (dc)
-        ReleaseDC(NULL, dc);
-    if (ii.hbmColor)
-        DeleteObject(ii.hbmColor);
-    if (ii.hbmMask)
-        DeleteObject(ii.hbmMask);
-    DestroyIcon(ic);
-    if (!ok) {
-        free(px);
-        return 0;
-    }
-    for (size_t i = 0, n = (size_t)size * (size_t)size; i < n; i++) {   /* B G R A to R G B A */
-        const uint8_t b = px[4 * i];
-        px[4 * i] = px[4 * i + 2], px[4 * i + 2] = b;
-    }
-    return px;
-#else
-    (void)size;
-    return 0;
-#endif
-}
-
 void app_menu_start(void)
 {
     app_menu_settings_start();
@@ -2882,21 +2759,6 @@ void app_menu_start(void)
     menu_chat_key = chat_key, menu_race_go = race_go;   /* the race's chat (menu.h; menu_social.c) */
         menu_race_overlay = race_overlay;       /* our course map over a race (menu.h; app_minimap.inc) */
     menu_hud_clear = hud_clear;             /* the told line's place over a race (menu.h) */
-    menu_mode_say = mode_say;               /* a game mode's `say` line over a race (menu.h) */
-    menu_mode_look = app_mirror_mode_look;  /* a game mode's blink and tunnel over a race (menu.h) */
-    menu_mode_rush = app_mirror_mode_rush;  /* a game mode's speed lines over a race (menu.h) */
-    menu_mode_next = app_mirror_mode_next;  /* a game mode's line names what is to come (menu.h) */
-    menu_mode_left = app_mirror_mode_left;  /* a timed mode's seconds left (menu.h) */
-    menu_mode_board = mode_board;           /* a distance mode's board at the left (menu.h) */
-    menu_mode_bomb = app_mirror_mode_bomb;  /* a mode's speed bomb: its fuse's seconds, its blast (menu.h) */
-    menu_app_icon = app_icon_rgba;             /* the program's symbol (the wreck's screen) */
-    menu_mode_dead = app_mirror_mode_dead;     /* a mode's wreck: black and a notice over the race (menu.h) */
-    menu_mode_boost = app_mirror_mode_boost;   /* the seconds until a mode gives the boost (menu.h) */
-    menu_mode_raw = app_mirror_mode_raw;    /* a mode's raw flight: no map, frame rate or Now playing (menu.h) */
-    {
-        void app_sound_cue(int cue);        /* app_sound.c */
-        menu_mode_cue = app_sound_cue;      /* a game mode's cue as its `say` line changes (menu.h) */
-    }
     menu_tv = app_tv_on();                  /* Piconet TV: the observer's parts only (menu.h) */
     fprintf(stderr, "menu chat: the keyboard's Enter opens the chat's line wherever the box shows and confirms nothing; "
                     "on keyboard and mouse the main page, ONLINE, QUICK PLAY and the lobby are the pointer's (Esc, Enter, Tab)\n");
@@ -2909,7 +2771,7 @@ void app_menu_start(void)
     gfx_set_overlay_hook(menu_overlay, 0);
     app_hud_start();                        /* the game's HUD: one answer a frame (app_hud.h) */
     app_mirror_start();                     /* Mirror mode's views and columns (app_mirror.h) */
-    menu_mirrored = app_mirror_setting_on;  /* (and the course cards' tracks, menu_trackmap.c: the setting, never a mode's) */
+    menu_mirrored = app_mirror_on;          /* (and the course cards' tracks, menu_trackmap.c) */
     s_on = 1, s_frame = 0, s_last = now_s();
     if (app_tv_on()) {   /* Piconet TV (app_tv.h): the menu's parts over races (the observer's, the HUD's), no page */
         menu_hide();
