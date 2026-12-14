@@ -22,6 +22,7 @@ port/native/app/app_worker.cpp	REG_RSP	open	fault sp: uc_mcontext.sp on AArch64
 port/native/app/app_worker.cpp	_mm_getcsr	open	host_cpu.h host_fpmode_get(): the rollback worker's float mode (race-relevant)
 port/native/app/app_worker.cpp	_mm_setcsr	open	host_cpu.h host_fpmode_set()
 port/native/app/app_worker.cpp	xmmintrin.h	open	host_cpu.h
+port/native/app/entry_cpu.c	xgetbv	open	the CPU check: AArch64's floor needs no instruction test (L-ARM.4)
 port/native/app/tools/threadcpu.c	__rdtsc	open	host_cpu.h host_ticks(): CNTVCT_EL0 on AArch64 (a measuring tool)
 port/native/gfx/gfx_dev.c	__builtin_ia32_rdtsc	open	host_cpu.h host_ticks()
 port/native/ppc/ppc_mtx.c	_mm_setr_ps	macro	the old code (MTX_FAST 0): ppc_mtx.c "the fast paths"
