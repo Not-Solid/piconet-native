@@ -40,7 +40,6 @@
 #include "sim_demo.h"
 #include "sim_image.h"
 #include "sim_inst.h"
-#include "host_cpu.h"   /* host_pause (L-ARM.5) */
 
 #ifdef _WIN32
 #include <windows.h>
@@ -1347,7 +1346,7 @@ static int s_race_lock;   /* s_race's entries: a course switch's race writes one
 static void race_lock(void)
 {
     while (__atomic_exchange_n(&s_race_lock, 1, __ATOMIC_ACQUIRE))
-        host_pause();
+        __builtin_ia32_pause();
 }
 static void race_unlock(void) { __atomic_store_n(&s_race_lock, 0, __ATOMIC_RELEASE); }
 static struct {

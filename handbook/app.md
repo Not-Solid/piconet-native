@@ -571,29 +571,6 @@ line; the round trip at the start only (the signal action is the process's).
   (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
   Test: `driver/tests/bugs/test_drive_game_controls.py` (and Piconet's own layout in the drive).
 
-## Building for arm64 (L-ARM.5)
-
-The same tree builds for AArch64: `build-fast.sh linux-arm64` (an executable; `ARM64_SYSROOT` an arm64 sysroot for
-the cross link) and `build-fast.sh android-arm64` (`libmain.so`, the library port/android's APK loads; the NDK's clang
-from `ANDROID_NDK_HOME`, API `ANDROID_API` 29). One manifest generator for all (fastbuild.py `gen_linux`, P14): the
-arm64 targets take the x86-64 manifest with the target triple, no `-march` (the floor is ARMv8.0-A, entry_cpu.c),
-Embree's lowest-ISA kernels only, and on Android position-independent code, a shared library and static libc++
-(fastbuild.py `ARM_TARGETS`, `arm_text`).
-- What changed in the host code for it: `sim/host_cpu.h` (pause, a measuring counter, the thread's float mode word
-  MXCSR/FPCR, a fault's pc and sp and the jump out of a handler), used by app_races.c, app_music.c, app_worker.cpp,
-  app_partial.cpp, gfx_dev.c, simrun.c; sim_arena.c's `sim_ctx_switch` for AArch64 (x19-x30, d8-d15: two races on
-  one thread); port/core mode.cpp's float mode on AArch64 (FPCR 0); the renderer's stage clock. The single-step
-  watches (`GFX_TEX_WATCH`, the re-run audit `APP_RERUN_AUDIT`, simrun `--watch`) use x86's trap flag and are
-  x86-64 only.
-- Hosted proof (CI): `tools/hostcheck.py x86-64|linux-arm64|android-arm64` compiles every host unit of the program
-  to an object for the target from this repository alone (346 units: ppc, sim, app, menu, gfx, the mixer, port/core,
-  fzmode, disc), the third-party headers fetched by `tools/hostcheck-deps.sh`; linux-arm64 runs natively on the arm64
-  runner, android-arm64 with the runner's NDK. `sim/tests/ctx_check.sh` runs the context switch on both. What it does
-  not reach: the game's tree (generated from the decomp), net/ and Embree (their third-party sources), the renderer.
-- Not proven yet (needs the owner's machine: the decomp, the split and the third-party sources): the arm64 link
-  itself and a headless `--frames` run of the step on linux-arm64 (L-ARM.5's evidence), the Embree arm64 build
-  (its config headers are x86's), net/'s curl and mbed TLS for Android, the renderer (L-ANDROID.3).
-
 ## Paths
 
 - Every user or program path goes through `app_paths.h`: `app_path(kind)`, `app_path_make(kind)`,
@@ -1707,8 +1684,8 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   whether it reaches the CRT's qsort on Windows is unverified).
 - A first start (no controller settings) keeps the adapter's thread enumerating HID devices each half second for the
   whole run (off the game thread; its time is said at the end).
-- Win32 code inline across many units (no platform module); ARM gaps (per the review; L-ARM.5 closed the host code's:
-  handbook "Building for arm64").
+- Win32 code inline across many units (no platform module); ARM gaps (`sim_ctx_switch` has no AArch64 version, per the
+  review; unverified).
 - land.sh's inputs and reference traces live in `~/projects/mode-notes/land/`, wincheck's output in
   `~/projects/mode-notes/wincheck/`. Outside `app_paths.h`: `menu-tune.txt` beside the program, the pipeline build's
   `<user-dir>/Logs`, the start file's last-run.txt.

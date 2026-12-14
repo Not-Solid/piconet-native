@@ -566,7 +566,7 @@ Guarded (an ARM build compiles the twin):
 | ppc/ppc_ops.h:63 `PPC_HOST_X86` | the fused forms on x86's FMA under MXCSR FTZ/DAZ | the tested forms (`PPC_TINY_GUARD`, `PPC_PLAIN_FORMS` 0) |
 | ppc/ppc_fp.c:88 `PPC_HOST_X86` | the sim's float mode in MXCSR (0x9FC0) | FPCR (FZ, round to nearest); `PPC_NAN_BY_RULE` writes a fused NaN by the x86 rule (L-ARM.1) |
 | sim/sim_mem.h:50 `__x86_64__` | `SIM_BIAS` read by `movq %fs:` | `ldr` from the thread slot |
-| sim/sim_arena.c:324 `__x86_64__` | `sim_ctx_switch` (two races on one thread) | AArch64's own (x19-x30, d8-d15; L-ARM.5, sim/tests/ctx_check.sh) |
+| sim/sim_arena.c:324 `__x86_64__` | `sim_ctx_switch` (two races on one thread) | a stub that stops: L-ARM.5 |
 | sim/sim_step.h:102, sim_frame.c:97, sim_rules_geom.c:708, gfx/gfx_fzr.c:490 | `rdtsc` (measuring) | CNTVCT_EL0 or 0 |
 | sim/sim_os_posix.c:18,267 | the fault handler's x86 registers | AArch64's `uc_mcontext` |
 | app/app_partial.cpp:488, gfx/gfx_dev.c:1244 | the fault's pc and stack | no pc in the log line |
@@ -576,7 +576,7 @@ Guarded (an ARM build compiles the twin):
 | render/.../vk/ring.cpp:13 `AURORA_RING_SSE` | ImGui's rsqrt estimate (a picture, not a race) | `1/sqrt` (a rim's normal may differ by an ulp) |
 | render/.../gx/redraw.cpp:51 | `rdtsc` (measuring) | none |
 
-Unguarded (each a row of x86-sites-known.tsv with its twin; `open` rows were L-ARM.5's work, all done there, `win` rows sit in
+Unguarded (each a row of x86-sites-known.tsv with its twin; `open` rows are L-ARM.5's work, `win` rows sit in
 Windows-only code, Windows being x86-64 only, `macro` rows are MTX_PATH arguments dropped when `MTX_FAST` is 0): the
 float mode of the rollback worker, the lanes and the view runners (`_mm_getcsr` / `_mm_setcsr` in app_worker.cpp,
 app_partial.cpp, app_races.c: race-relevant, the twin is FPCR), spin-wait `pause` (app_races.c, app_music.c), the fault
@@ -699,6 +699,7 @@ From the 2026-11-16 reviews (review 2/4 and the merged plan:
 - Lanes (above) are off by default: on a real Linux PC they are unmeasured (only WSL, where they lose), and on Windows
   auto gains only with the rollback worker off. Their cost per batch on lanes (records, merge, waking cold helpers)
   about equals what the parallel jobs save on a quiet PC; a cheaper lane batch would move that.
+- `sim_ctx_switch` on AArch64 is a stub that stops (sim_arena.c): two races at once is x86-64 only.
 - The tree and the core build with `-w` (sim/build.sh); no warning class for uninitialised locals.
 - A main-thread thread_local read at exit (core Mode()'s two strings) is a known hazard (README-rollback.md).
 

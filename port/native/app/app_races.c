@@ -27,7 +27,6 @@
 #include <pthread.h>
 #endif
 
-#include "host_cpu.h"   /* host_fpmode_get/set, host_pause (L-ARM.5) */
 #include "app_boot.h"
 #include "app_core.h"
 #include "app_disc.h"
@@ -1042,7 +1041,7 @@ static void io_post(void)
     pthread_cond_signal(&s_job_cv);
     pthread_mutex_unlock(&s_job_mu);
 }
-static void io_pause(void) { host_pause(); }
+static void io_pause(void) { __builtin_ia32_pause(); }
 #endif
 static int job_done(void) { return __atomic_load_n(&s_job_done, __ATOMIC_ACQUIRE); }
 
@@ -2253,6 +2252,7 @@ void app_garage_memory(double *commit_mib, double *working_mib_out)
  * the view's last layer frame has gone into the stream (gfx_layer_pending). APP_VIEW_THREAD=0: views stay coroutines
  * of the game's thread (as before); =serial: the game's thread waits for each field (equal to a coroutine's, a check).
  * Its disc reads wait on its own thread (app_races_off), its host buffers are freed on it (runner_stop). */
+#include <immintrin.h>
 struct runner {
     int slot;
     sim_ctx host;           /* the runner thread's own context while its view runs */
@@ -2360,7 +2360,7 @@ static void rt_become_runner(rthread *x)
 static void runner_body(runner *r)
 {
     t_runner = r;
-    host_fpmode_set(r->mxcsr);
+    _mm_setcsr(r->mxcsr);
     race *b = &s_r[r->slot];
     r->arena = b->arena;
     app_arena = &r->arena;
@@ -2411,7 +2411,7 @@ static runner *runner_start(int slot)
     runner *r = (runner *)calloc(1, sizeof *r);
     if (!r)
         return 0;
-    r->slot = slot, r->mxcsr = host_fpmode_get();
+    r->slot = slot, r->mxcsr = _mm_getcsr();
 #ifdef _WIN32
     r->go = CreateEventA(NULL, FALSE, FALSE, NULL), r->done = CreateEventA(NULL, FALSE, FALSE, NULL);
     r->th = r->go && r->done ? CreateThread(NULL, 1u << 20, runner_thread, r, 0, NULL) : NULL;
@@ -2583,7 +2583,7 @@ static void rt_wait_go(rthread *r)
         if (__atomic_load_n(&r->posted, __ATOMIC_ACQUIRE))
             break;
 #endif
-        host_pause();
+        _mm_pause();
     }
 #ifdef _WIN32
     WaitForSingleObject(r->go, INFINITE);
@@ -2622,7 +2622,7 @@ static void rt_wait_spin(rthread *r, double spin_s)
         return;
     const int depth = app_core_unlock_all();   /* (before the spin: the race's own core entries go on) */
     for (const double until = now_s() + spin_s; rt_busy(r) && now_s() < until;)
-        host_pause();
+        _mm_pause();
 #ifdef _WIN32
     while (rt_busy(r))
         WaitForSingleObject(r->done, 50);
@@ -2710,7 +2710,7 @@ static void *rt_thread(void *arg)
     rthread *r = (rthread *)arg;
     t_rt = r;
     app_races_thread_name(L"Piconet race");
-    host_fpmode_set(r->mxcsr);
+    _mm_setcsr(r->mxcsr);
     app_window_thread_place(0);   /* (beside the shown frame until it shows the race or is waited for: app_window.c) */
     rt_loop(r);
     return 0;
@@ -2720,7 +2720,7 @@ static rthread *rt_start(const char *name, int io)
     rthread *r = (rthread *)calloc(1, sizeof *r);
     if (!r)
         return 0;
-    r->name = name, r->slot = -1, r->io = io, r->mxcsr = host_fpmode_get(), r->busy = 1, r->own = 1;
+    r->name = name, r->slot = -1, r->io = io, r->mxcsr = _mm_getcsr(), r->busy = 1, r->own = 1;
 #ifdef _WIN32
     r->go = CreateEventA(NULL, FALSE, FALSE, NULL), r->done = CreateEventA(NULL, FALSE, FALSE, NULL);
     r->th = r->go && r->done ? CreateThread(NULL, 1u << 20, rt_thread, r, 0, NULL) : NULL;
@@ -2776,7 +2776,7 @@ static rthread *rt_adopt(void)
     uint8_t *stack = (uint8_t *)malloc(RT_HOST_STACK);
     if (!r || !stack)
         app_fail("races: no memory for the main thread's loop");
-    r->name = "the main", r->slot = s_run, r->mxcsr = host_fpmode_get(), r->busy = 1;
+    r->name = "the main", r->slot = s_run, r->mxcsr = _mm_getcsr(), r->busy = 1;
 #ifdef _WIN32
     r->go = CreateEventA(NULL, FALSE, FALSE, NULL), r->done = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!r->go || !r->done)
@@ -2813,7 +2813,7 @@ static rthread *rt_alloc(const char *name)
     rthread *r = (rthread *)calloc(1, sizeof *r);
     if (!r)
         app_fail("races: no memory for a race thread");
-    r->name = name, r->slot = -1, r->mxcsr = host_fpmode_get(), r->busy = 1;
+    r->name = name, r->slot = -1, r->mxcsr = _mm_getcsr(), r->busy = 1;
 #ifdef _WIN32
     r->go = CreateEventA(NULL, FALSE, FALSE, NULL), r->done = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!r->go || !r->done)
