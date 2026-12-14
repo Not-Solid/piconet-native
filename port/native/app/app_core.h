@@ -456,6 +456,26 @@ int app_core_catching_up(void);
  * EXIT_RACE_OVER; a watched race the relay dropped; a refused stat pack). Still behind the demo, such a race is let go
  * as the lobby lets one go (app_direct.c race_behind_frame); once shown it hands back (app_core_menu_race_done) */
 int app_core_online_stopped(void);
+int app_core_mode_say(char *buf, int cap);   /* a game mode's `say` line now (1), or none (0): menu.h menu_mode_say */
+/* A distance mode's board (menu.h menu_mode_board): the shown race's racers whose metres the mode gives
+ * (`show_distance`: the display page's story record of each seat), the most metres first; `name` the racer's machine
+ * (the players' names are the image's, app_menu.c). None while the racer the picture follows has no DISTANCE part
+ * shown (the mode hid its HUD). Read only, as app_core_race_facts_of. The rows written. */
+typedef struct app_core_board_row {
+    uint8_t seat, out, own;   /* own: the racer the picture follows */
+    float metres;
+    char name[24];
+} app_core_board_row;
+int app_core_mode_board(app_core_board_row *rows, int cap);
+/* the guest address of the shown race's mode block's `boost s off` word (a bit a seat; mode.h BOOST_OFF_SEATS), 0 with
+ * no block: app_step.c holds the boost off through it while a mode's label says so (app_mirror.h app_mirror_mode_boost) */
+uint32_t app_core_mode_boost_word(void);
+/* The game's rule "boosting on the first lap" (the rule word's bit 0x10: the boost's refusal, the HUD's boost bar and
+ * YOU GOT BOOST POWER follow it) set (1) or cleared (0) in the shown race's memory; returns the rule word as it was.
+ * A race of ours has the bit from its start whatever the mode says (seen 2026-12-13: Party without `boost_start`
+ * still showed the banner at GO), so a mode whose boost the program gives late has it cleared every step until
+ * then. */
+uint32_t app_core_boost_from_start(int on);
 /* The race from the menu hands back (app_step.c: its player is done, LEAVE RACE, a desync): a race of the lobby standing
  * for its relay (its official frames not here: the core holds its frames) leaves at its next frame rather than stand,
  * so its fade and title request run (port/core session.cpp RaceHandedBack). Nothing for a race whose relay answers.

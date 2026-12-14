@@ -273,7 +273,7 @@ void app_pad_status(int port, uint8_t out[12])
     }
     if (!route.cstick)
         cx = 0, cy = 0;   /* (the rewind's, or another owner's: the game reads it centred) */
-    if (layout && app_mirror_on()) {
+    if (layout && app_mirror_steer()) {   /* (Mirror mode's, or a game mode's inverted controls: app_mirror.h) */
         /* MIRROR MODE (app_mirror.h): a driven race's steering is the mirrored course's, so the record the race, its replays and
          * the online inputs carry is what the course as it is needs: the stick across negated (-128 as 127: the game's clamp is
          * symmetric), L and R swapped, their triggers too. The menus, a pause and a replay's controls read the pad as it is. */

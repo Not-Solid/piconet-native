@@ -1520,16 +1520,220 @@ race of the program; drawing only, no step reads it.
 
 ## Party mode (party-1, 2026-12-13)
 
-`app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): every interval (a parameter, 30 s
-by default) one random effect for every racer, announced by `say` 3 s before, the time to the next draw on the TIMER
-clock. Effects: 1 HP (energy back at its end), free boosts (`boost_energy` 0), ghosts (no contact, ghost look; solid
-again only with no machine within 20 m), ice rink (grip and drift friction 40%), bumper cars, heavyweights, hyperdrive,
-pinball (walls), mirror world (the TEXT `MIRROR`, above). The draw is a bag: every allowed effect once before any
-again, the last one never straight after a refill; 1 HP is off by a parameter and never drawn once the leader is on
-the last lap. `restore on` and `boost_start on`. Everything is the mode language's own: no protocol word is new.
+`app/modes/party.fzmode`, the fork's own mode (not in the protocol's Quick Play set): a timed race for distance, scored
+as Overdrive (the metres made from GO on DISTANCE, the places by them, the whole kilometres as points; `laps unlimited`,
+the rule "Time" ends it at the parameter `length`, 4 min by default), and every interval (a parameter, 30 s by default)
+one random effect for every racer, drawn 5 s before it starts and named then by `say`, once: the plate reads
+`NEXT: ICE RINK` until the start and `ICE RINK` after, the mode telling the program which by the hidden OBJECTS words
+(`show_objects seat, 0, 98`; a mode holds 32 texts, and a second line a name did not fit 18 effects); the time to
+the next start on the TIMER clock, the round's seconds left where the race time stood (`show_score`, TIME LEFT), and the timed race's beep (`stock_banner seat, TICK`) each of the last 5 seconds (a
+parameter). The native program shows a mode's `say` line as a plate over the bottom's middle, large, in the display
+face (over the CHECK sign's row; the band `menu_hud_clear` gives at the top is where a mode's TIMER clock stands; menu.c
+`draw_mode_say`, through `menu_mode_say`, app_menu.c's `mode_say` over `app_core_mode_say`: a hook's pointer takes the
+program's convention on Windows and app_core.cpp's functions are the host's, so the hook is a function of app_menu.c, as
+every hook; the core's `mode_say` board; before 2026-12-13 no part of the native program drew it, so no mode's message
+was seen). An effect's end undoes only what that effect set: a step may queue 256 actions on the game, and every word
+set back for 30 racers plus the next effect's start in one step ended the race with a mode error ("the step queued more
+actions than the api's") at the second draw. A line's change sounds a short tone over the race (menu.h `menu_mode_cue`,
+app_sound.c `app_sound_cue`, at Options' Lobby sounds volume): a line that names what is to come a heads-up, then at
+its start one that begins `(+)` good news and `(-)` bad (the mark is the program's, not shown on the plate), any other a bell; the mode's own
+beeps run through the round's last 10 seconds too. The settings are few rows (a switch for each effect was a list too
+long to read): the race's length, the CPUs, the effects' pace and beeps, and a switch for each kind of effect: speed
+(free boost, overdrive, hyperdrive, double distance, warp speed), chaos (ghosts, ice rink, bumper cars, jump, inverted
+controls), vision (mirror world, blink, tunnel vision, blind flight, first person), energy (1 HP, full heal, speed
+bomb). Effects: 1 HP (energy back at its end), free
+boosts (`boost_energy` 0), ghosts (no contact, ghost look; solid again only with no machine within 20 m), ice rink (grip
+and drift friction 40%), bumper cars (machines and walls: `race.knockback` and `race.wall_bounce` 700%, both damages
+10%; Pinball's walls were an effect of their own until 2026-12-13), overdrive (a boost 8 times as strong, held to the stat's most, and twice as long),
+hyperdrive (top speed, acceleration and boost strength 200%), mirror world, full heal (every racer's energy full, once,
+at its start), blink, speed bomb (the story's `danger_zone`: under 700 km/h for 5 s and the machine explodes, armed at
+800), blind flight (the HUD's parts hidden), tunnel vision, double distance (each step's metres count twice: the score
+adds the steps' metres, it is no longer the distance less the start's), jump (a fresh press of the brake pushes a
+machine on the ground along its up, 150 km/h; a CPU hops now and then), first person, inverted controls, warp speed
+(speed lines by the racer's speed). Seven are the program's, by words of the TEXT part it reads for the viewed racer
+(app_mirror.c): `MIRROR` (above); `INVERT`, the steering alone swapped as the pad is read (`app_mirror_steer`,
+app_pad.c); `BLINK` for 24 steps every 3 s and `TUNNEL`, the race overlay's eyelids and its black round the picture's
+middle (menu.c `draw_mode_look`, through `menu_mode_look`); `FPV`, the game's view 0 held by its own setter and the
+player's view given back after (app_step.c, fn_1_715C); and warp speed's lines by `show_objects seat, n, 99`
+(`menu_mode_rush`). The mode moves the TEXT part off the screen (`hud_move`), where the game drew the word over the
+clock's digits. Wrecks (every machine is restored): 1 HP and full heal write no energy into a wreck or a machine
+being restored, and 1 HP takes a restored machine's energy when it drives again (`respawned`); the speed bomb is off a
+wreck and is put on again, not yet armed, when the machine drives (left on, it kept its count through the restore and
+the machine, set down at rest, blew up a second time); a hop is for a machine that drives; the metres stand still from
+the wreck to the restore's end and a step adds 60 m at most. The start holds (the owner, 2026-12-13): the guide is said as the 3-2-1 begins and every machine is frozen
+until 7 s after GO (`HOLD`), the mode's clock, pace and metres counting from the hold's end (`pause` would make the
+mode a one-player one); defaults 5 min and an effect every 20 s; the CPUs' two rows stand last, written as Quick
+Play's modes write them. Tunnel vision is a gun barrel seen from inside: a round opening in a rifled wall of eight
+spiral lands that closes as an iris (menu.c `draw_mode_look`). The place and the six faces are off the HUD (the owner, 2026-12-13). In their place the program draws a board at the
+left (menu.c `draw_mode_board`, `menu_mode_board`; app_core.cpp `app_core_mode_board` reads every seat's
+`show_distance` metres from the display page's story records, as the TV's board does): the racers by their metres, ten
+rows, the first three larger, the followed racer's row marked; none while that racer's DISTANCE part is hidden (blind
+flight). The clock is moved up to the picture's top edge and the effect's plate stands near its foot, the CHECK sign
+moved off the screen for it. Overdrive holds a machine whose driver accelerates at 1500 km/h from its start, rising
+to 2000 km/h in 1.5 s (`seat.speed`, written every step). A name's text carries one or two short
+lines after a `|` each, drawn small under the name while the effect runs (menu.c `draw_mode_say`). The hidden OBJECTS
+words are a sum over 92: 1 the speed for the lines, 2 the name is still to come, 4 the seat's speed bomb counts down
+(the mode follows the bomb's arming and count itself); at that last sign's start the program plays Blood Falcon's
+laugh, the first 3.4 s of his interview answer `snd/ahx/blood_16.ahx`, on the game's second ADX player with CRI's AHX
+decoder attached as the interview does (app_step.c; picked by the answer's subtitle, empty for those seconds: not
+heard by anyone yet). The round's seconds left are the SCORE part's number under TIME LEFT, which the program reads
+(`menu_mode_left`): at 30 a notice and the heads-up cue, through the last 10 the seconds large with a red rim and at
+10 an alarm (app_sound.c cue 4); blind flight moves that part off the screen instead of turning it off. No effect starts at the round's last step (the `when` of
+the rule "Draw" would not fire again for the end's undoing), and none is named in its last 5 s. The draw is a bag: every effect of a kind switched on once before any
+again, the last one never straight after a refill. `restore on` and `boost_start on`. Everything is the mode language's
+own: no protocol word is new. Not built, for want of a word: an effect that places a machine elsewhere on the course
+(back to the start, or racers swapping places): the language writes a seat's speed and motion, never its place, and the
+game's own placing is the grid's (image/sites_grid.py), before the race.
 `gen_modes.py` adds every `app/modes/*.fzmode` after Quick Play's built-ins (Practice's list); online, a host races
 it as their own mode file. Unverified in the real program (no disc here): the effects' feel, whether a stat pack holds
 `boost_energy` above 0, the service taking the host's file.
+
+**Second round, 2026-12-13 (the owner's play): what replaced the above.**
+
+- **The start**: the mode pauses the race 6 steps into the countdown (`pause`, `wait 20s`, `resume`), so Party is raced
+  by one player and CPUs (the language refuses a pausing mode with two players); the hold after GO is gone. Its guide
+  is a `say` line that begins `(=20)`: the program never draws such a line as the plate but as the wait's screen (menu.c
+  `mode_hold_frame`, `draw_mode_hold`): the words very large at the middle, the seconds counting down on the overlay's
+  clock, a tick each second (cues 5 and 6, higher through the last five) and a chord at the end (cue 7).
+- **Speed bomb**: the mode's own fuse, not `danger_zone` (that one arms only at 800 km/h, so a machine that stood
+  never blew up, and its end only removed the machine). On every driving machine from the effect's start; the fuse burns
+  under 700 km/h and is new above it; at 5 s `break_down` and a `push` along the machine's up. A machine wrecked under
+  the effect, by the bomb or not, carries none for the rest of it. The sign 4 now carries the fuse's seconds as `n`
+  (0: the blast): the program draws the digit, the flash, a low thud (cue 8) and Blood Falcon's picture from the disc
+  (`bmp_e/bmp_cha_blood.tpl.lz`, picture 0, through `title_art_picture`) for 1.9 s. The story's SPEED_GAUGE part is
+  shown while the bomb is on.
+- **The laugh**: from the film before story chapter 6, `movie/story06A.sfd` (its ADX audio stream demuxed and decoded
+  by app_sound.c `app_sound_laugh` on a thread, 55.55 to 58.95 s, the place measured from the sound's level and not
+  heard by its writer), mixed by the host's mix; `blood_16.ahx` was the wrong laugh.
+- **Raw flight** (was blind flight): the word `RAW` on the TEXT part; the program leaves out its own course map, frame
+  rate and Now playing while it reads (`menu_mode_raw`), and draws them again the frame it is gone.
+- **Overdrive** holds every machine at the speed, whatever its pedals; **free boost** brings a machine under a quarter
+  of its energy to that quarter; a **jump** pushes 520 km/h and the brake held keeps the speed of the press (the
+  language has no word to unbind a pedal).
+- **The rule "Sweep"** puts one seat a step back to neutral for everything the running effect does not own (stats,
+  look, words, HUD parts, bomb, 1 HP), so an effect's end reaches a machine that was a wreck or being restored then; the
+  first person view is given back again for 240 frames after its word goes (app_step.c).
+- **Points** are the metres (`award s, floor(s.score)`), not whole kilometres. The board stands at the top left,
+  narrower, in km with one decimal, and is gone once the followed racer's race is over. The plate's descriptions are one
+  line or none (`ICE`, `MIRROR WORLD` say it all). Tunnel vision is plain black round a round opening with one white
+  ring; warp speed's lines are many more, coloured, with rings and glowing edges.
+- **Not driven by its writer**: none of this round was seen in a race; it compiles and the gates switches, race-sites
+  and fzmode pass.
+
+**Third round, 2026-12-13.**
+
+- **The start's wait** is 10 s (`(=10)`); the display face has capitals and figures alone, so the wait's words are
+  drawn in capitals.
+- **The boost** is held off for the round's first 45 s (`BOOST_AT`): the SCORE label reads `BOOST IN` with the seconds
+  until then, and while it does app_step.c sets every seat's bit of the core's `boost s off` word in the mode block
+  each step (`app_core_mode_boost_word`) and clears the word the step the label is gone; the language can take a boost
+  and has no word that gives it back. The overlay says `BOOST IN n` through the last five and `BOOST READY` after.
+- **Speed bomb**: once lit the fuse burns to the end, whatever the speed after. **Overdrive** rises evenly from 1500 to
+  2000 km/h over the whole effect. **Every effect** has one line under its name.
+- **Raw flight**: the frame rate stays; the running effect's own plate is not drawn (the next one's name is).
+- **Warp speed**: thin white streaks that leave the middle clear and a dimmed rim, a zoom's look; the game's picture
+  itself is not scaled (the overlay cannot).
+- **The course map turns** so that the way the followed machine moves is up (app_minimap.inc `Draw`: the road's quad
+  and every dot turned about the square's middle, at 0.86 of the size, eased over 0.2 s): in every race, not Party's
+  alone.
+- **Not driven by its writer.**
+
+**Fourth round, 2026-12-13 (the owner's, after the third build; nothing of it driven by its writer):**
+
+- **Points.** `award` gives the metres driven in tens (`floor(score / 10)`), under the title DISTANCE IN TEN METRES:
+  the game's points page holds 65535 at the most and metres ran over it for every racer (seen: every row
+  "+99 > 65535 PTS"). The page's "+" column is the game's own two digits and reads +99 for any race over 990 m;
+  no word of the mode language changes it (a patch of the page's drawer would).
+- **Names.** 1 HP is CRITICAL STATE, FULL HEAL is FULL RECHARGE, WARP SPEED is G-FORCE.
+- **G-force.** The speed lines are gone: a red-out by the racer's speed (none under RUSH_FROM, whole at RUSH_FULL),
+  red closing in from the rim and tinting the picture, beating (`menu.c draw_mode_look`).
+- **A wreck: black and silent.** The hidden OBJECTS signs start at 84 now (`of = 84 + bits`), with a fourth bit, 8:
+  the seat is a wreck until it drives again (restoring, broken, fallen or destroyed, while racing). The program lays
+  black over the race (`menu_mode_dead`, in over 0.3 s, out over 0.5 s; the `say` plate and the bomb's picture stay
+  over it) and mutes the device's whole output (`app_sound_mode_mute`, from `app_step.c`; never longer than 20 s in a
+  row, and off whenever no race is shown). Party alone gives the sign.
+- **The speed gauge at half its size.** `hud_move.cpp Frame`: a game mode's SPEED_GAUGE packets are drawn at 0.5 of
+  their size about the part's centre (`Move::scale`; positions and the packets' own scale). The story's own gauge is
+  untouched (no mode block). No word of the mode language asks for it: the fork's alone.
+- **The tunnel's white ring is gone.**
+- **The laugh.** 55.55 to 58.95 s of `story06A.sfd` was "a wholly different sound". Its writer cannot hear: the clip
+  is now 31.60 to 34.70 s (after "Come on out, Blood Falcon!"), a guess, and the candidates lie as WAV files in the
+  play folder's `laugh` for the owner to pick from.
+
+**Fifth round, 2026-12-13 (the owner's, after the fourth build; nothing of it driven by its writer):**
+
+- **The boost's start.** The mode says no `boost_start`, and a race of ours has the game's first-lap boost rule (the
+  rule word's bit 0x10) from its start all the same (seen: the rule word 0c144050 at the hold's first step), so the
+  game showed YOU GOT BOOST POWER and the coloured bar at GO. The mode shows its BOOST IN label from the countdown
+  on; while it reads the program clears the bit every step and holds the seats' boost off, and from the step it
+  goes it sets the bit every step (`app_core_boost_from_start`, `app_step.c`). At BOOST_AT the mode raises the
+  game's own banner (`stock_banner seat, BOOST_POWER`); until then the banners are moved off the screen, since a
+  lap line before the 45 seconds raises the game's own (its rule for lap 2; the boost bar's colour then cannot be
+  held back). The overlay's BOOST READY note and cue are gone.
+- **Critical state heals nobody.** The rule "Distance" takes any energy over 1 again each step (a pit strip's too).
+  The mode's budget stands at 65441 of 65536 operations: a new rule needs room made first.
+- **A wreck's black and silence are gone** (the fourth round's; the owner: "remove it completely"): the sign 8, the
+  overlay's black and `app_sound_mode_mute` are removed, and the hidden signs start at 92 again.
+- **The start's wait is gone** (the rule "Wait" and its `(=N)` text; the overlay's wait screen stays for a mode that
+  says one).
+- **The laugh** is 53.20 to 54.60 s of `story06A.sfd`: the owner picked 53.2 to 55.6 by ear and asked for a second
+  less; the second is taken from its end.
+- **Blood Falcon's picture** is his head's own (`chara/blood_face.tpl`, picture 0, 128 x 128), drawn see-through (0.42)
+  and growing towards the viewer for T_FACE. The disc holds no picture of him smiling outside its films.
+
+**Sixth round, 2026-12-13 (the owner's, after the fifth build; nothing of it driven by its writer):**
+
+- **The boost before BOOST_AT, the whole of it.** The game raises its own YOU GOT BOOST POWER in two places: at GO
+  under the first-lap rule (the rule word's bit 0x10, which a race of ours has), and at the first lap line when the
+  rule is clear (`fn_1_327F8`: laps 1). And it draws the bar's boost fill (image 0x9416) from lap 2 or under the
+  rule. So while the mode's BOOST IN label reads (from the first picture: the rule "Clock on") the program each step
+  clears the rule's bit, sets port 0's HUD entry bit 1 (with which the banner's registration `fn_1_15E540` refuses
+  a second one in a race) and writes the seats' boost-off word with bit 30 (`app_core_boost_from_start`,
+  `app_step.c`); the core's HUD pass draws no boost fill while that bit stands (`hud_move.cpp Flush`). At BOOST_AT
+  the mode raises the game's own banner (`stock_banner seat, BOOST_POWER`, which clears the HUD entry's bit first)
+  and the program sets the rule's bit every step from then. The overlay's BOOST READY note is gone. The owner:
+  "the 45 seconds' announcement works well".
+- **A wreck: a cut to black, silence and a notice** (back, after the fifth round took the fade away). The hidden signs
+  start at 84 again, bit 8 a wreck until it drives again (`seat.wreck`, found by the rule "Distance"). The overlay
+  cuts to black at once with TECHNICAL DIFFICULTIES. / WILL BE BACK SHORTLY! (`menu_mode_dead`, `draw_mode_look`),
+  and the device's whole output is cut within 4 ms (`app_sound_mode_mute`; never longer than 20 s in a row).
+- **The effects' lines** say roughly what is up, no figures ("Slow down and you blow up", "Way too fast").
+- **The budget** stands at 65404 of 65536 operations a step.
+
+**Seventh round, 2026-12-13 (the owner's; the program alone changed, nothing of it driven by its writer):**
+
+- **Blood Falcon's picture** stands behind the fuse's digit while it burns (see-through 0.40, 16 % nearer over the
+  five seconds), no longer at the blast.
+- **G-force** is drawn in 72 faint steps, eased, in place of 14 broad ones ("less step-like, smoother").
+- **The wreck's screen** shows the program's symbol (the executable's icon 1, `app_menu.c app_icon_rgba` through
+  `menu_app_icon`; Windows alone, elsewhere the words without it), PICONET, TECHNICAL DIFFICULTIES. and, blinking,
+  REPLACING DRIVER...
+- **Later the same day.** The seventh round's edit had cut the lids, the tunnel, the round's last seconds, the 30
+  seconds' notice and the BOOST IN note out of `draw_mode_look` by mistake (the owner: "blink no longer works"); they
+  are back as they were. G-force's red now runs to the picture's very middle and falls off as a square (48 steps),
+  so it ends at nothing instead of at an edge. Blood Falcon's picture is small (380 across) and stands for one
+  second from the fuse's start (`T_FACE`, `s_mlook.lit`).
+
+**Eighth round, 2026-12-13 (the owner's; nothing of it driven by its writer):**
+
+- **No free boost before the boost is given.** Effect 2 is out of the first bag (`bag2 = 1` in the rule "Clock on")
+  and back at `BOOST_AT - WARN` (the rule "Clock"), the first draw whose effect starts with the boost given. A test in
+  `allowed()` or a second `pick_next` cost more than the budget had (65836 and 66212 of 65536); it stands at 65472.
+- **The controls held at GO are the race's** (`app_pad.c`: the countdown's phase 0x28 seen, then the first racing read
+  in 0x29, taken as a pause's end is: RESUME_HELD). The owner: "if I hold A before the race begins there is no
+  acceleration". A line "GO with buttons ... down" says what was held, what was the race's already, and the route's
+  buttons. Not Party's alone: every race of the program.
+- **The own machine's alarm in critical state** is a tick of the program's, four a second, while the own machine
+  drives at 1.5 energy or less in a race whose TIME LEFT or BOOST IN label reads (`app_step.c`). The game's own
+  alarm (`fn_1_A3C78`, called from each car's effects under 25 energy) plays only for the car a sound channel holds
+  as a player's; why the own one was silent is not found. The tick was "the wrong sound" (the owner): it is now the
+  game's own alarm, sound 0xA9090F00 through the game's player `fn_1_A2D84` every 15 steps, and only where no
+  channel holds the own machine; a line "the own machine's alarm" says what the channels held.
+- **G-force** starts at 1100 km/h and is whole at 1800 (`RUSH_FROM`, `RUSH_FULL`; were 400 and 1600).
+- **The speed bomb's speed** is 1000 km/h (`BOMB_BELOW`; was 700).
+- **The DISTANCE part** stands 14 right and 5 down of the game's place, in this mode alone: the program sets bit 31 of
+  the block's BOOST_OFF_SEATS (no seat's) while the mode's labels read, and `hud_move.cpp Flush` moves the part's
+  packets by it.
 
 ## Menu and app boundary
 
