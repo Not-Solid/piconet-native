@@ -115,8 +115,26 @@ Most of the code in this repository was written with an AI coding agent. Every c
 
 Copyright (C) 2026 the Piconet authors.
 
-GPL-3.0-or-later ([LICENSE](LICENSE)); source files carry SPDX headers. Files derived from Dolphin keep their
-GPL-2.0-or-later headers (`port/core/src/util.h`). The renderer (`port/native/render`) is GPL-3.0-or-later
-(`port/native/render/LICENSE`, `THIRD_PARTY.md`); its code carried over from Aurora is MIT, under Aurora's notice in
-`port/native/render/graphics/aurora/LICENSE`, with the upstream pin and our changes in `UPSTREAM.md` and `PATCHES.md`
-there. Third-party code in the tree and the libraries shipped with the program: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The Piconet authors' work in this repository is under the Mozilla Public License 2.0 ([LICENSE](LICENSE)). Releases up
+to 0.7.34 were published under GPL-3.0-or-later and stay under it.
+
+Source files carry `SPDX-License-Identifier: MPL-2.0` and the licence's Exhibit A notice. For the repository's own
+documents and data files, and for `port/native/render/graphics/aurora` (most of its files carry no header, as Aurora's
+do not), the notice is here:
+
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+> distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+The renderer (`port/native/render`) is ours under the same licence, with lines carried over from Aurora, which are
+MIT, under Aurora's notice in `port/native/render/graphics/aurora/LICENSE`; where the renderer's code came from and
+what is still Aurora's: `port/native/render/THIRD_PARTY.md`.
+
+Not under this licence: the game's own code and data. The program's game code is generated at build time from the
+F-Zero GX decompilation (CC0), and a few files here are C written from the game's own assembly, function by function:
+`port/native/ppc/ppc_mtx.*`, `ppc_rel.*`, `ppc_rt.*`, `ppc_stcoli.c`, `port/native/gfx/gfx_asm.c`,
+`port/native/sim/sim_axfx.c`, `sim_imgdec.c`, `sim_movie.c`, `port/native/audio/src/adx.c` and `fx.c` (with
+`include/nax/adx.h` and `fx.h`). They carry no licence line.
+
+Third-party code in the tree and the libraries shipped with the program: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+This software is based in part on the work of the FreeType Team. Portions of this software are copyright © 2026 The
+FreeType Project (https://freetype.org). All rights reserved.
