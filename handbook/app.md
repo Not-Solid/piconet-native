@@ -560,6 +560,11 @@ line; the round trip at the start only (the signal action is the process's).
   (`RESUME_HELD`: A B X Y Z L R; START and the D-pad keep "a new press only"); before 0.7.34 A pressed on CONTINUE and held
   was unread until let go. Log: `input: port N: the race comes back from its pause with buttons ... held`. Test:
   `driver/tests/bugs/test_pause_resume_held.py`.
+- The controls held at GO are the race's (2026-12-13, the same rule as a pause's end): `app_pad.c` sees the
+  countdown's phase 0x28, then the first racing read in 0x29, and takes the buttons held then as the race's from its
+  first step (`RESUME_HELD`). The owner: "if I hold A before the race begins there is no acceleration". Log: `input:
+  port N: GO with buttons ... down`. Every race of the program; not behind a switch, and the exactness gate was not
+  run with it.
 - The game's own controller options (button settings, stick calibration, dead zones, saved in the game's record) reach
   a race of the core's by `boot.cpp WriteControllerOptions` and the menu's race driven by `DriveControllerOptions`
   (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
@@ -1476,6 +1481,13 @@ corpus` against the recordings' output (the exact mixer's own, byte for byte).
 - **Logs**: "sound: acoustics: ..." (the bake's start, its times and memory, the kept file, the start's wait, a line a
   250 m of lap, the totals every 4000 lists and at the end).
 - **Not tested on Linux** (it builds there).
+
+## The course map's turn (2026-12-13)
+
+The course map turns so that the way the followed machine moves is up (`app_minimap.inc` `Draw`: the road's quad and
+every dot turned about the square's middle, at 0.86 of the size, eased over 0.2 s; held while the dot stands, never
+taken from a jump across the map). The owner: "the minimap should turn with the way driven, up always ahead". Every
+race of the program; drawing only, no step reads it.
 
 ## Mirror mode (mirror-1, 2026-12-13)
 
