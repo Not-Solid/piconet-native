@@ -282,7 +282,12 @@ void TestHighRefreshWithNoStepAhead()
   CHECK(asked.size() == 8);
   g.Write8(OBJECT + 0x48, 0);
   runahead::Stop();
-  // AURORA_RUNAHEAD_AFTER=0: the step ahead again (here it finds no step wrapper in the image, and goes off), and none without REDRAW
+  // AURORA_RUNAHEAD_AFTER=0: the step ahead again (here it finds no step wrapper in the image, and goes off), and none without REDRAW.
+  // The wrapper is looked for only in a pass that has room for a step ahead (Begin: the fit, from the frame's recent times on the
+  // wall clock, before FindManager), so these passes are given room (AURORA_TEST_FORCE_PICTURES, PicturesThatFit): until
+  // 2026-12-10 a pass of a busy PC's had none (none_time), the wrapper unsought and run ahead still on: both checks below
+  // failed in 1 core run of 12 beside test games and builds (and faults-1's once), 0 of 10 on a quiet PC.
+  setenv("AURORA_TEST_FORCE_PICTURES", "1", 1);
   setenv("AURORA_RUNAHEAD_AFTER", "0", 1);
   net::s_session->watch = net::Watch::Drifting;  // (no input of a seat of this test's to send at the tick)
   runahead::Start([](float) {}, [&](u32) { ++ran; }, [&](const runahead::RedrawRequest& r) { asked.push_back(r); },
@@ -303,6 +308,7 @@ void TestHighRefreshWithNoStepAhead()
   CHECK(!runahead::Begin());
   CHECK(!runahead::On());
   runahead::Stop();
+  unsetenv("AURORA_TEST_FORCE_PICTURES");
   unsetenv("AURORA_RUNAHEAD");
   unsetenv("AURORA_REDRAW");
   unsetenv("AURORA_RUNAHEAD_AFTER");

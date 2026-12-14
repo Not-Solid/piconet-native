@@ -120,3 +120,64 @@ def held_lines(game, at, most=25):
     return lines
 
 
+
+
+GARAGE, SLOTS, PILOTS, CARD = (5, 94), (5, 95), (5, 96), (5, 93)   # (the Garage's pages: its menu, the slots, the pilots' machines, the card's question)
+WRITTEN = 'card: fzc.dat written'
+
+
+def press(game, button, after=40):
+    game.pad().press(button, frames=6)
+    if after:
+        game.advance(after)
+
+
+def until_log(game, at, words, most=900, step=30):
+    for _ in range(most // step):
+        if words in log_from(game, at):
+            return True
+        game.advance(step)
+    return False
+
+
+def faults(game, at):
+    """the stop and fault lines of the log since `at` (a fault, a stop of the sim's own, the crash's line)"""
+    return [x for x in log_from(game, at).split('\n')
+            if 'sim: fault' in x or 'memory fault' in x or 'MEMORY RULE BROKEN' in x or 'MISSING, stopping' in x
+            or x.startswith('crash:')]
+
+
+def to_garage_slots(game):
+    """CUSTOMIZE, GARAGE on a new player's card (the Garage Data made: YES, the message's A): its slots stand"""
+    to_customize(game)
+    press(game, 'a', after=0)                              # GARAGE (chosen when CUSTOMIZE opens)
+    assert until_mode(game, GARAGE, 600), 'the GARAGE never came'
+    game.advance(150)                                      # the card's check, then its question: make the Garage Data
+    at = log_size(game)
+    press(game, 'a', after=0)                              # YES (chosen)
+    assert until_log(game, at, WRITTEN), 'the Garage Data was never made on the card'
+    game.advance(90)
+    press(game, 'a', after=0)                              # the message's A
+    assert until_mode(game, SLOTS, 600), 'the Garage\'s slots never came'
+    game.advance(90)
+
+
+def register_pilot_machine(game):
+    """from the Garage's slots: the first slot, Register a Pilot-Exclusive Machine, the first machine, saved (YES), the
+    save's message closed: the slots again with that machine in the first slot (the game's own way to fill a slot)"""
+    press(game, 'a', after=90)                             # the slot: its two ways to register
+    press(game, 'dright')
+    press(game, 'a', after=0)                              # register a pilot-exclusive machine
+    assert until_mode(game, PILOTS, 600), 'the pilots\' machines never came'
+    game.advance(90)
+    press(game, 'a', after=0)                              # the first machine
+    assert until_mode(game, CARD, 600), 'the card\'s question never came'
+    game.advance(150)                                      # save over the Garage Data? (NO chosen)
+    at = log_size(game)
+    press(game, 'dleft')
+    press(game, 'a', after=0)                              # YES
+    assert until_log(game, at, WRITTEN), 'the registered machine was never saved'
+    game.advance(120)
+    press(game, 'a', after=0)                              # the save's message's A
+    assert until_mode(game, SLOTS, 600), 'the Garage\'s slots never came back after the save'
+    game.advance(120)

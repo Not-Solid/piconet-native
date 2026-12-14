@@ -656,13 +656,39 @@ ModImport::Imported ModImport::Import(const ModSurvey& survey, const std::set<st
                    [](const ModText& a, const ModText& b) { return ExplorerOrder::PathsLess(a.path, b.path); });
   if (!ModLibrary::WriteManifest(part.string(), manifest, &why))
     return fail(why);
+  // The new one complete in ID.part; the old one (the same mod imported before) renamed aside to ID.old, the new one
+  // renamed in, then the old one removed. Any failure before the new one is in puts the old one back: an import never
+  // leaves neither (until modeloss-1 the old folder was removed first, and a failure after it lost both). ID.old is
+  // never listed (its manifest's id is not its name: ModLibrary::Read); one left by an import cut short between the
+  // renames is put back here, one left by a removal that failed is removed here.
   const fs::path final_folder = fsx::Path(mods_folder) / fsx::Path8(id);
-  fs::remove_all(final_folder, ec);
-  if (ec)
-    return fail(ec.message());
+  const fs::path aside = fsx::Path(mods_folder) / fsx::Path8(id + ".old");
+  if (fs::exists(aside, ec))
+  {
+    if (!fs::exists(final_folder, ec))
+      fs::rename(aside, final_folder, ec);
+    else
+      fs::remove_all(aside, ec);
+    if (ec)
+      return fail(ec.message());
+  }
+  const bool had = fs::exists(final_folder, ec);
+  if (had)
+  {
+    fs::rename(final_folder, aside, ec);
+    if (ec)
+      return fail(ec.message());
+  }
   fs::rename(part, final_folder, ec);
   if (ec)
-    return fail(ec.message());
+  {
+    const std::string why_in = ec.message();
+    if (had)
+      fs::rename(aside, final_folder, ec);  // (the old one back as it was)
+    return fail(why_in);
+  }
+  if (had)
+    fs::remove_all(aside, ec);  // (a failure leaves it aside, never listed: removed at this mod's next import)
   return {std::move(manifest), {}, false};
 }
 }  // namespace mods

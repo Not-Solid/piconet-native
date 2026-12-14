@@ -131,6 +131,32 @@ def main(clean):
         rc, out = run([SCAN, d], env)
         row("clean-folder", rc == 0 and "0 file(s) with a hit" in out, out)
 
+        # --notices (notices-files.tsv): a package whose files all have their notice parts passes; a file with no row, a
+        # row's part missing from the package's own THIRD-PARTY-NOTICES.md, a program without the file: each refused
+        repo_notices = open(os.path.join(REPO, "THIRD-PARTY-NOTICES.md"), encoding="utf-8").read()
+        def notices_case(name, files):
+            d = os.path.join(t, "notices-" + name)
+            for rel, b in files.items():
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                with open(os.path.join(d, rel), "wb") as f:
+                    f.write(b)
+            return run([SCAN, "--quiet", "--notices", d], env)
+        good = {"THIRD-PARTY-NOTICES.md": repo_notices.encode(), "LICENSE.txt": b"licence", "SDL3.dll": b"MZ sdl",
+                "fonts/OFL.txt": b"ofl", "fonts/SairaCondensed-Bold.ttf": b"font", ".portable": b""}
+        rc, out = notices_case("pass", good)
+        row("notices-pass", rc == 0 and "names-scan: notices: 0 refusal(s); 3 third-party" in out, out)
+        rc, out = notices_case("no-entry", dict(good, **{"mystery.dll": b"MZ"}))
+        row("notices-no-entry", bool(rc == 3 and re.search(r"REFUSED \(notices\): \S*/mystery\.dll: no notice entry", out)
+            and out.count("REFUSED") == 1), out)
+        rc, out = notices_case("part-missing", dict(good, **{"THIRD-PARTY-NOTICES.md": repo_notices.replace("### libusb", "### usb").encode()}))
+        row("notices-part-missing", bool(rc == 3 and re.search(r"REFUSED \(notices\): \S*/SDL3\.dll: its notice part\(s\) 'libusb'", out)
+            and out.count("REFUSED") == 1), out)
+        pkg = io.BytesIO()
+        with zipfile.ZipFile(pkg, "w") as z:
+            z.writestr("lib/app/Piconet.exe", b"MZ program")
+        rc, out = notices_case("program-without", {"Piconet-0.0.1-full.nupkg": pkg.getvalue()})
+        row("notices-program-without", rc == 3 and "holds the program but no THIRD-PARTY-NOTICES.md" in out, out)
+
         # the output never holds a name: a folder under the (fake) home folder is printed as ~/...
         d = os.path.join(home, "out")
         os.makedirs(d)

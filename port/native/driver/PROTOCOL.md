@@ -176,8 +176,8 @@ conditions that were false, each `{"cond":LEAF,"instead":what was there}`],"wait
 
 `{"frame":F,"frames":{"shown":F,"steps":S},"scene":{"kind":"menu"|"race"|"replay"|"practice"|"load",
 "course":N,"loading":bool},"race":{"on":bool,"online":bool,"demo":bool,"lap":N,"laps":N,"laps_done":N,"seat":N,"machine":N,"custom":bool,
-"pilot":N,"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"paused":bool,"mines_off":N,"mines_back":N,
-"followed":N},"flow":{"where":TEXT},"chat":{"frames":N,"drawn":N,"missed":N},"game_options":{"state":TEXT,"sub":N,"game_2d":bool},"perf":{"frame_ms_mean":..,
+"pilot":N,"place":N,"racers":N,"speed":KMH,"pos":[x,y,z],"finished":bool,"out":bool,"attack":{"spin":bool,"side":bool},"boost":{"seat":bool,"seats":MASK,"lap_one":MASK},"seats_now":{"speed":[KMH,..],"finished":MASK,"out":MASK,"handed":MASK},"paused":bool,"mines_off":N,"mines_back":N,
+"followed":N,"points_page":[{"seat":N,"place":N,"gain":N,"total":N,"award":N},..]},"flow":{"where":TEXT},"chat":{"frames":N,"drawn":N,"missed":N},"game_options":{"state":TEXT,"sub":N,"game_2d":bool},"perf":{"frame_ms_mean":..,
 "frame_ms_max":..,"long_frames":N,"since":F},"sound":{"music":bool,"music_gain":G,"host_music_gain":G,"effects_gain":G,
 "level":L,"music_voices":N,"music_track":N,"music_played":N,"music_lists":N,"music_stalls":N,"music_jumps":N,"deck_s":S,"game_level":L,
 "game_out":G,"game_held":bool,"frames_out":N,"host_track":T},
@@ -197,10 +197,33 @@ memory by address. `perf` counts since the last `state` request. A member the pr
 - `machine`, `custom`, `pilot`: what the seat races, from the race's own block (the image's 'FZRC', which the match
   start or the menu's set-up wrote): `machine` the seat's machine byte (a stock machine 0-40, or 50 for a custom build),
   `custom` true when that seat's custom entry is used, then `pilot` the stock machine whose pilot drives it.
+- `attack`: the racer's attacks under way (`spin`, `side`): the attack routine's own counters (fn_1_287E8; the facts'
+  `MACHINE_SPIN_LEFT`, a spin's rotation left, and `MACHINE_SIDE_COUNT`, a side attack's countdown above 1), which an
+  attack refused (`sim_rules_mode.c attack_off`) never starts. Proof: `tests/bugs/test_attack_refused.py`.
+- `boost`: energy boosts under way, the machines' own countdown of an energy boost (+0x18B; a dash plate's is +0x18A):
+  `seat` the racer's, `seats` every racer's (bit k: seat k, CPUs included); `lap_one` the racers with no lap completed
+  yet (progress laps 0). With the lap-1 rule (fn_1_331EC, rule flag 0x10 clear) no seat is in both. Proof:
+  `tests/bugs/test_create_page_modes.py`.
+- `seats_now`: every racer now, read only: `speed` its km/h (a tenth; -1 none), `finished` the racers finished (flag
+  0x10000), `out` the racers out by the game's own verdict, `handed` the racers the mode gives to the CPU (the seat's mode record HAND that the stand-in reads,
+  sim_seat.c: `hand_to_cpu`, or every racer still racing when the mode ends the race, api 0.7.60), a bit a seat. Proof:
+  `tests/bugs/test_end_hands_to_cpu.py`.
+- `lap_times` (`sim_rules_results.c sim_img_lap_times`), in thousandths: `best` every racer's best lap as the game
+  times it (the progress record's, the line's crossing taken within the step; 0 no lap), `given` the mode's results
+  time (`seat.result_time`, api 0.7.60; -1 none), `column` the results list's time (the seat's results record; -1 none
+  written), `list` the player's own lap list (1 to 8 laps ago, as the top right shows them), `shown` the HUD's SCORE as
+  a time (`show_time`; -1 none), `row` each racer's results state (the record's +0xE: its place from 0, 255 RUNNING,
+  254 DISQUALIFIED: the game's times list draws the word in place of a time), `order` the standing's seats row by row
+  (R+0xE, the order the end holds). Read only. Proof: `tests/bugs/test_create_page_modes.py`.
 - `mines_off`, `mines_back`: the race's mines that went off and came back (`sim_rules_mines.c sim_img_mines_counts`:
   the mine rule's countdowns' block); left out with no block (the rule off). `followed`: in a live race watched (a
   lobby's race spectated, a racer out or finished who watches) the seat the picture follows (`app_core_watch`); `seat`
   stays the player's own.
+- `points_page`: while the results' points page (a mode's: `award`, `results_title`, `points_table`) is open, every
+  racer's row as the page draws it, in its order, the rows it has not scrolled to included (`sim_rules_results.c
+  sim_img_points_row`: the page's order, the record's place, its +N (the seat's points from award, 0 to 999 as the drawer's Grand Prix pages hold theirs; -1 none drawn) and total), with
+  `award` the mode's own points of that row's seat. Left out while the page is not open. Proof:
+  `tests/bugs/test_points_page_rows.py`.
 - `sound` (app_sound.c `app_sound_said`, published from the heard output, never a background race's): `music` Music On /
   Off as the mixer has it; the gains now, 0..1 (`music_gain` the game's music voices': Music volume, On / Off and the
   course music's hand-over; `host_music_gain` the host's players'; `effects_gain` every other voice's); `level` the RMS

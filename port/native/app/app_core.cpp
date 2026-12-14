@@ -11,6 +11,8 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <cfloat>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -3935,6 +3937,7 @@ int ReadBoard(app_lobby_snapshot* out)
     x.speed = r.speed, x.energy = r.energy, x.top_speed = r.top_speed;
     x.x = r.x, x.y = r.y, x.z = r.z, x.distance = r.distance, x.score = r.score;
   }
+  out->laps = board::RaceLaps();
   return 1;
 }
 
@@ -3985,9 +3988,9 @@ void OnlineEmblems(const picojson::object& start)
 {
   emblem_race_clear();
   int shown = 0, slots = 0, missing = 0;
-  const auto own = start.find("seat");
-  if (own != start.end() && own->second.is<double>())
-    emblem_race_own(static_cast<int>(own->second.get<double>()));
+  // (the start is the server's: its numbers through Member, a whole number in int's range or none)
+  if (const int own = Member(start, "seat", INT_MIN); own != INT_MIN)
+    emblem_race_own(own);
   const auto setup = start.find("setup");
   if (setup == start.end() || !setup->second.is<picojson::object>())
     return;
@@ -4002,8 +4005,9 @@ void OnlineEmblems(const picojson::object& start)
     if (!v.is<picojson::object>())
       continue;
     const auto& s = v.get<picojson::object>();
-    const auto e = s.find("emblem"), n = s.find("seat"), four = s.find("emblems"), who = s.find("playerId");
-    if (n == s.end() || !n->second.is<double>())
+    const auto e = s.find("emblem"), four = s.find("emblems"), who = s.find("playerId");
+    const int seat = Member(s, "seat", INT_MIN);
+    if (seat == INT_MIN)
       continue;
     // a player whose emblems this player hides (Social's HIDE EMBLEMS, REPORT): their seat gets none, as a seat that
     // names none (drawing only: what the set-up gives a seat never reaches the race's state)
@@ -4020,9 +4024,10 @@ void OnlineEmblems(const picojson::object& start)
         if (!x.is<picojson::object>() || slot >= 4)
           continue;
         const auto& o = x.get<picojson::object>();
-        auto num = [&](const char* key) {
+        auto real = [&](const char* key) {   // (a float's range, else 0)
           const auto it = o.find(key);
-          return it != o.end() && it->second.is<double>() ? it->second.get<double>() : 0.0;
+          const double d = it != o.end() && it->second.is<double>() ? it->second.get<double>() : 0.0;
+          return std::isfinite(d) && std::fabs(d) <= FLT_MAX ? static_cast<float>(d) : 0.0f;
         };
         const auto name = o.find("picture"), flip = o.find("flip");
         if (name == o.end() || !name->second.is<std::string>())
@@ -4033,10 +4038,10 @@ void OnlineEmblems(const picojson::object& start)
           ++missing;
           continue;
         }
-        const int32_t place[4] = {static_cast<int32_t>(num("part")), flip != o.end() && flip->second.is<bool>() && flip->second.get<bool>(),
-                                  static_cast<int32_t>(num("tilt")), static_cast<int32_t>(num("turn"))};
-        const float target[3] = {static_cast<float>(num("x")), static_cast<float>(num("y")), static_cast<float>(num("size"))};
-        emblem_race_seat_slot(static_cast<int>(n->second.get<double>()), slot++, place, target, pic);
+        const int32_t place[4] = {Member(o, "part", 0), flip != o.end() && flip->second.is<bool>() && flip->second.get<bool>(),
+                                  Member(o, "tilt", 0), Member(o, "turn", 0)};
+        const float target[3] = {real("x"), real("y"), real("size")};
+        emblem_race_seat_slot(seat, slot++, place, target, pic);
       }
       if (slot)
       {
@@ -4049,7 +4054,7 @@ void OnlineEmblems(const picojson::object& start)
     const std::string& text = e->second.get<std::string>();
     if (emblem_b64_decode(text.data(), text.size(), pic) != 0)
       continue;
-    emblem_race_seat(static_cast<int>(n->second.get<double>()), pic);
+    emblem_race_seat(seat, pic);
     ++shown;
   }
   std::fprintf(stderr, "piconet-native: the lobby's race: %d seats with an emblem (%d emblems named by the seats, %d of their pictures not here yet, %d seats hidden)\n",

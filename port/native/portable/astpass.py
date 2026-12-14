@@ -86,9 +86,12 @@ void *sim_host(uint32_t a); uint32_t sim_guest(const void *p);
 #define SIM_A(p) sim_guest(p)
 """ + "".join(d + "\n" for ds in names.STAGE1_DECLS.values() for d in ds)
 # warnings off but the two that say a non-void function can return without a value (calltypes.py: a caller that
-# reads that result reads a register the callee never set); errors as before
+# reads that result reads a register the callee never set), and the three that say a local can be read before it is
+# set (uninit_reads: what the console reads there is whatever its register or stack slot last held, and clang is
+# free to make anything of it, differently per target; portable/uninit-known.tsv); errors as before
 CLANG_FLAGS = ["-std=gnu17", "-fsyntax-only", "-ffreestanding", "-nostdinc", "-Wno-everything", "-Wreturn-type",
-               "-Wreturn-mismatch", "-Wno-error=return-mismatch", "-fno-caret-diagnostics", "-ferror-limit=0",
+               "-Wreturn-mismatch", "-Wno-error=return-mismatch", "-Wuninitialized", "-Wsometimes-uninitialized",
+               "-Wconditional-uninitialized", "-fno-caret-diagnostics", "-ferror-limit=0",
                "-Wno-error=implicit-function-declaration", "-Wno-error=int-conversion",
                "-Wno-error=incompatible-pointer-types", "-Wno-error=implicit-int",
                "-Wno-error=incompatible-function-pointer-types", "-Wno-error=return-type",
@@ -958,6 +961,43 @@ def no_return_value(tree: dict, main: str, text: str, stderr: str) -> List[list]
     return out
 
 
+_UNINIT = re.compile(r"^(.*?):(\d+):(\d+): warning: (?:variable|field|reference) '([^']+)' (.*?) "
+                     r"\[-W((?:sometimes-|conditional-)?uninitialized)\]")
+
+
+def uninit_reads(tree: dict, main: str, text: str, stderr: str) -> List[list]:
+    """[function, variable, line, kind] for each read of a local that clang says can come before the local is set
+    (-Wuninitialized: always; -Wsometimes-uninitialized: on a path it names; -Wconditional-uninitialized: it cannot
+    rule a path out). On the console such a read takes whatever the register or stack slot last held, which the
+    decomp's C does not say; natively clang may fold it to any constant or read any leftover, per target. Line: of
+    the unit as the decomp writes it (site rows applied). Read after function_decls (locations have files)."""
+    starts = [0]
+    for ln in text.split("\n"):
+        starts.append(starts[-1] + len(ln) + 1)
+    w = Where(main, text, set())
+    bodies = []
+    for d in tree.get("inner", []):
+        if d.get("kind") == "FunctionDecl" and any(isinstance(c, dict) and c.get("kind") == "CompoundStmt"
+                                                   for c in d.get("inner") or []):
+            r = w.range(d, 0)
+            if r:
+                bodies.append((r[0], r[1], d.get("name", "")))
+    out = []
+    for ln in stderr.splitlines():
+        m = _UNINIT.match(ln)
+        if not m or m.group(1) != main:
+            continue
+        line, col = int(m.group(2)), int(m.group(3))
+        if line >= len(starts):
+            continue
+        at = starts[line - 1] + col - 1
+        name = next((n for b, e, n in bodies if b <= at < e), "")
+        row = [name, m.group(4), line, m.group(6)]
+        if row not in out:
+            out.append(row)
+    return out
+
+
 def _cache_key(job: dict, tmp: str, extra: str) -> str:
     """The AST pass's result for one file depends on: the file's text, the headers and prelude it is parsed
     against (`extra`, hashed once), the clang and its flags, the job's own settings, the memory rule's globals and
@@ -1045,6 +1085,7 @@ def run_file(job: dict) -> dict:
     funclike = set(job["funclike"]) | set(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(", text, re.M))
     decls = function_decls(tree, job["path"])
     noret = no_return_value(tree, job["path"], text, cp.stderr)
+    uninit = uninit_reads(tree, job["path"], text, cp.stderr)
     fns = analyse(tree, job["path"], text, funclike)
     in_body, body_bad = locate_macro_sites(fns, text)
     mp = memrule.MemPass(tree, job["path"], text, Where(job["path"], text, funclike),
@@ -1193,7 +1234,7 @@ def run_file(job: dict) -> dict:
     edits = memrule.merge(mp, edits) + mp.edits
     mem = {"counts": mp.counts, "problems": mp.problems, "sites": mp.problem_sites, "globals": mp.globals,
            "calls": mp.calls, "protos": mp.protos, "tails": mp.tails, "unused": mp.unused_params,
-           "forwards": mp.forwards, "bss": mp.bss_report(), "noret": noret}
+           "forwards": mp.forwards, "bss": mp.bss_report(), "noret": noret, "uninit": uninit}
     return {"rel": job["rel"], "decls": decls, "edits": edits, "plain": plain, "mem": mem, "verdict": verdict, "detail": detail, "marked": marked, "left": left,
             "off": offn, "conflict": conflict, "sites": site_ids, "overridden": overridden,
             "macro": macro, "body": in_body, "pred": pred, "fctiwz": nz, "fp2u": nu, "cast_other": nother, "cast_macro": cmacro,

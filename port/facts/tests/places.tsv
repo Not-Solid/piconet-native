@@ -522,6 +522,8 @@ MACHINE_WALL_QUERY	port/facts/machine-state.csv	hex	(?m)^block,0x0*(488),	1
 MACHINE_PATH	port/facts/machine-state.csv	hex	(?m)^block,0x0*(498),	1
 MACHINE_APPROACHED	port/facts/machine-state.csv	hex	\+(4C1) last machine approached	1
 MACHINE_BUMP_COUNTDOWN	port/facts/machine-state.csv	hex	\+(4C4) countdown after machine collision	1
+MACHINE_SIDE_COUNT	port/facts/machine-state.csv	hex	\+(480) side-attack countdown	1
+MACHINE_SPIN_LEFT	port/facts/machine-state.csv	hex	(?m)^block,0x0*(190),	1
 MACHINE_IMMUNITY	port/facts/machine-state.csv	hex	(?m)^block,0x0*(514),	1
 MACHINE_FLAGS2	port/facts/machine-state.csv	hex	(?m)^block,0x0*(58C),	1
 MACHINE_MAX_ENERGY	port/facts/machine-state.csv	hex	\+(5DA) maximum energy	1

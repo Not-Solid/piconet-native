@@ -250,11 +250,7 @@ int emblem_own_open(const char *dir, const char *import_path)
                 FILE *o = fopen(tmp, "wb");
                 int ok = o && fwrite(buf, 1, got, o) == got;
                 ok = o && fclose(o) == 0 && ok;
-#ifdef _WIN32
-                if (ok)
-                    remove(path);
-#endif
-                if (!ok || rename(tmp, path) != 0) {
+                if (!ok || app_file_replace(tmp, path) != 0) {   /* (never a moment with neither: app_paths.h) */
                     remove(tmp);
                     fprintf(stderr, "emblem: the emblem is used, but %s cannot be written\n", path);
                 }

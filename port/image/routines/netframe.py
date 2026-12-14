@@ -36,7 +36,8 @@ manager) in fn_1_37AA8 (main.rel offset 0x37C14) by the image's trampoline. Cont
       differ between games (rollbacks, catch-ups) and are not rolled back; the sway is in the drawn matrix +0x14C,
       from which a respawn (fn_1_2BF8C) builds the machine's pose: the games differed while a machine respawned. The
       base keeps the counters going forward at go.
-  +520 tests: 1 sets rule flag 0x10 (boost allowed on lap 1, fn_1_331EC) from the race's first step on.
+  +520 tests: 1 sets rule flag 0x10 (boost allowed on lap 1, fn_1_331EC) from the race's first step on; 2 clears it
+      (a mode of api 0.7.60 without `boost_start on`: the free run, race type 3, sets it in its own set-up).
   +512: effects.py (the effect update's race-state write made independent of the camera): the main.rel patched for.
   +524, +528: othersound.py (other racers' player sounds turned down): the main.rel patched for; the volume to restore.
   +532: playernames.py (player names on the results screens): the main.rel patched for.

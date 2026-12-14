@@ -340,6 +340,22 @@ static int portable_apply(const char *package, int silent, char *why, size_t n)
 }
 #endif
 
+/* a file or folder of the player's in `folder` (an update replaces Velopack's `current` whole): their folders
+ * (app_paths_kept_in) and the disc image the settings name (discPath: a dropped ISO there cannot be made again). 1 and
+ * which into why */
+static int players_files_in(const char *folder, char *why, size_t n)
+{
+    if (app_paths_kept_in(folder, why, n))
+        return 1;
+    static app_storage st;   /* (large: not on the stack) */
+    app_settings_get_storage(&st);
+    if (st.disc[0] && app_path_lies_in(st.disc, folder)) {
+        snprintf(why, n, "game disc (%s)", st.disc);
+        return 1;
+    }
+    return 0;
+}
+
 /* the ready package handed to Velopack's Update.exe by its library (UpdateManager.WaitExitThenApplyUpdates: it waits
  * for this program's end, applies, runs the hooks); restart: the new version started after (Restart to update), else
  * only applied, with no window of Update.exe's */
@@ -355,6 +371,14 @@ static int hand_over(int restart)
     if (other) {
         app_say("updates: %s not applied: another %s runs from this folder (PID %lu); kept for its end", version, APP_NAME, other);
         return 0;
+    }
+    {   /* (a folder of the player's chosen inside `current` since the start: the apply would delete it) */
+        char inside[1200];
+        if (players_files_in(s_current, inside, sizeof inside)) {
+            app_say("updates: %s not applied: the player's %s is inside the program's folder %s, which the update replaces "
+                    "whole; kept", version, inside, s_current);
+            return 0;
+        }
     }
     const char *mode = getenv("PICONET_UPDATE_APPLY");
     if (s_test && !(mode && !strcmp(mode, "run"))) {
@@ -503,8 +527,9 @@ static void decide(void)
     s_in = app_install_this();
     const app_layout layout = app_paths_layout();
     /* (a copy that keeps its files in itself is updated only when it is Velopack's: its portable zip, an AppImage with
-     * its portable home; --data and portable.txt never) */
-    if (layout == APP_LAYOUT_DATA || (layout == APP_LAYOUT_PORTABLE && !s_in->velopack)) {
+     * its portable home; --data and portable.txt never, a portable.txt inside Velopack's `current` too: until modeloss-1
+     * the test was `!s_in->velopack`, and there every file of the player's sat in the folder each update replaces) */
+    if (layout == APP_LAYOUT_DATA || app_paths_portable() == APP_PORTABLE_TXT) {
         app_say("updates: off (%s: a copy that keeps its files in itself is not updated)",
                 layout == APP_LAYOUT_DATA ? "--data" : "portable.txt");
         app_report("updates", "off", "%s: a copy that keeps its files in itself is not updated",
@@ -525,6 +550,16 @@ static void decide(void)
         app_say("updates: off (the package's sq.version names no channel: %s)", s_in->root);
         app_report("updates", "off", "the package's sq.version names no channel");
         return;
+    }
+    {   /* (Velopack replaces `current` whole at every apply: never while a folder of the player's is in it; hand_over asks
+         * again, as Options > Storage may name one later) */
+        char inside[1200];
+        if (players_files_in(s_in->current, inside, sizeof inside)) {
+            app_say("updates: off (the player's %s is inside the program's folder %s, which every update replaces whole)",
+                    inside, s_in->current);
+            app_report("updates", "off", "a folder of the player's files is inside the program's folder, which an update replaces whole");
+            return;
+        }
     }
     if (as_player_no_feed) {
         app_say("updates: on by a player's start's rules; the real feed never in a test (APP_TEST_START_AS_PLAYER): "

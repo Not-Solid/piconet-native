@@ -20,6 +20,7 @@
 #include "mode_gap.h"
 #include "../../native/ppc/gekko_fp.h"   // the processor's estimate and fused single (GameSqrt)
 #include "mode_hud.h"
+#include "internal.h"   // boot::MainRel (Laps)
 
 #include <algorithm>
 #include <array>
@@ -75,6 +76,8 @@ constexpr u32 F_RESTORE = 0x1, F_AIRBORNE = 0x2, F_SPIN = 0x8, F_BOOSTING = 0x20
 // copies in fn_1_2A694, fn_1_2A8D0), until a restore's exit. Flag 0x40000000, which the routine sets too, is gone at
 // the machine's next step start (fn_1_289B4), so a mode's own `explode`, run after the step, never shows it.
 constexpr u32 M_DESTROY_RECORD = 0x10;
+// The rule set from which a race the mode ends hands its racing seats to the CPU, as a finish does (After)
+constexpr u32 END_HANDS_TO_CPU_SINCE = 3;
 // A bit of ReadNow's flags, not the game's meaning of it: this machine exploded (Wreck below), for the events' edges.
 constexpr u32 F_DESTROYED = 0x40000000;
 // The course's floor (.bss 0x3BE0 -> +0x24 -> +0x0) and the two planes under which fn_1_24A4C 0x24BDC calls the destroy
@@ -92,6 +95,11 @@ constexpr u32 P_FRACTION = 0xE8, P_LAP_DISTANCE = 0x100, P_WRONG_WAY = 0x10C, P_
 constexpr u32 R_BASE = 0x1BDC70, R_ORDER = 0xE, R_ORDER_P = 0x2C, R_TIMER = 0xA4, R_SLOT = 0xA7, R_RECORDS = 0xD4,
               R_RECORD = 0xA0, R_TIME_LIMIT = 0x13F8, R_BONUS = 0x13FA, R_BONUS_END = 0x1404;
 constexpr u32 RULE_STOP = 0x80, RULE_TIMED = 0x40000;
+// R+0x4 (.bss 0x3C34), a byte: the race's laps, which every reader of the game's reads (the finish test in fn_1_850C4,
+// the CPU drivers' final lap, FINAL LAP in fn_1_327F8, the lap counter through fn_1_3F114) and race.laps writes
+constexpr u32 R_LAPS = 0x4;
+constexpr u32 MOST_CLOCK = 360000;   // race.clock_limit's top (100 min, `progress time_left`'s)
+
 // the car manager (its machines' pointer is net::MACHINES = +0x18): a seat's standing, and the standing's seats
 constexpr u32 CM_BASE = 0x227860, CM_RANK = 0x21C, CM_ORDER = 0x23C;
 constexpr u32 STORY_LEVEL = 0x1BA040 + 0x9D;   // .bss 0x9C + 1: the story's difficulty, which CPU modes read
@@ -192,6 +200,27 @@ private:
   u8* m_ram;
   u32 m_size8, m_size16, m_size32;
 };
+
+// The race's laps now (race.laps): the race block's 0 in a race with no finish line (laps unlimited, a race type of its
+// own), else the game's own R+0x4
+u32 LiveLaps(Mem& g, u32 module)
+{
+  return g.Read32(layout::RACE_LAPS_AT) == 0 ? 0 : g.Read8(module + R_BASE + R_LAPS);
+}
+
+// The clock's limit now, for the end's test (After) and time_up's (Events): CLOCK (race.clock_limit and the time bonus
+// earned), and what the game's time bonus added to its timer since the last run (After folds it into CLOCK)
+u32 ClockLimitNow(Mem& g, const Package& p, u32 block, u32 module)
+{
+  u32 limit = g.Read32(block + CLOCK);
+  if (p.time_bonus != 0)
+  {
+    const u32 timer = g.Read16(module + R_BASE + R_TIMER), shown = g.Read32(block + CLOCK_SHOWN);
+    if (shown != 0 && timer > shown)
+      limit += timer - shown;
+  }
+  return limit;
+}
 
 // The host's floating-point control for the run: round to nearest, denormals kept, every exception masked (MXCSR's
 // power-on value), and back as it was after.
@@ -871,6 +900,14 @@ private:
       case SEAT_MODELAPSTEPS:
         return m_g.Read32(m_module + game::RACE_CLOCK) - m_g.Read32(m_block + SeatState(seat) + S_LAP_START);
       case SEAT_BESTLAP: return m_g.Read32(m_block + SeatState(seat) + S_BEST_LAP);
+      // the game's own best lap (api 0.7.60): the progress record's, in thousandths as its lap list shows it (the
+      // line's crossing within the step: fn_1_8A1B4), its minutes, seconds and thousandths as replay.cpp RaceMs sums
+      // them; 0 before the first lap
+      case SEAT_BESTLAPTIME:
+      {
+        const u32 t = Progress() + game::PROGRESS_BEST_LAP;
+        return m_g.Read8(t + 8) * 60000u + m_g.Read8(t + 9) * 1000u + m_g.Read16(t + 10);
+      }
       case SEAT_MACHINE: return m_g.Read8(layout::RACE_MACHINES_AT + seat);
       case SEAT_ISCPU: return (m_p.players >> seat & 1) == 0;
       case SEAT_ISHUMAN: return m_p.players >> seat & 1;
@@ -893,6 +930,13 @@ private:
       case SEAT_LASTHITENERGY: return m_g.Read32(m + M_LAST_HIT);
       case SEAT_FALLEN: return (Flags() & F_FALLEN) != 0;
       case SEAT_SPINNING: return (Flags() & F_SPIN) != 0;
+      // a machine's attacks (api 0.7.60): its own value when the mode gave it one, else the race's (mode.h SPIN_OWN)
+      case SEAT_SPINATTACKS: return !AttackOff(seat, SPIN_OWN, SPIN_OFF, C_SPIN_OFF);
+      case SEAT_SIDEATTACKS: return !AttackOff(seat, SIDE_OWN, SIDE_OFF, C_SIDE_OFF);
+      // the results time the mode gave the seat (api 0.7.60), in thousandths; -1 none
+      case SEAT_RESULTTIME: return m_g.Read32(m_block + STATS + seat * STAT + RESULT_TIME) - 1;
+      // disqualified by the mode (api 0.7.60): the results row the end clause gives it
+      case SEAT_DISQUALIFIED: return (m_g.Read32(m_block + DISQUALIFIED) >> seat & 1) != 0;
       case SEAT_AIRBORNE: return (Flags() & F_AIRBORNE) != 0;
       case SEAT_BOOSTING: return (Flags() & F_BOOSTING) != 0;
       case SEAT_SIDEATTACK: return (Flags() & F_SIDE) != 0;
@@ -1011,6 +1055,14 @@ private:
     }
     Fail(FAULT_WAITS);
   }
+  // an attack off for a seat (the native combat sites' rule, sim_rules_mode.c attack_off)
+  bool AttackOff(u32 seat, u32 own, u32 off, u32 race_off) const
+  {
+    if (m_g.Read32(m_block + own) >> seat & 1)
+      return (m_g.Read32(m_block + off) >> seat & 1) != 0;
+    return m_g.Read32(m_block + COMBAT + race_off) != 0;
+  }
+
   // a live factor: 1.0 while its word is the game's own (0)
   u32 Factor(u32 word) const
   {
@@ -1025,7 +1077,9 @@ private:
       case RACE_STEPS: return m_g.Read32(m_module + game::RACE_CLOCK);
       case RACE_STARTED: return static_cast<s16>(m_g.Read16(m_module + game::PHASE)) >= s16{game::PHASE_RACE};
       case RACE_SEATS: return m_count;
-      case RACE_LAPS: return m_g.Read32(layout::RACE_LAPS_AT);
+      case RACE_LAPS: return LiveLaps(m_g, m_module);
+      // the clock's length (api 0.7.60): CLOCK holds it with the time bonus earned on top; 0 without clock_limit
+      case RACE_CLOCKLIMIT: return m_p.clock_limit != 0 ? m_g.Read32(m_block + CLOCK) - m_g.Read32(m_block + CLOCK_EARNED) : 0;
       case RACE_COURSE: return m_g.Read32(RACE_COURSE_AT);
       case RACE_HUMANSLEFT:
       case RACE_HUMANFINISHED:
@@ -1370,10 +1424,11 @@ void Waits(Machine& m, Mem& g, const Package& p, u32 block)
     const u32 r = order[n].second;
     const u32 index = g.Read32(r) - 1, binding = g.Read32(r + 4), kind = g.Read32(r + 8) & 0xFF;
     const u32 live = g.Read32(r + 8) >> 8, due = g.Read32(r + 12), length = g.Read32(r + 16);
-    if (index >= p.rules.size())
+    // (a record Wait never writes: another rule's, or more locals than a wait keeps; Run reads `live` of `kept`)
+    if (index >= p.rules.size() || live > WAIT_LOCALS)
       return m.Fail(FAULT_CODE);
     std::array<u32, WAIT_LOCALS> kept{};
-    for (u32 k = 0; k < live && k < WAIT_LOCALS; ++k)
+    for (u32 k = 0; k < live; ++k)
       kept[k] = g.Read32(r + 28 + 4 * k);
     const auto free = [&] {
       g.Write32(r, 0);
@@ -1698,6 +1753,11 @@ void Events(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const N
   pure(EVENT_LAND, [&](u32 seat) { return fell(seat, F_AIRBORNE); });
   pure(EVENT_BOOSTEND, [&](u32 seat) { return fell(seat, F_BOOSTING); });
   pure(EVENT_WRONGWAY, [&](u32 seat) { return n.wrong[seat] && !was(seat, S_WRONG); });
+  // time_up (api 0.7.60): the clock runs out at this step, the end's own test (After), so the mode scores and places
+  // before the end clause, or moves the clock on
+  if (p.clock_limit != 0 && n.started && m.On(EVENT_TIMEUP) && m.Faulted() == FAULT_NONE &&
+      clock >= ClockLimitNow(g, p, block, module))
+    Fire(m, g, p, block, EVENT_TIMEUP, NONE);
 }
 
 u32 Members(const Package& p, u32 team, u32 count)
@@ -1803,8 +1863,44 @@ void Apply(Machine& m, Mem& g, const Package& p, u32 block, u32 module, bool* en
           return m.Fail(FAULT_REAL);
         SetCombat(g, block, a.id - ACTION_RACEDAMAGE, a.seat);
         continue;
-      case ACTION_RACESPINATTACKS: g.Write32(block + COMBAT + C_SPIN_OFF, a.seat == 0); continue;
-      case ACTION_RACESIDEATTACKS: g.Write32(block + COMBAT + C_SIDE_OFF, a.seat == 0); continue;
+      // the race's attacks, for every machine: a seat's own value goes (written only when one is there, so a mode
+      // that never gives one keeps its block as before)
+      case ACTION_RACESPINATTACKS:
+        g.Write32(block + COMBAT + C_SPIN_OFF, a.seat == 0);
+        if (g.Read32(block + SPIN_OWN) != 0)
+          g.Write32(block + SPIN_OWN, 0);
+        continue;
+      case ACTION_RACESIDEATTACKS:
+        g.Write32(block + COMBAT + C_SIDE_OFF, a.seat == 0);
+        if (g.Read32(block + SIDE_OWN) != 0)
+          g.Write32(block + SIDE_OWN, 0);
+        continue;
+      // race.clock_limit (api 0.7.60): CLOCK, the time bonus earned kept on top. Guard: at least the next step, so the
+      // clock never ends the race in the step that moved it (time_up first, at the next step)
+      case ACTION_RACECLOCKLIMIT:
+      {
+        if (p.clock_limit == 0)
+          continue;   // (the compiler refuses the word without clock_limit)
+        const std::int64_t clock = g.Read32(module + game::RACE_CLOCK);
+        const std::int64_t limit = std::max<std::int64_t>(std::min<std::int64_t>(static_cast<s32>(a.seat), MOST_CLOCK), clock + 1);
+        g.Write32(block + CLOCK, static_cast<u32>(limit) + g.Read32(block + CLOCK_EARNED));
+        continue;
+      }
+      // race.laps (api 0.7.60): the game's own R+0x4, which every reader of the laps reads. Guard: 1 to 99, and at
+      // least the most laps a racing machine (neither finished nor out) has completed + 1, so nobody finishes away from
+      // the line. A race with no finish line (laps unlimited) is another race type: nothing changes
+      case ACTION_RACELAPS:
+      {
+        if (g.Read32(layout::RACE_LAPS_AT) == 0)
+          continue;
+        s32 least = 1;
+        for (u32 seat = 0; seat < count; ++seat)
+          if (!(g.Read32(m.MachineOf(seat) + game::MACHINE_FLAGS) & F_FINISHED) && !m.Out(seat))
+            least = std::max(least, static_cast<s32>(g.Read32(m.Progress(seat) + game::PROGRESS_LAPS)) + 1);
+        const s32 laps = std::max(std::clamp(static_cast<s32>(a.seat), 1, 99), std::min(least, 99));
+        g.Write8(module + R_BASE + R_LAPS, static_cast<u8>(laps));
+        continue;
+      }
       case ACTION_RACESPINIMMUNITY: g.Write32(block + COMBAT + C_IMMUNE, a.seat != 0); continue;
       case ACTION_NOCONTACT: pairs(a.seat, a.value[0]); continue;
       case ACTION_TEAMNOCONTACT:
@@ -1827,6 +1923,25 @@ void Apply(Machine& m, Mem& g, const Package& p, u32 block, u32 module, bool* en
     const bool finished = (flags & F_FINISHED) != 0;
     switch (a.id)
     {
+      // a machine's own attacks (api 0.7.60), until the race's are written (mode.h SPIN_OWN)
+      case ACTION_SEATSPINATTACKS:
+      case ACTION_SEATSIDEATTACKS:
+      {
+        const bool spin = a.id == ACTION_SEATSPINATTACKS;
+        mask(spin ? SPIN_OWN : SIDE_OWN, seat, true);
+        mask(spin ? SPIN_OFF : SIDE_OFF, seat, a.value[0] == 0);
+        continue;
+      }
+      // disqualified (api 0.7.60): the seat's bit, read only by the end clause; off takes it back
+      case ACTION_SEATDISQUALIFIED: mask(DISQUALIFIED, seat, a.value[0] != 0); continue;
+      // the results time (api 0.7.60): thousandths + 1 in the seat's stat record, held to 99'59"999; a negative number:
+      // none
+      case ACTION_SEATRESULTTIME:
+      {
+        const s32 ms = static_cast<s32>(a.value[0]);
+        g.Write32(block + STATS + seat * STAT + RESULT_TIME, ms < 0 ? 0 : std::min<u32>(static_cast<u32>(ms), MOST_RESULT_TIME) + 1);
+        continue;
+      }
       case ACTION_SEATSPEED:
       {
         if (!Finite(a.value[0]))
@@ -2061,8 +2176,9 @@ void HoldOrder(Mem& g, u32 block, u32 module)
     WriteStanding(g, module, n, seat);
     // a seat the mode placed keeps its place in the results, when the game books its out after the end (a seat
     // eliminated in the run that ended the race)
+    // (a seat the mode disqualified keeps the game's DISQUALIFIED: seat.disqualified, api 0.7.60)
     const u32 place = r + R_RECORDS + R_RECORD * seat + 0xE + g.Read8(r + R_SLOT);
-    if (g.Read8(block + PLACES + seat) != 0 && g.Read8(place) == 0xFE)
+    if (g.Read8(block + PLACES + seat) != 0 && g.Read8(place) == 0xFE && !(g.Read32(block + DISQUALIFIED) >> seat & 1))
       g.Write8(place, static_cast<u8>(n));
   }
 }
@@ -2121,6 +2237,11 @@ void ShowPlaces(Machine& m, Mem& g, u32 block, u32 module)
 // at this step's boundary (raceend.py), and every later run holds the order.
 // With `race_waits everyone` a seat out with no place from the mode is ranked too: below everyone still in, the latest
 // out highest, with its place and the time it went out, not DISQUALIFIED.
+// A seat the mode disqualified (seat.disqualified, api 0.7.60; mode.h DISQUALIFIED) gets the game's own DISQUALIFIED
+// (0xFE, the byte the game writes for a machine that went out: the times list draws the word in place of a time), no
+// time and no seat.result_time, and its row comes after every other seat's, the disqualified among themselves in the
+// order above (the mode's places, then the standing). Its machine is not made out: the hand-over below the clause
+// treats it as any seat still racing. A mode that never writes the word: as before.
 void EndClause(Machine& m, Mem& g, u32 block, u32 module, bool ranks_the_out)
 {
   const u32 count = m.Count(), r = module + R_BASE, clock = g.Read32(module + game::RACE_CLOCK);
@@ -2166,17 +2287,29 @@ void EndClause(Machine& m, Mem& g, u32 block, u32 module, bool ranks_the_out)
   });
   for (u32 k = 0; k < outs; ++k)
     put(0, out[k]);
-  const auto time = [](u32 steps) {
-    const u32 ms = static_cast<u32>(u64{steps} * 1000 / 60);
-    return (ms / 60000 & 0xFF) << 20 | (ms / 1000 % 60) << 12 | ms % 1000;
-  };
+  // the disqualified after every other seat, in the order they had
+  const u32 dq = g.Read32(block + DISQUALIFIED);
+  if (dq != 0)
+  {
+    std::array<u32, SEATS> kept{};
+    u32 n = 0;
+    for (const bool last : {false, true})
+      for (u32 at = 0; at < count; ++at)
+        if ((order[at] != NONE && (dq >> order[at] & 1)) == last)
+          kept[n++] = order[at];
+    std::copy(kept.begin(), kept.begin() + count, order.begin());
+  }
+  const auto time_ms = [](u32 ms) { return (ms / 60000 & 0xFF) << 20 | (ms / 1000 % 60) << 12 | ms % 1000; };
+  const auto time = [&](u32 steps) { return time_ms(static_cast<u32>(u64{steps} * 1000 / 60)); };
   for (u32 k = 0; k < count; ++k)
   {
     const u32 seat = order[k], machine = m.MachineOf(seat), record = r + R_RECORDS + R_RECORD * seat;
     g.Write8(block + END_ORDER + k, static_cast<u8>(seat));
     const u32 state = g.Read8(record + 0xE + slot), out_at = g.Read32(block + SeatState(seat) + S_OUT_AT);
     const bool placed = g.Read8(block + PLACES + seat) != 0 || booked_out(seat);
-    if (state == 0xFF || (state == 0xFE && placed))
+    if (dq >> seat & 1)
+      g.Write8(record + 0xE + slot, 0xFE);
+    else if (state == 0xFF || (state == 0xFE && placed))
     {
       // a seat racing: the race's time; a seat the mode put out and placed: its place and the time it went out
       g.Write8(record + 0xE + slot, static_cast<u8>(k));
@@ -2189,6 +2322,10 @@ void EndClause(Machine& m, Mem& g, u32 block, u32 module, bool ranks_the_out)
     {
       g.Write8(record + 0xE + slot, static_cast<u8>(k));
     }
+    // the mode's results time (seat.result_time, api 0.7.60) in place of the one written above or at the finish, on
+    // every row that shows a time (a seat out with no place keeps DISQUALIFIED); a mode that never writes it: nothing
+    if (const u32 given = g.Read32(block + STATS + seat * STAT + RESULT_TIME); given != 0 && !(dq >> seat & 1) && (state != 0xFE || placed))
+      g.Write32(record + 0x24 + 4 * slot, time_ms(given - 1));
     // the total stays signed in the block; the results' field is unsigned (`lhz`, no minus sign): below 0 shows 0
     // points_table: what this place earns, on top of award's
     const s32 points = Int(g.Read32(block + POINTS + 4 * seat)) + static_cast<s32>(g.Read32(block + POINTS_TABLE + 4 * k));
@@ -2299,14 +2436,17 @@ void After(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const No
   if (p.clock_limit != 0)
   {
     const u32 clock = g.Read32(module + game::RACE_CLOCK);
-    // time_bonus: the game adds to the timer itself (0x32FD0); what it added since the last write stays earned
-    u32 limit = p.clock_limit;
+    // the limit: CLOCK (clock_limit's at game_start, race.clock_limit's since, the bonus earned on top); time_bonus:
+    // the game adds to the timer itself (0x32FD0); what it added since the last write stays earned
+    u32 limit = g.Read32(block + CLOCK);
     if (p.time_bonus != 0)
     {
       const u32 timer = g.Read16(module + R_BASE + R_TIMER), shown = g.Read32(block + CLOCK_SHOWN);
       if (shown != 0 && timer > shown)
+      {
         g.Write32(block + CLOCK_EARNED, g.Read32(block + CLOCK_EARNED) + (timer - shown));
-      limit += g.Read32(block + CLOCK_EARNED);
+        limit += timer - shown;
+      }
       g.Write32(block + CLOCK, limit);
     }
     const u32 left = static_cast<u32>(std::clamp<std::int64_t>(static_cast<std::int64_t>(limit) - clock, 1, 65535));
@@ -2317,7 +2457,22 @@ void After(Machine& m, Mem& g, const Package& p, u32 block, u32 module, const No
       end = true;
   }
   if (end && m.Faulted() == FAULT_NONE)
+  {
     EndClause(m, g, block, module, p.race_waits);
+    // a race the mode ends hands its racing seats to the CPU as a finish does (rule set 3, api 0.7.60, and later): the
+    // game's own finish (fn_1_32A40, flag 0x10000) gives a finished machine to its CPU driver, which drives it on round
+    // the course behind the results; at a mode's end every seat neither finished nor out is handed the same way. Its
+    // record's HAND is written here, since no run comes after the end to fill the records: the stand-in leaves the
+    // seat's pad from the step after the end (sim_seat.c player_inputs), nothing before it changes, every game and
+    // the replay alike. A finished, out or CPU seat: as before. Older packages stand as they stood.
+    if (p.api >= END_HANDS_TO_CPU_SINCE)
+      for (u32 seat = 0; seat < m.Count(); ++seat)
+        if (!(g.Read32(m.MachineOf(seat) + game::MACHINE_FLAGS) & F_FINISHED) && !m.Out(seat))
+        {
+          g.Write32(block + HANDED, g.Read32(block + HANDED) | 1u << seat);
+          g.Write32(block + RECORDS + seat * RECORD, g.Read32(block + RECORDS + seat * RECORD) | HAND);
+        }
+  }
   else if (p.live_places && m.Faulted() == FAULT_NONE)
     ShowPlaces(m, g, block, module);
 }
@@ -2849,6 +3004,12 @@ u32 Record(const Guest& g, u32 seat)
 {
   const u32 block = g.Read32(layout::MODES + 4);
   return block == 0 || seat >= SEATS ? 0 : block + RECORDS + seat * RECORD;
+}
+
+u32 Laps(const Guest& g)
+{
+  const u32 start = g.Read32(layout::RACE_LAPS_AT), module = boot::MainRel(g);
+  return start == 0 || module == 0 ? start : g.Read8(module + R_BASE + R_LAPS);
 }
 
 u32 Move(const Guest& g, u32 seat)

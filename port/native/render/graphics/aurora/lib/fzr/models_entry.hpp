@@ -167,7 +167,8 @@ double entries_texmtx_ms() noexcept;  // (render1-vk93, `clock` on: ms in the ro
 void hook_events(const kit::Events& ev) noexcept;
 // (render1-vk93) THE PREPARED RECORD of list `l` under a STATE and a VIEW into `dst` (l.recVec4 vec4s): the template, the view's and
 // the state's members, the maps' words (their texture slots); `r` a row of them (no member of its own is read). False: a hook's
-// texture is not ready (its rows wait)
+// map has no texture or it is not bound (its rows wait); a bound one whose texels are not uploaded yet is drawn, its view put at the
+// walk (ltflick-1)
 bool prepare(const Entry& e, const Entry::List& l, const Row& r, const uint32_t* state, const ViewVals& v, float* dst) noexcept;
 // a row's record of list `l` into `dst`: the prepared record copied, the row's own members written over it; `bones` (null: not
 // stitched): position matrices 0..9 as the console held them at the list's draw (1..8 a stitched model's slots from the palette)

@@ -1146,8 +1146,10 @@ static void poll_frame(uint64_t frame)
         if (s_drv_used)
             driver_pads_frame();
         /* a pad plugged in or out must never stall the game (decision 41): one line at each add or remove with what
-           SDL's update and our device list cost on this thread, the longest update of the last 2 s beside it (SDL may
-           find the device in an earlier field's update than the one our list sees it in). Two clock reads a field. */
+           SDL's update and our device list cost on this thread, the longest update of the last 2 s beside it. Two clock
+           reads a field. Our list follows SDL's every field (p351): a pad is in it the field SDL has it, so a press made
+           right after a plug counts (it was every 30 fields with a pad plugged: a press in the half second after a
+           plug was lost; with none plugged it was already every field, so the cost is the one the game already took). */
         static double upd_max;
         static uint64_t upd_max_field;
         const double t0 = app_seam_now();
@@ -1155,14 +1157,12 @@ static void poll_frame(uint64_t frame)
         const double t1 = app_seam_now();
         if ((t1 - t0) * 1e3 >= upd_max || frame - upd_max_field > 120)
             upd_max = (t1 - t0) * 1e3, upd_max_field = frame;
-        if (frame % 30 == 0 || app_input_device_count <= 1) {
-            s_dev_added = s_dev_gone = 0;
-            update_devices();
-            if (s_dev_added || s_dev_gone)
-                app_say("[pad-time] game thread, field %llu: %d pad(s) added, %d gone: SDL_UpdateJoysticks %.2f ms (the longest "
-                        "of the last 2 s %.2f ms, field %llu), our device list %.2f ms", (unsigned long long)frame, s_dev_added,
-                        s_dev_gone, (t1 - t0) * 1e3, upd_max, (unsigned long long)upd_max_field, (app_seam_now() - t1) * 1e3);
-        }
+        s_dev_added = s_dev_gone = 0;
+        update_devices();
+        if (s_dev_added || s_dev_gone)
+            app_say("[pad-time] game thread, field %llu: %d pad(s) added, %d gone: SDL_UpdateJoysticks %.2f ms (the longest "
+                    "of the last 2 s %.2f ms, field %llu), our device list %.2f ms", (unsigned long long)frame, s_dev_added,
+                    s_dev_gone, (t1 - t0) * 1e3, upd_max, (unsigned long long)upd_max_field, (app_seam_now() - t1) * 1e3);
         dev_std_frame();
     }
     if (s_first_start)
@@ -1478,15 +1478,16 @@ void app_input_menu_ports_only(int on) { s_menu_ports_only = on != 0; }
  * reach LEAVE RACE (review 2026-11-20 item 4). */
 int app_pad_owner_inside(void);              /* app_padowner.c: the owner reading */
 void app_pad_owner_around(const char *what);   /* ... a read around it: THE OWNER CHECK's FAILURE */
-uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
+uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys, uint32_t down[2])
 {
     if (!app_pad_owner_inside())
         app_pad_owner_around("the menus' buttons");
     app_input_poll();
     const uint32_t mask = menu_keys_mask();   /* (a chat style on keyboard and mouse: menu.h menu_keys_off) */
-    *keys = (app_window_keys() | sdl_menu_keys()) & mask;
+    down[1] = app_window_keys() | sdl_menu_keys();
+    *keys = down[1] & mask;
     *sticks = 0;
-    uint32_t b = 0;
+    uint32_t b = 0, kb_port = 0;   /* (kb_port: the keyboard port's buttons a covered page leaves out, held all the same) */
     for (int p = 0; p < 4; p++) {
         /* (the standard buttons on any layout: layouts change racing only. A port whose pad races now (app_pad.c
          * app_pad_racing: the drive seated, a race of the lobby) reads its racing layout here too, SDL gamepad or not:
@@ -1497,8 +1498,7 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
         if (!pad->connected || !(racing || port_menu_read(p)))
             continue;
         const app_input_device *d = port_device(p);
-        if (d && d->keyboard && mask != ~0u)
-            continue;                                 /* (the keyboard port's letters move no menu there) */
+        const int left_out = d && d->keyboard && mask != ~0u;   /* (the keyboard port's letters move no menu there) */
         app_gcpad kb;
         if (!racing && app_input_port_keyboard(p) && s_ports[p].map) {   /* (no menu reads the keyboard's Enter) */
             s_enter_hidden = 1;
@@ -1508,6 +1508,11 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
             pad = &kb;
         }
         int dir[3] = {s_ports[p].stick_dir, s_ports[p].stick_x_dir, s_ports[p].cstick_x_dir};
+        if (left_out) {
+            uint32_t st = 0;
+            kb_port |= menu_bits(pad, dir, app_input_port_keyboard(p), 1, &st);   /* (its stick's hysteresis kept) */
+            continue;
+        }
         b |= menu_bits(pad, dir, app_input_port_keyboard(p), d && d->keyboard, sticks);
         s_ports[p].stick_dir = dir[0], s_ports[p].stick_x_dir = dir[1], s_ports[p].cstick_x_dir = dir[2];
     }
@@ -1527,6 +1532,7 @@ uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys)
         b |= menu_bits(&s->pad, dir, 0, 0, sticks);
         s->stick_dir = dir[0], s->stick_x_dir = dir[1], s->cstick_x_dir = dir[2];
     }
+    down[0] = b | kb_port;
     return b;
 }
 

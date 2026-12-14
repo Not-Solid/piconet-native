@@ -1,0 +1,66 @@
+function	variable	verdict	evidence
+# Reads of a local before it is set, in the race's closures (portable.py stops on one not listed here; all hits: the tree's tables/uninit.tsv).
+# verdict: cannot happen (no path that runs reads it unset) / cannot matter (read, value unused) / explicit by site row / open (real; main and the owner decide).
+# Each judged against dtk's disassembly of d81aab3f0 (wreck-2, 2026-12-09). An `open` row stays until its read is made explicit or shown dead.
+fn_800747D0	entry	cannot happen	unset only for id 3 or out of range; all 22 callers pass a constant 0, 1, 2 or 4 (li r3 before each bl), and its own recursion passes 0 and 1
+VIGetTvFormat	format	cannot happen	unset only for CurrTvMode > 6; CurrTvMode is written only by VIInit/VIConfigure with 0..6 and all seven cases set it; the program links app_hw.c's VIGetTvFormat (returns 0), not this one
+fn_80036F24	tex_map	cannot happen	the loop starts at i = 0 and case 0 sets it on the first pass; later passes reuse it
+fn_1_130C84	offset	cannot happen	unset only with CPU block flag 0x2 and mode +0x32 outside 0x22..0x24; the only setter of 0x2 (winning fn_15_3B24) gives 0x22, 0x23, 0x24
+fn_1_5948	v11	cannot happen	every (viewport index, layout) pair fn_1_5370 can make has a case that sets v11..v16; other pairs go to OSPanic; layouts 0 and 9 read none
+fn_1_5948	v12	cannot happen	as v11
+fn_1_5948	v13	cannot happen	as v11
+fn_1_5948	v14	cannot happen	as v11
+fn_1_5948	v15	cannot happen	as v11
+fn_1_5948	v16	cannot happen	as v11
+fn_1_8A1B4	za	cannot happen	read only when dir != 0; dir = 0 at entry and becomes +-1 only in the three blocks that set za and zb first; no loop between
+fn_1_8A1B4	zb	cannot happen	as za
+fn_1_892FC	cp0	cannot happen	read only when x != 0; x = 0 first and is set to +-35 only in the branches that set cp0 and cp1
+fn_1_892FC	cp1	cannot happen	as cp0
+fn_1_C4ABC	best_side	cannot happen	read only when best_index != 99; best_index starts at 99 and is set in the block that sets best_side
+fn_1_C4ABC	aim	cannot happen	inside = 1 only right after aim is set; otherwise the !inside branch sets it
+fn_1_C4ABC	first_start	cannot happen	read only when !first; first = 0 in the block that sets first_start
+fn_1_18784	px	cannot happen	set and read under the same bit 0x400000 of the wall object a, which is not written between (only the manager's fields and records are)
+fn_1_192E8	t	cannot happen	read only when hit; hit becomes 1 only after t is computed, or with t = 0
+fn_1_192E8	normal	cannot happen	the final if (hit) needs the earlier if (hit), which writes normal (x, y, z)
+fn_1_19AE0	t	cannot happen	hit = 0 first; set non-zero only inside the block computing t or with t = 0; read under hit
+fn_1_19AE0	s0	cannot happen	saved and restored under the same local sub, not written between
+fn_1_19AE0	s1	cannot happen	as s0
+fn_1_19AE0	sx	cannot happen	as s0
+fn_1_19AE0	s0b	cannot happen	saved and restored under the same local sub2, not written between
+fn_1_19AE0	s1b	cannot happen	as s0b
+fn_1_19AE0	sxb	cannot happen	as s0b
+fn_1_1B2A4	t	cannot happen	hit = 0 first; set non-zero only with t computed or t = 0; read under hit
+fn_1_1C0D0	start	cannot happen	set and read under the same test of wall->unk_4->unk_40, which nothing between writes
+fn_1_1C0D0	span	cannot happen	as start
+fn_1_1C0D0	end	cannot happen	as start
+fn_1_1C0D0	t	cannot happen	hit = 0 first; set non-zero only with t computed or t = 0; read under hit
+fn_1_1D0CC	v0	cannot happen	use_world stays non-zero only in the circle branches, which write v0; else E1B0 writes it
+fn_1_1D0CC	t	cannot happen	read only when found; found is set only after t is computed or set to 0
+fn_1_1DCD8	t	cannot matter	psvec_scale_add(&v1, &d, t, &p) runs with t unset on a flat piece past the radius or with no root, but p and t are read only when hit, and hit is set only after t is
+fn_1_1DCD8	v0	cannot happen	as fn_1_1D0CC v0
+fn_1_1DCD8	y	cannot happen	written at the top of the flat branch, read only on flat pieces
+fn_1_1DCD8	half	explicit by site row	site-overrides.tsv `f32 half = 0.0f;`. Unset when a shape-0x00800000 (open pipe) segment's child count +0xC != 1; console: the caller's f29, not decided by the code. No shipped course has one (all 37 COLI_COURSE files: 57 such segments, all with one child; course 9 confirmed in a gate dump). Natively it was an unwritten stack slot, a different one on Windows and Linux; now 0 on every platform, for custom tracks (wreck-2)
+fn_1_1EBD4	t	cannot happen	found = 0 at each side iteration; set only after t is computed or 0 (seen in the generated tree only)
+fn_1_1EBD4	t2	cannot happen	as t, with found2 (seen in the generated tree only)
+fn_1_20A5C	list	cannot happen	set and read under the same test of the course grid pointer, not written between
+fn_1_25A14	best	cannot happen	the loop i = 0..3 always runs and `i == 0 ||` sets best on the first pass
+fn_1_25A14	nearest	cannot happen	set with best on the first pass
+fn_1_24A4C	contact	explicit by site row	site-overrides.tsv `s32 contact = 1;`: the console's r30 is fn_1_850C4's pair-loop offset, machines * 0x620, never 0 (wreck-2); no longer a hit
+fn_80006D1C	v4	cannot happen	unset only when the handle's first word is 1; every opener (fn_80006B70, fn_80006C4C) writes 0 there
+fn_1_80294	texture	open	drawing only (the model's texture set): unset when entry+0x8 has none of bits 0..7 but +0x4 asks for models (machine tables not checked). Console: r19 (saved), the caller's r19, 6 callers, not traced. Ours: a register leftover (phi undef kept); Windows vs Linux not compared (wreck-2)
+fn_1_FA84	v0	cannot matter	a register copy that only feeds values overwritten or never read; the function is void
+fn_1_FA84	v2	cannot matter	as v0
+fn_1_207DC	t	cannot happen	unset only on the else path, which is OSPanic (does not return)
+fn_1_207DC	val	cannot happen	unset only on the OSPanic path
+fn_1_20258	ratio	cannot happen	unset only on the OSPanic path
+fn_1_20258	scale	cannot happen	unset only on the OSPanic path
+fn_1_9AF80	now	cannot happen	every path that leaves now unset clears flag 0x800000, and the loop continues before now is read
+fn_1_C6F8C	v	cannot matter	passed to fn_1_CF5B0, which never reads that argument (its first act is a call taking none)
+fn_1_CFB28	index	open	HUD picture only: unset when the scenery set is 0 or above 19. Console: r31 = caller fn_1_D0428's r31 = fn_1_3F114's result (decided by the code). Ours: folded to 0 on both targets (agree); differs from the console only if set 0/20 occurs with a non-zero fn_1_3F114 (a different 36-pixel row). Owner's call (wreck-2)
+fn_1_549F4	h	cannot happen	set and read under the same test of the parameter arg5, never written
+fn_1_87610	result	cannot happen	unset only for model 40 with +0x3BA outside 0..3; +0x3BA is written only by fn_1_82C70 with 0 or 1; drawing matrices only
+fn_1_C062C	size2	cannot happen	unset only for a save request kind other than 2, 4, 5, the only kinds listed (fn_1_B171C); the request queue not read: probable; a save file's size only
+fn_1_C17D0	val	cannot happen	copy of a listed entry, whose type is 2, 4 or 5 (fn_1_B171C); memory card only
+fn_1_C1ACC	idx	cannot happen	delete gets the selected entry's own address in the table (fn_1_C1394), so the search matches; file list only
+fn_1_C1ACC	which	cannot happen	set with idx
+fn_1_BC310	blocks	cannot matter	a block count shown in the save menu, menu text only; unset when the menu flags have none of 4, 0x10, 0x20

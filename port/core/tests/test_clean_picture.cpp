@@ -66,6 +66,12 @@ void TestTheCleanPicture()
   const std::optional<mode::Package> untimed = Vector("results_times.mode.json");
   CHECK(untimed.has_value() && untimed->results_times_off && (hud::WindowFlags(*untimed) & hud::NO_RESULTS_TIMES) != 0);
   CHECK(same.has_value() && !same->results_times_off && (hud::WindowFlags(*same) & hud::NO_RESULTS_TIMES) == 0);
+  // clock_beeps off (api 0.7.60): its package says it and the window has NO_CLOCK_BEEPS (sim_rule_beep); none without
+  const std::optional<mode::Package> quiet = Vector("clock_beeps.mode.json");
+  CHECK(quiet.has_value() && quiet->clock_beeps_off && quiet->clock_limit == 3600 && (hud::WindowFlags(*quiet) & hud::NO_CLOCK_BEEPS) != 0);
+  CHECK(same.has_value() && !same->clock_beeps_off && (hud::WindowFlags(*same) & hud::NO_CLOCK_BEEPS) == 0);
+  const std::optional<mode::Package> clocked = Vector("clock_time_up.mode.json");
+  CHECK(clocked.has_value() && clocked->clock_limit != 0 && !clocked->clock_beeps_off && (hud::WindowFlags(*clocked) & hud::NO_CLOCK_BEEPS) == 0);
   // the same vector says wreck_slide off: the restore at once, as before 0.6.5; left out, the wreck slides
   CHECK(untimed.has_value() && untimed->instant_restore && same.has_value() && !same->instant_restore);
   // hud_layout ax likewise: the ax_hud vector's package, its window flag HUD_AX (the image's ax_rank and ax_faces read it)

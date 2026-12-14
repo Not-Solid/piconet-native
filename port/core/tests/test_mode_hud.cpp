@@ -557,6 +557,34 @@ void TestTheDisplayWordsRun()
     CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWSCOREOFF, (viewed + 1) % 30, 0));
     CHECK(hud::IsDisplay(modes::ACTION_SHOWSCORE) && hud::IsDisplay(modes::ACTION_SHOWSCOREOFF));
     CHECK(hud::PART_BITS[modes::PART_SCORE] == 0);  // no mask bit: its record draws it
+    // show_time (api 0.7.60): the same record, the time in thousandths + 1 (1'02"050 for 62050), the
+    // label word with SCORE_TIME; the window says it is a time (WINDOW_SCORE_TIME) until show_score or show_score off
+    CHECK(hud::IsDisplay(modes::ACTION_SHOWTIME));
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWTIME, viewed, 62050, 2, modes::FONT_CAPS));
+    CHECK(g.Read32(record + hud::SCORE_VALUE) == 62050 + 1);
+    CHECK(g.Read32(record + hud::SCORE_LABEL) == (hud::PackText(2, modes::FONT_CAPS) | hud::SCORE_TIME));
+    f = hud::Read(g, BLOCK, viewed);
+    CHECK(f.score_shown && f.score_time && f.score == 62050 && f.score_label == 2 && f.score_font == modes::FONT_CAPS);
+    hud::Hud(g);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE) == 62051 && g.Read32(window + hud::WINDOW_SCORE_TIME) == 1);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE_LABEL) == window + hud::WINDOW_TAG_TEXTS + hud::WINDOW_TAG_TEXT);
+    // held to 99'59"999 (past six digits, unlike show_score's number); a negative time reads 0
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWTIME, viewed, 9999999, 0));
+    CHECK(g.Read32(record + hud::SCORE_VALUE) == hud::TIME_MOST + 1);
+    hud::Hud(g);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE) == hud::TIME_MOST + 1);
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWTIME, viewed, static_cast<u32>(-1000), 0));
+    CHECK(g.Read32(record + hud::SCORE_VALUE) == 1);
+    // show_score after it: a number again; show_score off: nothing, and the window's word back to 0
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWSCORE, viewed, 7, 0));
+    hud::Hud(g);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE) == 8 && g.Read32(window + hud::WINDOW_SCORE_TIME) == 0);
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWTIME, viewed, 1000, 0));
+    hud::Hud(g);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE) == 1001 && g.Read32(window + hud::WINDOW_SCORE_TIME) == 1);
+    CHECK(hud::Apply(g, BLOCK, modes::ACTION_SHOWSCOREOFF, viewed, 0));
+    hud::Hud(g);
+    CHECK(g.Read32(window + hud::WINDOW_SCORE) == 0 && g.Read32(window + hud::WINDOW_SCORE_TIME) == 0);
   }
 
   // show_text: the text's number and its font in the seat's text word (a text the package has not: none shown; a font not

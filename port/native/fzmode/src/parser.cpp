@@ -850,7 +850,7 @@ private:
             } else if (!arguments.empty()) {
                 Accept(",");
             }
-            bool texts = name == "tag" || name == "map_char" || name == "say" || name == "show_score" || name == "show_text";
+            bool texts = name == "tag" || name == "map_char" || name == "say" || name == "show_score" || name == "show_time" || name == "show_text";
             if (texts && Current().Kind == ModeTokenKind::Text) {
                 int l = Current().Line;
                 arguments.push_back(std::make_shared<ModeTagText>(l, Take().Text));

@@ -177,6 +177,31 @@ void sim_rule_race_time_score(void)
             fn_1_496FC(615.0f, 67.0f);
             fn_1_4A0D8(s);
         }
+        if (sim_g32(SIM_IMG_MODE_HUD_SCORE_TIME) != 0) {
+            /* show_time (api 0.7.60): the number is a time in thousandths, drawn as the race time's call draws its time
+             * (fn_1_CBC24 at x 444, y 67 + 14): a fresh packet of its template; two digits of minutes, the ' picture,
+             * two of seconds, the " picture, three of thousandths, at its places from x 444 to 596; each over its shadow
+             * (0x9430 a digit's, 0x942F a mark's), the depth stepping on by the shadow's z step at each shadow as it does */
+            static const uint8_t at[9] = {0, 22, 44, 54, 78, 98, 108, 130, 152};
+            const uint32_t minutes = n / 60000u, seconds = n / 1000u % 60u, thousandths = n % 1000u;
+            const uint32_t shown[9] = {minutes / 10u % 10u, minutes % 10u, 10u, seconds / 10u % 10u, seconds % 10u, 11u,
+                                       thousandths / 100u % 10u, thousandths / 10u % 10u, thousandths % 10u};
+            for (uint32_t i = 0; i < 88; i += 4)
+                sim_st32(pk + i, sim_g32(SCORE_TEMPLATE + i));
+            sim_stf(pk + PK_Y, 81.0f);
+            const float dz = sim_gf(SCORE_SHADOW_DZ);
+            for (uint32_t k = 0; k < 9; k++) {
+                const uint32_t d = shown[k];
+                sim_st32(pk + PK_IMAGE, d == 10u ? 0x943Eu : d == 11u ? 0x943Fu : sim_g32(SCORE_DIGITS + d * 4u));
+                sim_stf(pk + PK_X, 444.0f + (float)at[k]);
+                fn_1_51E60(pk);
+                sim_st32(pk + PK_IMAGE, d >= 10u ? 0x942Fu : SCORE_SHADOW);
+                sim_stf(pk + PK_Z, sim_ldf(pk + PK_Z) + dz);
+                fn_1_51E60(pk);
+            }
+            sim_rule_hud_pop(PART_SCORE);
+            goto score_done;
+        }
         /* the digits: the race time's pictures over their shadows, right-aligned at x 596, 22 a digit */
         sim_st32(pk + PK_U0, 0);
         sim_stf(pk + PK_U1, 1.0f);
@@ -199,6 +224,7 @@ void sim_rule_race_time_score(void)
         } while (n != 0);
         sim_rule_hud_pop(PART_SCORE);
     }
+score_done:;
     const uint32_t text = sim_g32(SIM_IMG_MODE_HUD_TEXT);
     if (text == 0)
         return;

@@ -28,6 +28,7 @@
 #define SEAT_DISPLAY 0x20u
 #define NUMBER 4u                 /* a record's show_number + 1 (0: none) */
 #define AX_FLAG 4096u             /* MODE_HUD's `hud_layout ax` (sites_hudmove.py AX_FLAG) */
+#define NO_BEEPS_FLAG 16384u      /* MODE_HUD's `clock_beeps off` (mode_hud.h NO_CLOCK_BEEPS) */
 #define FACES_HIDDEN 2u           /* MODE_HUD_MOVE's bit: the layout hides the faces board (sites_hudmove.py) */
 #define WRONG_ASKED (SIM_IMG_MODE_HUD + 0xCu)
 #define BYTE_SCALE 0x3B808081u    /* 1 / 255 as the routine loads it */
@@ -131,11 +132,12 @@ int sim_rule_wrong_asked(void)
     return 1;
 }
 
-/* ---- mode_beep: under clock_limit the countdown's tick (1) when the time left is a whole second below ten ---- */
+/* ---- mode_beep: under clock_limit the countdown's tick (1) when the time left is a whole second below ten; none under
+ * `clock_beeps off` (sound only) ---- */
 int sim_rule_beep(void)
 {
     const uint32_t blk = block();
-    if (blk == 0)
+    if (blk == 0 || (sim_g32(SIM_IMG_MODE_HUD) & NO_BEEPS_FLAG) != 0)
         return 0;
     const int32_t limit = (int32_t)sim_g32(blk + SIM_IMG_MODE_CLOCK);
     if (limit == 0)
