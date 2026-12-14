@@ -1036,6 +1036,10 @@ static void roster_draw(const menu_online_view *v, float y0, float y1, float a)
         mt_push(mt_k("%d", k + 1), MT_SLOT, cutn, k < HIT_ROSTER_END - HIT_ROSTER ? HIT_ROSTER + k : 0,
                 MT_IF(focused, MT_FOCUSED) | MT_IF(watching, MT_SELECTED) | MT_IF(p->me, MT_CHECKED));
         mui_tree_rect(xs, fmaxf(y, y0), xe + 3, fminf(y + SLOT_H, y1));
+        /* the slot's region before its chips': the last region made is the one found first (menu_gx.c hit_find), so a
+         * slot made after its KICK and team chips took their clicks (a host's KICK click followed the racer instead) */
+        if (k < HIT_ROSTER_END - HIT_ROSTER)
+            mui_hit(HIT_ROSTER + k, xs, fmaxf(y, y0), xe + 3, fminf(y + SLOT_H, y1));
         float cx = nx + nw + 9;
         if (v->custom && p->host && cx + mui_text_width(MENU_UI, "HOST", ML_EM(20)) + 12 < pw) {
             ml_chip(cx, cy - 10.5f, 21, "HOST", ML_EM(20), TC(MENU_WHITE), TC(MENU_BLACK), a);
@@ -1058,8 +1062,6 @@ static void roster_draw(const menu_online_view *v, float y0, float y1, float a)
             snprintf(t, sizeof t, "%d", p->ping);
             mui_text_align(xe - 3, cy, MENU_UI, t, ML_EM(26), 1, ml_alpha(p->ping >= 150 ? ML_WARN : TC(MENU_FAINT), a));
         }
-        if (k < HIT_ROSTER_END - HIT_ROSTER)
-            mui_hit(HIT_ROSTER + k, xs, fmaxf(y, y0), xe + 3, fminf(y + SLOT_H, y1));
         mt_pop();
     }
     mt_pop();

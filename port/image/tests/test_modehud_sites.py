@@ -28,9 +28,10 @@ class HudCpu(ModeCpu):
 
 
 class TheTick(Build):
-    def ticks(self, clock, limit=3000, mode=1, block=BLOCK):
+    def ticks(self, clock, limit=3000, mode=1, block=BLOCK, flags=0):
         memory = {}
         put(memory, memmap.MODE, mode)
+        put(memory, memmap.MODE_HUD_FLAGS, flags)
         put(memory, memmap.MODES + 4, block)
         put(memory, BLOCK + memmap.MODE_CLOCK, limit)
         put(memory, CLOCK_AT, clock)
@@ -48,6 +49,10 @@ class TheTick(Build):
         self.assertEqual(self.ticks(0, limit=300), [])
         self.assertEqual(self.ticks(3060), [])
         self.assertEqual(self.ticks(2940, limit=0), [])
+
+    def test_none_under_clock_beeps_off(self):
+        self.assertEqual([left for left in range(0, 700) if self.ticks(3000 - left, flags=memmap.MODE_NO_CLOCK_BEEPS)], [])
+        self.assertEqual(self.ticks(3000, flags=memmap.MODE_NO_DISTANCE_LABEL), [0xA9092700])
         self.assertEqual(self.ticks(2940, block=0), [])
         self.assertEqual(self.ticks(2940, mode=0), [])
 

@@ -208,7 +208,7 @@ hidden Solo pages (`MAIN_SOLO` 0), the old Garage rows (`PAGE_PARTS`); not cover
 
 `game.state()`: frames, the scene (menu, race, replay, practice; the course; loading), `race` (on, online, demo,
 lap, laps, laps_done, seat, machine, custom, pilot (the race block's: what the seat races), place, racers, speed, pos,
-finished, out, paused; mines_off, mines_back with the mine rule's
+finished, out, attack (spin, side: the attacks under way), paused; mines_off, mines_back with the mine rule's
 block; record: the racer's control record of the last step run, 12 hex digits, byte 4 the accelerator, 5 the brake,
 `app_step_seat_row`; controls: the controller options port 0's record is made by, as the race's game holds them now,
 each in hex: `bindings` (button settings, 0x54 bytes), `calibration` (the stick's gate, 16), `dead_zones` (2),

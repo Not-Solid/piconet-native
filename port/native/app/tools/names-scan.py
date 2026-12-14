@@ -30,11 +30,20 @@ Exit 2: a usage error, a name list inside the repository, or no name to look for
   --quiet    print the refusals and the summary only
   --leave-out-symbols  skip the symbol files (*.pdb, *.debug) in a folder: they are kept beside a package, never in it
              (release-stage.sh check; a folder that leaves the PC is scanned whole)
-handbook/app.md "Private names in shipped files".
+  --notices  also every scanned file against tools/notices-files.tsv (release.sh, over the files that leave this PC):
+             a file no row matches ("no notice entry"), or whose row names a part that is not a heading of the
+             THIRD-PARTY-NOTICES.md inside the same package (a delta package, whose patches are not read: the
+             repository's), is "REFUSED (notices)"; so is a package that holds the program and no THIRD-PARTY-NOTICES.md.
+             Exit 3 as for a name.
+handbook/app.md "Private names in shipped files"; the notices: handbook/app.md "Known open".
 """
-import lzma, gzip, io, mmap, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
+import fnmatch, lzma, gzip, io, mmap, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))
+NOTICES = "THIRD-PARTY-NOTICES.md"
+NOTICES_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notices-files.tsv")
+PROGRAMS = ("piconet.exe", "piconet-native.exe", "piconet-native")   # a package holding one of these must carry NOTICES
+PATCH_EXT = (".zsdiff", ".bsdiff", ".diff", ".shasum")   # a delta package's patch or checksum of a file: stands for it
 SYMBOLS = (".pdb", ".debug")   # symbol files: kept beside a package for reading crash reports, never in it
 SRC_EXT = re.compile(rb"\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inc|inl|ipp|s|asm|rs|m|mm|def|cmake|txt)$", re.I)
 
@@ -203,6 +212,8 @@ class Scan:
         self.unopened = []    # (path, why)
         self.show = False     # --context: the words around the hits, every name masked
         self.words = {}       # path -> {masked word: n}
+        self.seen = []        # (--notices) every file's shown path, packed files' members as PACKED!MEMBER
+        self.notices = {}     # (--notices) shown path of each THIRD-PARTY-NOTICES.md -> its text
 
     def mask(self, text):
         t = text.decode("utf-8", "replace")
@@ -214,6 +225,9 @@ class Scan:
         self.files += 1
         if depth:
             self.inner += 1
+        self.seen.append(path)
+        if re.split(r"[\\/!]", path)[-1] == NOTICES:
+            self.notices[path] = bytes(data).decode("utf-8", "replace")
         counts, places = {}, {}
         secs = sections(data) if self.where else []
         for lbl, nlen, pa, pu in self.pats:
@@ -314,6 +328,7 @@ class Scan:
         with open(p, "rb") as f:
             if os.fstat(f.fileno()).st_size == 0:
                 self.files += 1
+                self.seen.append(shown)
                 return
             with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
                 self.data(shown, m, os.path.basename(p), 0)
@@ -324,12 +339,100 @@ def zlib_error():
     return zlib.error
 
 
+# ---- --notices: every shipped file has its notice (notices-files.tsv)
+def notices_map(path=NOTICES_MAP):
+    """[(pattern, [parts] or None for "ours")] from notices-files.tsv, in its order"""
+    rows = []
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        if "\t" not in line:
+            raise ValueError(f"{os.path.basename(path)} line {n}: no tab between the pattern and its parts")
+        pat, parts = (x.strip() for x in line.split("\t", 1))
+        rows.append((pat, None if parts == "ours" else [p.strip() for p in parts.split(";") if p.strip()]))
+    return rows
+
+
+def headings(text):
+    return [l.lstrip("#").strip().lower() for l in text.splitlines() if l.startswith("#")]
+
+
+def check_notices(seen, notices, tops, rows):
+    """-> (refusals [(path, why)], counts {"ours": n, "third": n}). seen: every file's shown path; notices: the
+    THIRD-PARTY-NOTICES.md texts by shown path; tops: the paths named on the command line"""
+    def top_of(p):
+        outer = p.split("!")[0]
+        for t in tops:
+            if outer == t or outer.startswith(t.rstrip("/") + "/"):
+                return t, outer
+        return outer, outer
+
+    def member(p):
+        if "!" in p:
+            return p.rsplit("!", 1)[1].replace("\\", "/")
+        t, outer = top_of(p)
+        return os.path.relpath(outer, t).replace("\\", "/") if outer != t else os.path.basename(outer)
+
+    def match(m):
+        low = m.lower()
+        for ext in PATCH_EXT:
+            if low.endswith(ext):
+                low = low[:-len(ext)]
+                break
+        base = low.rsplit("/", 1)[-1]
+        for pat, parts in rows:
+            p = pat.lower()
+            if "/" in p:
+                if low == p or low.endswith("/" + p) or fnmatch.fnmatchcase(low, p) or fnmatch.fnmatchcase(low, "*/" + p):
+                    return pat, parts
+            elif base == p or fnmatch.fnmatchcase(base, p):
+                return pat, parts
+        return None
+
+    repo_text = open(os.path.join(REPO, NOTICES), encoding="utf-8").read() if os.path.isfile(os.path.join(REPO, NOTICES)) else ""
+    groups = {}
+    for p in seen:
+        if re.search(r"!\((gzip|xz)\)$", p):
+            continue   # (a whole gzip or xz file's content: the file itself is matched)
+        groups.setdefault(top_of(p)[0], []).append(p)
+    refused, counts = [], {"ours": 0, "third": 0}
+    for top, paths in groups.items():
+        texts = [notices[p] for p in paths if p in notices]
+        names = [member(p) for p in paths]
+        delta = any(n.lower().endswith(PATCH_EXT) for n in names)
+        program = any(n.lower().rsplit("/", 1)[-1] in PROGRAMS for n in names)
+        if texts:
+            heads = [h for t in texts for h in headings(t)]
+        elif delta or not program:
+            heads = headings(repo_text)   # (a delta's patches are not read; a lone file is held to the repository's)
+        else:
+            refused.append((top, f"holds the program but no {NOTICES}"))
+            heads = []
+        for p, n in zip(paths, names):
+            m = match(n)
+            if m is None:
+                refused.append((p, f"no notice entry (no row of tools/notices-files.tsv matches {n})"))
+                continue
+            pat, parts = m
+            if parts is None:
+                counts["ours"] += 1
+                continue
+            counts["third"] += 1
+            missing = [w for w in parts if not any(w.lower() in h for h in heads)]
+            if missing and heads:
+                refused.append((p, f"its notice part(s) {', '.join(repr(w) for w in missing)} (tools/notices-files.tsv {pat}) "
+                                   f"are not headings of the {NOTICES} it ships with"))
+    return refused, counts
+
+
 def main(argv):
     nosym = "--leave-out-symbols" in argv
     show = "--context" in argv
     where = "--where" in argv or show
     quiet = "--quiet" in argv
-    paths = [a for a in argv if a not in ("--where", "--quiet", "--context", "--leave-out-symbols")]
+    want_notices = "--notices" in argv
+    paths = [a for a in argv if a not in ("--where", "--quiet", "--context", "--leave-out-symbols", "--notices")]
     if not paths or any(a.startswith("-") for a in paths):
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         return 2
@@ -382,7 +485,19 @@ def main(argv):
     say(f"names-scan: {len(s.hits)} file(s) with a hit, of {s.files} scanned ({s.inner} inside packed files); "
           f"{len(ns)} strings looked for ({src}), as UTF-8 and UTF-16LE"
           + (f"; {left} symbol file(s) left out (--leave-out-symbols)" if nosym else ""))
-    return 3 if s.hits else 0
+    nref = []
+    if want_notices:
+        try:
+            rows = notices_map()
+        except (OSError, ValueError) as e:
+            say(f"names-scan: notices: {e}", True)
+            return 2
+        nref, counts = check_notices(s.seen, s.notices, paths, rows)
+        for path, why in nref:
+            say(f"names-scan: REFUSED (notices): {path}: {why}")
+        say(f"names-scan: notices: {len(nref)} refusal(s); {counts['third']} third-party file(s) with their notice parts, "
+            f"{counts['ours']} of our own; {len(s.notices)} {NOTICES} read (tools/notices-files.tsv)")
+    return 3 if s.hits or nref else 0
 
 
 if __name__ == "__main__":

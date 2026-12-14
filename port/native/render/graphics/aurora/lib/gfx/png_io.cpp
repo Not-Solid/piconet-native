@@ -63,6 +63,9 @@ std::optional<ConvertedTexture> parse_png_bytes(ArrayRef<uint8_t> bytes) noexcep
     return std::nullopt;
   }
 
+  // a picture of at most kMaxSide a side (refused at its IHDR, before any of it is taken), no chunk past kMaxChunk
+  png_set_user_limits(structs.pStruct, kMaxSide, kMaxSide);
+  png_set_chunk_malloc_max(structs.pStruct, kMaxChunk);
   png_set_read_fn(structs.pStruct, &cursor, readPngData);
   png_read_info(structs.pStruct, structs.pInfo);
 
@@ -81,7 +84,11 @@ std::optional<ConvertedTexture> parse_png_bytes(ArrayRef<uint8_t> bytes) noexcep
   rowBytes = png_get_rowbytes(structs.pStruct, structs.pInfo);
   rowPointers.resize(height);
 
-  imageData.append_zeroes(rowBytes * height);
+  imageData = ByteBuffer{rowBytes * height};
+  if (imageData.data() == nullptr) {
+    Log.error("no memory for a {}x{} picture", width, height);
+    return std::nullopt;
+  }
 
   for (i = 0; i < height; i++) {
     rowPointers[i] = imageData.data() + i * rowBytes;

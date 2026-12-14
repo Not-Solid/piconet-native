@@ -39,5 +39,17 @@ Changes written with AI tools follow the same rules and the same gates.
 
 ## Licence
 
-piconet-native is licensed under GPL-3.0-or-later. By opening a pull request you agree that your contribution is
-licensed under the same terms.
+piconet-native is licensed under the Mozilla Public License 2.0 (MPL-2.0, [LICENSE](LICENSE)). By opening a pull request
+you agree that your contribution is licensed under the same terms.
+
+A new source file of ours starts with the licence's two lines, in the file's own comment style, for example:
+
+```c
+/* SPDX-License-Identifier: MPL-2.0
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+```
+
+Files copied from another project keep that project's licence and notice (and get a part in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)); C written from the game's own code carries no licence line
+([README.md](README.md), "Licence").

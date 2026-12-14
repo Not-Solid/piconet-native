@@ -152,6 +152,34 @@ static int file_exists(const char *p)
     return stat(p, &s) == 0;
 }
 
+/* 0 when a and b are two files (each read: Windows' volume serial and file index, else the device and the inode), 1 the
+ * same file under two names (a link, a junction, a subst drive, a share, a short name of a folder on the way), -1 not
+ * known (either not read). Only 0 lets an old file go: "the same bytes there" must never be the file itself */
+static int same_file(const char *a, const char *b)
+{
+#if defined(_WIN32)
+    BY_HANDLE_FILE_INFORMATION i[2];
+    const char *p[2] = {a, b};
+    for (int k = 0; k < 2; k++) {
+        HANDLE h = CreateFileA(p[k], 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                               FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        if (h == INVALID_HANDLE_VALUE)
+            return -1;
+        const BOOL ok = GetFileInformationByHandle(h, &i[k]);
+        CloseHandle(h);
+        if (!ok)
+            return -1;
+    }
+    return i[0].dwVolumeSerialNumber == i[1].dwVolumeSerialNumber && i[0].nFileIndexHigh == i[1].nFileIndexHigh &&
+           i[0].nFileIndexLow == i[1].nFileIndexLow;
+#else
+    struct stat x, y;
+    if (stat(a, &x) != 0 || stat(b, &y) != 0)
+        return -1;
+    return x.st_dev == y.st_dev && x.st_ino == y.st_ino;
+#endif
+}
+
 /* 1 when both files hold the same bytes */
 static int same_bytes(const char *a, const char *b)
 {
@@ -210,14 +238,6 @@ static int make_parent(const char *path)
     *s = 0;
     return app_paths_make_dirs(p);
 }
-static int rename_over(const char *from, const char *to)
-{
-#if defined(_WIN32)
-    return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : -1;
-#else
-    return rename(from, to);
-#endif
-}
 static int remove_file(const char *p)
 {
     if (is_link(p))
@@ -263,6 +283,15 @@ static int run(job *j, app_move_state *st)
         snprintf(a, sizeof a, "%s" SEP "%s", j->from[e->pair], e->rel);
         snprintf(b, sizeof b, "%s" SEP "%s", j->to[e->pair], e->rel);
         if (file_exists(b)) {
+            const int same = same_file(a, b);
+            if (same != 0) {   /* (the new folder leads back to the old one: nothing to move, nothing to remove) */
+                if (same == 1)   /* (the owner's words, 2026-12-10) */
+                    snprintf(line, sizeof line, "%s is already in the new folder. Nothing was removed.", a);
+                else
+                    snprintf(line, sizeof line, "%s could not be copied. Nothing was removed: your files are all where they were.", a);
+                say(st, line);
+                return -1;
+            }
             e->fate = same_bytes(a, b) ? 2 : 3;
             lock();
             st->bytes += e->size;
@@ -271,7 +300,7 @@ static int run(job *j, app_move_state *st)
         } else {
             char part[PATH_N + 16];
             snprintf(part, sizeof part, "%s.copying", b);
-            if (make_parent(b) != 0 || copy_file(a, part, st) != 0 || !same_bytes(a, part) || rename_over(part, b) != 0) {
+            if (make_parent(b) != 0 || copy_file(a, part, st) != 0 || !same_bytes(a, part) || app_file_replace(part, b) != 0) {
                 remove_file(part);
                 snprintf(line, sizeof line, "%s could not be copied. Nothing was removed: your files are all where they were.", a);
                 say(st, line);
@@ -300,8 +329,12 @@ static int run(job *j, app_move_state *st)
             continue;
         snprintf(a, sizeof a, "%s" SEP "%s", j->from[e->pair], e->rel);
         snprintf(b, sizeof b, "%s" SEP "%s", j->to[e->pair], e->rel);
-        if (!same_bytes(a, b)) {
-            snprintf(line, sizeof line, "%s changed while it was copied. Nothing was removed.", a);
+        const int same = same_file(a, b);
+        if (!same_bytes(a, b) || same != 0) {
+            if (same == 1)   /* (the same file under another name: the owner's words, 2026-12-10) */
+                snprintf(line, sizeof line, "%s is already in the new folder. Nothing was removed.", a);
+            else
+                snprintf(line, sizeof line, "%s changed while it was copied. Nothing was removed.", a);
             say(st, line);
             return -1;
         }
@@ -312,7 +345,8 @@ static int run(job *j, app_move_state *st)
         if (e->dir || e->fate == 3)
             continue;
         snprintf(a, sizeof a, "%s" SEP "%s", j->from[e->pair], e->rel);
-        if (remove_file(a) == 0) {
+        snprintf(b, sizeof b, "%s" SEP "%s", j->to[e->pair], e->rel);
+        if (same_file(a, b) == 0 && remove_file(a) == 0) {   /* (asked again at the moment: only another file lets it go) */
             lock();
             st->removed++;
             unlock();
@@ -349,12 +383,91 @@ static void job_free(job *j)
     free(j->e);
     free(j);
 }
-static job *job_make(const char *const *from, const char *const *to, int n, char *why, size_t wn)
+/* The program's own folder, which an update replaces and an uninstall removes: Velopack's `current` (its portable zip:
+ * the player's files beside it are the copy's own), and for an installed copy Velopack's whole root (`current`'s
+ * parent with Update.exe in it: the uninstall takes it all). None for portable.txt (the player's files are in the
+ * program's folder by its own rule) or --data. 0, or -1 none. */
+static int program_home(char *out, size_t n)
+{
+    const app_layout l = app_paths_layout();
+    if (l == APP_LAYOUT_NONE || l == APP_LAYOUT_DATA || app_paths_portable() == APP_PORTABLE_TXT ||
+        app_path_absolute(app_paths_program_dir(), out, n) != 0)
+        return -1;
+    char *s = strrchr(out, SEP[0]);
+#if defined(_WIN32)
+    if (l == APP_LAYOUT_INSTALLED && s && s > out && !_stricmp(s + 1, "current")) {
+#else
+    if (l == APP_LAYOUT_INSTALLED && s && s > out && !strcmp(s + 1, "current")) {
+#endif
+        char up[PATH_N + 16];
+        snprintf(up, sizeof up, "%.*s" SEP "Update%s", (int)(s - out), out,
+#if defined(_WIN32)
+                 ".exe"
+#else
+                 ""
+#endif
+        );
+        if (file_exists(up))
+            *s = 0;
+    }
+    return 0;
+}
+
+/* the pair refused (why said), or 0. Every question both as text and as the system resolves the names
+ * (app_path_lies_in): a folder that is another's under another name (a link, a junction, a subst drive, a share, a
+ * short name) is that folder */
+static int refused(const char *f, const char *t, char *why, size_t wn)
+{
+    /* never a folder that holds the program or its settings, nor a drive's or the system's root */
+    const char *prog = app_path(APP_PATH_PROGRAM);
+#if defined(_WIN32)
+    const int root = strlen(f) <= 3;
+#else
+    const int root = !strcmp(f, "/");
+#endif
+    if (root || app_path_lies_in(app_paths_program_dir(), f) || (*prog && app_path_lies_in(prog, f))) {
+        snprintf(why, wn, "%s holds the program or its settings: it is not moved.", f);
+        return -1;
+    }
+    if (app_path_lies_in(t, f) || app_path_lies_in(f, t)) {
+        snprintf(why, wn, "%s and %s are inside each other. Choose a folder outside the old one.", f, t);
+        return -1;
+    }
+    /* never into the program's own folder: an update or an uninstall would take the files there (the owner's words,
+     * 2026-12-10: the folder refused printed as program_home gives it, by the layout) */
+    char home[PATH_N];
+    if (program_home(home, sizeof home) == 0 && app_path_lies_in(t, home)) {
+        if (app_paths_layout() == APP_LAYOUT_PORTABLE)   /* (the auto-updating portable zip's `current`) */
+            snprintf(why, wn, "Updates replace everything in %s. Choose a folder outside it.", home);
+        else                                             /* (an installed copy's install folder) */
+            snprintf(why, wn, "Uninstalling removes everything in %s. Choose a folder outside it.", home);
+        return -1;
+    }
+    return 0;
+}
+
+int app_move_check(const char *const *from, const char *const *to, int n, char *why, size_t wn)
 {
     if (n < 1 || n > APP_MOVE_PAIRS) {
         snprintf(why, wn, "Too many folders at once.");
-        return NULL;
+        return -1;
     }
+    for (int i = 0; i < n; i++) {
+        char f[PATH_N], t[PATH_N];
+        if (app_path_absolute(from[i], f, sizeof f) != 0 || app_path_absolute(to[i], t, sizeof t) != 0) {
+            snprintf(why, wn, "That is not a folder.");
+            return -1;
+        }
+        if (!app_path_same(f, t) && refused(f, t, why, wn) != 0)
+            return -1;
+    }
+    return 0;
+}
+
+static job *job_make(const char *const *from, const char *const *to, int n, char *why, size_t wn)
+{
+    if (app_move_check(from, to, n, why, wn) != 0)
+        return NULL;
     job *j = (job *)calloc(1, sizeof *j);
     for (int i = 0; i < n; i++) {
         char f[PATH_N], t[PATH_N];
@@ -365,23 +478,6 @@ static job *job_make(const char *const *from, const char *const *to, int n, char
         }
         if (app_path_same(f, t))
             continue;
-        /* never a folder that holds the program or its settings, nor a drive's or the system's root */
-        const char *prog = app_path(APP_PATH_PROGRAM);
-#if defined(_WIN32)
-        const int root = strlen(f) <= 3;
-#else
-        const int root = !strcmp(f, "/");
-#endif
-        if (root || app_path_inside(app_paths_program_dir(), f) || (*prog && app_path_inside(prog, f))) {
-            snprintf(why, wn, "%s holds the program or its settings: it is not moved.", f);
-            free(j);
-            return NULL;
-        }
-        if (app_path_inside(t, f) || app_path_inside(f, t)) {
-            snprintf(why, wn, "%s and %s are inside each other. Choose a folder outside the old one.", f, t);
-            free(j);
-            return NULL;
-        }
         snprintf(j->from[j->n], PATH_N, "%s", f);
         snprintf(j->to[j->n], PATH_N, "%s", t);
         j->n++;

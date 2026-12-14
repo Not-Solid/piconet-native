@@ -29,6 +29,7 @@
 #include "menu_progress.h"
 #include "menu_garage.h"
 #include "menu_pres.h"
+#include "app_paths.h"   /* (app_file_replace) */
 
 /* ---- the game's functions (main.rel; signatures as the generated tree's) ---- */
 extern int32_t fn_1_F7BE4(int16_t id);        /* a machine owned */
@@ -274,10 +275,7 @@ static int write_record(void)
         remove(tmp);
         return -1;
     }
-#if defined(_WIN32)
-    remove(path);   /* (rename does not replace on Windows; the record is rebuilt from the game's if this is lost) */
-#endif
-    if (rename(tmp, path) != 0) {
+    if (app_file_replace(tmp, path) != 0) {   /* (never a moment with neither: app_paths.h) */
         remove(tmp);
         return -1;
     }

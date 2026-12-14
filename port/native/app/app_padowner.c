@@ -373,8 +373,12 @@ static uint32_t po_typing_buttons(void)
     return b;
 }
 
-/* one source's bits: the share of the menu side's owners, a press its owner's for its whole hold */
-static uint32_t po_share(int src, uint32_t now, int (*control)(uint32_t), uint32_t *taken_by)
+/* one source's bits: the share of the menu side's owners, a press its owner's for its whole hold. NOW is every bit down
+ * (held, whatever this frame lets through), OFFER the bits this frame lets through to an owner (a covered page's mask,
+ * a field's letters, the drive's one key). A hold is followed on NOW, so a bit that is held and not offered (masked,
+ * or nobody's) is spent: it is nobody's until let go, and comes back to no owner as a press (fix-2: Space held while
+ * the drive's Esc handed the pad back was the main page's A as the flight landed: PRACTICE opened by itself) */
+static uint32_t po_share(int src, uint32_t now, uint32_t offer, int (*control)(uint32_t), uint32_t *taken_by)
 {
     uint32_t out = 0;
     for (int i = 0; i < 32; i++) {
@@ -388,11 +392,11 @@ static uint32_t po_share(int src, uint32_t now, int (*control)(uint32_t), uint32
          * when the screen lifts, as before the owner: the screen is a cover, no owner of its own presses; the driver's
          * tests press as the menu's first frame comes. An open question for main: pad-owner.md) */
         if (!(M.down[src] & bit) || (M.own[src][i] == PO_PREPARING && owner != PO_PREPARING)) {
-            M.own[src][i] = (uint8_t)owner;
-            if (OWNERS[owner].side == SIDE_MENU)
+            M.own[src][i] = (uint8_t)((offer & bit) ? owner : PO_NOBODY);
+            if ((offer & bit) && OWNERS[owner].side == SIDE_MENU)
                 po_delivered(c, owner);
-        } else if (M.own[src][i] != owner)
-            M.own[src][i] = PO_NOBODY;   /* (its control moved away while held: nobody's until let go) */
+        } else if (M.own[src][i] != owner || !(offer & bit))
+            M.own[src][i] = PO_NOBODY;   /* (its control moved away, or it was not let through, while held: nobody's until let go) */
         if (M.own[src][i] == owner && OWNERS[owner].side == SIDE_MENU)
             out |= bit, taken_by[owner] |= bit;
     }
@@ -422,15 +426,21 @@ static uint32_t po_menu_frame(int setup, int scripted, uint32_t script, uint32_t
     memset(M.takes, 0, sizeof M.takes), memset(M.keys_to, 0, sizeof M.keys_to);
     po_decide(&M.r, setup);
     po_said();
-    uint32_t buttons, sticks = 0, keys = 0;
+    uint32_t buttons, sticks = 0, keys = 0, down[2] = {0, 0};
     s_inside = 1;
     app_input_menu_ports_only(M.r.ports_only);
+    /* (the sources are read in every arrangement, so each control's hold is followed across a hand-over: down[] are the
+     * buttons and keys held whatever this frame lets through) */
     if (scripted)
-        buttons = script;                      /* (a test's: the pads' buttons, routed alike) */
-    else if (M.r.text_pads)
-        buttons = po_typing_buttons();
+        buttons = down[0] = script;            /* (a test's: the pads' buttons, routed alike) */
     else
-        buttons = app_input_menu_sources(&sticks, &keys);
+        buttons = app_input_menu_sources(&sticks, &keys, down);
+    uint32_t offer_buttons = buttons, offer_keys = keys, offer_sticks = sticks;
+    if (M.r.text_pads && !scripted) {
+        offer_buttons = po_typing_buttons();   /* (a field: the pads type, never the keyboard's own port) */
+        offer_sticks = 0;
+        down[0] |= offer_buttons;
+    }
     s_inside = 0;
     uint32_t pointer = 0;
     if (!scripted && !M.r.text_pads && !setup) {
@@ -443,16 +453,20 @@ static uint32_t po_menu_frame(int setup, int scripted, uint32_t script, uint32_t
             pointer = MENU_BTN_BACK;
     }
     if (M.r.text_pads)
-        keys = 0;   /* (a field's: the window's keys are its letters) */
+        offer_keys = 0;   /* (a field's: the window's keys are its letters) */
     /* the drive takes the window's Esc or Backspace as START (no race key: the keyboard's B is Z), no other key */
-    if (M.r.to[PO_KEYS] == PO_DRIVE)
-        keys = keys & MENU_BTN_BACK ? MENU_BTN_START : 0;
+    const int drive_keys = M.r.to[PO_KEYS] == PO_DRIVE;
+    if (drive_keys)
+        offer_keys &= MENU_BTN_BACK;
     if (pads)
-        *pads = buttons | sticks;
-    uint32_t held = po_share(0, buttons, control_of_button, M.takes);
-    held |= po_share(1, sticks, control_of_stick, M.takes);
-    held |= po_share(2, keys, control_of_key, M.keys_to);
-    held |= po_share(3, pointer, control_of_pointer, M.takes);
+        *pads = offer_buttons | offer_sticks;
+    uint32_t held = po_share(0, down[0], offer_buttons, control_of_button, M.takes);
+    held |= po_share(1, sticks, offer_sticks, control_of_stick, M.takes);
+    uint32_t held_keys = po_share(2, down[1], offer_keys, control_of_key, M.keys_to);
+    if (drive_keys && (held_keys & MENU_BTN_BACK))
+        held_keys = (held_keys & ~MENU_BTN_BACK) | MENU_BTN_START, M.keys_to[PO_DRIVE] = MENU_BTN_START;
+    held |= held_keys;
+    held |= po_share(3, pointer, pointer, control_of_pointer, M.takes);
     for (int o = 0; o < PO_OWNERS; o++)
         M.takes[o] |= M.keys_to[o];
     po_count_line(0);

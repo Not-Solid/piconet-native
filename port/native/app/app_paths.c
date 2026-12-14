@@ -180,6 +180,19 @@ int app_paths_make_dirs(const char *dir)
     return make_one(p);
 }
 
+/* (app_paths_move.c's rename_over, moved here for every writer: modeloss-1) */
+int app_file_replace(const char *finished, const char *path)
+{
+#if defined(_WIN32)
+    const int ok = MoveFileExA(finished, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    const int ok = rename(finished, path) == 0;
+#endif
+    if (!ok)
+        remove(finished);
+    return ok ? 0 : -1;
+}
+
 /* ---- the system's folders ---- */
 const char *app_paths_program_dir(void)
 {
@@ -542,6 +555,84 @@ int app_path_file(int kind, const char *name, int make, char *out, size_t n)
         return -1;
     join(out, n, d, name);
     plain(out);
+    return 0;
+}
+
+/* a folder as the system resolves it (links and junctions followed; Windows' short 8.3 names made long, its case the
+ * disk's): its nearest existing folder resolved, the rest of the path kept after it. -1: nothing of it exists */
+static int resolved(const char *path, char *out, size_t n)
+{
+    char p[PATH_MAX_];
+    if (app_path_absolute(path, p, sizeof p) != 0)
+        return -1;
+    size_t cut = strlen(p);
+    for (;;) {
+        const char keep = p[cut];
+        p[cut] = 0;
+        char r[4096];   /* (realpath's PATH_MAX) */
+        int ok = 0;
+        if (folder_here(p)) {
+#if defined(_WIN32)
+            HANDLE h = CreateFileA(p, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                                   FILE_FLAG_BACKUP_SEMANTICS, NULL);
+            if (h != INVALID_HANDLE_VALUE) {
+                const DWORD k = GetFinalPathNameByHandleA(h, r, sizeof r, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+                CloseHandle(h);
+                if (k > 0 && k < sizeof r) {
+                    ok = 1;
+                    if (!strncmp(r, "\\\\?\\UNC\\", 8))   /* (\\?\UNC\server\share: \\server\share) */
+                        memmove(r + 1, r + 7, strlen(r + 7) + 1);
+                    else if (!strncmp(r, "\\\\?\\", 4))
+                        memmove(r, r + 4, strlen(r + 4) + 1);
+                }
+            }
+#else
+            ok = realpath(p, r) != NULL;
+#endif
+        }
+        p[cut] = keep;
+        if (ok) {
+            snprintf(out, n, "%s%s", r, p + cut);
+            plain(out);
+            return 0;
+        }
+        const size_t was = cut;
+        while (cut > 0 && p[cut - 1] != SEP)   /* (one folder up) */
+            cut--;
+        if (cut <= 1)
+            return -1;
+        cut--;
+#if defined(_WIN32)
+        if (cut == 2 && p[1] == ':')
+            cut = 3;   /* (C:\ itself) */
+#endif
+        if (cut >= was)
+            return -1;   /* (the drive's root did not resolve) */
+    }
+}
+/* inner is outer or inside it: as text (app_path_inside), or as the system resolves both (a junction, a link or a
+ * short name that leads into it). Either one counts: an update must never meet a folder of the player's there */
+int app_path_lies_in(const char *inner, const char *outer)
+{
+    if (app_path_inside(inner, outer))
+        return 1;
+    char a[PATH_MAX_], b[PATH_MAX_];
+    return resolved(inner, a, sizeof a) == 0 && resolved(outer, b, sizeof b) == 0 && app_path_inside(a, b);
+}
+
+int app_paths_kept_in(const char *folder, char *why, size_t n)
+{
+    if (!folder || !*folder)
+        return 0;
+    for (int k = 0; k < APP_PATH_KINDS; k++) {
+        const int players = k < APP_PATH_USER_KINDS || k == APP_PATH_USER || k == APP_PATH_PROGRAM || k == APP_PATH_INPUT ||
+                            k == APP_PATH_DISC;
+        if (!players || !P.now[k][0] || !app_path_lies_in(P.now[k], folder))
+            continue;
+        if (why && n)
+            snprintf(why, n, "%s (%s)", s_names[k], P.now[k]);
+        return 1;
+    }
     return 0;
 }
 

@@ -44,6 +44,9 @@ GENERATOR_FILES = ["fma-overrides.tsv", "site-overrides.tsv", "sites.py", "asmgr
                    "units.py"]
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^">]+)[">]', re.M)
 MODULES = [simset.DOL, simset.REL, simset.OPT, simset.WIN, simset.IV] + simset.ORIGINAL
+# the race's closures (simset.ORDER without the program's own `app`): a read of a local before it is set there
+# stops the generator unless portable/uninit-known.tsv judges it
+UNINIT_RACE_CLOSURES = ("step", "frame", "setup", "ghost", "uncertain")
 
 
 def generator_hash() -> str:
@@ -835,6 +838,16 @@ def generate(args, carry: bool = True, redo: Optional[Set[str]] = None) -> int:
             _stop("memory pass: site rows made code it cannot locate (a load, store or cast left in host "
                              "order; write the site as a plain call, e.g. outside a statement expression):\n  "
                              + "\n  ".join("\t".join(map(str, r)) for r in site_unlocated))
+        # a global with no place in the arena whose initialiser holds addresses is left extern, so it links to a
+        # data stub: never a value of the game's. Classic's ATTACH EMBLEM read customize.rel's file-name table
+        # through one (fn_3_11FF0's tbl1): on Windows the stubs' low addresses are not ours to keep unmapped, the
+        # read took the process's own memory as the name and the memory rule stopped the program (0.7.53, fix-2).
+        # Every one is placed in global-places.tsv (its retail place, read off the asm); a new one stops the generator
+        stubbed = [p for p in prob_rows if len(p) >= 2 and "initialised with addresses: left undefined" in p[1]]
+        if stubbed:
+            _stop("memory pass: a global with no place in the arena is initialised with addresses (left extern, it "
+                  "would link to a data stub, which is no value of the game's): place it in global-places.tsv (its "
+                  "retail place, read off the asm):\n  " + "\n  ".join("\t".join(map(str, r[:3])) for r in stubbed))
         # expressions clang could not type (RecoveryExpr: mostly a call whose argument count a site row changed
         # while the unit's prototype kept the decomp's): memrule reads their operands as a call's arguments. Each
         # one is listed in recovery-known.tsv with why that is right; a new one stops the generator, since before
@@ -905,6 +918,42 @@ def generate(args, carry: bool = True, redo: Optional[Set[str]] = None) -> int:
                   "place it in global-places.tsv (its retail place, read off the asm) or list it in "
                   "portable/host-objects-known.tsv with why nothing needs it in the arena:\n  "
                   + "\n  ".join("\t".join(map(str, r[:2])) for r in hnew))
+        # reads of a local before it is set (astpass.uninit_reads: clang's three uninitialized warnings, which the
+        # tree's compile turns off with -w). The console reads whatever the register or stack slot last held; clang
+        # may fold the read to a constant or read a leftover, and the targets may differ: a desync, or a value other
+        # than the console's. fn_1_24A4C's `contact` (the restore's +90 test) was one, held only by clang folding
+        # it to 1 on both targets (wreck-2, 2026-12-09). Every hit in the race's closures is judged against the asm
+        # and listed in portable/uninit-known.tsv (cannot happen / explicit by a site row / open); a new one stops
+        # the generator. Every hit, race or not, is in tables/uninit.tsv.
+        fn_closure = {r[0]: r[4] for r in fn_rows}
+        unit_closures: Dict[str, Set[str]] = {}
+        for r in fn_rows:
+            if r[8]:
+                unit_closures.setdefault(r[8], set()).add(r[4])
+        uk = set()
+        for ln in (HERE / "uninit-known.tsv").read_text().splitlines()[1:]:
+            f = ln.split("\t")
+            if len(f) >= 3 and f[0] and not f[0].startswith("#"):
+                uk.add((f[0], f[1]))
+        un_rows = []
+        for key in sorted(ast.mem):
+            if not key.startswith("src/"):
+                continue
+            rel = key[4:]
+            for fn_, var, line, kind in ast.mem[key].get("uninit") or []:
+                clo = fn_closure.get(fn_) or ",".join(sorted(unit_closures.get(rel, ()))) or "?"
+                un_rows.append([fn_, var, rel, line, kind, clo, "listed" if (fn_, var) in uk else ""])
+        tree.put("tables/uninit.tsv", tsv(["function", "variable", "unit", "line", "warning", "closure",
+                                            "uninit-known.tsv"], un_rows))
+        race_un = [r for r in un_rows if set(r[5].split(",")) & set(UNINIT_RACE_CLOSURES)]
+        unew = [r for r in race_un if not r[6]]
+        print("portable: %d reads of a local before it is set (tables/uninit.tsv), %d in the race's closures, %d of "
+              "them not in portable/uninit-known.tsv" % (len(un_rows), len(race_un), len(unew)))
+        if unew:
+            _stop("reads of a local before it is set, in the race's closures, not in portable/uninit-known.tsv: read "
+                  "each against the asm (which register or stack slot it is, what last wrote it on that path) and "
+                  "make it explicit with a site row, or list it with why it cannot happen:\n  "
+                  + "\n  ".join("\t".join(map(str, r[:6])) for r in unew))
         tree.put("tables/globals.tsv", tsv(["global", "place in the arena", "declarations", "first"],
                                            [[n] + v for n, v in sorted(glob_rows.items())]))
         for rel, c in hcounts.items():

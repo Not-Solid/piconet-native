@@ -72,6 +72,10 @@ MODE_NC_ANY = MODE_ENGINE + 0xC          # the OR of the no-contact rows: 0, the
 MODE_NC = MODE_ENGINE + 0x10             # a seat's no-contact row (bit 0x80000000 >> j)
 MODE_TOUCH = MODE_ENGINE + 0x88          # a seat's contact answers this step, the same order (the pair gate ORs them)
 MODE_CLOCK = MODE_ENGINE + 0x4           # clock_limit in steps (0: none): the game's own timer is skipped
+# side and spin attacks per machine (api 0.7.60, runner mode.h SPIN_OWN ...): bit i of *_OWN seat i has its own value,
+# bit i of *_OFF it is off; else the race's MODE_COMBAT_SPIN / MODE_COMBAT_SIDE. The native combat sites read them
+MODE_SPIN_OWN = MODE_ENGINE + 0xF84
+MODE_SPIN_OFF, MODE_SIDE_OWN, MODE_SIDE_OFF = MODE_SPIN_OWN + 4, MODE_SPIN_OWN + 8, MODE_SPIN_OWN + 12
 MODE_POINTS = MODE_ENGINE + 0x240         # award's points, a word a seat (the results' points page reads them)
 MODE_MOVES = MODE_ENGINE + 0xA80         # a seat's move: +0 1 push, 2 velocity; +4 x, +8 y, +12 z (momentum)
 MODE_MOVE = 16
@@ -360,6 +364,7 @@ MODE_POINTS_PAGE, MODE_STORY_PICTURES, MODE_POINTS_ONLY, MODE_ROLLING, MODE_SAME
 MODE_SPREAD = 512                        # start_gap above 0 or even (mode_hud.h SPREAD; sites_grid.py grid_spread)
 MODE_NO_DISTANCE_LABEL = 1024            # `distance_label off` (mode_hud.h NO_DISTANCE_LABEL; sites_modehud.py)
 MODE_NO_RESULTS_TIMES = 2048             # `results_times off` (mode_hud.h NO_RESULTS_TIMES; sites_modehud.py)
+MODE_NO_CLOCK_BEEPS = 16384              # `clock_beeps off` (mode_hud.h NO_CLOCK_BEEPS; sites_modehud.py mode_beep)
 MODE_VERSUS_WORDS = 8192                 # a race that is not a practice: the game's versus words on the results (mode_hud.h VERSUS_WORDS; native only)
 MODE_HUD_RANK = MODE_HUD + 8             # not 0: the viewed racer's RANK is hidden, the rank icons with it (mode_hud.h)
 MODE_HUD_FACES = MODE_HUD + 0xC8         # not 0: the faces board is not drawn (mode_hud.h)
@@ -376,10 +381,11 @@ MODE_HUD_START_GAP = MODE_HUD + 0x290  # start_gap's metres, binary32; 0.0 under
 MODE_HUD_SCORE, MODE_HUD_SCORE_LABEL, MODE_HUD_SCORE_TEXT = MODE_HUD + 0x298, MODE_HUD + 0x29C, MODE_HUD + 0x2A0  # SCORE: the number + 1 (0: none), the label's address, the default label (mode_hud.h WINDOW_SCORE)
 MODE_HUD_SCORE_FONT = MODE_HUD + 0x2A8  # the label's font, the game's font number (mode_hud.h WINDOW_SCORE_FONT)
 MODE_HUD_TEXT, MODE_HUD_TEXT_FONT = MODE_HUD + 0x2AC, MODE_HUD + 0x2B0  # TEXT: the text's address (0: none) and its font, the game's font number (mode_hud.h WINDOW_TEXT)
+MODE_HUD_SCORE_TIME = MODE_HUD + 0x2B4  # not 0: SCORE's number is a time in thousandths, drawn as the race time is (show_time, api 0.7.60; mode_hud.h WINDOW_SCORE_TIME)
 MODE_HUD_MOVE = MODE_HUD + 0x300     # not 0: the classic HUD's moves are on, the sites of sites_hudmove.py call the host; bit 2: the faces board hidden (hud_move.cpp)
 MODE_HUD_TAG_LOOKS = MODE_HUD + 0x340  # each `tag` text's settings (nametags.py), 20 bytes a text from text 1: five floats, the range squared, 1 / (range^2 - near^2), MAX size x 40, MIN size, MAX size (mode_hud.h WINDOW_TAG_LOOKS)
 assert MODE_HUD_OBJECTS + 8 <= MODE_HUD_START_GAP and MODE_HUD_START_GAP + 4 <= MODE_HUD_SCORE and MODE_HUD_SCORE_TEXT + 8 <= MODE_HUD_SCORE_FONT
-assert MODE_HUD_TEXT_FONT + 4 <= MODE_HUD_MOVE and MODE_HUD_MOVE + 4 <= MODE_HUD_TAG_LOOKS and MODE_HUD_TAG_LOOKS + 8 * 20 <= RACE
+assert MODE_HUD_TEXT_FONT + 4 <= MODE_HUD_SCORE_TIME and MODE_HUD_SCORE_TIME + 4 <= MODE_HUD_MOVE and MODE_HUD_MOVE + 4 <= MODE_HUD_TAG_LOOKS and MODE_HUD_TAG_LOOKS + 8 * 20 <= RACE
 assert MODE_HUD_GHOSTS + 30 * 8 <= MODE_HUD + 0x270 and MODE_HUD_OBJECTS + 8 <= RACE  # (0x270: the DISTANCE stand-ins)
 assert MODE_HUD_GAP + 0x14 <= MODE_HUD_TAGS and MODE_HUD_TAG_TEXTS + 8 * MODE_HUD_TAG_TEXT <= MODE_HUD_GHOSTS and MODE_HUD_GHOSTS + 30 * 8 <= RACE
 assert COURSE_NAME + NAME_SIZE <= MODE_HUD and MODE_HUD_LOOKS + 32 <= MODE_HUD_TINTS and MODE_HUD_TINTS + 30 * 4 <= MODE_HUD + 0x100 <= RACE

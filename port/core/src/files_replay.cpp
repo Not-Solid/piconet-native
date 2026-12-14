@@ -58,15 +58,25 @@ bool SeatSeenFrom(const std::string& path, u32 mask, u32* seat)
 // into the recording it was made of (`compact` says so; its steps between the whole checksums hold their folded
 // byte). false, with a line in the log, for a compact file that does not read; a file that cannot be read, or one over
 // `most` bytes, is no bytes (each reader then says what it refuses).
-bool ReadReplayFile(const std::string& path, size_t most, std::vector<u8>* data, bool* compact)
+namespace
+{
+// A replay file's bytes as they are (a file that cannot be read, or one over `most` bytes, is no bytes); whether it is a
+// compact file (version 8).
+bool ReadReplayBytes(const std::string& path, size_t most, std::vector<u8>* data)
 {
   File f(path, "rb");
   const size_t size = f.GetSize();
   data->assign(size <= most ? size : 0, 0);
   if (!f.IsOpen() || data->empty() || !f.ReadBytes(data->data(), data->size()))
     data->clear();
-  *compact = data->size() >= replay::COMPACT_HEAD && std::memcmp(data->data(), replay::MARK.data(), 4) == 0 &&
-             ((*data)[4] << 8 | (*data)[5]) == replay::COMPACT_VERSION;
+  return data->size() >= replay::COMPACT_HEAD && std::memcmp(data->data(), replay::MARK.data(), 4) == 0 &&
+         ((*data)[4] << 8 | (*data)[5]) == replay::COMPACT_VERSION;
+}
+}  // namespace
+
+bool ReadReplayFile(const std::string& path, size_t most, std::vector<u8>* data, bool* compact)
+{
+  *compact = ReadReplayBytes(path, most, data);
   if (!*compact)
     return true;
   std::vector<u8> expanded;
@@ -404,18 +414,46 @@ bool ReadRecording(const std::string& path, Recording* out)
   return true;
 }
 }  // namespace net
+// A compact file's summary comes from its parts (replay::ReadCompact): its steps are not unpacked, so that a list of
+// replays costs what its files are, not what their recordings would be.
 bool ReplayInfo(const std::string& path, std::string* json, std::string* error)
 {
   std::vector<u8> data;
-  bool compact = false;
-  const bool expanded = ReadReplayFile(path, replay::MAX_BYTES, &data, &compact);
-  const replay::Parts p = replay::Parse(data.data(), expanded ? data.size() : 0);
-  if (!p.marked || !replay::Played(p.version) || !p.frames || !p.frames_marked)
+  const bool compact = ReadReplayBytes(path, replay::MAX_BYTES, &data);
+  u32 version = 0, seat = 0, mask = 0;
+  size_t steps = 0;
+  bool whole = false, lineup = false;
+  std::string header, tail;
+  bool has_tail = false;
+  if (compact)
   {
-    *error = path + " is no replay of a version the game plays (2 to 8), or ends before its frames";
-    return false;
+    replay::CompactParts c;
+    std::string why;
+    if (!replay::ReadCompact(data.data(), data.size(), &c, &why))
+    {
+      *error = path + " is a compact replay (version 8) that does not read: " + why;
+      return false;
+    }
+    version = replay::COMPACT_VERSION, seat = c.seat, mask = c.mask, steps = c.steps, whole = true, lineup = true;
+    header.assign(c.header.begin(), c.header.end());
+    has_tail = c.end != data.size();
+    if (has_tail)
+      tail.assign(data.begin() + c.end, data.end() - replay::RESULTS_TAIL);
   }
-  const std::string header(data.begin() + p.HeaderAt(), data.begin() + p.FramesAt());
+  else
+  {
+    const replay::Parts p = replay::Parse(data.data(), data.size());
+    if (!p.marked || !replay::Played(p.version) || !p.frames || !p.frames_marked)
+    {
+      *error = path + " is no replay of a version the game plays (2 to 9), or ends before its frames";
+      return false;
+    }
+    version = p.version, seat = p.seat, mask = p.mask, steps = p.Steps(), whole = p.Whole(), lineup = p.lineup;
+    header.assign(data.begin() + p.HeaderAt(), data.begin() + p.FramesAt());
+    has_tail = p.results;
+    if (has_tail)
+      tail.assign(data.begin() + p.results_at, data.begin() + p.results_at + p.results_length);
+  }
   picojson::value root, results;
   if (boot::TooDeep(header) || boot::TooLarge(header) || !picojson::parse(root, header).empty() ||
       !root.is<picojson::object>())
@@ -423,17 +461,15 @@ bool ReplayInfo(const std::string& path, std::string* json, std::string* error)
     *error = path + ": its header is no JSON object";
     return false;
   }
-  const std::string tail = p.results ? std::string(data.begin() + p.results_at,
-                                                   data.begin() + p.results_at + p.results_length) : "";
   const bool has_results =
-      p.results && !boot::TooDeep(tail) && !boot::TooLarge(tail) && picojson::parse(results, tail).empty();
+      has_tail && !boot::TooDeep(tail) && !boot::TooLarge(tail) && picojson::parse(results, tail).empty();
   std::string seats;
   for (u32 i = 0; i < 32; ++i)
-    if (p.mask >> i & 1)
+    if (mask >> i & 1)
       seats += (seats.empty() ? "" : ",") + std::to_string(i);
   *json = std::format("{{\"version\":{},\"compact\":{},\"seat\":{},\"mask\":{},\"seats\":[{}],\"steps\":{},\"whole\":{},"
                       "\"lineup\":{},\"header\":{},\"results\":{}}}",
-                      compact ? replay::COMPACT_VERSION : p.version, compact, p.seat, p.mask, seats, p.Steps(), p.Whole(), p.lineup, root.serialize(),
+                      version, compact, seat, mask, seats, steps, whole, lineup, root.serialize(),
                       has_results ? results.serialize() : "null");
   return true;
 }

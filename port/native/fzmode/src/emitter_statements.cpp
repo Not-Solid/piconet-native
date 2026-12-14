@@ -128,6 +128,7 @@ void ModeEmitter::AssignField(const ModeAssign& assign, const ModeField& field) 
         auto liveRead = RaceRead(field.Field);
         if (!liveRead) throw NoMatch();
         Work(assign, At(live->Args, 0), "race." + field.Field, [&] { Op(ModeOp::RaceRead, {int64_t(liveRead->Id)}); });
+        Used.emplace(live->Id, assign.Line);
         Op(ModeOp::Action, {int64_t(live->Id)});
         return;
     }
@@ -303,9 +304,9 @@ void ModeEmitter::Act(const ModeActionStatement& statement) {
     auto action = Action(statement.Action);
     if (!action) throw NoMatch();
     std::vector<ExprP> arguments = statement.Arguments;
-    // show_score's label and font are optional, as show_text's font is: a trailing argument left out is a blank literal,
-    // which the loop below pushes as 0
-    if (action->Id == ModeAction::ShowScore || action->Id == ModeAction::ShowText) {
+    // show_score's (and show_time's) label and font are optional, as show_text's font is: a trailing argument left out is
+    // a blank literal, which the loop below pushes as 0
+    if (action->Id == ModeAction::ShowScore || action->Id == ModeAction::ShowTime || action->Id == ModeAction::ShowText) {
         while (arguments.size() >= 2 && arguments.size() < action->Args.size()) {
             auto blank = std::make_shared<ModeLiteral>(statement.Line, ModeType::Int, 0, "");
             _made.push_back(blank);
@@ -316,7 +317,7 @@ void ModeEmitter::Act(const ModeActionStatement& statement) {
         throw ModeCompileException(statement.Line, action->Name + " takes " + Str(int64_t(action->Args.size())) + " argument" +
                                                        (action->Args.size() == 1 ? "" : "s") + ", not " + Str(int64_t(arguments.size())));
     }
-    bool scoreOrText = action->Id == ModeAction::ShowScore || action->Id == ModeAction::ShowText;
+    bool scoreOrText = action->Id == ModeAction::ShowScore || action->Id == ModeAction::ShowTime || action->Id == ModeAction::ShowText;
     for (size_t i = 0; i < arguments.size(); i++) {
         auto& argument = arguments[i];
         auto literal = As<ModeLiteral>(argument);
@@ -339,7 +340,7 @@ void ModeEmitter::Act(const ModeActionStatement& statement) {
             Choice(*argument, choice->second, action->Name);
             continue;
         }
-        if ((action->Id == ModeAction::Tag && i == 1) || (action->Id == ModeAction::ShowScore && i == 2) ||
+        if ((action->Id == ModeAction::Tag && i == 1) || ((action->Id == ModeAction::ShowScore || action->Id == ModeAction::ShowTime) && i == 2) ||
             (action->Id == ModeAction::ShowText && i == 1)) {
             Push(literal && literal->Text.empty() ? 0 : TagText(*argument, action->Name));
             continue;
@@ -375,6 +376,7 @@ int ModeEmitter::TagText(const ModeExpr& expr, const std::string& word) {
     if (!text) {
         throw ModeCompileException(expr.Line, word == "tag"         ? "tag takes its text in quotes: tag s, \"BOMB\";"
                                               : word == "show_text" ? "show_text takes its text in quotes: show_text s, \"GO\";"
+                                              : word == "show_time" ? "show_time takes its label in quotes: show_time s, n, \"BEST\";"
                                                                     : "show_score takes its label in quotes: show_score s, n, \"KOS\";");
     }
     if (auto refused = ModeTagTexts::Refusal(text->Text)) {

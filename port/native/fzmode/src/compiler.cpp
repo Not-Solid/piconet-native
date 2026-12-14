@@ -188,6 +188,7 @@ public:
         auto clock = _emitter->Used.find(ModeAction::ShowClock);
         if (clock != _emitter->Used.end() && Has(ModeSetup::ClockLimit))
             throw ModeCompileException(clock->second, "show_clock and clock_limit both write the game's clock: a mode has one or the other");
+        ClockAndLapsWords(items);
         SoloWords(items);
         MachineWords(items);
         StartGapWords(items);
@@ -512,6 +513,29 @@ private:
                 if (!found) NoMatch();
                 throw ModeCompileException(item.Line, other + " and " + name +
                                                           ": one of them (course pins one course, courses lists the ones it may race on)");
+            }
+    }
+
+    // The race's clock and laps as properties (api 0.7.60): race.clock_limit and time_up move and end the clock
+    // clock_limit starts, so a mode with either has clock_limit; race.laps changes the laps of a race with a finish line,
+    // which laps unlimited (0, a race type of its own) is not.
+    void ClockAndLapsWords(const std::vector<ItemP>& items) {
+        const bool clock = Has(ModeSetup::ClockLimit);
+        auto limit = _emitter->Used.find(ModeAction::RaceClockLimit);
+        if (limit != _emitter->Used.end() && !clock)
+            throw ModeCompileException(limit->second, "race.clock_limit moves the race's clock: a mode with it needs clock_limit, the clock's start");
+        for (auto& i : items)
+            if (auto rule = As<ModeRuleItem>(i); rule && rule->Event == "time_up") {
+                if (!clock) throw ModeCompileException(rule->Line, "time_up comes when the race's clock runs out: a mode with it needs clock_limit");
+                break;
+            }
+        auto laps = _emitter->Used.find(ModeAction::RaceLaps);
+        if (laps == _emitter->Used.end()) return;
+        for (auto& s : _setups)
+            if (s.Id == ModeSetup::Laps) {
+                if (!s.Arguments.empty() && !s.Arguments[0].FromParam && s.Arguments[0].Value == 0)
+                    throw ModeCompileException(laps->second, "race.laps changes the laps to the finish line, and laps unlimited has none: a race with no finish line is a race type of its own");
+                break;
             }
     }
 

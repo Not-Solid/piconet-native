@@ -825,7 +825,9 @@ bool prepare(const Entry& e, const Entry::List& l, const Row& r, const uint32_t*
         continue;
       }
       words[n] = slot_of(t->live.get());
-      ready = ready && g_texSlots[words[n]].view != 0;
+      // (ltflick-1) a texture bound and not yet sampled (its texels uploaded in this frame: a hook's animation names a new one each
+      // frame, Lightning's haze) is drawn as every other: its slot listed, its view put at the walk's marker after the upload
+      // (entries_walk, render1-vk114). Its rows left out instead dropped the course's hooked meshes at each texture's first sight
     }
     std::memcpy(dst + 4, words, sizeof words);  // (the head's vec4 1 and 2)
   }

@@ -65,7 +65,8 @@ int main(int argc, char** argv)
     tv::Card a{"Mute City: Twist Road", "Quick Play", 3, 2, 0.5, false}, b{"Big \"Blue\"", "Knockout", std::nullopt, 2, 0.5, true};
     n.cards = {a, b};
     s.next = n;
-    tv::Seen::Results r{"Mute City: Twist Road", "Quick Play", 3, {}};
+    tv::Seen::Results r;
+    r.course = "Mute City: Twist Road", r.mode = "Quick Play", r.laps = 3;
     tv::Row first;
     first.place = 1, first.name = "RACER", first.machine = "Blue Falcon", first.timeMs = 105300;
     tv::Row out;
@@ -81,6 +82,21 @@ int main(int argc, char** argv)
            "the cards: laps when known, escaped text, the drawn card");
     Expect(Has(j, "{\"place\": 1, \"name\": \"RACER\", \"machine\": \"Blue Falcon\", \"timeMs\": 105300}"), "a finished row");
     Expect(Has(j, "{\"place\": 2, \"machine\": \"Wild Goose\", \"ko\": true}"), "a row without a name, out");
+    Expect(!Has(j, "\"heads\"") && !Has(j, "\"final\""), "no heads and no final when the results name none (final)");
+    // a mode's columns and results that may still change: heads, final false, a row still racing with its cells
+    r.heads = {"Lap", "Time"};
+    r.final = false;
+    tv::Row racing;
+    racing.place = 3, racing.machine = "Golden Fox", racing.running = true, racing.cells = {"2", "1:05.300"};
+    r.rows = {first, racing};
+    s.results = r;
+    const std::string k = tv::Json(s, 2);
+    Expect(Has(k, "\"laps\": 3, \"heads\": [\"Lap\", \"Time\"], \"final\": false, \"rows\": ["), "heads and final false, in order");
+    Expect(Has(k, "{\"place\": 3, \"machine\": \"Golden Fox\", \"running\": true, \"cells\": [\"2\", \"1:05.300\"]}"),
+           "a row still racing, with the mode's cells");
+    r.final = true;
+    s.results = r;
+    Expect(Has(tv::Json(s, 3), "\"final\": true"), "final true once the places hold");
   }
   {   // written whole, over an old file
     const std::string path = dir + "/state.json";

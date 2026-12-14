@@ -4,7 +4,7 @@
 //   - The tower: every racer's colour and name from the race's set-up (timeline.cpp SetupColours: the colours the
 //     course map's dots have too; a seat the set-up names none of goes by its machine's name), its gap to the leader
 //     (fzgx/observer.h GapOf, from the race's front kept a step shown at a time), the leader's lap of the race's laps
-//     (the race block's laps, memmap RACE_LAPS) and the racers still racing.
+//     (the race's laps now, mode::Laps: a mode may change them) and the racers still racing.
 //   - The racer card, for the racer followed: its machine's name (by the race block's machine of its seat,
 //     fzgx/observer.h MachineName), its speed (+0x17C, km/h, what the game's speedometer
 //     draws), the lap it is on and that lap's time (its progress record's +0x160), or once it has
@@ -24,6 +24,7 @@
 
 #include "net_internal.h"
 #include "files.h"
+#include "mode.h"
 
 #include "fzgx/observer.h"
 
@@ -43,7 +44,7 @@ constexpr u32 BLOCK = game::MACHINE_SIZE, PROGRESS = game::MACHINE_PROGRESS, FIN
 constexpr u32 SPEED = game::MACHINE_SPEED;  // in a racer's block
 constexpr u32 LAP_LENGTH = game::PROGRESS_LAP_LENGTH, LAPS_DONE = game::PROGRESS_LAPS, LAP_TIME = game::PROGRESS_LAP_TIME,
               LAPS_SUM = game::PROGRESS_LAP_SUM;  // in a progress record
-constexpr u32 RACE_LAPS = 16, RACE_MACHINES = 32;  // in the race block: the laps; the seats' machines (files_match.cpp)
+constexpr u32 RACE_MACHINES = 32;  // in the race block: the seats' machines (files_match.cpp)
 
 // A time record (frames, fraction, minutes, seconds, milliseconds: port/facts/machine-state.csv) in milliseconds.
 u32 Ms(Guest& g, u32 at)
@@ -120,7 +121,7 @@ void ObserverFill(Guest& g, Session& s, SpectatorShow& show, const sp::Racers& r
     row.colour = o.colour[row.seat];
     Put(row.name, o.name[row.seat][0] != 0 ? o.name[row.seat].data() : o.machine[row.seat].data());
   }
-  show.laps = g.Read32(boot::RACE + RACE_LAPS);
+  show.laps = mode::Laps(g);
   show.lap = ob::LapOf(show.count != 0 ? show.rows[0].laps : 0, show.laps);
   show.racing = ob::Racing(stand.data(), count);
   show.view = static_cast<u32>(c.view());

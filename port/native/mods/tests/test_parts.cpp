@@ -256,6 +256,37 @@ TEST(TheSameModImportedAgainReplacesItselfWithTheNewTicks)
   CHECK_EQ(ModLibrary::ReadManifest((fs::path(f.Mods()) / f.mod->id).string())->PartsOn(), std::set<std::string>{"Story"});
 }
 
+// (modeloss-1) a mod imported again while its old folder cannot be removed whole (a folder in it that cannot be emptied:
+// a file held, no rights): the new one is in, or the old one is as it was; never neither. Until modeloss-1 the old folder
+// was removed first: what could be removed went (its manifest too), the import failed, and the mod was lost.
+TEST(AModImportedAgainNeverLosesBothWhenTheOldFolderCannotBeRemovedWhole)
+{
+  Fixture f;
+  REQUIRE(f.Imported());
+  const fs::path old = fs::path(f.Mods()) / f.mod->id;
+  const fs::path locked = old / "locked";
+  WriteFile(locked / "kept.bin", B("kept"));
+  std::vector<fs::path> before;
+  for (const auto& e : fs::recursive_directory_iterator(old))
+    if (e.is_regular_file())
+      before.push_back(fs::relative(e.path(), old));
+  fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);
+  const auto again = ModImport::Import(*f.survey, {"Story"}, f.disc, f.Mods());
+  // (the rights back wherever the locked folder is now, so the temporary folder goes)
+  for (const fs::path& p : {locked, fs::path(f.Mods()) / (f.mod->id + ".old") / "locked"})
+    if (std::error_code e; fs::exists(p, e))
+      fs::permissions(p, fs::perms::owner_all, fs::perm_options::replace, e);
+  const auto manifest = ModLibrary::ReadManifest(old.string());
+  const bool in = again.mod && manifest && manifest->PartsOn() == std::set<std::string>{"Story"};
+  bool whole = !again.mod && manifest.has_value();
+  for (const fs::path& r : before)
+    whole = whole && fs::exists(old / r);
+  CHECK(in || whole);
+  // the old one aside (when it could not all be removed) is never listed as a mod
+  const auto listed = ModLibrary(f.Mods()).Read();
+  CHECK_EQ(static_cast<int>(listed.size()), 1);
+}
+
 TEST(AModOfTheFirstFormLoadsAndPlaysAsItWas)
 {
   // as the launcher of 2026-11-03 wrote it (a real one's shape: D:\FZero\v060-launcher-g\data\Mods\679ec6437203)

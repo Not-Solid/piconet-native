@@ -239,8 +239,12 @@ static void rt_cam(void)
     want[n++] = SIM_TEXT(0x90E0);
     want[n++] = SIM_TEXT(0xEE44);
     if (phase >= 0x29) {
-        if (sim_img_control(520) != 0)
+        /* 1 boosting on the first lap; 2 (a mode of api 0.7.60 without `boost_start on`, boot.cpp) not, in every race
+         * type: the free run's own flag (fn_1_36330, race type 3) cleared */
+        if (sim_img_control(520) == 1)
             sim_s32(SIM_RULE, sim_g32(SIM_RULE) | 0x10u);
+        else if (sim_img_control(520) == 2)
+            sim_s32(SIM_RULE, sim_g32(SIM_RULE) & ~0x10u);
         want[n++] = SIM_TEXT(0x15E1E8);
         want[n++] = SIM_TEXT(0x9A5CC);
         want[n++] = SIM_TEXT(0x58694);

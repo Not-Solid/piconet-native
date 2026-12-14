@@ -474,6 +474,34 @@ class Macros(unittest.TestCase):
 
 
 @unittest.skipUnless(CLANG, "needs clang (PORTABLE_CLANG)")
+class UninitReads(unittest.TestCase):
+    """astpass.uninit_reads: a local read before it is set, by function and variable (portable.py's gate)."""
+
+    def reads(self, src: str):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="portable-uninit-") as tmp:
+            t = Path(tmp)
+            (t / "prelude.h").write_text(astpass.PRELUDE)
+            (t / "u.c").write_text(src)
+            r = astpass.run_file({"clang": CLANG, "prelude": str(t / "prelude.h"), "includes": [], "funclike": [],
+                                  "rel": "u.c", "path": str(t / "u.c"), "off": [], "roots": [], "asm": None})
+        return [x[:2] + [x[3]] for x in r["mem"]["uninit"]]
+
+    def test_contact_shape(self):
+        # fn_1_24A4C's shape: set on one branch, read after it
+        src = "int f(int a, int b) {\n    int contact;\n    if (a) {\n        contact = 1;\n    }\n" \
+              "    return b && contact != 0;\n}\n"
+        self.assertEqual(self.reads(src), [["f", "contact", "conditional-uninitialized"]])
+
+    def test_sometimes_and_set(self):
+        src = "int g(int a) {\n    int v;\n    if (a) v = 2;\n    if (a > 3) return 0;\n    return v;\n}\n" \
+              "int h(int a) {\n    int v = 0;\n    if (a) v = 2;\n    return v;\n}\n"
+        got = self.reads(src)
+        self.assertEqual([x[:2] for x in got], [["g", "v"]])
+        self.assertIn(got[0][2], ("sometimes-uninitialized", "conditional-uninitialized"))
+
+
+@unittest.skipUnless(CLANG, "needs clang (PORTABLE_CLANG)")
 class Memory(unittest.TestCase):
     """The memory rule (memrule.py, stage 2's sim_mem.h): retail memory is big-endian, pointers in it 4 bytes."""
 
