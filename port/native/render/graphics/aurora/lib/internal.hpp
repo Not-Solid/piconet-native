@@ -252,8 +252,9 @@ private:
 class ByteBuffer {
 public:
   constexpr ByteBuffer() noexcept = default;
+  // (an allocation that fails gives an empty buffer: data() nullptr, size() 0)
   explicit ByteBuffer(size_t size) noexcept
-  : m_data(static_cast<uint8_t*>(calloc(1, size))), m_length(size), m_capacity(size) {}
+  : m_data(static_cast<uint8_t*>(calloc(1, size))), m_length(m_data ? size : 0), m_capacity(m_data ? size : 0) {}
   explicit ByteBuffer(uint8_t* data, size_t size) noexcept : m_data(data), m_capacity(size), m_owned(false) {}
   ~ByteBuffer() noexcept { release(); }
 
@@ -346,6 +347,9 @@ private:
       clear();
     } else if (m_data == nullptr) {
       m_data = static_cast<uint8_t*>(zeroed ? calloc(1, size) : malloc(size));
+      if (m_data == nullptr) {
+        abort();  // (no memory: stop here, never write through a null pointer)
+      }
       m_owned = true;
     } else if (size > m_capacity) {
       if (!m_owned) {
@@ -355,6 +359,9 @@ private:
         size = m_capacity * 2;
       }
       m_data = static_cast<uint8_t*>(realloc(m_data, size));
+      if (m_data == nullptr) {
+        abort();  // (no memory: stop here, never write through a null pointer)
+      }
       if (zeroed) {
         memset(m_data + m_capacity, 0, size - m_capacity);
       }

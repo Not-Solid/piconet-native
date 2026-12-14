@@ -274,6 +274,22 @@ fzgx_pool_native_lbl_3_data_1A40_on	customize:.data	0x32B0	fn_3_E6F8: addi r7, r
 fzgx_pool_native_lbl_3_data_1A40_off	customize:.data	0x32BC	fn_3_E6F8: addi r7, r29, 0x187c
 fzgx_pool_native_lbl_3_data_1A40_fmt2	customize:.data	0x32C8	after _off (0x32BC + 12): the decomp's pools in retail order
 fzgx_pool_native_lbl_3_data_1A40_file	customize:.data	0x32DC	fn_3_11FF0: r28 = lbl_3_data_1A40; addi r5, r28, 0x189c
+# Classic's emblem pages (fix-2, 2026-12-09): customize.rel's tables of addresses (one string a language, lwzx by language << 2) that had no
+# place: left extern, they linked to data stubs, which on Windows read the process's own low memory (0.7.53, ATTACH EMBLEM: fn_3_11FF0
+# passed fn_1_45730 a word of it as the file's name and the memory rule stopped the program). Read off dtk's disassembly at d81aab3f0
+fzgx_pool_native_lbl_3_data_1A40_tbl1	customize:.data	0x3308	fn_3_11FF0: r28 = lbl_3_data_1A40; addi r3, r28, 0x18c8; lwzx r3, r3, (language << 2); bl fn_1_45730 (six words relocated to lbl_3_data_32F4, then lbl_3_data_3320's text: the union's 11 words)
+fzgx_pool_native_lbl_3_data_1A40_tbl2	customize:.data	0x3334	fn_3_11FF0: addi r3, r28, 0x18f4; lwzx r3, r3, (language << 2); bl fn_1_45730 (six words relocated to lbl_3_data_3320)
+fzgx_pool_native_lbl_3_data_1A40_texts	customize:.data	0x1EBC	fn_3_E6F8: r29 = lbl_3_data_1A40; addi r8, r29, 0x47c (twelve words relocated: lbl_3_data_1EA4, 1A6C x4, 1EA8, 1EB0, 1A6C x4, 1EB4)
+fzgx_pool_init_fzgx_text_240	customize:.data	0x1C80	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x240; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_27C	customize:.data	0x1CBC	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x27c; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_2B8	customize:.data	0x1CF8	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x2b8; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_304	customize:.data	0x1D44	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x304; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_354	customize:.data	0x1D94	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x354; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_3A4	customize:.data	0x1DE4	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x3a4; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_3F8	customize:.data	0x1E38	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x3f8; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_text_44C	customize:.data	0x1E8C	fn_3_CE94: r29 = lbl_3_data_1A40; addi r4, r29, 0x44c; lwzx r4, r4, (language << 2) (six words relocated)
+fzgx_pool_init_fzgx_data_4	customize:.data	0x1A44	fn_3_CE94's pools are named by their offset from lbl_3_data_1A40 (each text_N above at its addi): 0x23C bytes from 0x1A44 end where text_240 begins
+fzgx_pool_init_fzgx_data_464	customize:.data	0x1EA4	the same naming: 0x1408 bytes from 0x1EA4 end at 0x32AC, where fzgx_pool_init_fzgx_format begins
 fzgx_pad_7EE40	customize:.bss	0x7EE40	emb_paste_editor.c: the TU's .bss from lbl_3_bss_7EDC0 in retail order, the pad named by its offset
 fzgx_pad_9F664	customize:.bss	0x9F664	the same
 fzgx_pad_9F6B4	customize:.bss	0x9F6B4	the same

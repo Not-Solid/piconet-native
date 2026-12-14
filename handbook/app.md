@@ -127,6 +127,8 @@ units (`app_core.cpp`, `app_modes.cpp`, `app_balance.cpp`, `app_mods.cpp`, `app_
   lock and allocates nothing (words made in `app_crash_begin`); the dump's start and the box run on the crash's own
   thread. Until 2026-11-19 the dump was written in-process: the writer suspended every thread and then waited on a
   lock one held (0-byte dump, the process alive to its cap: 3 of 8 faults of a test, native/crash-path).
+  The sim's own stops (sim_arena.c `sim_missing` "MISSING", `sim_mem_fault` "MEMORY RULE BROKEN": exit 71, 72) call the
+  same hook before their exit, so they end as a fault does (line, dump, message); before fix-2 (0.7.53) they ended silently.
   Faults handled in front of the reporter (worker and replay front `OnFault`, page guards, app_partial.cpp) never reach
   it. Test: `APP_TEST_CRASH=FRAME[,game|thread|trap|nested|heaplock]`, `APP_TEST_CRASH=end[,gone]` (at the program's
   end, after its handlers; `gone`: the crash's thread ended first) (logged). README "A crash, and the last resort on Linux".
@@ -565,6 +567,16 @@ line; the round trip at the start only (the signal action is the process's).
   first step (`RESUME_HELD`). The owner: "if I hold A before the race begins there is no acceleration". Log: `input:
   port N: GO with buttons ... down`. Every race of the program; not behind a switch, and the exactness gate was not
   run with it.
+- The menu side's hand-overs (fix-2): a key or button held as the pad's owner changes (the drive to the menu, a race to
+  our pause menu, a field or the chat closing, the preparing screen aside) is no press for the new owner until let go
+  once. `app_padowner.c` `po_share` follows each hold on everything held (`app_input_menu_sources` `down[]`: the pads'
+  buttons with the keyboard port's that a covered page leaves out, the window's keys before the page's mask), and a
+  held bit a frame does not let through (a covered page's mask, a field's letters, the drive's keys but Esc) is spent
+  until let go. A press after the hand-over acts in its own frame. Before, the drive's and a field's keys were cut
+  before the owner saw them, so Space held through the drive was the main page's A at its Esc (PRACTICE opened by
+  itself, 0.7.53). Test: `driver/tests/bugs/test_held_across_handover.py`. Within one owner a page's presses are
+  menu.c's edges (`menu_input`), so a held key never presses again there; a hold that fills on `held` alone (the
+  lobby's B held to leave, `mo_leave_hold`) still counts a B carried over from a closed sheet (Known open).
 - The game's own controller options (button settings, stick calibration, dead zones, saved in the game's record) reach
   a race of the core's by `boot.cpp WriteControllerOptions` and the menu's race driven by `DriveControllerOptions`
   (app_step.c, from X on, the save read again at each X; log `fzgx: controller options for the menu's race driven`).
@@ -600,6 +612,21 @@ line; the round trip at the start only (the signal action is the process's).
   (the player's key for the server's tag, `app_settings_player_key`).
 - Moving a folder: `app_paths_move.c` (`app_move_start`, `app_move_now`): copy, read back, compare, remove; links never
   entered, copied or removed. `app_copy_now`: the same copy with nothing removed (the first start's take-over).
+  Refusals (`app_move_check`, asked by `job_make` and by a menu before it writes a choice), each by `app_path_lies_in`
+  (text, or resolved: a link, junction, subst drive, share or 8.3 name of a folder is that folder): the folders inside
+  each other, a source holding the program or settings, a destination inside the program's own folder (Velopack's
+  `current`; an installed copy's whole Velopack root, which the uninstall removes; none for portable.txt or `--data`).
+  The words are the owner's (2026-12-10), the folder printed as `program_home` gives it: the portable zip's
+  "Updates replace everything in CURRENT. Choose a folder outside it.", an installed copy's "Uninstalling removes
+  everything in ROOT. Choose a folder outside it."; an old file that is the new one under another name "FILE is already
+  in the new folder. Nothing was removed." Options > STORAGE says the check's line before its question
+  (menu_storage.c `refused`).
+  An old file goes only when its new one is another file (`same_file`: volume serial + file index, device + inode),
+  asked when a file is found there, at the check and at the remove. Test `tools/paths_move_test.c` (both platforms).
+- Replacing a file: written whole beside its place, then `app_file_replace(finished, path)` (`app_paths.c`: Windows
+  `MoveFileExA` REPLACE_EXISTING | WRITE_THROUGH, POSIX `rename`; on failure the old file stays and the finished one
+  goes). Never `remove(path)` then `rename`: a rename that then fails (a scanner holding the new file) lost both. Test
+  `tools/file_replace_test.c` (`-DOLD_WAY` shows the old form losing the file).
 
 ## Disc
 
@@ -615,7 +642,8 @@ line; the round trip at the start only (the signal action is the process's).
 
 - Recording is the core's (`match.record`); online races record by default, practice with settings
   `recordPractice`. Names: `ReplayFileName` (the launcher's `RecompLaunch.ReplayFileName`). Folder: `APP_PATH_REPLAYS`. List: `app_replays_list.inc` (off the game
-  thread, index CACHE/replay-index-native.json). PLAY: `app_direct.c` `app_replay_ask`, `app_core_replay_begin`.
+  thread, index CACHE/replay-index-native.json; a row from the core's `ReplayInfo`, which reads a compact file's parts and
+  header only, never unpacking its steps: `replay::ReadCompact`). PLAY: `app_direct.c` `app_replay_ask`, `app_core_replay_begin`.
 - Playback controls are the core's scrubber and spectator: `app_replays.c` hands the bar to `menu_replaybar.c` and its
   asks back (`app_core_replay_keys`, `_click`, `_scrub`). Pad (`app_pad.c`): A pause/play, the stick scrub, L/R four
   times, D-pad racer and camera. Keys (Space, arrows, Home, End, comma, full stop, brackets) via `app_replays_key`. B,
@@ -985,7 +1013,16 @@ piconet-native --data TVDIR --tv wss://SERVER/ws --tv-key-file KEYFILE --tv-stat
 - The updater: `app_update.c` (one call in `app_frame`, after `app_presence_frame`): on only in a Velopack layout (its
   portable zip too; an AppImage on Linux, with its portable home too) in a player's start (not hidden by the start's
   switches, `app_start_hidden_env`: until native/r070-fix-a the live `AURORA_HIDDEN_WINDOW`, Aurora's own, turned it
-  off in every Windows start), never `--data`, portable.txt or a dev copy, never without
+  off in every Windows start), never `--data`, portable.txt (also one put inside Velopack's `current`: until modeloss-1,
+  2026-12-10, that copy was updated and every file of the player's, kept in `current`, went with each apply) or a dev
+  copy, never while a folder of the player's (the user files' root, any kind's, the Disc folder, settings.json's, the
+  controllers') or the settings' `discPath` is inside `current`, which Velopack replaces whole (`app_update.c`
+  `players_files_in` over `app_paths_kept_in`: asked at the decision and again in `hand_over` before every apply, as
+  Options > Storage may name such a folder later). "Inside" is `app_path_lies_in`: as text (absolute, Windows' letter
+  case and either separator, a whole name: `current2` is not `current`) or as the system resolves both (a junction, a
+  link, an 8.3 short name; the nearest folder that exists, resolved, and the rest after it); either counts. The caches
+  and the logs are not asked (made again). Tests `tools/paths_portable_test.c`, `tools/paths_inside_test.c` (both
+  platforms; build lines at their tops), never without
   Velopack's library beside the program (`velopack_libc.dll`; Linux `velopack_libc.so`, loaded by dlopen, its calls by
   name: `net_update.cpp` `Load`). Linux: the apply is the library's `UpdateNix apply` (it replaces the AppImage file).
   Feed: `UPDATE_FEED` (piconet-native's GitHub releases/latest/download: "The bridge" above), `releases.CHANNEL.json`. Looks with
@@ -1612,6 +1649,8 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
   any) are not mirrored; the acoustics' reflections keep the course's own directions; the course-switch fades' held
   pictures are unmirrored; text in the world (signs, liveries) reads backwards; with two views side by side the columns
   assume equal widths of the display copy; the depth's mirror is one copy region a pixel column (cost unmeasured).
+- The lobby's B held to leave (menu_online.c `mo_leave_hold`) fills on B held whatever began it: B that closes a
+  sheet over the lobby and stays held would fill it (not tried; the lobby pages are another worker's: fix-2, 2026-12-09).
 - presence-test.sh: its tour, option and away cases fail on native/dev dd5f29ed (and alike with the link's waits of
   2026-11-21); cards and limit pass. Cause not looked into.
 - Threads: the updates thread looks for an ask every 200 ms and the race threads' goes spin before they block (the
@@ -1720,8 +1759,16 @@ From the 11-16 reviews (`/tmp/scratch/fable-review-1116.md`, 4/4 and 1/4):
   not ported; the take-over copies the replays at the start, before the window (a large folder takes its time, once).
 - THIRD-PARTY-NOTICES.md names every shipped part (and, since notices-1, the code derived from Dolphin and what is left
   of GXRuntime's, each derived file saying so in its header; the 49 Rust crates of Velopack's Update.exe and Setup.exe
-  with their licences and copyright lines; the Visual C++ files' redistribution list), but these texts are missing
-  from it: SPIRV-Tools' and SPIRV-Headers' (in webgpu_dawn.dll until render1-vk19 removed Dawn; glslang is built into aurora-present now), DXC's own LICENSE.TXT (the SPDX Apache-2.0 WITH
-  LLVM-exception text is in), the Visual C++ runtime's terms (aka.ms/VCRedistLicense), Rust's COPYRIGHT-library.html.
-  dxil.dll is the Windows SDK's bin copy: whether it is on the SDK's REDIST.TXT list is unverified (owner).
+  with their licences and copyright lines; the Visual C++ files' redistribution list). notices-1's second round
+  (2026-12-09; fzgx-docs agent_docs/notices-1/TABLE.md has every shipped file, its licence and what is missing):
+  SPIRV-Tools is not shipped (glslang ENABLE_OPT off), glslang's own SPIR-V header copies are named; dxcompiler.dll and
+  dxil.dll shipped only in 0.6.0/0.6.5 (none in 0.7.x); the Rust standard library's third-party parts are named; the
+  Linux AppImage's runtime (type2-runtime: libfuse LGPL-2.1 static, musl, squashfuse, zstd, zlib) and UpdateNix's 77
+  further crates are named with their licences and copyright lines (harfrust and mina_core carry no licence file);
+  the runtime's, musl's (version 1.2.5 inferred, not stated in the runtime) and squashfuse's texts and the Visual C++
+  runtime's licence terms are in. The Build Tools' terms hold no "Distributable Code" section (they supplement a
+  Visual Studio licence), so they are described, not repeated. Still missing, marked "[NOT YET HERE" in the file: the
+  "Distributable Code" section of the Visual Studio 2026 product licence the builder holds, and where libusb's
+  (SDL3.dll) and libfuse's (the AppImage runtime) sources are offered (LGPL section 6: the owner's decision). `tools/names-scan.py --notices` (release.sh's check of the files that leave the
+  PC) refuses a shipped file that `tools/notices-files.tsv` does not map to a notices part.
 - The old README's "What is where" lists `app_hfr.c` (does not exist) and misses most units; use the table above.

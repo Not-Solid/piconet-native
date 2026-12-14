@@ -1,0 +1,61 @@
+# notices-files.tsv: every file a player's package may carry, and the parts of THIRD-PARTY-NOTICES.md that cover it.
+# names-scan.py --notices reads it (release.sh, over the files that leave this PC): a shipped file that no row matches,
+# or whose parts are not headings of the package's own THIRD-PARTY-NOTICES.md, is REFUSED. A new third-party file is
+# given its notice in THIRD-PARTY-NOTICES.md and its row here in the same change. handbook/app.md "Known open".
+#
+# PATTERN<TAB>PARTS
+#   PATTERN  the file's name (no "/"), or the end of its path inside its package (with "/"); a shell pattern, any case.
+#            The first row that matches is taken. A delta package's patch (NAME.diff, .zsdiff, .bsdiff) and checksum
+#            (NAME.shasum) stand for NAME.
+#   PARTS    "ours" (the Piconet authors' own file: no notice is owed), or words joined by "; ": each must be in a heading
+#            ("#" line) of the package's THIRD-PARTY-NOTICES.md. A name two files share (Piconet.exe: the program, and
+#            Velopack's start stub at the portable zip's top) lists the parts of both.
+
+# the program (Windows: Piconet.exe in a package, piconet-native.exe in a stage; Linux: piconet-native), and what is
+# compiled into it
+Piconet.exe	stb_image; stb_truetype; picojson; profanity-list; liblzma; Zstandard; curl; Embree; Dear ImGui; m-overlay; Kenney; SADIE II; Visual C++; Velopack
+piconet-native.exe	stb_image; stb_truetype; picojson; profanity-list; liblzma; Zstandard; curl; Embree; Dear ImGui; m-overlay; Kenney; SADIE II; Visual C++
+piconet-native	stb_image; stb_truetype; picojson; profanity-list; Zstandard; curl; Mbed TLS; Embree; Dear ImGui; m-overlay; Kenney; SADIE II; GCC's C++ library
+# the renderer
+aurora-present.dll	aurora-present.dll; FreeType; Visual C++
+libaurora-present.so	aurora-present.dll; FreeType; SDL3.dll; libpng16.dll
+fzr_*.bin	ours
+# the libraries beside the Windows program
+SDL3.dll	SDL3.dll; libusb; Visual C++
+libpng16.dll	libpng16.dll; Visual C++
+zlib1.dll	zlib1.dll; Visual C++
+msvcp140*.dll	Visual C++
+vcruntime140*.dll	Visual C++
+# Velopack: its library, its updaters, Setup and the start stub, the AppImage's runtime
+velopack_libc.dll	velopack_libc.dll; Velopack
+velopack_libc.so	velopack_libc.so; Velopack
+Squirrel.exe	Update.exe, Setup.exe; Velopack
+Update.exe	Update.exe, Setup.exe; Velopack
+Piconet_ExecutionStub.exe	Update.exe, Setup.exe; Velopack
+*-Setup.exe	Update.exe, Setup.exe; Velopack
+UpdateNix	UpdateNix; Velopack
+*.AppImage	AppImage runtime
+# the fonts
+*.ttf	fonts
+fonts/OFL.txt	fonts
+# the package's own texts, pictures and Velopack's package files
+LICENSE.txt	ours
+THIRD-PARTY-NOTICES.md	ours
+sq.version	ours
+setup.ico	ours
+.portable	ours
+AppRun	ours
+piconet.desktop	ours
+piconet.png	ours
+.DirIcon	ours
+mime/packages/piconet.xml	ours
+*.nuspec	ours
+[Content_Types].xml	ours
+.rels	ours
+*.psmdcp	ours
+*.nupkg	ours
+*-Portable.zip	ours
+releases.*.json	ours
+assets.*.json	ours
+RELEASES-*	ours
+RELEASES	ours

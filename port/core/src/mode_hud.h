@@ -55,7 +55,7 @@ constexpr u32 TAGS_AT = SEATS_AT + 30 * SEAT_DISPLAY;
 // 0xRRGGBBAA (0: Time Attack's yellow), in the room at the end of the seat's stat record (mode.h STATS).
 constexpr u32 GHOST_SOUNDS = TAGS_AT + 32, STAT_GHOST_TINT = 0x58;
 static_assert(TAGS_AT + 30 <= GHOST_SOUNDS && GHOST_SOUNDS + 4 <= STATS && STATS >= DISPLAY && STATS + 30 * STAT <= DISPLAY + 0x1000 &&
-              STAT_DAMAGE + 4 <= STAT_GHOST_TINT && STAT_GHOST_TINT + 4 <= STAT);
+              STAT_DAMAGE + 4 <= STAT_GHOST_TINT && STAT_GHOST_TINT + 4 <= RESULT_TIME);
 
 // The story parts' values, STORY_RECORD bytes a seat in the tail of the block's page 7 (the modern HUD's slots were its
 // head until that HUD was retired, 2026-11-04; the head is unused and the page keeps its size, so STORY stays where it
@@ -82,6 +82,9 @@ constexpr u32 MOVES = 7 * PAGE + 0x10, MOVE_PLACES = 4, MOVE_RECORD = MOVE_PLACE
               MAP_CHARS = MOVES + 30 * MOVE_RECORD, SCORES = MAP_CHARS + 30 * 4, SCORE_RECORD = 8, SCORE_VALUE = 0, SCORE_LABEL = 4,
               TEXTS = SCORES + 30 * SCORE_RECORD, TEXT_RECORD = 4;
 constexpr u32 SCORE_MOST = 999999;
+// show_time (api 0.7.60): the same record, the number a time in thousandths (held to TIME_MOST, 99'59"999), the label word
+// with SCORE_TIME; the window says it at WINDOW_SCORE_TIME and the image draws it as the race time is drawn
+constexpr u32 SCORE_TIME = 1u << 16, TIME_MOST = 5999999;
 constexpr u32 FONT_SHIFT = 8;  // (the font's byte of a label or text word)
 constexpr std::array<u32, modes::FONT_COUNT> FONT_IDS = {5, 4, 3, 2, 7, 8};  // BLOCK, CAPS, PLAIN, NARROW, SERIF, BIG_SERIF
 static_assert(modes::FONT_COUNT < 256 && modes::TAG_TEXTS < 256);
@@ -151,6 +154,9 @@ inline constexpr char VERSUS_HEADING[] = "VS RESULTS";
 // that layout's rows, the timed clock at the game's place (sites_hudmove.py ax_rank, ax_faces; sites_modehud.py
 // mode_clock_at).
 constexpr u32 HUD_AX = 4096;
+// NO_CLOCK_BEEPS: `clock_beeps off` (api 0.7.60): the countdown's tick under clock_limit is not asked (sim_rules_modehud.c
+// sim_rule_beep; the image's sites_modehud.py mode_beep). Sound only: no step reads it.
+constexpr u32 NO_CLOCK_BEEPS = 16384;
 constexpr u32 FAULT_SHOWN = 16;  // (the core's own: ShowFault has written MODE ERROR; no site reads it)
 // +0xB0: the results title, 24 bytes, NUL-terminated; empty: the game's own (the site at main.rel 0x146304).
 constexpr u32 WINDOW_TITLE = 0xB0, WINDOW_TITLE_SIZE = 24;
@@ -186,9 +192,10 @@ constexpr u32 WINDOW_START_GAP = 0x290;
 // and a label with any other character in the game's text drawer); +0x2A8 the label's font for the drawer, the game's font
 // table number (FONT_IDS). +0x2AC TEXT for that racer: the
 // text's address (one of WINDOW_TAG_TEXTS; 0: not drawn), +0x2B0 its font. Read by the image's race_time_score
-// (sites_hudmove.py) in the race time's call.
+// (sites_hudmove.py) in the race time's call. +0x2B4 (show_time, api 0.7.60): not 0, SCORE's number (WINDOW_SCORE, + 1)
+// is a time in thousandths, drawn as the race time is (the native race_time_score: minutes, ', seconds, ", thousandths).
 constexpr u32 WINDOW_SCORE = 0x298, WINDOW_SCORE_LABEL = 0x29C, WINDOW_SCORE_TEXT = 0x2A0, WINDOW_SCORE_TEXT_SIZE = 8,
-              WINDOW_SCORE_FONT = 0x2A8, WINDOW_TEXT = 0x2AC, WINDOW_TEXT_FONT = 0x2B0;
+              WINDOW_SCORE_FONT = 0x2A8, WINDOW_TEXT = 0x2AC, WINDOW_TEXT_FONT = 0x2B0, WINDOW_SCORE_TIME = 0x2B4;
 inline constexpr char DEFAULT_SCORE_LABEL[] = "POINTS";
 static_assert(sizeof(DEFAULT_SCORE_LABEL) <= WINDOW_SCORE_TEXT_SIZE);
 // +0x340: each `tag` text's settings (tag s, "TEXT", size MIN MAX, range D m: the package's tag_looks; a text without them
@@ -215,7 +222,8 @@ static_assert(modes::TAG_TEXT + 1 <= WINDOW_TAG_TEXT && WINDOW_TAGS + 30 <= WIND
               WINDOW_TAG_TEXTS + modes::TAG_TEXTS * WINDOW_TAG_TEXT <= WINDOW_GHOSTS &&
               WINDOW_GHOSTS + 30 * 8 <= WINDOW_DISTANCE && WINDOW_DISTANCE + 12 <= WINDOW_OBJECTS &&
               WINDOW_OBJECTS + 8 <= WINDOW_START_GAP && WINDOW_START_GAP + 4 <= WINDOW_SCORE &&
-              WINDOW_SCORE_TEXT + WINDOW_SCORE_TEXT_SIZE <= WINDOW_SCORE_FONT && WINDOW_TEXT_FONT + 4 <= 0x300 &&
+              WINDOW_SCORE_TEXT + WINDOW_SCORE_TEXT_SIZE <= WINDOW_SCORE_FONT && WINDOW_TEXT_FONT + 4 <= WINDOW_SCORE_TIME &&
+              WINDOW_SCORE_TIME + 4 <= 0x300 &&
               0x300 + 4 <= WINDOW_TAG_LOOKS && WINDOW_TAG_LOOKS + modes::TAG_TEXTS * WINDOW_TAG_LOOK <= 0x700 &&
               WINDOW_OBJECTS + 8 <= 0x700);  // (0x300: hud_move.cpp's word)  // (0x700: RACE, the next in the window)
 
@@ -324,6 +332,7 @@ struct Frame
   u32 score = 0;                     // ...this number (0 to SCORE_MOST)
   u32 score_label = 0;               // ...under the tag text of this number from 1 (0: the default label)...
   u32 score_font = 0;                // ...in this font (a modes::FONT_*)
+  bool score_time = false;           // ...the number a time in thousandths (show_time; 0 to TIME_MOST)
   bool text_shown = false;           // the viewed racer sees TEXT...
   u32 text = 0;                      // ...the tag text of this number from 1...
   u32 text_font = 0;                 // ...in this font (a modes::FONT_*)

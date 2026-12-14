@@ -468,6 +468,11 @@ The whole of it: port/native/menu/README.md "Emblems online, four slots".
   `RaceView.cpuMachines`, its score, metres or points, and the label). Anything missing, or a kind this game does
   not know: `MO_PROGRESS_LAPS`, the page's laps as before. The racers (`mo_lobby.racer`) now end with the race's CPU
   seats (`cpu_machine`: the page names them by their pilot), and `me` marks the player (their tag and name).
+- The laps "of N" (modeprop-2, 2026-12-09): a mode may change the race's laps during it (`race.laps`, api 0.7.60).
+  The game's race report says the laps now (`RaceSnapshot.laps`, from the core's `board::RaceLaps()`, which the board
+  keeps at each race read: mode::Laps), and the Quick Play page, the lobby view (`LiveLaps`) and the server's status
+  (`Coordinator.LapsNow`) take it over the setup's laps when it is 1..99. An older game's report has none: the
+  setup's laps, as before.
 
 ### Emblems: hide, report, the disk cache
 - `emblem_files.cpp` (`EmblemFiles`): the disk cache (ONE file, CACHE/emblems/emblems.slots: 1024 fixed 8 KiB slots

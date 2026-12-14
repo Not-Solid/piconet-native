@@ -195,6 +195,20 @@ int mst_look(int item, menu_opt_look *o)
 }
 
 static void folders_again(void);
+/* the move's refusals (app_paths.h app_move_check: the folders as the system resolves them, the program's own folder)
+ * asked of the pairs S.from/S.to before the question and before the new folders are taken: 1 refused, the check's own
+ * line said on the row's line as the page's other refusals are (say) */
+static int refused(int item)
+{
+    const char *from[APP_MOVE_PAIRS], *to[APP_MOVE_PAIRS];
+    for (int i = 0; i < S.npairs; i++)
+        from[i] = S.from[i], to[i] = S.to[i];
+    char why[256];
+    if (app_move_check(from, to, S.npairs, why, sizeof why) == 0)
+        return 0;
+    say(item, why);
+    return 1;
+}
 /* the storage with `item` set to `path` ("" the default), the folders it would give, and the move it asks */
 static void apply(int item, const char *path)
 {
@@ -284,6 +298,11 @@ static void apply(int item, const char *path)
             files += app_path_has_files(before[i]);
             S.npairs++;
         }
+    }
+    if (S.npairs && refused(item)) {   /* (the move's own refusals: never asked about, never written to settings.json) */
+        app_paths_choose(&keep);
+        S.npairs = 0;
+        return;
     }
     app_paths_choose(&keep);   /* (until the question is answered) */
     S.next = st;

@@ -91,8 +91,9 @@ void app_input_field(void);
  * ports' other pads (the keyboard port's mapping, the adapter's) (D-pad or stick up/down, A or Start choose, B back) and
  * the program window's keys */
 /* (app_padowner.c's alone, THE OWNER CHECK's FAILURE from any other caller): the pads' buttons (the return), the bits
- * their sticks and the keyboard port's D-pad across give (*sticks), the window's keys (*keys) */
-uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys);
+ * their sticks and the keyboard port's D-pad across give (*sticks), the window's keys (*keys); down[0] the pads' buttons
+ * and down[1] the window's keys held whatever a covered page lets through (the owner follows each hold on them) */
+uint32_t app_input_menu_sources(uint32_t *sticks, uint32_t *keys, uint32_t down[2]);
 /* Set once a frame before app_input_menu_sources (app_padowner.c): 1 online (the Online pages, Quick Play, the lobby, the
  * custom lobbies, a race of the lobby raced or watched): the menus read only the SDL gamepads a port has, never
  * another pad; 0 offline: any pad works the menus */

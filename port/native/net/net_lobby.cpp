@@ -56,6 +56,7 @@ extern "C" __attribute__((weak)) void app_at_end(void (*fn)(void));
 #include "../app/app_version.h"
 #include "../menu/menu_online.h"
 #include "custom_rules.h"
+#include "mode_words.g.h"
 #include "emblem_files.h"
 #include "host_mode_file.h"
 #include "lobby_checks.h"
@@ -75,9 +76,10 @@ namespace fzgx::net
 namespace
 {
 // The release line of the native program (app_version.h APP_LINE; M8: the stack is to accept it) and the mode words'
-// level it runs: the core's mode files are 0.6.5's (ModeWords.Api 2, the launcher's at 0.6.5).
+// level it runs: the protocol's newest rule set, the one the core's interpreter runs (mode_words.g.h; the server sits
+// a member out of a mode of a newer one)
 constexpr const char* kLine = APP_LINE;
-constexpr int kModesApi = 2;
+constexpr int kModesApi = modes::API;
 
 std::string HostOf(const std::string& url)
 {
@@ -594,6 +596,13 @@ std::vector<std::string> Words(const std::string& line)
   return out;
 }
 
+// a live race's laps now: what its report says (RaceSnapshot.laps: a mode's race.laps, from a game of 0.7.60 on), else
+// `laps`, the match's (a server that passes no report's laps on, an older game's report)
+int LiveLaps(const lobby::RaceSnapshot& live, int laps)
+{
+  return live.laps && *live.laps >= 1 && *live.laps <= 99 ? *live.laps : laps;
+}
+
 // the leader's lap of a live race (StatusText.Lap: 1 first, at most the laps), 0 when none reported
 int LeaderLap(const lobby::RaceSnapshot& live, int laps)
 {
@@ -608,7 +617,8 @@ int LeaderLap(const lobby::RaceSnapshot& live, int laps)
 // the server says it
 const char* RegionWords(const std::string& code)
 {
-  static const char* const kWords[][2] = {{"iad", "US East"}, {"ord", "US Central"}, {"lax", "US West"}, {"fra", "Europe"},
+  static const char* const kWords[][2] = {{"iad", "US East"}, {"ord", "US Central"}, {"lax", "US West"}, {"sjc", "US West"},
+                                          {"fra", "Europe"},
                                           {"lhr", "UK"}, {"nrt", "Japan"}, {"sin", "Singapore"}, {"syd", "Australia"},
                                           {"gru", "South America"}};
   for (const auto& w : kWords)
@@ -2642,6 +2652,10 @@ struct Host
     }
     else if (b.score_kind == 2)
       r.scoreKind = "metres";
+    // the race's laps now (a mode may change them, api 0.7.60; none in a race with no finish line): the Quick Play
+    // page's "of N" follows them
+    if (b.laps >= 1 && b.laps <= 99)
+      r.laps = static_cast<std::int32_t>(b.laps);
     session->Report(r);
     // the log: the local racer every 10 s (tests read the race's course from it)
     if (now - lastSaidMs >= 10000)
@@ -3021,10 +3035,10 @@ struct Host
         if (l.raceId && races.count(*l.raceId))
         {
           const auto& r = *races[*l.raceId];
-          o.course = r.course, o.laps = r.laps;
+          o.course = r.course, o.laps = r.live ? LiveLaps(*r.live, r.laps) : r.laps;
           Copy(o.course_name, sizeof o.course_name, r.courseName);
           if (r.live)
-            o.lap = LeaderLap(*r.live, r.laps);
+            o.lap = LeaderLap(*r.live, o.laps);
           QuickPageFacts(o, r);   // (the Quick Play page's: menu_quick.c)
           quick::Progress(o, r, now - statusAt);
         }
@@ -3131,9 +3145,9 @@ struct Host
     const auto& live = session->Live();
     if (lo->race)
     {
-      v->course = lo->race->course, v->laps = lo->race->laps;
+      v->course = lo->race->course, v->laps = live ? LiveLaps(live->snapshot, lo->race->laps) : lo->race->laps;
       if (live)
-        v->lap = LeaderLap(live->snapshot, lo->race->laps);
+        v->lap = LeaderLap(live->snapshot, v->laps);
       for (const auto& [id, r] : races)
         if (id == lo->race->matchId)
           Copy(v->course_name, sizeof v->course_name, r->courseName);

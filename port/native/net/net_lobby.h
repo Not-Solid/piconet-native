@@ -194,6 +194,7 @@ typedef struct app_lobby_snapshot {
     uint32_t serial, frame, local_seat, count, score_kind, score_label_length;   /* score_kind 0 none, 1 points, 2 metres */
     uint8_t score_label[16];
     app_lobby_racer racers[30];
+    uint32_t laps;   /* the race's laps now (board::RaceLaps: race.laps may change them); 0 none or unlimited */
 } app_lobby_snapshot;
 /* set by app_core.cpp while a race runs (NULL: no board): the board's snapshot into out, 0 when none was written */
 extern int (*app_lobby_board_reader)(app_lobby_snapshot *out);

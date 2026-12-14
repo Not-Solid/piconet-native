@@ -517,11 +517,16 @@ say "$(( ${#ASSETS[@]} + 1 + ${#LASSETS[@]} )) files, no two with one name"
 # environment, never from the repository; every packed file opened: the packages, Setup's, the zip, the AppImage).
 # Every run (the dry run too) refuses a hit; release-stage.sh check scanned the stage's and the package's files already.
 # (The bridge's files are the home's Windows feed files: scanned here.) handbook/app.md "Private names in shipped files"
+# The same pass checks the notices (--notices): every file in them is matched by tools/notices-files.tsv to the parts of
+# the THIRD-PARTY-NOTICES.md it ships with, and a file with no notice entry is refused (handbook/app.md "Known open").
 STEP=names
 leave=(); for f in "${ASSETS[@]/#/$FEED/}" "$FEED/$FEEDJSON" "${LASSETS[@]/#/$LFEED/}"; do [ ! -f "$f" ] || leave+=("$f"); done
 if [ ${#leave[@]} -gt 0 ]; then
-  nscan=$(python3 -I "$here/names-scan.py" --quiet "${leave[@]}" 2>&1); nrc=$?
+  nscan=$(python3 -I "$here/names-scan.py" --quiet --notices "${leave[@]}" 2>&1); nrc=$?
   echo "$nscan" | grep -E '^names-scan: ' | sed 's/^/    /'
+  if [ "$nrc" != 0 ] && ! grep -q '^names-scan: REFUSED: ' <<< "$nscan" && grep -q '^names-scan: REFUSED (notices)' <<< "$nscan"; then
+    refuse "a file that would leave this PC has no notice in the THIRD-PARTY-NOTICES.md it ships with (names-scan.py --notices, above: the file and what is missing): give it its part in THIRD-PARTY-NOTICES.md and its row in tools/notices-files.tsv"
+  fi
   [ "$nrc" = 0 ] || refuse "a file that would leave this PC holds the building user's name or home path (names-scan.py, above: the file and the count; the names are never printed): build it again from a tree whose build maps them out (handbook/app.md \"Private names in shipped files\")"
 else
   say "no packaged file yet: the names check (names-scan.py) runs on the files that leave this PC once they are made"

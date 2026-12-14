@@ -274,6 +274,14 @@ Licence: Apache License, Version 2.0 (its text is under "Apache License 2.0" bel
 Of the third-party code Embree's `third-party-programs.txt` lists, none is in the units the program compiles: the
 others are its tutorials', its GPU path's or the ARM build's (sse2neon, MIT).
 
+## GCC's C++ library (Linux)
+
+The Linux program (`piconet-native`) links the GNU C++ library, libstdc++, of the build machine's GCC statically
+(the Linux renderer uses the system's at run time). libstdc++ is under the GNU General Public License version 3 with
+the GCC Runtime Library Exception, version 3.1, which lets a program compiled with it (here by clang, not a work based
+on GCC) be distributed under the program's own terms; it asks no notice of the program. The program also uses, from
+the system, the GNU C library, libgcc_s and liblzma.
+
 ## Velopack
 
 The Windows package's installer and updater are Velopack 1.2.161's (https://velopack.io,
@@ -528,7 +536,23 @@ line "Copyright (c) The Rust Project Contributors" and then the MIT text above, 
     to the toolchain as a whole.
 
 The `COPYRIGHT-library.html` that text speaks of (the standard library's own third-party parts) comes only with Rust's
-binary releases, not in its repository; it is not reproduced here.
+binary releases, not in its repository. The nightly's own copy was not to be had; the parts it lists that are compiled
+into Velopack's programs are these (the Linux files, built by rustc 1.98.1 (48a229cea), name them by their paths; the
+Windows files name none of them but hashbrown and rustc-demangle, which are among the packages above), each notice from
+the crate's own package of that version:
+
+- the standard library's Unicode tables (`library/core/src/unicode`): Unicode-3.0, Copyright 1991-2024 Unicode, Inc
+  (as rustc 1.99.0's `COPYRIGHT-library.html` states; the Unicode License v3's text is above, under icu_collections)
+- **addr2line** 0.25.1 (Apache-2.0 OR MIT; MIT taken): Copyright (c) 2016-2018 The gimli Developers
+- **gimli** 0.32.3 (MIT OR Apache-2.0; MIT taken): Copyright (c) 2015 The Rust Project Developers
+- **miniz_oxide** 0.8.9 (MIT OR Zlib OR Apache-2.0; MIT taken): Copyright 2013-2014 RAD Game Tools and Valve Software;
+  Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC; Copyright (c) 2017 Frommi; Copyright (c) 2017-2024
+  oyvindln
+- **adler2** 2.0.1 (0BSD OR MIT OR Apache-2.0; MIT taken; miniz_oxide's own dependency): its `LICENSE-MIT` has no
+  copyright line; its `Cargo.toml` names the authors Jonas Schievink and oyvindln
+- **rustc-demangle** 0.1.27 (MIT/Apache-2.0; MIT taken): Copyright (c) 2014 Alex Crichton
+
+Their MIT texts are the MIT text above, word for word.
 
 **ring** 0.17.14 (Apache-2.0 AND ISC). Its `LICENSE`:
 
@@ -944,6 +968,543 @@ taken here; its text is the MIT text above. Each one's copyright lines, as its M
     OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+### UpdateNix, velopack_libc.so: the Linux package's Rust crates
+
+The Linux package (the AppImage) carries Velopack 1.2.161's Linux updater, `UpdateNix` (in the AppImage as
+`usr/bin/UpdateNix`, from vpk's `vendor/UpdateNix_x64`), and `velopack_libc.so`, both built by rustc 1.98.1
+(48a229cea), with the Rust standard library (its parts above) and the packages from crates.io their own files name.
+`velopack_libc.so` names the same 41 packages as `velopack_libc.dll` (chacha20 0.10.2 where the DLL has
+rustc-demangle 0.1.28), all above. `UpdateNix` names 125: 48 of them are above, at the same versions; these 77 are not:
+
+ab_glyph_rasterizer 0.1.10, ahash 0.8.12, arrayvec 0.7.8, async-broadcast 0.7.2, async-executor 1.14.0, async-io
+2.6.0, async-lock 3.4.2, async-process 2.5.0, async-task 4.7.1, blocking 1.7.0, bytemuck 1.25.2, calloop 0.13.0,
+calloop-wayland-source 0.3.0, concurrent-queue 2.5.0, cosmic-text 0.19.0, dpi 0.1.2, drm 0.14.1, endi 1.1.1,
+event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, fontdb 0.23.0, futures-lite 2.6.1, getrandom
+0.3.4, harfrust 0.5.2, hex 0.4.3, mina_core 0.1.0, once_cell 1.21.4, parking 2.2.1, polling 3.11.0, read-fonts 0.37.0,
+read-fonts 0.41.0, roxmltree 0.20.0, rustix 0.38.44, rustix 1.1.5, same-file 1.0.6, scoped-tls 1.0.1, sctk-adwaita
+0.10.1, signal-hook-registry 1.4.8, skrifa 0.40.0, skrifa 0.44.0, slab 0.4.12, slotmap 1.1.1, smithay-client-toolkit
+0.19.2, smol_str 0.2.2, smol_str 0.3.6, softbuffer 0.4.8, swash 0.2.10, tiny-skia 0.11.4, tiny-skia 0.12.0,
+tiny-skia-path 0.11.4, tiny-skia-path 0.12.0, tiny-xlib 0.2.5, tinyvec 1.13.3, ttf-parser 0.25.1, unicode-bidi
+0.3.18, unicode-linebreak 0.1.5, unicode-script 0.5.8, unicode-segmentation 1.13.3, wayland-backend 0.3.17,
+wayland-client 0.31.15, wayland-cursor 0.31.14, wayland-protocols 0.32.13, wayland-protocols-plasma 0.3.12,
+wayland-sys 0.31.11, winit 0.30.13, winnow 1.0.4, x11-dl 2.21.0, x11rb 0.13.2, x11rb-protocol 0.13.2, xcursor
+0.3.11, xkbcommon-dl 0.4.2, yazi 0.2.1, zbus 5.19.0, zeno 0.3.3, zvariant 5.15.0, zvariant_utils 4.2.0.
+
+Their notices below are from each crate's own package of that exact version on crates.io
+(`https://static.crates.io/crates/NAME/NAME-VERSION.crate`, fetched 2026-12-09); the licence named in brackets is the
+one its `Cargo.toml` states. None of these packages has a NOTICE file. All 77 are under MIT, Apache-2.0, Zlib,
+BSD-3-Clause or the Unlicense, or a choice among them; none is under a GPL-family licence.
+
+**Under the MIT licence: 68 packages.** Where a crate is offered under a choice of licences, MIT is the one taken
+here; its text is the MIT text above. Each one's copyright lines, as its MIT licence file has them:
+
+- **ahash** 0.8.12 (MIT OR Apache-2.0): Copyright (c) 2018 Tom Kaitchuck
+- **arrayvec** 0.7.8 (MIT OR Apache-2.0): Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
+- **async-broadcast** 0.7.2 (MIT OR Apache-2.0): Copyright (c) 2020 Yoshua Wuyts
+- **async-executor** 1.14.0, **event-listener** 5.4.2 and **polling** 3.11.0 (Apache-2.0 OR MIT): each one's
+  `LICENSE-MIT` has no copyright line; each one's `Cargo.toml` names the authors Stjepan Glavina and John Nunley
+- **async-io** 2.6.0, **async-lock** 3.4.2, **async-process** 2.5.0, **async-task** 4.7.1 and **fastrand** 2.5.0
+  (Apache-2.0 OR MIT): each one's `LICENSE-MIT` has no copyright line; each one's `Cargo.toml` names the author
+  Stjepan Glavina
+- **blocking** 1.7.0 (Apache-2.0 OR MIT) and **winnow** 1.0.4 (MIT): each one's `LICENSE-MIT` has no copyright line;
+  each one's `Cargo.toml` names no author
+- **bytemuck** 1.25.2 (Zlib OR Apache-2.0 OR MIT): Copyright (c) 2019 Daniel "Lokathor" Gee.
+- **calloop** 0.13.0 and **smithay-client-toolkit** 0.19.2 (MIT): Copyright (c) 2018 Victor Berger
+- **calloop-wayland-source** 0.3.0 and **xkbcommon-dl** 0.4.2 (MIT): Copyright (c) 2023 Kirill Chibisov
+- **concurrent-queue** 2.5.0 (Apache-2.0 OR MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the
+  authors Stjepan Glavina, Taiki Endo and John Nunley
+- **cosmic-text** 0.19.0 (MIT OR Apache-2.0): Copyright (c) 2022 System76
+- **drm** 0.14.1 (MIT): its `LICENSE` has no copyright line; its `Cargo.toml` names the authors Tyler Slabinski and
+  Victoria Brekenfeld
+- **endi** 1.1.1 (MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the author Zeeshan Ali Khan
+- **event-listener-strategy** 0.5.4 (Apache-2.0 OR MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml`
+  names the author John Nunley
+- **fontdb** 0.23.0 (MIT): Copyright (c) 2020 Yevhenii Reizner
+- **futures-lite** 2.6.1 (Apache-2.0 OR MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the
+  authors Stjepan Glavina and Contributors to futures-rs; its `LICENSE-THIRD-PARTY` adds, for code it took from
+  futures-rs and Tokio, their MIT text (the MIT text above) with the lines Copyright (c) 2016 Alex Crichton; Copyright
+  (c) 2017 The Tokio Authors
+- **getrandom** 0.3.4 (MIT OR Apache-2.0): Copyright (c) 2018-2025 The rust-random Project Developers; Copyright (c)
+  2014 The Rust Project Developers
+- **harfrust** 0.5.2 (MIT): its package holds no licence file; its `Cargo.toml` states MIT and names no author; its
+  `README.md` says "HarfRust is licensed under the **MIT** license" and that HarfBuzz, whose shaping it ports, is
+  under the "Old MIT" licence
+- **hex** 0.4.3 (MIT OR Apache-2.0): Copyright (c) 2013-2014 The Rust Project Developers.; Copyright (c) 2015-2020 The
+  rust-hex Developers
+- **mina_core** 0.1.0 (MIT): its package holds no licence file; its `Cargo.toml` states MIT and names no author
+- **once_cell** 1.21.4 and **smol_str** 0.2.2 (MIT OR Apache-2.0): each one's `LICENSE-MIT` has no copyright line;
+  each one's `Cargo.toml` names the author Aleksey Kladov
+- **parking** 2.2.1 (Apache-2.0 OR MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the authors
+  Stjepan Glavina and The Rust Project Developers; its `LICENSE-THIRD-PARTY` adds, for code it took from the Rust
+  project, Copyright 2014-2020 The Rust Project Developers, under Apache-2.0 or MIT
+- **read-fonts** 0.37.0 and **skrifa** 0.40.0 (MIT OR Apache-2.0): Copyright (c) 2019 Colin Rothfels
+- **read-fonts** 0.41.0 and **skrifa** 0.44.0 (MIT OR Apache-2.0): Copyright (c) 2019 Fontations Developers
+- **roxmltree** 0.20.0 and **ttf-parser** 0.25.1 (MIT OR Apache-2.0): Copyright (c) 2018 Yevhenii Reizner
+- **rustix** 0.38.44 and **rustix** 1.1.5 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): each one's
+  `LICENSE-MIT` has no copyright line; each one's `Cargo.toml` names the authors Dan Gohman and Jakub Konka; each
+  one's `COPYRIGHT`: "Copyrights in the `rustix` project are retained by their contributors", and some files hold code
+  taken from Rust's standard library
+- **same-file** 1.0.6 (Unlicense/MIT): Copyright (c) 2017 Andrew Gallant
+- **scoped-tls** 1.0.1 (MIT/Apache-2.0): Copyright (c) 2014 Alex Crichton
+- **sctk-adwaita** 0.10.1 (MIT): Copyright (c) 2022 Bartłomiej Maryńczak
+- **signal-hook-registry** 1.4.8 (MIT OR Apache-2.0): Copyright (c) 2017 tokio-jsonrpc developers
+- **slab** 0.4.12 (MIT): Copyright (c) 2019 Carl Lerche
+- **smol_str** 0.3.6 (MIT OR Apache-2.0): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the authors
+  Aleksey Kladov and Lukas Wirth
+- **softbuffer** 0.4.8 (MIT OR Apache-2.0): Copyright 2022 Kirill Chibisov
+- **swash** 0.2.10, **yazi** 0.2.1 and **zeno** 0.3.3 (Apache-2.0 OR MIT): Copyright (c) 2020 Chad Brokaw
+- **tiny-xlib** 0.2.5 (MIT OR Apache-2.0 OR Zlib): Copyright (c) 2023 John Nunley
+- **tinyvec** 1.13.3 (Zlib OR Apache-2.0 OR MIT): its `LICENSE-MIT.md` has no copyright line; its `Cargo.toml` names
+  the author Lokathor
+- **unicode-bidi** 0.3.18 (MIT OR Apache-2.0): Copyright (c) 2015 The Rust Project Developers; its `COPYRIGHT`: "This
+  project is copyright 2015, The Servo Project Developers (given in the file AUTHORS)", whose `AUTHORS` names Matt
+  Brubeck and Behnam Esfahbod
+- **unicode-script** 0.5.8 (MIT OR Apache-2.0): Copyright (c) 2019 Manish Goregaokar
+- **unicode-segmentation** 1.13.3 (MIT OR Apache-2.0): Copyright (c) 2015 The Rust Project Developers
+- **wayland-backend** 0.3.17, **wayland-client** 0.31.15, **wayland-cursor** 0.31.14, **wayland-protocols** 0.32.13,
+  **wayland-protocols-plasma** 0.3.12 and **wayland-sys** 0.31.11 (MIT): Copyright (c) 2015 Elinor Berger
+- **x11-dl** 2.21.0 (MIT): its `LICENSE-MIT` has no copyright line; its `Cargo.toml` names the authors daggerbot, Erle
+  Pereira and AltF02
+- **x11rb** 0.13.2 and **x11rb-protocol** 0.13.2 (MIT OR Apache-2.0): Copyright 2019 x11rb Contributers
+- **xcursor** 0.3.11 (MIT): Copyright (c) 2020 Samuele Esposito
+- **zbus** 5.19.0 and **zvariant** 5.15.0 (MIT): Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+- **zvariant_utils** 4.2.0 (MIT): its `LICENSE` has no copyright line; its `Cargo.toml` names the authors Zeeshan Ali
+  Khan and turbocooler
+
+Two of them, **harfrust** 0.5.2 and **mina_core** 0.1.0, carry no licence file in their packages at all: MIT is what
+their `Cargo.toml` states, and no copyright line for them exists to give here.
+
+**Under the Apache License 2.0: 3 packages** (its text under "Apache License 2.0" at the end of this file):
+
+- **ab_glyph_rasterizer** 0.1.10 (Apache-2.0): its `LICENSE` is the Apache License 2.0 with no copyright line; its
+  `Cargo.toml` names the author Alex Butler
+- **unicode-linebreak** 0.1.5 (Apache-2.0): its `LICENSE` is the Apache License 2.0 with no copyright line; its
+  `Cargo.toml` names the author Axel Forsman
+- **winit** 0.30.13 (Apache-2.0): its `LICENSE` is the Apache License 2.0 with no copyright line; its `Cargo.toml`
+  names the authors The winit contributors and Pierre Krieger
+
+**dpi** 0.1.2 (Apache-2.0 AND MIT: both apply). Its `LICENSE` is the Apache License 2.0 (its text at the end of this
+file) with no copyright line, and its `Cargo.toml` names no author (its repository is
+https://github.com/rust-windowing/winit). For its parts from rust-lang/libm, its `LICENSE-LIBM-MIT`:
+
+    rust-lang/libm as a whole is available for use under the MIT license:
+
+    ------------------------------------------------------------------------------
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+    ------------------------------------------------------------------------------
+
+    This Rust library contains the following copyrights:
+
+        Copyright (c) 2018 Jorge Aparicio
+
+    Portions of this software are derived from third-party works licensed under
+    terms compatible with the above MIT license:
+
+    * musl libc https://www.musl-libc.org/. This library contains the following
+      copyright:
+
+          Copyright © 2005-2020 Rich Felker, et al.
+
+    * The CORE-MATH project https://core-math.gitlabpages.inria.fr/. CORE-MATH
+      routines are available under the MIT license on a per-file basis.
+
+    The musl libc COPYRIGHT file also includes the following notice relevant to
+    math portions of the library:
+
+    ------------------------------------------------------------------------------
+    Much of the math library code (src/math/* and src/complex/*) is
+    Copyright © 1993,2004 Sun Microsystems or
+    Copyright © 2003-2011 David Schultz or
+    Copyright © 2003-2009 Steven G. Kargl or
+    Copyright © 2003-2009 Bruce D. Evans or
+    Copyright © 2008 Stephen L. Moshier or
+    Copyright © 2017-2018 Arm Limited
+    and labelled as such in comments in the individual source files. All
+    have been licensed under extremely permissive terms.
+    ------------------------------------------------------------------------------
+
+**slotmap** 1.1.1 (Zlib). Its `LICENSE`:
+
+    Copyright (c) 2021 Orson Peters <orsonpeters@gmail.com>
+
+    This software is provided 'as-is', without any express or implied warranty. In
+    no event will the authors be held liable for any damages arising from the use of
+    this software.
+
+    Permission is granted to anyone to use this software for any purpose, including
+    commercial applications, and to alter it and redistribute it freely, subject to
+    the following restrictions:
+
+     1. The origin of this software must not be misrepresented; you must not claim
+        that you wrote the original software. If you use this software in a product,
+        an acknowledgment in the product documentation would be appreciated but is
+        not required.
+
+     2. Altered source versions must be plainly marked as such, and must not be
+        misrepresented as being the original software.
+
+     3. This notice may not be removed or altered from any source distribution.
+
+**tiny-skia** 0.11.4, **tiny-skia** 0.12.0, **tiny-skia-path** 0.11.4 and **tiny-skia-path** 0.12.0 (BSD-3-Clause).
+The same `LICENSE` in all four:
+
+    Copyright (c) 2011 Google Inc. All rights reserved.
+    Copyright (c) 2020 Yevhenii Reizner All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+      * Redistributions of source code must retain the above copyright
+        notice, this list of conditions and the following disclaimer.
+
+      * Redistributions in binary form must reproduce the above copyright
+        notice, this list of conditions and the following disclaimer in
+        the documentation and/or other materials provided with the
+        distribution.
+
+      * Neither the name of the copyright holder nor the names of its
+        contributors may be used to endorse or promote products derived
+        from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+### The AppImage runtime (Linux)
+
+The Linux package's file `Piconet-linux-x86_64.AppImage` (and the AppImage inside its update packages) begins with
+the AppImage type 2 runtime that mounts and starts it: the one Velopack 1.2.161 packs (vpk's
+`vendor/appimagekit-runtime-x86_64`, byte for byte; Velopack's notes name it "type2-runtime (continuous Mar 7, 2026)",
+https://github.com/AppImage/type2-runtime), unchanged, a static program built with Alpine's clang 19.1.4. Its own
+licence note, in its file:
+
+    This executable contains code from
+    * runtime, licensed under the terms of
+      https://github.com/AppImage/type2-runtime/blob/main/LICENSE
+    * musl libc, licensed under the terms of
+      https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT
+    * libfuse, licensed under the terms of
+      https://github.com/libfuse/libfuse/blob/master/LGPL2.txt
+    * squashfuse, licensed under the terms of
+      https://github.com/vasi/squashfuse/blob/master/LICENSE
+    * libzstd, licensed under the terms of
+      https://github.com/facebook/zstd/blob/dev/LICENSE
+    * zlib, licensed under the terms of
+      https://zlib.net/zlib_license.html
+    Please see https://github.com/AppImage/type2-runtime
+    for information on how to obtain and build the source code
+
+The versions its file states: libfuse 3.15.0, squashfuse 0.5.2, zstd 1.5.6, zlib 1.3.1.
+
+- **libfuse** 3.15.0 (its library part, `lib/`): the GNU Lesser General Public License, version 2.1, whose text is under
+  "libusb (in SDL3.dll)" below. Copyright (C) 2001-2013 Miklos Szeredi (the library's copyright line, as Debian's
+  libfuse 3.14 package states it). It is linked statically into the runtime, so the LGPL's section 6 applies to the
+  runtime as a whole: the runtime's source (MIT) and libfuse's source, with what is needed to build the runtime again
+  with a changed libfuse, are to be given with it or offered.
+  [NOT YET HERE: where those sources are offered for this package.]
+- **zstd** 1.5.6: the BSD licence, its text above under "Zstandard and xxHash" (Copyright (c) Meta Platforms, Inc. and
+  affiliates).
+- **zlib** 1.3.1: the zlib licence, its text below under "zlib1.dll: zlib-ng" (zlib's own copyright line: (C)
+  1995-2024 Jean-loup Gailly and Mark Adler).
+
+**The runtime itself** (MIT). Its `LICENSE`, as type2-runtime's main branch has it (fetched 2026-12-09; the runtime's
+file names no commit, so the `LICENSE` at its build of Mar 7, 2026 could not be compared; the list of libraries in
+it says what the note in the file above says):
+
+    MIT License
+
+    Copyright (c) 2004-23 probonopd
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+    The AppImage runtime executable contains statically linked code from
+    the following third party libraries, which are licensed under
+    the following terms:
+
+    * musl libc, licensed under the terms of
+      https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT
+    * libfuse, licensed under the terms of
+      https://github.com/libfuse/libfuse/blob/master/LGPL2.txt
+    * squashfuse, licensed under the terms of
+      https://github.com/vasi/squashfuse/blob/master/LICENSE
+    * libzstd, licensed under the terms of
+      https://github.com/facebook/zstd/blob/dev/LICENSE
+    * zlib, licensed under the terms of
+      https://zlib.net/zlib_license.html
+
+**musl libc** (MIT). The runtime's file does not state its musl version. It was built with Alpine's GCC 14.2.0 and
+clang 19.1.4 (as its `.comment` section says), and the musl of the Alpine release with those compilers is taken to
+be 1.2.5: that version is inferred, not confirmed. musl 1.2.5's `COPYRIGHT`:
+
+    musl as a whole is licensed under the following standard MIT license:
+
+    ----------------------------------------------------------------------
+    Copyright © 2005-2020 Rich Felker, et al.
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+    ----------------------------------------------------------------------
+
+    Authors/contributors include:
+
+    A. Wilcox
+    Ada Worcester
+    Alex Dowad
+    Alex Suykov
+    Alexander Monakov
+    Andre McCurdy
+    Andrew Kelley
+    Anthony G. Basile
+    Aric Belsito
+    Arvid Picciani
+    Bartosz Brachaczek
+    Benjamin Peterson
+    Bobby Bingham
+    Boris Brezillon
+    Brent Cook
+    Chris Spiegel
+    Clément Vasseur
+    Daniel Micay
+    Daniel Sabogal
+    Daurnimator
+    David Carlier
+    David Edelsohn
+    Denys Vlasenko
+    Dmitry Ivanov
+    Dmitry V. Levin
+    Drew DeVault
+    Emil Renner Berthing
+    Fangrui Song
+    Felix Fietkau
+    Felix Janda
+    Gianluca Anzolin
+    Hauke Mehrtens
+    He X
+    Hiltjo Posthuma
+    Isaac Dunham
+    Jaydeep Patil
+    Jens Gustedt
+    Jeremy Huntwork
+    Jo-Philipp Wich
+    Joakim Sindholt
+    John Spencer
+    Julien Ramseier
+    Justin Cormack
+    Kaarle Ritvanen
+    Khem Raj
+    Kylie McClain
+    Leah Neukirchen
+    Luca Barbato
+    Luka Perkov
+    M Farkas-Dyck (Strake)
+    Mahesh Bodapati
+    Markus Wichmann
+    Masanori Ogino
+    Michael Clark
+    Michael Forney
+    Mikhail Kremnyov
+    Natanael Copa
+    Nicholas J. Kain
+    orc
+    Pascal Cuoq
+    Patrick Oppenlander
+    Petr Hosek
+    Petr Skocik
+    Pierre Carrier
+    Reini Urban
+    Rich Felker
+    Richard Pennington
+    Ryan Fairfax
+    Samuel Holland
+    Segev Finer
+    Shiz
+    sin
+    Solar Designer
+    Stefan Kristiansson
+    Stefan O'Rear
+    Szabolcs Nagy
+    Timo Teräs
+    Trutz Behn
+    Valentin Ochs
+    Will Dietz
+    William Haddon
+    William Pitcock
+
+    Portions of this software are derived from third-party works licensed
+    under terms compatible with the above MIT license:
+
+    The TRE regular expression implementation (src/regex/reg* and
+    src/regex/tre*) is Copyright © 2001-2008 Ville Laurikari and licensed
+    under a 2-clause BSD license (license text in the source files). The
+    included version has been heavily modified by Rich Felker in 2012, in
+    the interests of size, simplicity, and namespace cleanliness.
+
+    Much of the math library code (src/math/* and src/complex/*) is
+    Copyright © 1993,2004 Sun Microsystems or
+    Copyright © 2003-2011 David Schultz or
+    Copyright © 2003-2009 Steven G. Kargl or
+    Copyright © 2003-2009 Bruce D. Evans or
+    Copyright © 2008 Stephen L. Moshier or
+    Copyright © 2017-2018 Arm Limited
+    and labelled as such in comments in the individual source files. All
+    have been licensed under extremely permissive terms.
+
+    The ARM memcpy code (src/string/arm/memcpy.S) is Copyright © 2008
+    The Android Open Source Project and is licensed under a two-clause BSD
+    license. It was taken from Bionic libc, used on Android.
+
+    The AArch64 memcpy and memset code (src/string/aarch64/*) are
+    Copyright © 1999-2019, Arm Limited.
+
+    The implementation of DES for crypt (src/crypt/crypt_des.c) is
+    Copyright © 1994 David Burren. It is licensed under a BSD license.
+
+    The implementation of blowfish crypt (src/crypt/crypt_blowfish.c) was
+    originally written by Solar Designer and placed into the public
+    domain. The code also comes with a fallback permissive license for use
+    in jurisdictions that may not recognize the public domain.
+
+    The smoothsort implementation (src/stdlib/qsort.c) is Copyright © 2011
+    Valentin Ochs and is licensed under an MIT-style license.
+
+    The x86_64 port was written by Nicholas J. Kain and is licensed under
+    the standard MIT terms.
+
+    The mips and microblaze ports were originally written by Richard
+    Pennington for use in the ellcc project. The original code was adapted
+    by Rich Felker for build system and code conventions during upstream
+    integration. It is licensed under the standard MIT terms.
+
+    The mips64 port was contributed by Imagination Technologies and is
+    licensed under the standard MIT terms.
+
+    The powerpc port was also originally written by Richard Pennington,
+    and later supplemented and integrated by John Spencer. It is licensed
+    under the standard MIT terms.
+
+    All other files which have no copyright comments are original works
+    produced specifically for use as part of this library, written either
+    by Rich Felker, the main author of the library, or by one or more
+    contibutors listed above. Details on authorship of individual files
+    can be found in the git version control history of the project. The
+    omission of copyright and license comments in each file is in the
+    interest of source tree size.
+
+    In addition, permission is hereby granted for all public header files
+    (include/* and arch/*/bits/*) and crt files intended to be linked into
+    applications (crt/*, ldso/dlstart.c, and arch/*/crt_arch.h) to omit
+    the copyright notice and permission notice otherwise required by the
+    license, and to use these files without any requirement of
+    attribution. These files include substantial contributions from:
+
+    Bobby Bingham
+    John Spencer
+    Nicholas J. Kain
+    Rich Felker
+    Richard Pennington
+    Stefan Kristiansson
+    Szabolcs Nagy
+
+    all of whom have explicitly granted such permission.
+
+    This file previously contained text expressing a belief that most of
+    the files covered by the above exception were sufficiently trivial not
+    to be subject to copyright, resulting in confusion over whether it
+    negated the permissions granted in the license. In the spirit of
+    permissive licensing, and of not having licensing issues being an
+    obstacle to adoption, that text has been removed.
+
+**squashfuse** 0.5.2 (BSD 2-Clause). Its `LICENSE` at the tag 0.5.2:
+
+    The squashfuse distribution as a whole is copyright Dave
+    Vasilevsky and is subject to the copyright notice reproduced at
+    the bottom of this file.
+
+    The file squashfs_fs.h is copyright Phillip Lougher and, with his permission,
+    subject to the same license.
+
+
+    Copyright (c) 2012 Dave Vasilevsky <dave@vasilevsky.ca>
+                       Phillip Lougher <phillip@squashfs.org.uk>
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in the
+       documentation and/or other materials provided with the distribution.
+
+    THIS SOFTWARE IS PROVIDED BY THE AUTHOR(S) ``AS IS'' AND ANY EXPRESS OR
+    IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+    OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+    IN NO EVENT SHALL THE AUTHOR(S) BE LIABLE FOR ANY DIRECT, INDIRECT,
+    INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+    NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+    THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ## Dear ImGui
 
 The program's tuning panel (`port/native/menu/menu_tune_panel.cpp`) compiles Dear ImGui 1.91.9b, docking branch
@@ -1012,7 +1573,10 @@ upstream pin and which files are still substantially Aurora's: `port/native/rend
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-It is linked with these libraries, compiled into it.
+It is linked with these libraries, compiled into it. The Linux program's renderer, `libaurora-present.so`, holds the
+same and, compiled into it as well, SDL 3.4.20 and libpng 1.6.58 (their notices are below, under "SDL3.dll: SDL" and
+"libpng16.dll: libpng"); it uses the system's zlib, and its SDL opens libusb only from the system when one is there,
+so the Linux package carries no libusb.
 
 **Abseil** 20240722.0 (https://github.com/abseil/abseil-cpp), Apache License 2.0 (its text is under "Apache License
 2.0" below).
@@ -1099,6 +1663,13 @@ holds them is distributed under its own terms (the Mozilla Public License 2.0). 
 
        This special exception was added by the Free Software Foundation in
        version 2.2 of Bison.  */
+
+glslang is built without its optimizer (`ENABLE_OPT` off, the renderer's `graphics/aurora/cmake/aurora_gx.cmake`), so no
+part of SPIRV-Tools is in the renderer. The SPIR-V headers it compiles in are its own copies in its `SPIRV` folder
+(`spirv.hpp11`, made by the SPIRV-Headers project's tool, `GLSL.std.450.h`, the `GLSL.ext.*.h` and `NonSemantic*.h`
+headers), each under the Khronos "Materials" licence quoted at the end of the text below, with these copyright lines:
+Copyright (c) 2014-2024 The Khronos Group Inc. (`spirv.hpp11`); Copyright (c) 2014-2016, 2014-2017, 2014-2020, 2021,
+2020 and 2018 The Khronos Group Inc. (the others); Copyright (c) 2022, 2025 ARM Limited (`GLSL.ext.ARM.h`).
 
 The rest of `LICENSE.txt`:
 
@@ -1739,10 +2310,23 @@ It is taken here under the BSD-style licence, from its `LICENSE-bsd.txt`:
 License, version 2.1 or (at your option) any later version, as its sources say. Only `SDL3.dll` holds libusb: the
 program itself links none of it and loads `SDL3.dll` as a separate library, which a user may replace with one built
 from SDL's and libusb's sources (SDL 3.4.20, commit f00dc919, https://github.com/libsdl-org/SDL; libusb 1.0.29,
-https://github.com/libusb/libusb/releases/tag/v1.0.29). Read plainly, the LGPL's section 6 asks that whoever
-distributes `SDL3.dll` also gives libusb's source (and what is needed to build `SDL3.dll` again with a changed libusb),
-or a written offer of it. Its copyright lines, from its
-`AUTHORS`:
+https://github.com/libusb/libusb/releases/tag/v1.0.29). libusb is linked into `SDL3.dll` statically, so the LGPL's
+section 6 applies to `SDL3.dll` as a whole: nothing in this program's terms forbids changing `SDL3.dll` or the reverse
+engineering needed to debug such changes, and the complete source of libusb and of `SDL3.dll`, with what is needed to
+build it again with a changed libusb, is to be given with it or offered.
+
+That source: libusb 1.0.29 unchanged (its tag v1.0.29, commit 15a7ebb4d426c5ce196684347d2b7cafad862626), SDL 3.4.20
+unchanged (its tag release-3.4.20, commit f00dc919ca35b9756316e86c4777392de442f9b2), built for Windows x86-64 with
+clang-cl and lld-link against the Visual C++ runtime as a DLL: libusb's `libusb/core.c`, `descriptor.c`, `hotplug.c`,
+`io.c`, `strerror.c`, `sync.c`, `os/threads_windows.c`, `os/windows_common.c`, `os/windows_usbdk.c`,
+`os/windows_winusb.c` and `os/events_windows.c` as a static library (include folders `msvc` and `libusb`, its own
+`msvc/config.h`), then SDL with CMake's `-DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF
+-DSDL_TEST_LIBRARY=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_HIDAPI=ON -DSDL_HIDAPI_JOYSTICK=ON -DSDL_HIDAPI_LIBUSB=ON
+-DSDL_HIDAPI_LIBUSB_SHARED=OFF "-DSDL_VENDOR_INFO=piconet sdl-work"`, `LibUSB_LIBRARY` and `LibUSB_INCLUDE_PATH`
+naming that library and libusb's `libusb.h`.
+[NOT YET HERE: where these sources are offered for this package.]
+
+libusb's copyright lines, from its `AUTHORS`:
 
     Copyright © 2001 Johannes Erdfelt <johannes@erdfelt.com>
     Copyright © 2007-2009 Daniel Drake <dsd@gentoo.org>
@@ -2442,10 +3026,210 @@ available from https://aka.ms/VCRedistLicense". That page, Microsoft's Redist.tx
 Redistribution", https://learn.microsoft.com/visualstudio/releases/2026/redistribution, read 2026-12-06), names
 these files: subject to the License Terms of Visual Studio (Enterprise, Professional, Community and Build Tools), a
 licensed user may copy and distribute with a program, unmodified, any of the files in the Visual C++ redistributable
-folder (`VC\redist`); the debug runtimes (`debug_nonredist`) may not be distributed. The runtime's own licence terms
-("Microsoft Visual C++ V14 Redistributable and Runtime 2026",
-https://visualstudio.microsoft.com/license-terms/vs2026-ga-visualcpp-v14-redist-runtime/) could not be read as text
-here; their text is not yet in this file.
+folder (`VC\redist`); the debug runtimes (`debug_nonredist`) may not be distributed. These Microsoft files are not under this program's licence (the Mozilla Public License 2.0 covers the Piconet
+authors' own files only): they are Microsoft's, given here unchanged and only as part of this program, under
+Microsoft's terms for them, and whoever passes them on does so under those terms.
+
+Microsoft's own texts are two documents, read 2026-12-09 as plain text without their automatic list numbers:
+`Visual-C-V14-License-Redistributable_and_Runtime_ENU-2-1.docx`, the runtime's licence terms
+(https://visualstudio.microsoft.com/license-terms/vs2026-ga-visualcpp-v14-redist-runtime/), and
+`Visual_Studio_2026-License-Diagnostic_and_Build_Tools_ENU-2-1.docx`, the licence terms of the Build Tools that built
+this program (https://visualstudio.microsoft.com/license-terms/vs2026-ga-diagnostic-buildtools/).
+
+The runtime's licence terms, the terms on which whoever receives these five files may use them, in full:
+
+    MICROSOFT SOFTWARE LICENSE TERMS
+
+    MICROSOFT VISUAL C++ V14 REDISTRIBUTABLE and RUNTIME
+
+    Last Updated: October 1, 2025
+
+    These license terms are an agreement between Microsoft Corporation (or based on where you live, one of its
+    affiliates) and you. They apply to the software named above. The terms also apply to any Microsoft services or
+    updates for the software, except to the extent those have different terms.
+
+    Unless otherwise stated, these license terms remain in effect for this version of the software and any updates
+    or revisions released. Microsoft may update or modify these license terms at any time. It is your responsibility
+    to regularly review the license terms and any related announcements. The most current version of the license
+    terms will always be available at https://aka.ms/VisualStudioLicenses. By continuing to use the software after
+    changes are posted, you agree to the updated terms.
+
+    BY USING THE SOFTWARE, YOU ACCEPT THESE TERMS. IF YOU DO NOT ACCEPT THEM, DO NOT USE THE SOFTWARE.
+
+    IF YOU COMPLY WITH THESE LICENSE TERMS, YOU HAVE THE RIGHTS BELOW.
+
+    INSTALLATION AND USE RIGHTS.
+
+    You may install and use any number of copies of the software.
+
+    FEEDBACK. If you give feedback, suggestions, or recommendations (collectively, “Feedback”) about the software to
+    Microsoft, you give to Microsoft, without charge, the right to use, share, and commercialize your Feedback in
+    any way and for any purpose. You will not give Feedback that is a third party’s confidential information or
+    subject to a license that requires Microsoft to license its software or documentation to third parties because
+    we include your Feedback in them. These rights survive this agreement.
+
+    TERMS FOR SPECIFIC COMPONENTS.
+
+    Third Party or Open Source Components. The software may include third party or open source components with
+    separate legal notices or governed by other agreements, as may be described in the notices file(s) accompanying
+    the software.
+
+    SCOPE OF LICENSE. The software is licensed, not sold. These license terms only give you some rights to use the
+    software. Microsoft reserves all other rights. Unless applicable law gives you more rights despite this
+    limitation, you may use the software only as expressly permitted in these license terms. In doing so, you must
+    comply with any technical limitations in the software that only allow you to use it in certain ways. For
+    example, if Microsoft technically limits or disables extensibility for the software, you may not extend the
+    software by, among other things, loading or injecting into the software any non-Microsoft add-ins, macros, or
+    packages; modifying the software registry settings; or adding features or functionality equivalent to that found
+    in Microsoft products and services. You may not
+
+    work around any technical limitations in the software;
+
+    reverse engineer, decompile or disassemble the software, or otherwise attempt to derive the source code for the
+    software, except and only to the extent required by third party licensing terms governing use of certain open
+    source components that may be included in the software;
+
+    remove, minimize, block or modify any notices of Microsoft or its suppliers in the software;
+
+    use the software in any way that is against the law;
+
+    share, publish, rent, lease, or otherwise distribute the software or any of its code; or
+
+    provide the software as a stand-alone offering or combined with any of your applications for others to use, or
+    transfer the software or these license terms to any third party.
+
+    COMPLIANCE WITH TRADE LAWS. Microsoft products, software, technology, and services (“Items”) may be subject to
+    U.S. and other countries’ export jurisdictions. Each party will comply with all laws and regulations applicable
+    to the import or export of the Items, including, without limitation, trade laws of the U.S., EU, and UK, such as
+    the U.S. Export Administration Regulations, sanctions regulations administered by the U.S. Office of Foreign
+    Assets Control, the EU Dual Use Regulation 2021/821, and/or other end-user, end use, and destination
+    restrictions (“Trade Laws”) as well as the global legal compliance standards detailed in the Microsoft Standards
+    of Business Conduct. You will not, and will ensure your Affiliates will not, take any action that causes
+    Microsoft to violate applicable Trade Laws. Microsoft may suspend or terminate this agreement immediately
+    without notice to the extent that Microsoft reasonably believes that performance would cause it to violate Trade
+    Laws or put it at risk of becoming subject to sanctions and penalties under such laws. You remain responsible
+    for its and for your Affiliates’ compliance with this section. For additional information, see
+    www.microsoft.com/exporting.
+
+    You must ensure that you, any of your directors or officers, or to the best of your knowledge, your employees or
+    agents, Affiliates, or Affiliates’ directors, officers, employees, or agents are not sanctioned persons
+    designated under applicable Trade Laws.
+
+    You shall provide Microsoft with prompt written notice if you or any of your Affiliates receive notice from any
+    government agency of any investigation, inquiry, or proceeding for any actual or alleged noncompliance of or
+    with any Trade Laws related to activities subject to this Agreement.
+
+    You shall comply with global use restrictions in Microsoft’s product or service terms relevant to this
+    agreement, as updated from time to time.
+
+    You shall not make available Microsoft Items to any entity or individual designated on any export or sanctions
+    restriction lists under Trade Laws, in each case, without specific government authorization required by Trade
+    Laws.
+
+    For the purposes of this Section 8, “Affiliate” means any legal entity that directly or indirectly owns, is
+    owned by, or is commonly owned with the applicable party. “Own” means having more than 50% ownership or the
+    right to direct the management of the entity.
+
+    SUPPORT. Because the software is “as is,” we may not provide support services for it.
+
+    ENTIRE AGREEMENT. These license terms, and the terms for supplements, updates, Internet-based services and
+    support services, are the entire agreement for the software and support services.
+
+    APPLICABLE LAW. If you acquired the software in the United States, Washington state law applies to
+    interpretation of and claims for breach of these license terms, and the laws of the state where you live apply
+    to all other claims. If you acquired the software in any other country, its laws apply.
+
+    CONSUMER RIGHTS; REGIONAL VARIATIONS. These license terms describe certain legal rights. You may have other
+    rights, including consumer rights, under the laws of your state or country. Separate and apart from your
+    relationship with Microsoft, you may also have rights with respect to the party from which you acquired the
+    software. These license terms do not change those other rights if the laws of your state or country do not
+    permit it to do so. For example, if you acquired the software in one of the below regions, or if mandatory
+    country law applies, then the following provisions apply to you:
+
+    Australia. You have statutory guarantees under the Australian Consumer Law and nothing in these license terms is
+    intended to affect those rights.
+
+    Canada. You may stop receiving updates on your device by turning off Internet access. If and when you re-connect
+    to the Internet, the software will resume checking for and installing updates. The product documentation, if
+    any, may also specify how to turn off updates for your specific device or software.
+
+    Germany and Austria.
+
+    Warranty. The properly licensed software will perform substantially as described in any Microsoft materials that
+    accompany the software. However, Microsoft gives no contractual guarantee in relation to the licensed software.
+
+    Limitation of Liability. In case of intentional conduct, gross negligence, claims based on the Product Liability
+    Act, as well as, in case of death or personal or physical injury, Microsoft is liable according to the statutory
+    law.
+
+    Subject to the foregoing clause (ii), Microsoft will only be liable for slight negligence if Microsoft is in
+    breach of such material contractual obligations, the fulfillment of which facilitate the due performance of
+    these license terms, the breach of which would endanger the purpose of these license terms and the compliance
+    with which a party may constantly trust in (so-called "cardinal obligations"). In other cases of slight
+    negligence, Microsoft will not be liable for slight negligence.
+
+    DISCLAIMER OF WARRANTY. The software is licensed “as-is.” You bear the risk of using it. Microsoft gives no
+    express warranties, guarantees or conditions. To the extent permitted under your local laws, Microsoft excludes
+    the implied warranties of merchantability, fitness for a particular purpose and non-infringement.
+
+    LIMITATION ON DAMAGES. You can recover from Microsoft and its suppliers only direct damages up to U.S. $5.00.
+    You cannot recover any other damages, including consequential, lost profits, special, indirect or incidental
+    damages.
+
+    This limitation applies to (a) anything related to the software, services, content (including code) on third
+    party Internet sites, or third party applications; and (b) claims for breach of contract, breach of warranty,
+    guarantee or condition, strict liability, negligence, or other tort to the extent permitted by applicable law.
+
+    It also applies even if Microsoft knew or should have known about the possibility of the damages. The above
+    limitation or exclusion may not apply to you because your country may not allow the exclusion or limitation of
+    incidental, consequential or other damages.
+
+    Please note: As this software is distributed in Canada, some of the clauses in this agreement are provided below
+    in French.
+
+    Remarque: Ce logiciel étant distribué au Canada, certaines des clauses dans ce contrat sont fournies ci-dessous
+    en français.
+
+    EXONÉRATION DE GARANTIE. Le logiciel visé par une licence est offert « tel quel ». Toute utilisation de ce
+    logiciel est à votre seule risque et péril. Microsoft n’accorde aucune autre garantie expresse. Vous pouvez
+    bénéficier de droits additionnels en vertu du droit local sur la protection des consommateurs, que ce contrat ne
+    peut modifier. La ou elles sont permises par le droit locale, les garanties implicites de qualité marchande,
+    d’adéquation à un usage particulier et d’absence de contrefaçon sont exclues.
+
+    LIMITATION DES DOMMAGES-INTÉRÊTS ET EXCLUSION DE RESPONSABILITÉ POUR LES DOMMAGES. Vous pouvez obtenir de
+    Microsoft et de ses fournisseurs une indemnisation en cas de dommages directs uniquement à hauteur de 5,00 $ US.
+    Vous ne pouvez prétendre à aucune indemnisation pour les autres dommages, y compris les dommages spéciaux,
+    indirects ou accessoires et pertes de bénéfices.
+
+    Cette limitation concerne:
+
+    tout ce qui est relié au logiciel, aux services ou au contenu (y compris le code) figurant sur des sites
+    Internet tiers ou dans des programmes tiers; et
+
+    les réclamations au titre de violation de contrat ou de garantie, ou au titre de responsabilité stricte, de
+    négligence ou d’une autre faute dans la limite autorisée par la loi en vigueur.
+
+    Elle s’applique également, même si Microsoft connaissait ou devrait connaître l’éventualité d’un tel dommage. Si
+    votre pays n’autorise pas l’exclusion ou la limitation de responsabilité pour les dommages indirects,
+    accessoires ou de quelque nature que ce soit, il se peut que la limitation ou l’exclusion ci-dessus ne
+    s’appliquera pas à votre égard.
+
+    EFFET JURIDIQUE. Le présent contrat décrit certains droits juridiques. Vous pourriez avoir d’autres droits
+    prévus par les lois de votre pays. Le présent contrat ne modifie pas les droits que vous confèrent les lois de
+    votre pays si celles-ci ne le permettent pas.
+
+    EULA ID: Cpp_v14_ENU.1033
+
+The Build Tools' licence terms ("MICROSOFT VISUAL STUDIO 2026 REMOTE DEBUGGER, INTELLITRACE COLLECTOR, other
+DEBUGGERS, AGENTS and BUILD TOOLS", Last Updated October 1, 2025, EULA ID VS2026_Tools_ENU.1033) are the terms on
+which this program was built. They give whoever receives this program no rights, so they are not repeated here. They
+hold no "Distributable Code" section: they license the Build Tools "as a supplement to Visual Studio Community, Visual
+Studio Professional, and Visual Studio Enterprise", and forbid distributing "the software or any of its code". The
+permission to pass on the runtime files and the start-up code above is therefore the redistribution list named above,
+under the licence terms of the Visual Studio 2026 product the builder holds.
+[NOT YET HERE: the "Distributable Code" section of the Microsoft Visual Studio 2026 Community licence terms (or of the
+Visual Studio 2026 product licence the builder holds), from https://aka.ms/VisualStudioLicenses, the address the
+Build Tools' terms give for Microsoft's current licence terms.]
 
 ### The fonts
 

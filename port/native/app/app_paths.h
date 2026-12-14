@@ -142,6 +142,20 @@ APP_PATHS_ABI int app_path_same(const char *a, const char *b);
 APP_PATHS_ABI int app_path_inside(const char *inner, const char *outer);
 /* the folder with its parents made; 0, or -1 */
 APP_PATHS_ABI int app_paths_make_dirs(const char *dir);
+/* `path` replaced by `finished` (a whole file written beside it): one step, never a moment with neither (Windows
+ * MoveFileExA REPLACE_EXISTING | WRITE_THROUGH: narrow names are UTF-8 as the callers' fopen, the manifest's code page;
+ * POSIX rename). 0; or -1, `path` as it was (its old file, or none) and `finished` removed. Every "write beside, then
+ * name" of a player's file goes through it: a remove of the old first lost both when the rename then failed */
+APP_PATHS_ABI int app_file_replace(const char *finished, const char *path);
+
+/* 1 when a folder of the player's is `folder` or inside it: the user files' root or any kind's folder, settings.json's,
+ * the controllers', the Disc folder (`why`, n bytes, may be NULL: the first one's word and path); 0 none, or `folder` is
+ * "". Asked of a folder something replaces whole (an update replaces Velopack's `current`: app_update.c refuses to while
+ * this is 1). Not the caches or the logs: made again. The disc image the settings name (discPath) is app_update.c's */
+APP_PATHS_ABI int app_paths_kept_in(const char *folder, char *why, size_t n);
+/* 1 when `inner` is `outer` or inside it, as text (app_path_inside) OR as the system resolves both (a junction, a link,
+ * Windows' short 8.3 name followed: each path's nearest existing folder resolved, the rest kept); either counts */
+APP_PATHS_ABI int app_path_lies_in(const char *inner, const char *outer);
 
 /* Files the program kept beside itself before this layout, taken into the layout's folder once (APP_LAYOUT_DATA,
  * APP_LAYOUT_PORTABLE has them there already): garage-builds.json and garage-emblems.bin into Machines when Machines has
@@ -154,7 +168,12 @@ APP_PATHS_ABI void app_paths_adopt(void);
  * is kept as it is and its old one left (counted "kept"). Only when every file is in and checked are the old files removed,
  * one by one, then their emptied folders (never a folder that still holds anything). A link of any kind (a junction, a
  * symbolic link, any reparse point; Linux a symlink) is never followed, copied or removed: it is counted and left where it
- * is, so its folder stays. `to` inside `from` or `from` inside `to` is refused. One move at a time, on its own thread. */
+ * is, so its folder stays. Refused before anything is copied (app_move_check): `to` inside `from` or `from` inside `to`,
+ * a `from` that holds the program or its settings, and a `to` inside the program's own folder (Velopack's `current`; an
+ * installed copy's whole Velopack root, which the uninstall removes), each asked as text and as the system resolves the
+ * names (app_path_lies_in: a link, a junction, a subst drive, a share or a short name of the same folder is that
+ * folder). An old file goes only when the new one is another file (Windows' volume serial and file index, else the
+ * device and the inode): "the same bytes there" never means the file itself. One move at a time, on its own thread. */
 typedef struct app_move_state {
     int running, done, failed;    /* done: finished (failed: stopped, `line` says why; nothing of the old was removed) */
     uint64_t bytes, bytes_all;
@@ -167,6 +186,9 @@ typedef struct app_move_state {
  * `from` does not exist are skipped. Starts moving (0), or -1 with the reason in the state's line (another move running,
  * two folders overlap, too many pairs). */
 #define APP_MOVE_PAIRS 16
+/* the move's refusals alone, nothing touched: 0 allowed, -1 refused (why: the player's line). A menu asks it before it
+ * takes a new folder, so a refused one is never written to the settings */
+APP_PATHS_ABI int app_move_check(const char *const *from, const char *const *to, int n, char *why, size_t wn);
 APP_PATHS_ABI int app_move_start(const char *const *from, const char *const *to, int n);
 APP_PATHS_ABI void app_move_state_get(app_move_state *out);
 /* the same move done here, on the caller's thread (the start's cache move, tests); 0 done, -1 failed */

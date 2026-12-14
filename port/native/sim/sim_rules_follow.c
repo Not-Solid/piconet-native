@@ -340,6 +340,22 @@ put:;
     sim_s32(SIM_IMG_FINISH_COUNT, v);
 }
 
+/* mode_results_list (fn_1_14A328's first results page, the A: `if (v2 >= 2)`, v2 the racers, .bss 0x3C30 +9): with two
+ * racers or more the A opens every racer's page (state 7, the times list), with one it leaves (state 8). In a session's
+ * race whose one racer was still racing when the results began (a clock's end: no finish, not out) the A is hudstate's
+ * own press below (or the player's), and the list opens as with more racers: a one-racer Fast lap showed no results. A
+ * finish, an out racer, two racers or more and a spectator: the game's own test. Drawing only: the results are after
+ * the race. */
+int sim_rule_results_list(uint32_t racers)
+{
+    if (racers >= 2)
+        return 1;
+    if (!sim_img_race_on() || sim_g32(CTL_SESSION) == 0 || sim_g32(CTL_SPECTATOR_HUD) != 0)
+        return 0;
+    const uint32_t m = local_machine();
+    return !(sim_g32(m) & SIM_IMG_MACHINE_FLAG_FINISHED) && !sim_img_out(m, 1);
+}
+
 /* `hudstate`, after a frame's steps in a session's race and results: port 0's retired bits and the HUD part mask from
  * the local machine, the results board's slot 0 kept for the local racer, and a finished racer's HUD from the results'
  * start for a racer still racing or out (with the first results page passed by the press of A). */

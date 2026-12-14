@@ -547,17 +547,32 @@ float sim_rule_combat_bounce(float e)
     return ppc_fadds(ppc_fmuls(ppc_fsubs(e, one), b), one);            /* fsubs 1, 1, 2; fmuls 1, 1, 0; fadds 1, 1, 2 */
 }
 
+/* an attack's switch for this machine (api 0.7.60): the seat's own value when the mode gave it one (bit set in `own`:
+ * off when set in `off`), else the race's word at `race_off`; 0 off the race or without a mode, the game's own way. The recomp image's combat_spin and
+ * combat_side (sites_combat.py, retired with the recomp) read only the race's word */
+static int attack_off(uint32_t m, uint32_t own, uint32_t off, uint32_t race_off)
+{
+    const uint32_t blk = mode_block();
+    if (blk == 0)
+        return 0;
+    const uint32_t seat = (uint32_t)sim_img_seat_of(m);
+    const uint32_t mine = sim_g32(blk + own);
+    if (seat < 30u && (mine >> seat & 1u))
+        return (int)(sim_g32(blk + off) >> seat & 1u);
+    return sim_g32(blk + race_off) != 0;
+}
+
 void sim_rule_combat_spin(void *machine)
 {
     uint32_t m = SIM_A(machine);
-    if (combat_on(COMBAT(SIM_IMG_MODE_COMBAT_SPIN)))
+    if (attack_off(m, SIM_IMG_MODE_SPIN_OWN, SIM_IMG_MODE_SPIN_OFF, COMBAT(SIM_IMG_MODE_COMBAT_SPIN)))
         sim_s32(m, sim_g32(m) & ~SIM_IMG_MACHINE_FLAG_SPIN);
 }
 
 void sim_rule_combat_side(void *machine)
 {
     uint32_t m = SIM_A(machine);
-    if (combat_on(COMBAT(SIM_IMG_MODE_COMBAT_SIDE)))
+    if (attack_off(m, SIM_IMG_MODE_SIDE_OWN, SIM_IMG_MODE_SIDE_OFF, COMBAT(SIM_IMG_MODE_COMBAT_SIDE)))
         sim_s32(m, sim_g32(m) & ~SIM_IMG_MACHINE_FLAG_SIDE_ATTACK);
 }
 

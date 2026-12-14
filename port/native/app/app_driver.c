@@ -589,7 +589,10 @@ static void state_json(adp_out *o, int take_perf)
     ao_raw(o, ",\"demo\":");
     ao_bool(o, !race && demo >= 0 && !loading);
     if ((race || demo >= 0) && !loading && app_core_race_facts_of(seat, &rf)) {
-        const uint32_t laps = sim_img_race(SIM_IMG_RACE_LAPS);
+        /* the race's laps now: the game's own byte the finish test reads (.bss 0x3C34, R+0x4), which a mode may change
+         * during the race (race.laps, api 0.7.60); the race block's 0 in a race of laps unlimited */
+        const uint32_t start_laps = sim_img_race(SIM_IMG_RACE_LAPS);
+        const uint32_t laps = start_laps == 0 ? 0 : sim_g8(SIM_BSS(0x3C34));
         if (rf.laps_done >= 0) {
             const int32_t lap = laps > 0 && rf.laps_done + 1 > (int32_t)laps ? (int32_t)laps : rf.laps_done + 1;
             ao_raw(o, ",\"lap\":"), ao_int(o, lap);
@@ -616,6 +619,78 @@ static void state_json(adp_out *o, int take_perf)
         ao_raw(o, ","), ao_num(o, round(rf.z * 10) / 10), ao_raw(o, "]");
         ao_raw(o, ",\"finished\":"), ao_bool(o, rf.finished);
         ao_raw(o, ",\"out\":"), ao_bool(o, rf.out);
+        /* the racer's attacks under way: the attack routine's own counters (fn_1_287E8; the facts' names), a spin's
+         * rotation left and a side attack's countdown above 1, which an attack refused never starts (sim_rules_mode.c
+         * attack_off clears the request in that routine, before it counts): the attack itself, where the request flags
+         * (MACHINE_FLAG_SPIN, MACHINE_FLAG_SIDE_ATTACK) also hold a press the routine has not yet taken or refused */
+        if (sim_img_race_on() && rf.seat >= 0 && rf.seat < 30) {
+            const uint32_t m = sim_img_machine((uint32_t)rf.seat);
+            ao_raw(o, ",\"attack\":{\"spin\":"), ao_bool(o, sim_g32(m + SIM_IMG_MACHINE_SPIN_LEFT) != 0);
+            ao_raw(o, ",\"side\":"), ao_bool(o, sim_g8(m + SIM_IMG_MACHINE_SIDE_COUNT) > 1), ao_raw(o, "}");
+        }
+        /* boosts (the lap-1 boost rule, rule flag 0x10, fn_1_331EC): `seat` the racer's energy boost under way (the
+         * machine's energy boost countdown, +0x18B, which only an energy boost sets; a dash plate counts in +0x18A);
+         * `seats` every racer's the same, a bit a seat, CPUs included; `lap_one` the racers with no lap completed yet
+         * (laps done 0), a bit a seat. Read only */
+        if (sim_img_race_on() && rf.seat >= 0 && rf.seat < 30) {
+            uint32_t seats = 0, lap_one = 0;
+            for (int k = 0; k < 30 && (uint32_t)k < rf.machines; k++) {
+                app_core_race_facts kf;
+                if (sim_g8(sim_img_machine((uint32_t)k) + 0x18Bu) != 0)
+                    seats |= 1u << k;
+                if (app_core_race_facts_of(k, &kf) && kf.laps_done == 0)
+                    lap_one |= 1u << k;
+            }
+            ao_raw(o, ",\"boost\":{\"seat\":"), ao_bool(o, (seats >> rf.seat & 1u) != 0);
+            ao_raw(o, ",\"seats\":"), ao_int(o, (long long)seats), ao_raw(o, ",\"lap_one\":"), ao_int(o, (long long)lap_one);
+            ao_raw(o, "}");
+        }
+        /* every racer now: `speed` its km/h (a tenth; -1 none), `finished` the racers finished (flag 0x10000), `out`
+         * the racers out by the game's own verdict, `handed` the racers the mode gives to the CPU (the seat's mode record
+         * HAND, sim_seat.c MODE_HAND: hand_to_cpu, or a race the mode ended, api 0.7.60), a bit a seat. Read only */
+        if (sim_img_race_on() && rf.seat >= 0 && rf.seat < 30) {
+            const uint32_t modes = sim_img_modes();
+            uint32_t finished = 0, out = 0, handed = 0;
+            ao_raw(o, ",\"seats_now\":{\"speed\":[");
+            for (int k = 0; k < 30 && (uint32_t)k < rf.machines; k++) {
+                app_core_race_facts kf;
+                const int ok = app_core_race_facts_of(k, &kf);
+                ao_raw(o, k ? "," : ""), ao_num(o, ok ? round(kf.speed * 10) / 10 : -1);
+                if (ok && kf.finished)
+                    finished |= 1u << k;
+                if (ok && kf.out)
+                    out |= 1u << k;
+                if (modes && (sim_g32(modes + ((uint32_t)k << 4)) & 32u))
+                    handed |= 1u << k;
+            }
+            ao_raw(o, "],\"finished\":"), ao_int(o, (long long)finished), ao_raw(o, ",\"out\":"), ao_int(o, (long long)out);
+            ao_raw(o, ",\"handed\":"), ao_int(o, (long long)handed), ao_raw(o, "}");
+        }
+        /* lap times in thousandths (sim_rules_results.c sim_img_lap_times): `best` every racer's best lap as the game
+         * has it, `given` the mode's results time (-1 none), `column` the results list's time (-1 none written), `list`
+         * the player's own lap list (1 to 8 laps ago, as the top right shows them), `shown` the HUD's SCORE as a time
+         * (show_time; -1 none), `row` each racer's results state (its place from 0, 255 RUNNING, 254 DISQUALIFIED),
+         * `order` the standing's seats row by row (R+0xE: the order the end holds). Read only */
+        if (sim_img_race_on() && rf.seat >= 0 && rf.seat < 30) {
+            sim_lap_times lt;
+            for (int part = 0; part < 5; part++) {
+                static const char *const name[5] = {"best", "given", "column", "row", "order"};
+                ao_raw(o, part ? ",\"" : ",\"lap_times\":{\""), ao_raw(o, name[part]), ao_raw(o, "\":[");
+                for (uint32_t k = 0; k < 30u && k < rf.machines; k++) {
+                    const int ok = sim_img_lap_times(k, &lt);
+                    ao_raw(o, k ? "," : ""), ao_int(o, !ok ? -1 : part == 0 ? lt.best : part == 1 ? lt.given : part == 2 ? lt.column
+                                                    : part == 3 ? lt.row : lt.order);
+                }
+                ao_raw(o, "]");
+            }
+            if (sim_img_lap_times((uint32_t)rf.seat, &lt)) {
+                ao_raw(o, ",\"list\":[");
+                for (int k = 0; k < 8; k++)
+                    ao_raw(o, k ? "," : ""), ao_int(o, lt.laps[k]);
+                ao_raw(o, "]");
+            }
+            ao_raw(o, ",\"shown\":"), ao_int(o, sim_img_score_time()), ao_raw(o, "}");
+        }
         /* mines that come back (sim_rules_mines.c): how many went off and came back in this race; left out with no
          * countdowns' block (the rule off) */
         uint32_t off, back;
@@ -653,6 +728,21 @@ static void state_json(adp_out *o, int take_perf)
     app_core_replay_view wv;
     if (race && !replay && !loading && app_core_watch(&wv) && wv.follow < 30)
         ao_raw(o, ",\"followed\":"), ao_int(o, wv.follow);
+    /* the results' points page while it is open: each row as the page draws it, in its order, the rows it has not
+     * scrolled to included (sim_rules_results.c sim_img_points_row), beside the mode's own award of that row's seat */
+    if (race && !loading) {
+        sim_points_row pr;
+        uint32_t i = 0;
+        for (; sim_img_points_row(i, &pr); i++) {
+            ao_raw(o, i ? ",{\"seat\":" : ",\"points_page\":[{\"seat\":"), ao_int(o, pr.seat);
+            ao_raw(o, ",\"place\":"), ao_int(o, pr.place);
+            ao_raw(o, ",\"gain\":"), ao_int(o, pr.gain);
+            ao_raw(o, ",\"total\":"), ao_int(o, pr.total);
+            ao_raw(o, ",\"award\":"), ao_int(o, pr.award), ao_raw(o, "}");
+        }
+        if (i > 0)
+            ao_raw(o, "]");
+    }
     double mean, most;
     uint64_t longs, since;
     app_frame_perf_take(take_perf, &mean, &most, &longs, &since);

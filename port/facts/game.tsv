@@ -129,7 +129,7 @@ TICKS_PER_EXTRA_STEP	control	224	CONTROL	u32		port/core/src/net_internal.h:58	ti
 FINAL_STEPS	control	232	CONTROL	u32		port/core/src/net_internal.h:38	steps below this ran with the official inputs: they are final
 SPECTATE_FRAMES	control	248	CONTROL	u32		port/core/src/playback.cpp:80	displayed frames the local racer has been out: at 180 the camera goes to the leader
 FORCE_ROLLBACK	control	292	CONTROL	u32		port/core/src/net_internal.h:39	tests: every N displayed race frames, roll back D steps (N << 16 | D)
-BOOST_FROM_START	control	520	CONTROL	u32		port/core/src/boot.cpp:14	1: boosting is allowed on the first lap
+BOOST_FROM_START	control	520	CONTROL	u32		port/core/src/boot.cpp:14	1: boosting is allowed on the first lap; 2: not, also in a free run (rule flag 0x10 cleared: a mode of api 0.7.60 without boost_start on)
 PAINT_REPORT	control	536	CONTROL	u32		port/core/src/paint.cpp:29	tests: machines repainted, then skipped, then the last one skipped and why
 OTHER_SOUNDS	control	548	CONTROL	u32		port/core/src/boot.cpp:16	the loudness of other racers' own sounds, of 256, plus 1
 UNTRACKED	control	0x700	CONTROL	u32		port/core/src/rollback.h:28	set by the image: the count of memory ranges never rolled back, then their start and end
@@ -279,6 +279,7 @@ MACHINE_POSITION_Y	machine	0x80	MACHINES	u32		port/facts/machine-state.csv:34	in
 MACHINE_POSITION_Z	machine	0x84	MACHINES	u32		port/facts/machine-state.csv:35	in a machine's block: its position, z (a float)
 MACHINE_TOP_SPEED	machine	0xD8	MACHINES	u32		port/facts/machine-state.csv:56	in a machine's block: the top speed it reached in the race, km/h (a float)
 MACHINE_SPEED	machine	0x17C	MACHINES	u32		port/facts/machine-state.csv:97	in a machine's block: its speed, km/h: 216 x |momentum| / weight, written at its step's start (a float)
+MACHINE_SPIN_LEFT	machine	0x190	MACHINES	u32		port/facts/machine-state.csv:102	in a machine's block: its spin attack's rotation remaining, 0x40000 at the spin's start, 0 with none (fn_1_287E8; a word)
 MACHINE_ENERGY	machine	0x184	MACHINES	u32		port/facts/machine-state.csv:99	in a machine's block: its energy (a float, up to MACHINE_MAX_ENERGY)
 MACHINE_UP_X	machine	0x1BC	MACHINES	u32		port/facts/machine-state.csv:113	in a machine's block: its up vector (the road's normal under it), x; y and z follow (floats; written only when the ground query hits)
 MACHINE_ATTACK_KOS	machine	0x212	MACHINES	u32		port/facts/machine-state.csv:134	in a machine's block: the knockouts of its current attack (a byte)
@@ -290,6 +291,7 @@ MACHINE_CPU	machine	0x484	MACHINES	u32		port/facts/machine-state.csv:291	in a ma
 MACHINE_WALL_QUERY	machine	0x488	MACHINES	u32		port/facts/machine-state.csv:292	in a machine's block: the pointer to wall corner 0's track-query record (0xC0 bytes; corners 1 to 3 follow, a word each)
 MACHINE_PATH	machine	0x498	MACHINES	u32		port/facts/machine-state.csv:296	in a machine's block: the pointer to its track-segment path record (0x194 bytes)
 MACHINE_APPROACHED	machine	0x4C1	MACHINES	u32		port/facts/machine-state.csv:306	in a machine's block: the last machine it approached (a racer index, a byte)
+MACHINE_SIDE_COUNT	machine	0x480	MACHINES	u32		port/facts/machine-state.csv:290	in a machine's block: its side attack's countdown, 6 at the attack's start, above 1 while it runs (fn_1_287E8; a byte)
 MACHINE_BUMP_COUNTDOWN	machine	0x4C4	MACHINES	u32		port/facts/machine-state.csv:307	in a machine's block: the countdown after a collision with a machine (a byte)
 MACHINE_IMMUNITY	machine	0x514	MACHINES	u32		port/facts/machine-state.csv:327	in a machine's block: its contact immunity mask: bit 0x80000000 >> j, no contact response with racer j (a restore sets every bit); not a record of who touched whom
 MACHINE_FLAGS2	machine	0x58C	MACHINES	u32		port/facts/machine-state.csv:357	in a machine's block: its second flags word (a word; the bits MACHINE_FLAGS2_*)

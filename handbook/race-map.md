@@ -204,7 +204,7 @@ flames stay full, as in the recomp.
 | Final lap | `fn_1_327F8`: P+0x118 = laps - 1 and race type != 3 | P+0x118 = R+0x4 - 1 | SIM |
 | Finish | `fn_1_250F8`: flag 0x10000, bonus M+0x210 | flag 0x10000 rose | SIM |
 | Out | the verdict `fn_1_32600` -> `fn_1_32200`, booked in `fn_1_32A40` | the verdict became true | SIM |
-| Restore | Restore rule (R bit 0x8000): M+0x214 = 180 in `fn_1_24A4C`, exit at 20 | M+0x214 != 0 | SIM |
+| Restore | Restore rule (R bit 0x8000): M+0x214 = 180 in `fn_1_24A4C`, 270 for a broken-down machine (flag 0x80; the decomp's unset `contact` is the caller's non-zero r30 on the console: site row, wreck-2), 180 again with flag 0x40000000; exit at 20 | M+0x214 != 0 | SIM |
 | Race over | `fn_1_33890` once a frame; ours: the endtest (image `raceend.py`; native sim_seat.c, app_step.c) | the `END_*` words | SIM-FRAME made step-safe |
 
 **Every path that takes a machine out** [code]: energy below 0 (`fn_1_24F10`); a contact explosion (-> `fn_1_25004`);

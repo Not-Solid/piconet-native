@@ -432,6 +432,13 @@ A batch whose jobs all run (a first run, a run again the rule runs whole) can ru
 - unlocated-known.tsv lists each access the memory rule could not locate (left as written, so host order), with
   why that is right; a new one stops the generator (since 2026-11-18: fn_1_438AC's `((struct {...} *)p)->x *= s`
   went unnoticed in memory-problems.tsv and squashed every character's bones flat in x).
+- uninit-known.tsv lists each read of a local before it is set (clang's three uninitialized warnings, run in the AST
+  pass; the tree itself compiles with -w) in the race's closures, with its verdict read off the asm; a new one stops
+  the generator; every hit is in tables/uninit.tsv. Since 2026-12-09 (wreck-2: fn_1_24A4C's `contact`, the restore's
+  +90, held only because clang folded the unset read to 1 on both targets). Two rows are `open` (drawing only; owner's call).
+- A global with no place whose initialiser holds addresses (a harness's table of string pointers) stops the generator:
+  place it in global-places.tsv. Left extern it linked to a data stub, and on Windows the stubs' low addresses
+  (0x10000) are never reserved, so a read gave the process's own memory (fix-2: Classic's ATTACH EMBLEM, 0.7.53).
 - Rule sites: sim/rule-sites.tsv and rule-sites-<group>.tsv put each race-changing rule of the recomp's image
   (port/image/sites_*.py, port/image/routines/*.py) as C at the same place of the game's code; the C they call is
   sim/sim_rules_*.c, written instruction by instruction from the image's routine. sim/gen_tree.sh appends them to
@@ -561,6 +568,29 @@ FZGX_TEST_ROLL_NO_RUNUP=1 (test only, a survey's comparison) makes the word 2: t
 spots, with no run-up. Both are latched at the start (app/entry_cpu.c) and reach the core through the host
 (Host::RollingLines, Host::RollingLinesWithoutRunUp).
 
+## A mode's end and the machines after it
+
+When a mode ends the race (`end_race`, `clock_limit`: core mode.cpp `After` -> `EndClause`, the block's end word 2) no
+mode run fills the seats' records again (`Run` returns at its top), so what the records say at the end step holds for
+every step after it. A player seat's controls come from its pad in the stand-in (sim_seat.c `player_inputs`) unless the
+machine has finished (flag 0x10000, the game's own finish hands it to its CPU driver) or its mode record has HAND. From
+rule set 3 (api 0.7.60, mode.cpp `END_HANDS_TO_CPU_SINCE`) the end writes HAND (and the block's HANDED bit) for every
+seat neither finished nor out, so every machine still racing drives on under the CPU behind the results, as after a
+finish, from the step after the end, on every game and in the replay; older packages keep their pads (their replays
+play as raced). A `hand_to_cpu` issued in the run that ends the race changes nothing by itself (the records take the
+mask at the next run). The driver reads it as `race.seats_now` (speeds, finished, handed). Proof:
+port/native/driver/tests/bugs/test_end_hands_to_cpu.py; core test `TestTheEndHandsRacingSeatsToTheCpu`.
+
+A seat the mode disqualified (`seat.disqualified`, rule set 3; mode.h `DISQUALIFIED`, a bit a seat in the engine page)
+gets from the end clause the game's own DISQUALIFIED row: its results record's state (+0xE for the race's slot) 0xFE,
+the byte the game writes itself for a machine that went out (fn_1_2E928) and the times list draws as DISQUALIFIED in
+place of a time (fn_1_144F40 copies it, fn_1_148950 draws it). No time and no `seat.result_time` are written for it, its
+row comes after every other (END_ORDER, held by `HoldOrder`, which gives such a seat no place back), and nothing else
+reads the bit: before the end the race is the same, and at the end the seat is handed to the CPU as any seat still
+racing (it is not out). Fast lap disqualifies every racer with no lap at the clock. The driver reads the rows as
+`race.lap_times.row` and `.order`. Proof: core test `TestTheMachineDisqualifiedAtTheEnd`; driver tests
+`test_create_page_modes.py` (`test_practice_fast_lap_*`).
+
 ## Files in port/native/sim
 
 | File | What |
@@ -587,6 +617,11 @@ spots, with no run-up. Both are latched at the start (app/entry_cpu.c) and reach
 | build.sh, gen_tree.sh | the library (x86-64-v3, AArch64 objects; OBJCACHE, SIM_COVERAGE); the tree with rule rows |
 
 ## Known open
+
+- Windows: the data stubs' range (mkapp.py, 0x10000 + 0x100 a stub) is already mapped when the program starts, so
+  `sim: the data stubs' addresses could not be reserved` is said in every run and a read of a stub does not fault
+  (verified 2026-12-09, fix-2). Every remaining data stub is a function's retail address only stored, never read
+  (checked against the generated text at d81aab3f0); a stub read would take the process's own memory.
 
 From the 2026-11-16 reviews (review 2/4 and the merged plan:
 /tmp/scratch/fable-review-1116.md).

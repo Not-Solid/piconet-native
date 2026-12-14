@@ -3,7 +3,12 @@
 # distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Options, every page: each tab opened, its rows found by id (the setting's key, never its words), no hit region left
 unnamed; one switch set with the pad and read back from the tree and from settings.json.
-  port/native/driver/drive run port/native/driver/tests/tree/test_options.py [--size 2560x1440] [--owner-data]"""
+  port/native/driver/drive run port/native/driver/tests/tree/test_options.py [--size 2560x1440] [--owner-data]
+The last: STORAGE's Your files typed as a folder inside the program's own folder is refused by the move's own check
+(app_paths.h app_move_check) before the question and before settings.json."""
+import json
+import subprocess
+
 from piconet_driver import expect
 
 # each tab's rows that every start has (a row the program hides on some PCs, as Monitor with one screen, is left out)
@@ -69,3 +74,33 @@ def test_server_address_typed(game):
     game.wait(still=30)
     assert game.settings().get('server') == address
 
+
+def test_storage_into_program_folder_refused(game):
+    """Your files typed as a folder inside the program's own folder (an update or an uninstall replaces it): the move's
+    own check (app_paths.h app_move_check) refuses it on the row's line, before the move's question and before
+    settings.json takes the folder (menu_storage.c apply). Before int-pages the page asked its question, or with no
+    files to move took the folder at once"""
+    prog = (game.start_info or {}).get('program_dir')
+    assert prog, f'no program_dir in the start info: {game.start_info!r}'
+    win = subprocess.run(['wslpath', '-w', prog], capture_output=True, text=True, timeout=30).stdout.strip()
+    assert win, prog
+    inside = win.rstrip('\\') + '\\Your files'
+    game.wait(page='main')   # (the pad's owner the main page, past the start's preparing screen: driver.md "Wait")
+    game.row('OPTIONS').press()
+    game.wait(page='options')
+    game.find(id='options/tabs/storage').click()
+    row = game.find(id='options/storage/st_user')
+    row.type(inside)
+    game.pad().press('start')                     # the keyboard's Done (its hint: START)
+    game.wait(until={'node': {'id': 'options/storage/st_user'}, 'not': ['editing']})
+    game.wait(still=10)
+    t = game.tree()
+    asked = [n for n in t.nodes if n.get('id') == 'confirm' and 'open' in (n.get('is') or [])]
+    assert not asked, 'the move was asked about:\n' + t.outline()
+    line = game.find(id='options/line')
+    words = line.node().label or ''
+    # (the owner's words, 2026-12-10: a test's start is an installed layout, its install folder the program's)
+    assert words.startswith('Uninstalling removes everything in ') and words.endswith('Choose a folder outside it.'), \
+        f'the row\'s line: {words!r}'
+    s = game.settings()
+    assert 'Your files' not in json.dumps(s.get('folders', {})), s.get('folders')

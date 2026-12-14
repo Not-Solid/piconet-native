@@ -176,6 +176,7 @@ enum class ModeEvent : uint8_t {
     BoostEnd = 19,
     WrongWay = 20,
     GameStart = 21,
+    TimeUp = 22,
 };
 inline const char* EnumName(ModeEvent v) {
     switch (v) {
@@ -201,12 +202,13 @@ inline const char* EnumName(ModeEvent v) {
     case ModeEvent::BoostEnd: return "BoostEnd";
     case ModeEvent::WrongWay: return "WrongWay";
     case ModeEvent::GameStart: return "GameStart";
+    case ModeEvent::TimeUp: return "TimeUp";
     }
     return nullptr;
 }
 inline bool EnumDefined(ModeEvent v) { return EnumName(v) != nullptr; }
 inline const std::vector<ModeEvent>& EnumValues(ModeEvent*) {
-    static const std::vector<ModeEvent> all = {ModeEvent::EveryStep, ModeEvent::EachSeat, ModeEvent::Out, ModeEvent::Countdown, ModeEvent::RaceStart, ModeEvent::Lap, ModeEvent::Checkpoint, ModeEvent::Finish, ModeEvent::Fall, ModeEvent::Destroyed, ModeEvent::Ko, ModeEvent::Hit, ModeEvent::Damaged, ModeEvent::Boost, ModeEvent::Wall, ModeEvent::Pit, ModeEvent::Overtake, ModeEvent::Respawned, ModeEvent::Land, ModeEvent::BoostEnd, ModeEvent::WrongWay, ModeEvent::GameStart};
+    static const std::vector<ModeEvent> all = {ModeEvent::EveryStep, ModeEvent::EachSeat, ModeEvent::Out, ModeEvent::Countdown, ModeEvent::RaceStart, ModeEvent::Lap, ModeEvent::Checkpoint, ModeEvent::Finish, ModeEvent::Fall, ModeEvent::Destroyed, ModeEvent::Ko, ModeEvent::Hit, ModeEvent::Damaged, ModeEvent::Boost, ModeEvent::Wall, ModeEvent::Pit, ModeEvent::Overtake, ModeEvent::Respawned, ModeEvent::Land, ModeEvent::BoostEnd, ModeEvent::WrongWay, ModeEvent::GameStart, ModeEvent::TimeUp};
     return all;
 }
 
@@ -282,6 +284,7 @@ enum class ModeSetup : uint8_t {
     ProgressTimeLeft = 75,
     ProgressPlayersLeft = 76,
     ProgressScoreLeader = 77,
+    ClockBeeps = 78,
 };
 inline const char* EnumName(ModeSetup v) {
     switch (v) {
@@ -356,12 +359,13 @@ inline const char* EnumName(ModeSetup v) {
     case ModeSetup::ProgressTimeLeft: return "ProgressTimeLeft";
     case ModeSetup::ProgressPlayersLeft: return "ProgressPlayersLeft";
     case ModeSetup::ProgressScoreLeader: return "ProgressScoreLeader";
+    case ModeSetup::ClockBeeps: return "ClockBeeps";
     }
     return nullptr;
 }
 inline bool EnumDefined(ModeSetup v) { return EnumName(v) != nullptr; }
 inline const std::vector<ModeSetup>& EnumValues(ModeSetup*) {
-    static const std::vector<ModeSetup> all = {ModeSetup::Laps, ModeSetup::Cpus, ModeSetup::PedalsLocked, ModeSetup::Boost, ModeSetup::LapsByCourse, ModeSetup::FinishLimit, ModeSetup::MineRegen, ModeSetup::CpuLevel, ModeSetup::Restore, ModeSetup::Contact, ModeSetup::ClockLimit, ModeSetup::RollingStart, ModeSetup::Course, ModeSetup::Racers, ModeSetup::MachinesAll, ModeSetup::Machines, ModeSetup::MachineSetting, ModeSetup::Stats, ModeSetup::StatsStock, ModeSetup::MixedPacks, ModeSetup::BoostStart, ModeSetup::Teams, ModeSetup::Solo, ModeSetup::Rewind, ModeSetup::Pause, ModeSetup::SaveState, ModeSetup::ResumeCountdown, ModeSetup::Customs, ModeSetup::RaceWaitsEveryone, ModeSetup::ResultsPoints, ModeSetup::ResultsTitle, ModeSetup::TagTexts, ModeSetup::Damage, ModeSetup::Knockback, ModeSetup::WallDamage, ModeSetup::WallBounce, ModeSetup::SpinAttacks, ModeSetup::SideAttacks, ModeSetup::SpinImmunity, ModeSetup::TimeBonus, ModeSetup::PointsTable, ModeSetup::CoursesAll, ModeSetup::Courses, ModeSetup::StatsPage, ModeSetup::MaxEnergy, ModeSetup::TimeGaps, ModeSetup::ResultsHeading, ModeSetup::HudClean, ModeSetup::DamageCap, ModeSetup::StartGap, ModeSetup::StartGapEven, ModeSetup::Machine, ModeSetup::MachineRandom, ModeSetup::MachineRandomEach, ModeSetup::MachineBySeat, ModeSetup::MachineByTeam, ModeSetup::MachineByPlace, ModeSetup::SeatSpeedOpen, ModeSetup::MaxSpeedOpen, ModeSetup::LivePlaces, ModeSetup::DistanceLabel, ModeSetup::ResultsTimes, ModeSetup::HudLayoutAx, ModeSetup::SayTexts, ModeSetup::Pauses, ModeSetup::WreckSlide, ModeSetup::TagLooks, ModeSetup::ProgressLaps, ModeSetup::ProgressTimeLeft, ModeSetup::ProgressPlayersLeft, ModeSetup::ProgressScoreLeader};
+    static const std::vector<ModeSetup> all = {ModeSetup::Laps, ModeSetup::Cpus, ModeSetup::PedalsLocked, ModeSetup::Boost, ModeSetup::LapsByCourse, ModeSetup::FinishLimit, ModeSetup::MineRegen, ModeSetup::CpuLevel, ModeSetup::Restore, ModeSetup::Contact, ModeSetup::ClockLimit, ModeSetup::RollingStart, ModeSetup::Course, ModeSetup::Racers, ModeSetup::MachinesAll, ModeSetup::Machines, ModeSetup::MachineSetting, ModeSetup::Stats, ModeSetup::StatsStock, ModeSetup::MixedPacks, ModeSetup::BoostStart, ModeSetup::Teams, ModeSetup::Solo, ModeSetup::Rewind, ModeSetup::Pause, ModeSetup::SaveState, ModeSetup::ResumeCountdown, ModeSetup::Customs, ModeSetup::RaceWaitsEveryone, ModeSetup::ResultsPoints, ModeSetup::ResultsTitle, ModeSetup::TagTexts, ModeSetup::Damage, ModeSetup::Knockback, ModeSetup::WallDamage, ModeSetup::WallBounce, ModeSetup::SpinAttacks, ModeSetup::SideAttacks, ModeSetup::SpinImmunity, ModeSetup::TimeBonus, ModeSetup::PointsTable, ModeSetup::CoursesAll, ModeSetup::Courses, ModeSetup::StatsPage, ModeSetup::MaxEnergy, ModeSetup::TimeGaps, ModeSetup::ResultsHeading, ModeSetup::HudClean, ModeSetup::DamageCap, ModeSetup::StartGap, ModeSetup::StartGapEven, ModeSetup::Machine, ModeSetup::MachineRandom, ModeSetup::MachineRandomEach, ModeSetup::MachineBySeat, ModeSetup::MachineByTeam, ModeSetup::MachineByPlace, ModeSetup::SeatSpeedOpen, ModeSetup::MaxSpeedOpen, ModeSetup::LivePlaces, ModeSetup::DistanceLabel, ModeSetup::ResultsTimes, ModeSetup::HudLayoutAx, ModeSetup::SayTexts, ModeSetup::Pauses, ModeSetup::WreckSlide, ModeSetup::TagLooks, ModeSetup::ProgressLaps, ModeSetup::ProgressTimeLeft, ModeSetup::ProgressPlayersLeft, ModeSetup::ProgressScoreLeader, ModeSetup::ClockBeeps};
     return all;
 }
 
@@ -466,6 +470,11 @@ enum class ModeSeatRead : uint8_t {
     PadAccel = 97,
     PadBrake = 98,
     PadBoost = 99,
+    SideAttacks = 100,
+    SpinAttacks = 101,
+    ResultTime = 102,
+    BestLapTime = 103,
+    Disqualified = 104,
 };
 inline const char* EnumName(ModeSeatRead v) {
     switch (v) {
@@ -569,12 +578,17 @@ inline const char* EnumName(ModeSeatRead v) {
     case ModeSeatRead::PadAccel: return "PadAccel";
     case ModeSeatRead::PadBrake: return "PadBrake";
     case ModeSeatRead::PadBoost: return "PadBoost";
+    case ModeSeatRead::SideAttacks: return "SideAttacks";
+    case ModeSeatRead::SpinAttacks: return "SpinAttacks";
+    case ModeSeatRead::ResultTime: return "ResultTime";
+    case ModeSeatRead::BestLapTime: return "BestLapTime";
+    case ModeSeatRead::Disqualified: return "Disqualified";
     }
     return nullptr;
 }
 inline bool EnumDefined(ModeSeatRead v) { return EnumName(v) != nullptr; }
 inline const std::vector<ModeSeatRead>& EnumValues(ModeSeatRead*) {
-    static const std::vector<ModeSeatRead> all = {ModeSeatRead::Racing, ModeSeatRead::Out, ModeSeatRead::Finished, ModeSeatRead::Speed, ModeSeatRead::Energy, ModeSeatRead::Lap, ModeSeatRead::Index, ModeSeatRead::Broken, ModeSeatRead::Destroyed, ModeSeatRead::Distance, ModeSeatRead::Team, ModeSeatRead::Position, ModeSeatRead::LapLength, ModeSeatRead::Forward, ModeSeatRead::Velocity, ModeSeatRead::Up, ModeSeatRead::Restoring, ModeSeatRead::Surface, ModeSeatRead::InputAccel, ModeSeatRead::InputBrake, ModeSeatRead::InputSteer, ModeSeatRead::InputStrafe, ModeSeatRead::InputPitch, ModeSeatRead::RaceTime, ModeSeatRead::ModeLapSteps, ModeSeatRead::BestLap, ModeSeatRead::Machine, ModeSeatRead::IsCpu, ModeSeatRead::Hits, ModeSeatRead::DamageTaken, ModeSeatRead::Touching, ModeSeatRead::LapDistance, ModeSeatRead::Checkpoint, ModeSeatRead::CheckpointFraction, ModeSeatRead::GameLapSteps, ModeSeatRead::WrongWay, ModeSeatRead::TopSpeed, ModeSeatRead::MaxEnergy, ModeSeatRead::LastHitEnergy, ModeSeatRead::Fallen, ModeSeatRead::Spinning, ModeSeatRead::Airborne, ModeSeatRead::Boosting, ModeSeatRead::SideAttack, ModeSeatRead::InPit, ModeSeatRead::UsedPit, ModeSeatRead::Standing, ModeSeatRead::Place, ModeSeatRead::Points, ModeSeatRead::Kos, ModeSeatRead::IsHuman, ModeSeatRead::NoContact, ModeSeatRead::StatWeight, ModeSeatRead::StatAccel, ModeSeatRead::StatMaxSpeed, ModeSeatRead::StatGrip, ModeSeatRead::StatTurn, ModeSeatRead::StatStrafe, ModeSeatRead::StatDrag, ModeSeatRead::StatBoostStrength, ModeSeatRead::StatBoostLength, ModeSeatRead::StatBody, ModeSeatRead::StatBaseWeight, ModeSeatRead::StatBaseAccel, ModeSeatRead::StatBaseMaxSpeed, ModeSeatRead::StatBaseGrip, ModeSeatRead::StatBaseTurn, ModeSeatRead::StatBaseStrafe, ModeSeatRead::StatBaseDrag, ModeSeatRead::StatBaseBoostStrength, ModeSeatRead::StatBaseBoostLength, ModeSeatRead::StatBaseBody, ModeSeatRead::StatDriftRotationResistance, ModeSeatRead::StatDriftFriction, ModeSeatRead::StatTurnTension, ModeSeatRead::StatTurnReaction, ModeSeatRead::StatStrafeTurn, ModeSeatRead::StatDriftAccel, ModeSeatRead::StatTurnDecel, ModeSeatRead::StatGripWindow, ModeSeatRead::StatBaseDriftRotationResistance, ModeSeatRead::StatBaseDriftFriction, ModeSeatRead::StatBaseTurnTension, ModeSeatRead::StatBaseTurnReaction, ModeSeatRead::StatBaseStrafeTurn, ModeSeatRead::StatBaseDriftAccel, ModeSeatRead::StatBaseTurnDecel, ModeSeatRead::StatBaseGripWindow, ModeSeatRead::BoostLeft, ModeSeatRead::GapAhead, ModeSeatRead::GapBehind, ModeSeatRead::GapLeader, ModeSeatRead::StatBoostEnergy, ModeSeatRead::StatBaseBoostEnergy, ModeSeatRead::BaseSpeed, ModeSeatRead::BoostValue, ModeSeatRead::PadSteer, ModeSeatRead::PadAccel, ModeSeatRead::PadBrake, ModeSeatRead::PadBoost};
+    static const std::vector<ModeSeatRead> all = {ModeSeatRead::Racing, ModeSeatRead::Out, ModeSeatRead::Finished, ModeSeatRead::Speed, ModeSeatRead::Energy, ModeSeatRead::Lap, ModeSeatRead::Index, ModeSeatRead::Broken, ModeSeatRead::Destroyed, ModeSeatRead::Distance, ModeSeatRead::Team, ModeSeatRead::Position, ModeSeatRead::LapLength, ModeSeatRead::Forward, ModeSeatRead::Velocity, ModeSeatRead::Up, ModeSeatRead::Restoring, ModeSeatRead::Surface, ModeSeatRead::InputAccel, ModeSeatRead::InputBrake, ModeSeatRead::InputSteer, ModeSeatRead::InputStrafe, ModeSeatRead::InputPitch, ModeSeatRead::RaceTime, ModeSeatRead::ModeLapSteps, ModeSeatRead::BestLap, ModeSeatRead::Machine, ModeSeatRead::IsCpu, ModeSeatRead::Hits, ModeSeatRead::DamageTaken, ModeSeatRead::Touching, ModeSeatRead::LapDistance, ModeSeatRead::Checkpoint, ModeSeatRead::CheckpointFraction, ModeSeatRead::GameLapSteps, ModeSeatRead::WrongWay, ModeSeatRead::TopSpeed, ModeSeatRead::MaxEnergy, ModeSeatRead::LastHitEnergy, ModeSeatRead::Fallen, ModeSeatRead::Spinning, ModeSeatRead::Airborne, ModeSeatRead::Boosting, ModeSeatRead::SideAttack, ModeSeatRead::InPit, ModeSeatRead::UsedPit, ModeSeatRead::Standing, ModeSeatRead::Place, ModeSeatRead::Points, ModeSeatRead::Kos, ModeSeatRead::IsHuman, ModeSeatRead::NoContact, ModeSeatRead::StatWeight, ModeSeatRead::StatAccel, ModeSeatRead::StatMaxSpeed, ModeSeatRead::StatGrip, ModeSeatRead::StatTurn, ModeSeatRead::StatStrafe, ModeSeatRead::StatDrag, ModeSeatRead::StatBoostStrength, ModeSeatRead::StatBoostLength, ModeSeatRead::StatBody, ModeSeatRead::StatBaseWeight, ModeSeatRead::StatBaseAccel, ModeSeatRead::StatBaseMaxSpeed, ModeSeatRead::StatBaseGrip, ModeSeatRead::StatBaseTurn, ModeSeatRead::StatBaseStrafe, ModeSeatRead::StatBaseDrag, ModeSeatRead::StatBaseBoostStrength, ModeSeatRead::StatBaseBoostLength, ModeSeatRead::StatBaseBody, ModeSeatRead::StatDriftRotationResistance, ModeSeatRead::StatDriftFriction, ModeSeatRead::StatTurnTension, ModeSeatRead::StatTurnReaction, ModeSeatRead::StatStrafeTurn, ModeSeatRead::StatDriftAccel, ModeSeatRead::StatTurnDecel, ModeSeatRead::StatGripWindow, ModeSeatRead::StatBaseDriftRotationResistance, ModeSeatRead::StatBaseDriftFriction, ModeSeatRead::StatBaseTurnTension, ModeSeatRead::StatBaseTurnReaction, ModeSeatRead::StatBaseStrafeTurn, ModeSeatRead::StatBaseDriftAccel, ModeSeatRead::StatBaseTurnDecel, ModeSeatRead::StatBaseGripWindow, ModeSeatRead::BoostLeft, ModeSeatRead::GapAhead, ModeSeatRead::GapBehind, ModeSeatRead::GapLeader, ModeSeatRead::StatBoostEnergy, ModeSeatRead::StatBaseBoostEnergy, ModeSeatRead::BaseSpeed, ModeSeatRead::BoostValue, ModeSeatRead::PadSteer, ModeSeatRead::PadAccel, ModeSeatRead::PadBrake, ModeSeatRead::PadBoost, ModeSeatRead::SideAttacks, ModeSeatRead::SpinAttacks, ModeSeatRead::ResultTime, ModeSeatRead::BestLapTime, ModeSeatRead::Disqualified};
     return all;
 }
 
@@ -595,6 +609,7 @@ enum class ModeRaceRead : uint8_t {
     HumanFinished = 13,
     Paused = 14,
     PausedSteps = 15,
+    ClockLimit = 16,
 };
 inline const char* EnumName(ModeRaceRead v) {
     switch (v) {
@@ -614,12 +629,13 @@ inline const char* EnumName(ModeRaceRead v) {
     case ModeRaceRead::HumanFinished: return "HumanFinished";
     case ModeRaceRead::Paused: return "Paused";
     case ModeRaceRead::PausedSteps: return "PausedSteps";
+    case ModeRaceRead::ClockLimit: return "ClockLimit";
     }
     return nullptr;
 }
 inline bool EnumDefined(ModeRaceRead v) { return EnumName(v) != nullptr; }
 inline const std::vector<ModeRaceRead>& EnumValues(ModeRaceRead*) {
-    static const std::vector<ModeRaceRead> all = {ModeRaceRead::Steps, ModeRaceRead::Started, ModeRaceRead::Seats, ModeRaceRead::Laps, ModeRaceRead::Damage, ModeRaceRead::Knockback, ModeRaceRead::WallDamage, ModeRaceRead::WallBounce, ModeRaceRead::SpinAttacks, ModeRaceRead::SideAttacks, ModeRaceRead::SpinImmunity, ModeRaceRead::Course, ModeRaceRead::HumansLeft, ModeRaceRead::HumanFinished, ModeRaceRead::Paused, ModeRaceRead::PausedSteps};
+    static const std::vector<ModeRaceRead> all = {ModeRaceRead::Steps, ModeRaceRead::Started, ModeRaceRead::Seats, ModeRaceRead::Laps, ModeRaceRead::Damage, ModeRaceRead::Knockback, ModeRaceRead::WallDamage, ModeRaceRead::WallBounce, ModeRaceRead::SpinAttacks, ModeRaceRead::SideAttacks, ModeRaceRead::SpinImmunity, ModeRaceRead::Course, ModeRaceRead::HumansLeft, ModeRaceRead::HumanFinished, ModeRaceRead::Paused, ModeRaceRead::PausedSteps, ModeRaceRead::ClockLimit};
     return all;
 }
 
@@ -712,6 +728,13 @@ enum class ModeAction : uint8_t {
     ShowScoreOff = 91,
     ShowText = 92,
     ShowTextOff = 93,
+    RaceClockLimit = 94,
+    RaceLaps = 95,
+    SeatSideAttacks = 96,
+    SeatSpinAttacks = 97,
+    SeatResultTime = 98,
+    ShowTime = 99,
+    SeatDisqualified = 100,
 };
 inline const char* EnumName(ModeAction v) {
     switch (v) {
@@ -803,20 +826,27 @@ inline const char* EnumName(ModeAction v) {
     case ModeAction::ShowScoreOff: return "ShowScoreOff";
     case ModeAction::ShowText: return "ShowText";
     case ModeAction::ShowTextOff: return "ShowTextOff";
+    case ModeAction::RaceClockLimit: return "RaceClockLimit";
+    case ModeAction::RaceLaps: return "RaceLaps";
+    case ModeAction::SeatSideAttacks: return "SeatSideAttacks";
+    case ModeAction::SeatSpinAttacks: return "SeatSpinAttacks";
+    case ModeAction::SeatResultTime: return "SeatResultTime";
+    case ModeAction::ShowTime: return "ShowTime";
+    case ModeAction::SeatDisqualified: return "SeatDisqualified";
     }
     return nullptr;
 }
 inline bool EnumDefined(ModeAction v) { return EnumName(v) != nullptr; }
 inline const std::vector<ModeAction>& EnumValues(ModeAction*) {
-    static const std::vector<ModeAction> all = {ModeAction::SeatSpeed, ModeAction::Retire, ModeAction::Explode, ModeAction::Respawns, ModeAction::RespawnsOff, ModeAction::HandToCpu, ModeAction::PadsBack, ModeAction::CpuMode, ModeAction::SeatPlace, ModeAction::EndRace, ModeAction::Award, ModeAction::StopAll, ModeAction::SeatEnergy, ModeAction::Boost, ModeAction::Push, ModeAction::SeatVelocity, ModeAction::Freeze, ModeAction::Release, ModeAction::NoContactSeat, ModeAction::NoContactSeatOff, ModeAction::NoContact, ModeAction::TeamNoContact, ModeAction::DangerZone, ModeAction::DangerZoneOff, ModeAction::Show, ModeAction::Hide, ModeAction::ShowNumber, ModeAction::StockBanner, ModeAction::SeatLook, ModeAction::SeatOwnLook, ModeAction::SeatColour, ModeAction::MapHide, ModeAction::MapMark, ModeAction::ShowClock, ModeAction::BreakDown, ModeAction::Tag, ModeAction::TagOff, ModeAction::SeatStatWeight, ModeAction::SeatStatAccel, ModeAction::SeatStatMaxSpeed, ModeAction::SeatStatGrip, ModeAction::SeatStatTurn, ModeAction::SeatStatStrafe, ModeAction::SeatStatDrag, ModeAction::SeatStatBoostStrength, ModeAction::SeatStatBoostLength, ModeAction::SeatStatBody, ModeAction::Damage, ModeAction::RaceDamage, ModeAction::RaceKnockback, ModeAction::RaceWallDamage, ModeAction::RaceWallBounce, ModeAction::RaceSpinAttacks, ModeAction::RaceSideAttacks, ModeAction::RaceSpinImmunity, ModeAction::BoostOff, ModeAction::ShowNumberOff, ModeAction::SeatGhostTint, ModeAction::SeatGhostSound, ModeAction::SeatStatDriftRotationResistance, ModeAction::SeatStatDriftFriction, ModeAction::SeatStatTurnTension, ModeAction::SeatStatTurnReaction, ModeAction::SeatStatStrafeTurn, ModeAction::SeatStatDriftAccel, ModeAction::SeatStatTurnDecel, ModeAction::SeatStatGripWindow, ModeAction::SeatMaxEnergy, ModeAction::FinishSeat, ModeAction::ShowDistance, ModeAction::ShowDistanceOff, ModeAction::ShowObjects, ModeAction::ShowObjectsOff, ModeAction::SeatStatBoostEnergy, ModeAction::SeatBaseSpeed, ModeAction::HudMove, ModeAction::MapChar, ModeAction::MapCharOff, ModeAction::Pause, ModeAction::Resume, ModeAction::ResumeAfter, ModeAction::Say, ModeAction::SayOff, ModeAction::HudMoveOff, ModeAction::ShowScore, ModeAction::ShowScoreOff, ModeAction::ShowText, ModeAction::ShowTextOff};
+    static const std::vector<ModeAction> all = {ModeAction::SeatSpeed, ModeAction::Retire, ModeAction::Explode, ModeAction::Respawns, ModeAction::RespawnsOff, ModeAction::HandToCpu, ModeAction::PadsBack, ModeAction::CpuMode, ModeAction::SeatPlace, ModeAction::EndRace, ModeAction::Award, ModeAction::StopAll, ModeAction::SeatEnergy, ModeAction::Boost, ModeAction::Push, ModeAction::SeatVelocity, ModeAction::Freeze, ModeAction::Release, ModeAction::NoContactSeat, ModeAction::NoContactSeatOff, ModeAction::NoContact, ModeAction::TeamNoContact, ModeAction::DangerZone, ModeAction::DangerZoneOff, ModeAction::Show, ModeAction::Hide, ModeAction::ShowNumber, ModeAction::StockBanner, ModeAction::SeatLook, ModeAction::SeatOwnLook, ModeAction::SeatColour, ModeAction::MapHide, ModeAction::MapMark, ModeAction::ShowClock, ModeAction::BreakDown, ModeAction::Tag, ModeAction::TagOff, ModeAction::SeatStatWeight, ModeAction::SeatStatAccel, ModeAction::SeatStatMaxSpeed, ModeAction::SeatStatGrip, ModeAction::SeatStatTurn, ModeAction::SeatStatStrafe, ModeAction::SeatStatDrag, ModeAction::SeatStatBoostStrength, ModeAction::SeatStatBoostLength, ModeAction::SeatStatBody, ModeAction::Damage, ModeAction::RaceDamage, ModeAction::RaceKnockback, ModeAction::RaceWallDamage, ModeAction::RaceWallBounce, ModeAction::RaceSpinAttacks, ModeAction::RaceSideAttacks, ModeAction::RaceSpinImmunity, ModeAction::BoostOff, ModeAction::ShowNumberOff, ModeAction::SeatGhostTint, ModeAction::SeatGhostSound, ModeAction::SeatStatDriftRotationResistance, ModeAction::SeatStatDriftFriction, ModeAction::SeatStatTurnTension, ModeAction::SeatStatTurnReaction, ModeAction::SeatStatStrafeTurn, ModeAction::SeatStatDriftAccel, ModeAction::SeatStatTurnDecel, ModeAction::SeatStatGripWindow, ModeAction::SeatMaxEnergy, ModeAction::FinishSeat, ModeAction::ShowDistance, ModeAction::ShowDistanceOff, ModeAction::ShowObjects, ModeAction::ShowObjectsOff, ModeAction::SeatStatBoostEnergy, ModeAction::SeatBaseSpeed, ModeAction::HudMove, ModeAction::MapChar, ModeAction::MapCharOff, ModeAction::Pause, ModeAction::Resume, ModeAction::ResumeAfter, ModeAction::Say, ModeAction::SayOff, ModeAction::HudMoveOff, ModeAction::ShowScore, ModeAction::ShowScoreOff, ModeAction::ShowText, ModeAction::ShowTextOff, ModeAction::RaceClockLimit, ModeAction::RaceLaps, ModeAction::SeatSideAttacks, ModeAction::SeatSpinAttacks, ModeAction::SeatResultTime, ModeAction::ShowTime, ModeAction::SeatDisqualified};
     return all;
 }
 
 namespace ModeWords {
-constexpr int Api = 2;
-inline const std::string ApiVersion = "0.6.5";
+constexpr int Api = 3;
+inline const std::string ApiVersion = "0.7.60";
 struct RuleSetRow { int Number; std::string Version; };
-inline const std::vector<RuleSetRow> RuleSets = {{1, "0.6.0"}, {2, "0.6.5"}};
+inline const std::vector<RuleSetRow> RuleSets = {{1, "0.6.0"}, {2, "0.6.5"}, {3, "0.7.60"}};
 constexpr int Budget = 65536;
 constexpr int Queue = 256;
 constexpr int Globals = 256;
@@ -938,6 +968,7 @@ inline const std::vector<EventRow> Events = {
     {"boost_end", ModeEvent::BoostEnd, false, true, std::nullopt},
     {"wrong_way", ModeEvent::WrongWay, false, true, std::nullopt},
     {"game_start", ModeEvent::GameStart, false, false, std::nullopt},
+    {"time_up", ModeEvent::TimeUp, false, false, std::nullopt},
 };
 struct SetupRow { std::string Name; ModeSetup Id; std::vector<ModeArgument> Args; bool Lobby; std::string Form; };
 inline const std::vector<SetupRow> Setups = {
@@ -1012,6 +1043,7 @@ inline const std::vector<SetupRow> Setups = {
     {"progress time_left", ModeSetup::ProgressTimeLeft, {ModeArgument{"", ModeType::Int, double(60), double(360000), std::nullopt, std::nullopt, std::nullopt}}, true, ""},
     {"progress players_left", ModeSetup::ProgressPlayersLeft, {}, true, ""},
     {"progress score_leader", ModeSetup::ProgressScoreLeader, {}, true, ""},
+    {"clock_beeps", ModeSetup::ClockBeeps, {ModeArgument{"", ModeType::Bool, double(0), double(1), std::nullopt, std::nullopt, std::nullopt}}, false, ""},
 };
 struct SeatReadRow { std::string Name; ModeSeatRead Id; ModeType Type; };
 inline const std::vector<SeatReadRow> SeatReads = {
@@ -1115,6 +1147,11 @@ inline const std::vector<SeatReadRow> SeatReads = {
     {"pad.accel", ModeSeatRead::PadAccel, ModeType::Real},
     {"pad.brake", ModeSeatRead::PadBrake, ModeType::Real},
     {"pad.boost", ModeSeatRead::PadBoost, ModeType::Bool},
+    {"side_attacks", ModeSeatRead::SideAttacks, ModeType::Bool},
+    {"spin_attacks", ModeSeatRead::SpinAttacks, ModeType::Bool},
+    {"result_time", ModeSeatRead::ResultTime, ModeType::Int},
+    {"best_lap_time", ModeSeatRead::BestLapTime, ModeType::Int},
+    {"disqualified", ModeSeatRead::Disqualified, ModeType::Bool},
 };
 struct RaceReadRow { std::string Name; ModeRaceRead Id; ModeType Type; };
 inline const std::vector<RaceReadRow> RaceReads = {
@@ -1134,6 +1171,7 @@ inline const std::vector<RaceReadRow> RaceReads = {
     {"human_finished", ModeRaceRead::HumanFinished, ModeType::Int},
     {"paused", ModeRaceRead::Paused, ModeType::Bool},
     {"paused_steps", ModeRaceRead::PausedSteps, ModeType::Int},
+    {"clock_limit", ModeRaceRead::ClockLimit, ModeType::Int},
 };
 struct ActionRow { std::string Name; ModeAction Id; std::vector<ModeType> Args; };
 inline const std::vector<ActionRow> Actions = {
@@ -1225,6 +1263,13 @@ inline const std::vector<ActionRow> Actions = {
     {"show_score off", ModeAction::ShowScoreOff, {ModeType::Seat}},
     {"show_text", ModeAction::ShowText, {ModeType::Seat, ModeType::Int, ModeType::Int}},
     {"show_text off", ModeAction::ShowTextOff, {ModeType::Seat}},
+    {"race.clock_limit", ModeAction::RaceClockLimit, {ModeType::Int}},
+    {"race.laps", ModeAction::RaceLaps, {ModeType::Int}},
+    {"seat.side_attacks", ModeAction::SeatSideAttacks, {ModeType::Seat, ModeType::Bool}},
+    {"seat.spin_attacks", ModeAction::SeatSpinAttacks, {ModeType::Seat, ModeType::Bool}},
+    {"seat.result_time", ModeAction::SeatResultTime, {ModeType::Seat, ModeType::Int}},
+    {"show_time", ModeAction::ShowTime, {ModeType::Seat, ModeType::Int, ModeType::Int, ModeType::Int}},
+    {"seat.disqualified", ModeAction::SeatDisqualified, {ModeType::Seat, ModeType::Bool}},
 };
 inline const std::set<ModeAction> ActionsNeedingAStep = {ModeAction::SeatSpeed, ModeAction::Retire, ModeAction::Explode, ModeAction::CpuMode, ModeAction::EndRace, ModeAction::StopAll, ModeAction::Boost, ModeAction::Push, ModeAction::SeatVelocity, ModeAction::StockBanner, ModeAction::BreakDown, ModeAction::Damage, ModeAction::FinishSeat};
 // (a C# Dictionary, enumerated in this order)
@@ -1244,16 +1289,17 @@ inline const std::map<std::pair<ModeAction, int>, std::string> ActionChoices = {
     {{ModeAction::HudMoveOff, 1}, "part"},
     {{ModeAction::ShowScore, 3}, "font"},
     {{ModeAction::ShowText, 2}, "font"},
+    {{ModeAction::ShowTime, 3}, "font"},
 };
 inline const std::map<ModeAction, std::string> ActionJoins = {
     {ModeAction::MapHide, "from"},
 };
 inline const std::map<ModeOp, int> OpsSince = {};
-inline const std::map<ModeEvent, int> EventsSince = {};
-inline const std::map<ModeSetup, int> SetupsSince = {{ModeSetup::Machine, 2}, {ModeSetup::MachineRandom, 2}, {ModeSetup::MachineRandomEach, 2}, {ModeSetup::MachineBySeat, 2}, {ModeSetup::MachineByTeam, 2}, {ModeSetup::MachineByPlace, 2}, {ModeSetup::SeatSpeedOpen, 2}, {ModeSetup::MaxSpeedOpen, 2}, {ModeSetup::LivePlaces, 2}, {ModeSetup::DistanceLabel, 2}, {ModeSetup::ResultsTimes, 2}, {ModeSetup::HudLayoutAx, 2}, {ModeSetup::SayTexts, 2}, {ModeSetup::Pauses, 2}, {ModeSetup::WreckSlide, 2}, {ModeSetup::TagLooks, 2}, {ModeSetup::ProgressLaps, 2}, {ModeSetup::ProgressTimeLeft, 2}, {ModeSetup::ProgressPlayersLeft, 2}, {ModeSetup::ProgressScoreLeader, 2}};
-inline const std::map<ModeSeatRead, int> SeatReadsSince = {{ModeSeatRead::BaseSpeed, 2}, {ModeSeatRead::BoostValue, 2}, {ModeSeatRead::PadSteer, 2}, {ModeSeatRead::PadAccel, 2}, {ModeSeatRead::PadBrake, 2}, {ModeSeatRead::PadBoost, 2}};
-inline const std::map<ModeRaceRead, int> RaceReadsSince = {{ModeRaceRead::Paused, 2}, {ModeRaceRead::PausedSteps, 2}};
-inline const std::map<ModeAction, int> ActionsSince = {{ModeAction::SeatBaseSpeed, 2}, {ModeAction::HudMove, 2}, {ModeAction::MapChar, 2}, {ModeAction::MapCharOff, 2}, {ModeAction::Pause, 2}, {ModeAction::Resume, 2}, {ModeAction::ResumeAfter, 2}, {ModeAction::Say, 2}, {ModeAction::SayOff, 2}, {ModeAction::HudMoveOff, 2}, {ModeAction::ShowScore, 2}, {ModeAction::ShowScoreOff, 2}, {ModeAction::ShowText, 2}, {ModeAction::ShowTextOff, 2}};
+inline const std::map<ModeEvent, int> EventsSince = {{ModeEvent::TimeUp, 3}};
+inline const std::map<ModeSetup, int> SetupsSince = {{ModeSetup::Machine, 2}, {ModeSetup::MachineRandom, 2}, {ModeSetup::MachineRandomEach, 2}, {ModeSetup::MachineBySeat, 2}, {ModeSetup::MachineByTeam, 2}, {ModeSetup::MachineByPlace, 2}, {ModeSetup::SeatSpeedOpen, 2}, {ModeSetup::MaxSpeedOpen, 2}, {ModeSetup::LivePlaces, 2}, {ModeSetup::DistanceLabel, 2}, {ModeSetup::ResultsTimes, 2}, {ModeSetup::HudLayoutAx, 2}, {ModeSetup::SayTexts, 2}, {ModeSetup::Pauses, 2}, {ModeSetup::WreckSlide, 2}, {ModeSetup::TagLooks, 2}, {ModeSetup::ProgressLaps, 2}, {ModeSetup::ProgressTimeLeft, 2}, {ModeSetup::ProgressPlayersLeft, 2}, {ModeSetup::ProgressScoreLeader, 2}, {ModeSetup::ClockBeeps, 3}};
+inline const std::map<ModeSeatRead, int> SeatReadsSince = {{ModeSeatRead::BaseSpeed, 2}, {ModeSeatRead::BoostValue, 2}, {ModeSeatRead::PadSteer, 2}, {ModeSeatRead::PadAccel, 2}, {ModeSeatRead::PadBrake, 2}, {ModeSeatRead::PadBoost, 2}, {ModeSeatRead::SideAttacks, 3}, {ModeSeatRead::SpinAttacks, 3}, {ModeSeatRead::ResultTime, 3}, {ModeSeatRead::BestLapTime, 3}, {ModeSeatRead::Disqualified, 3}};
+inline const std::map<ModeRaceRead, int> RaceReadsSince = {{ModeRaceRead::Paused, 2}, {ModeRaceRead::PausedSteps, 2}, {ModeRaceRead::ClockLimit, 3}};
+inline const std::map<ModeAction, int> ActionsSince = {{ModeAction::SeatBaseSpeed, 2}, {ModeAction::HudMove, 2}, {ModeAction::MapChar, 2}, {ModeAction::MapCharOff, 2}, {ModeAction::Pause, 2}, {ModeAction::Resume, 2}, {ModeAction::ResumeAfter, 2}, {ModeAction::Say, 2}, {ModeAction::SayOff, 2}, {ModeAction::HudMoveOff, 2}, {ModeAction::ShowScore, 2}, {ModeAction::ShowScoreOff, 2}, {ModeAction::ShowText, 2}, {ModeAction::ShowTextOff, 2}, {ModeAction::RaceClockLimit, 3}, {ModeAction::RaceLaps, 3}, {ModeAction::SeatSideAttacks, 3}, {ModeAction::SeatSpinAttacks, 3}, {ModeAction::SeatResultTime, 3}, {ModeAction::ShowTime, 3}, {ModeAction::SeatDisqualified, 3}};
 inline const std::map<std::tuple<ModeSetup, int, int>, int> SetupValuesSince = {{{ModeSetup::Cpus, 0, 2}, 2}};
 inline const std::map<std::pair<std::string, int>, int> ChoiceValuesSince = {{{"part", 18}, 2}, {{"part", 19}, 2}, {{"part", 20}, 2}, {{"part", 21}, 2}, {{"part", 22}, 2}, {{"part", 23}, 2}, {{"part", 24}, 2}, {{"part", 25}, 2}, {{"font", 0}, 2}, {{"font", 1}, 2}, {{"font", 2}, 2}, {{"font", 3}, 2}, {{"font", 4}, 2}, {{"font", 5}, 2}};
 }  // namespace ModeWords

@@ -63,8 +63,14 @@ rt_race:
     lwz 9, 520(31)
     cmpwi 9, 0
     beq rt_noboost
+    cmpwi 9, 2
     lwz 9, 0x3C30(30)
+    beq rt_boostoff
     ori 9, 9, 0x10
+    b rt_boostput
+rt_boostoff:
+    rlwinm 9, 9, 0, 28, 26
+rt_boostput:
     stw 9, 0x3C30(30)
 rt_noboost:
     addis 6, 7, 0x16
