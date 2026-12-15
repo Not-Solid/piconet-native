@@ -1774,6 +1774,76 @@ it as their own mode file. Unverified in the real program (no disc here): the ef
   the block's BOOST_OFF_SEATS (no seat's) while the mode's labels read, and `hud_move.cpp Flush` moves the part's
   packets by it.
 
+**Ninth round, 2026-12-15 (party-3; the owner's eight new effects; the mode, and for the energy drain's beam the
+program; none of it driven in the game by its writer):**
+
+- **Room first.** The mode stood at 65472 of 65536 operations a step, so three parts were made cheaper:
+  the draw (the bag and the kinds were a global and a sub's question for each effect, a fifth of the budget; they are
+  numbers of binary places now, an effect `i` the place `2^(i-1)`: `ENERGY_SET`, `SPEED_SET`, `CHAOS_SET`,
+  `VISION_SET`, `bag`, the subs `switched_on`, `open_count`, `draw`); the race's end (one rule with two `wait`s, which
+  the compiler counts twice, is the rules "Time" and "Results", the second counting the steps since the first
+  itself: the same steps, a tenth of the budget less); and a wreck's test (the rule "Wrecks", first in the file, sets
+  `seat.wreck` once a step for every rule after it, in place of four machine reads at each asking). A ghost's "no
+  machine near" is 20 m along the course now (`gap_to`), no longer in a straight line. With 26 effects the mode
+  stands at 64963.
+- **19 Speed lock** (speed): every driving machine keeps the speed it had in the effect's first step (`seat.lock`,
+  `seat.speed` written each step by the rule "Speeds"), 200 km/h at the least (`LOCK_LEAST`); a machine wrecked under
+  it is free for the rest.
+- **20 Magnet** (chaos): the driving machines in the order of their metres round the lap, each with the next and the
+  last with the first (the rule "Neighbours"; every pair of 30 is past the budget). Two neighbours within 200 m are
+  each pushed towards the other, 8 km/h a step at the most and less by the distance, nothing under 12 m (`MAGNET`,
+  `MAGNET_FAR`, `MAGNET_NEAR`).
+- **21 Hot potato** (energy): the leader carries a bomb (`carrier`, a red machine and a red dot on the course map; no
+  word over it, the mode's eight texts are taken) and hands it to the first machine it touches, never sooner than 1 s
+  after it took it; the carrier at the effect's end loses half its energy. Its own sign is the speed bomb's (the fuse's
+  digit, the laugh, the blast): the seconds left for a second when the bomb comes and through the last five.
+- **22 Tailwind** (speed): in the same order of neighbours, a machine less than 150 m behind the next has 150 % of its
+  top speed and 200 % of its acceleration (`TAIL_FAR`, `TAIL_SPEED`, `TAIL_ACCEL`), written each step.
+- **23 Energy drain** (energy): of two machines that begin to touch, the one that side-attacks or spins, else the
+  faster, draws 0.1 energy a step from the other for 5 s (`DRAIN`, `DRAIN_TIME`), never under 1 and never over its
+  own full energy; a drawing machine is green. One new contact a step is looked at (`seat.hits` against `seat.seen`).
+  The beam, its animation and its sound are the program's: "The drain's beam" below.
+- **24 Autopilot** (chaos): every player's seat is the CPU's for the effect (`hand_to_cpu`, `pads_back` at its end;
+  the CPU's level is the mode's, Master unless the settings say otherwise) and every machine is held at 2000 km/h.
+- **25 Rubber band** (speed): top speed and acceleration 3 % more for each place behind the first, by the metres'
+  places (`BAND`; the 30th has 187 %), written each step.
+- **26 Chain reaction** (chaos): a machine whose boost begins fires the game's own boost (`boost s`, by the game's
+  rules and at its price) of every driving machine within 80 m along the course (`CHAIN_FAR`); a boost fired so fires
+  on in the next step. One spark a step (the rule "Spark", `event boost`).
+- **The test** is `port/native/app/modes/tests/party_sim.sh`: the mode on the core's own interpreter over a fake race
+  of 30 machines (`party_sim.cpp`, after `port/core/tests/mode_bench.cpp`), twelve races of 5 and 10 minutes with every
+  kind, each kind alone and none. It checks the draw, each new effect's writes against what the positions and
+  contacts ask for, that nothing is held, pushed, boosted or given energy outside its effect, and that no step runs
+  into a mode error; it says nothing of how an effect feels in the game.
+- **The drain's beam** (the owner: "a visible thin beam of energy between the one who bumps and the one bumped ... with
+  animation and sound"; the program's part, compiled and its geometry tested, **never seen or heard in the game by its
+  writer**).
+  - *The sign.* The mode tells the program who draws from whom by the hidden OBJECTS words (the rule "Signs"): a
+    drawing seat's `of` is 16 less than the other signs' (68 to 83 for 84 + bits) and its `n` is the seat drawn from
+    + 1. The signs that read `n` (the speed lines, a fuse) belong to other effects and do not stand with it;
+    `app_mirror.c mode_signs` reads the lower range too, so NEXT and a wreck's screen stay right for a drawer. The sign
+    costs 450 operations a step: the mode stands at **65413 of 65536**, 123 to spare.
+  - *The beam.* `app_tags.c view_beams`, at each view's end as the name tags: every seat's story record is read from
+    the mode's block (the window holds the viewed racer's alone), so every view of every game, a watcher's and a
+    replay's too, shows every beam. From 0.6 m over one machine's drawn place to that over the other's, cut 1 m before
+    the camera and at the view's own edges, in 8 pieces, each tested against the scene at its own depth (a wall, a
+    hill or a machine in front hides that piece). `menu_tags.c beams` draws each piece as a soft green line under a
+    thin bright one, 9 cm thick in the world (1.6 to 7 of the picture's 1080ths), with three points of light running
+    from the machine drawn from to the drawer every 36 steps of the race; in over 8 frames, out over 12. Every number
+    is `BEAM_*` in `app_tags.h`. Under the tags, in the HUD's piece (so under the game's HUD and ours).
+  - *The sound.* `menu.h menu_mode_drain` (`app_tags.c app_beams_own`): as a beam takes hold of the followed racer a
+    quick run of four notes, up when it draws (cue 9) and down when it is drawn from (10), then a soft low note every
+    second while it holds (11, half as loud, left out while another tone still sounds: one tone sounds at a time).
+    Tones of the lobby sounds' kind (`app_sound.c`), at their volume and silent with them.
+  - *The tests.* `party_sim.sh` reads the sign as the program does (only under the drain, a real other seat, every
+    drained machine named). `port/native/app/modes/tests/beam_check.sh` builds `app_tags.c` itself over a made-up race
+    (an empty arena with the machines, the view and the mode's block written in) and checks who gets a beam, its ends
+    against the projection, the pieces, both cuts, a split screen's two views, Mirror mode, the fade and the followed
+    racer's word.
+  - *Known open.* The pictures between (high refresh) show a beam where the true picture had it (a beam has no flat
+    slot, so it may trail a fast machine by a part of a frame there). The look and the tones are chosen blind: thickness,
+    colours, the points' pace and the notes are the first numbers to move once someone sees and hears them.
+
 ## Menu and app boundary
 
 The menu is `port/native/menu`; `app_menu.c` joins it to the demo race (`--menu FONTDIR`, `--menu-script`) and sets

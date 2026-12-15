@@ -64,12 +64,16 @@ int app_mirror_mode_fpv(void)
 /* A GAME MODE'S SIGNS BY WORDS NO PLAYER SEES (app_mirror.h): the viewed racer's OBJECTS part is never shown by such
  * a mode (`show_objects seat, n, of;` with no `show seat, OBJECTS`), and its words carry signs (mode_hud.h: the
  * window's of + 1, then of - n): of is 92 and a sum of 1, n is the speed for the speed lines (20 km/h a point); 2, the
- * `say` line names what is still to come; 4, the racer's speed bomb counts down. And the round's seconds left are the
+ * `say` line names what is still to come; 4, the racer's speed bomb counts down; 8, it is a wreck. An of 16 less (68 to 83)
+ * says the racer draws energy from the seat n - 1 (party.fzmode's energy drain; app_tags.h draws the beam, for every seat,
+ * from the mode's block): n is that seat's then, so the signs that read n (1 and 4) do not stand. And the round's seconds left are the
  * SCORE part's number while its label reads TIME LEFT (the mode moves the part off the screen to hide it, never
  * `show_score off`). */
 static int mode_signs(void)
 {
     const uint32_t of = sim_g32(SIM_IMG_MODE_HUD_OBJECTS) - 1u;
+    if (of >= 68u && of <= 83u)
+        return (int)(of - 68u) & 10;
     return of > 84u && of <= 99u ? (int)(of - 84u) : 0;
 }
 int app_mirror_mode_rush(void)   /* n, 0 to 99; -1 none */

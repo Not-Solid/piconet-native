@@ -38,6 +38,8 @@ int app_mirror_mode_look(void);   /* a game mode's look over the race's picture,
                                    * 1 BLINK (the eyelids), 2 TUNNEL (the middle alone seen); 0 none (menu.h menu_mode_look) */
 int app_mirror_mode_rush(void);   /* a game mode's speed lines: 0 to 99 by the viewed racer's hidden OBJECTS words; -1 none
                                    * (menu.h menu_mode_rush) */
+/* (the hidden words in a lower range, of 68 to 83, say the racer draws energy from the seat n - 1: party.fzmode's energy
+ * drain, whose beam app_tags.h draws for every seat from the mode's block; n is not the speed lines' or a fuse's then) */
 int app_mirror_mode_next(void);   /* a game mode's `say` line names what is still to come, by the same hidden words (menu.h
                                    * menu_mode_next) */
 int app_mirror_mode_bomb(void);   /* the viewed racer's speed bomb, by the same hidden words: its fuse's seconds left, 0 the

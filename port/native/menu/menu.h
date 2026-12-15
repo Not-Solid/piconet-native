@@ -604,6 +604,11 @@ extern int (*menu_mode_dead)(void);
  * when the host has none to give. The wreck's screen shows it over the title PICONET. */
 extern uint8_t *(*menu_app_icon)(int size);
 extern int (*menu_mode_bomb)(void);
+/* The followed racer and a mode's beam (app_tags.h app_beams_own; the fork's party.fzmode, its energy drain): 1 it draws
+ * energy from another machine, 2 another draws from it (3 both), 0 neither. The beam itself is drawn with the name tags
+ * (menu_tags.c); here its sound: a rising run as the racer's own beam takes hold (cue 9), a falling one as another's takes
+ * hold of it (10), then a soft low beat (11) every second while either holds. NULL: never. */
+extern int (*menu_mode_drain)(void);
 extern int (*menu_mode_raw)(void);
 typedef struct menu_board_row {
     int seat, out, own;

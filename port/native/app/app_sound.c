@@ -1848,8 +1848,10 @@ static int s_tone_at = TONE_MOST;        /* (the mix's) the next sample; past th
  * what comes next, two quick notes up (A5, D6); a line with no mark, a bell's fifth (C6 with G6); a good one, a quick
  * major run up (E5, G#5, B5, E6); a bad one, three notes down (Eb5, Bb4, Eb4); the round's last seconds, an alarm
  * of four quick high notes (A5, E6, A5, E6); a second's tick (A5), a late second's (E6 with its octave); the wait's
- * end, a bright chord (C6, G6, C7); a blast, three low notes together (E2, A1, A2). */
-#define TONES 13
+ * end, a bright chord (C6, G6, C7); a blast, three low notes together (E2, A1, A2); an energy drain's beam taking hold,
+ * the racer's own a quick run up (A4, D5, G5, D6) and another's on it the same run down (D6, G5, D5, G4), and the beat
+ * while it holds, one soft low note (E4). */
+#define TONES 16
 #define TONE_CUES 4   /* the first of a mode's cues */
 static const double s_tone_notes[TONES][4][3] = {
     {{659.26, 0.00, 0.16}, {880.00, 0.11, 0.24}},
@@ -1865,8 +1867,13 @@ static const double s_tone_notes[TONES][4][3] = {
     {{1318.51, 0.00, 0.11}, {2637.02, 0.00, 0.11}},
     {{1046.50, 0.00, 0.55}, {1567.98, 0.00, 0.55}, {2093.00, 0.00, 0.55}},
     {{82.41, 0.00, 0.60}, {55.00, 0.00, 0.65}, {110.00, 0.00, 0.30}},
+    {{440.00, 0.00, 0.07}, {587.33, 0.05, 0.07}, {783.99, 0.10, 0.07}, {1174.66, 0.15, 0.28}},
+    {{1174.66, 0.00, 0.07}, {783.99, 0.05, 0.07}, {587.33, 0.10, 0.07}, {392.00, 0.15, 0.32}},
+    {{329.63, 0.00, 0.16}},
 };
-static const int s_tone_count[TONES] = {2, 3, 4, 2, 2, 2, 4, 3, 4, 1, 2, 3, 3};
+static const int s_tone_count[TONES] = {2, 3, 4, 2, 2, 2, 4, 3, 4, 1, 2, 3, 3, 4, 4, 1};
+#define CUE_BEAT 11                      /* a mode's cue: an energy drain's beat (below) */
+static _Atomic long long s_tone_until;   /* sound_now_ms when the last tone made ends */
 /* LobbyTones.Samples: each note a sine with a soft second partial, a 6 ms rise and a fall to nothing, the whole at
  * Peak (0.32) of full scale times volume / 100 */
 static void tone_make(int tone, int volume, double peak)
@@ -1900,6 +1907,7 @@ static void tone_make(int tone, int volume, double peak)
         out[i] = (int16_t)lrint(mix[i] * scale);
     s_tone_len[next & 1] = n;
     atomic_store(&s_tone_serial, next);
+    atomic_store(&s_tone_until, (long long)(sound_now_ms() + 1000.0 * n / rate));
 }
 void app_sound_tone(int tone, int volume)
 {
@@ -1907,9 +1915,12 @@ void app_sound_tone(int tone, int volume)
         tone_make(tone, volume, 0.32);
 }
 /* A game mode's cue (menu.h menu_mode_cue: 0 a heads-up, 1 a line, 2 a good one, 3 a bad one, 4 the alarm, 5 a
- * second's tick, 6 a late second's, 7 the wait's end, 8 a blast), from the menu's race
+ * second's tick, 6 a late second's, 7 the wait's end, 8 a blast; 9 and 10 an energy drain's beam taking hold, the
+ * racer's own and another's on it, 11 its beat, menu.h menu_mode_drain), from the menu's race
  * overlay when the mode's `say` line changes: a tone over the race's sound, louder than the lobby's (0.55 of full
- * scale: an engine runs under it), at Options' "Lobby sounds volume" and silent with those sounds muted. */
+ * scale: an engine runs under it), at Options' "Lobby sounds volume" and silent with those sounds muted. One tone sounds
+ * at a time and a new one takes the last one's place: the drain's beat, which comes every second, is half as loud and is
+ * left out while another tone still sounds, so it never cuts a line's cue short. */
 void app_sound_cue(int cue)
 {
     if (cue < 0 || cue >= TONES - TONE_CUES)
@@ -1918,7 +1929,9 @@ void app_sound_cue(int cue)
     app_settings_get(&st);
     if (st.sound_muted || st.sound_volume <= 0)
         return;
-    tone_make(TONE_CUES + cue, st.sound_volume, 0.55);
+    if (cue == CUE_BEAT && (double)atomic_load(&s_tone_until) > sound_now_ms())
+        return;
+    tone_make(TONE_CUES + cue, st.sound_volume, cue == CUE_BEAT ? 0.28 : 0.55);
 }
 static int tone_heard(void) { return atomic_load(&s_tone_serial) != s_tone_seen || s_tone_at < s_tone_len[s_tone_seen & 1]; }
 static void tone_mix(int16_t *lr, int frames)

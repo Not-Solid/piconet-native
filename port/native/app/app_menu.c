@@ -34,6 +34,7 @@
 #include "app_core.h"
 #include "app_hud.h"
 #include "app_mirror.h"
+#include "app_tags.h"
 #include "app_boot.h"
 #include "app_card.h"
 #include "app_paths.h"
@@ -2828,6 +2829,7 @@ void app_menu_start(void)
     menu_mode_left = app_mirror_mode_left;  /* a timed mode's seconds left (menu.h) */
     menu_mode_board = mode_board;           /* a distance mode's board at the left (menu.h) */
     menu_mode_bomb = app_mirror_mode_bomb;  /* a mode's speed bomb: its fuse's seconds, its blast (menu.h) */
+    menu_mode_drain = app_beams_own;        /* a mode's beam on the followed racer: its sound (menu.h; app_tags.h) */
     menu_app_icon = app_icon_rgba;             /* the program's symbol (the wreck's screen) */
     menu_mode_dead = app_mirror_mode_dead;     /* a mode's wreck: black and a notice over the race (menu.h) */
     menu_mode_boost = app_mirror_mode_boost;   /* the seconds until a mode gives the boost (menu.h) */
