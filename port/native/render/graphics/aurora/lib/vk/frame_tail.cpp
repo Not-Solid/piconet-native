@@ -10,7 +10,6 @@
 #include "vk.hpp"  // (amd-072: vk_try)
 #include "../gfx/crt.hpp"
 #include "../gx/overlay_vk.hpp"
-#include "../gx/mirror_vk.hpp"
 #include "../gx/copy_vk.hpp"  // (amd-0731: the probe's display copies)
 #include "../gfx/frame.hpp"
 #include "../gfx/png_io.hpp"
@@ -582,7 +581,6 @@ void shutdown() noexcept {
     probe_read(device(), p);
   pace::shutdown(device());
   gx::overlay_vk::shutdown(device());  // (the colour filter's: render1-vk39, once imgui_vk's shutdown's)
-  gx::mirror::shutdown();               // (Mirror mode's pass: mirror_vk.hpp)
   if (g_filterImg.i != VK_NULL_HANDLE)
     destroy(device(), g_filterImg);
   g_filterImg = {}, g_filterFormat = VK_FORMAT_UNDEFINED;
