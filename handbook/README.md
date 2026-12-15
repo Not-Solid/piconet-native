@@ -20,7 +20,8 @@ for your area. The folder READMEs are the dated history: open a section there on
 
 Not yet handbooked (read their READMEs): port/native/net/README.md (online link), port/native/fzmode/README.md
 (mode files), port/native/mods/README.md (the Mods page's library), port/native/portable/README.md (the generator in depth), port/core/README.md, port/facts/README.md,
-port/native/tools/README.md, port/native/disc/M2DISC.md.
+port/native/tools/README.md, port/native/disc/M2DISC.md, port/native/manager/README.md (the team manager, a base on its own
+feature branch).
 
 ## Keeping these pages
 

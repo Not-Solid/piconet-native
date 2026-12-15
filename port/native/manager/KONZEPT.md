@@ -1,6 +1,7 @@
 # Rennstall: ein Team-Manager in Piconet (Konzept)
 
-Status: Konzept, kein Code. Branch `feature/team-manager`, Basis `main` mit Piconet 0.7.60. "Rennstall" ist ein
+Status: Konzept, dazu eine erste lauffähige Basis in diesem Ordner ([README.md](README.md), englisch; Abschnitt
+"Was gebaut ist" unten). Branch `feature/team-manager`, Basis `main` mit Piconet 0.7.60. "Rennstall" ist ein
 Arbeitstitel. Rechtliche Aussagen sind eine Einschätzung, keine Rechtsberatung.
 
 ## Worum es geht
@@ -91,17 +92,22 @@ Preisanker aus dem Original: Maschinen 7 bis 20 Tickets, Story-Kapitel 20 bis 60
 
 Gezählt werden nur menschliche Fahrer. `N` ist ihre Zahl am Start, `Platz` der Rang unter ihnen.
 
-    Tickets = 12 × (N − Platz)² / (29 × (N − 1)), gerundet; ein Sieg bringt mindestens 1
+    Tickets = 12 × (N − Platz) / 29, gerundet; ein Sieg bringt mindestens 1
 
 | Feld | Sieg | Platz 2 | Platz 3 | Mitte | Letzter |
 |---|---|---|---|---|---|
 | 2 Fahrer | 1 | 0 | | | 0 |
-| 8 Fahrer | 3 | 2 | 1 | 1 | 0 |
-| 16 Fahrer | 6 | 5 | 5 | 2 | 0 |
-| 30 Fahrer | 12 | 11 | 10 | 3 | 0 |
+| 8 Fahrer | 3 | 2 | 2 | 2 | 0 |
+| 16 Fahrer | 6 | 6 | 5 | 3 | 0 |
+| 30 Fahrer | 12 | 12 | 11 | 6 | 0 |
 
 Ein Sieg gegen 29 Menschen ist damit zwölfmal so viel wert wie ein Sieg im Duell, und er liegt bei dem, was das
 Original für ein Master-Rennen zahlt (55 Tickets für fünf Rennen). Wer aufgibt, bekommt nichts.
+
+Die erste Fassung dieses Konzepts rechnete mit dem Quadrat des Abstands zum Letzten. Die Probe an 117 echten
+Online-Rennen ergab damit 39 Tickets, also ein Ticket für drei Rennen: zu wenig, um den Manager zu füttern, weil die
+meisten Felder klein sind und das Quadrat alles unterhalb des Podiums auf null drückt. Die lineare Formel zahlt für
+dieselben Rennen 68 Tickets und lässt die Siegwerte gleich.
 
 ## Tipps in Online-Rennen
 
@@ -130,18 +136,36 @@ Upstream und werden vom Fork nicht angefasst.
 - "Tipp" und "Prognose" statt Casino-Sprache, und es bleibt Nebensache.
 - Kein Markenname im Titel, eigene Teams statt Figuren des Originals als Angestellte.
 
-## Reihenfolge, falls gebaut wird
+## Was gebaut ist
 
-1. **Beweisrennen:** eine Modusdatei, zwei Sitze mit eigenen Werten, alle als Bots. Messen, ob Ergebnisse streuen. Das
-   entscheidet, ob der Manager Spaß machen kann.
-2. **Tickets nach Online-Rennen:** klein, für sich nützlich, füllt den Kontostand.
-3. **Manager-Kern:** Spielstand, eine Menüseite, eine Liga, Entwicklung.
-4. **Tipps.**
-5. **Ligen, Aufstieg, Stadion.**
+Die Regeln als Bibliothek, eine Bedienung auf der Kommandozeile (`piconet-manager`) und Tests. Am Spiel selbst ist
+keine Datei geändert: jedes Rennen wird als Modusdatei geschrieben, die das Spiel unter Practice anbietet, und das
+Ergebnis kommt aus dem Replay zurück. Ohne Spiel rechnet eine Ersatzrechnung das Rennen aus. Einzelheiten, Prüfungen
+und offene Punkte stehen in [README.md](README.md).
+
+Wo die Basis vom Konzept oben abweicht:
+
+- **Kontostand:** ein eigener im Spielstand des Managers, noch nicht der Ticketzähler des Spiels. Alle Buchungen laufen
+  durch eine einzige Funktion (`Book`), dort lässt sich der Zähler des Spiels oder ein Serverkonto anschließen.
+- **Entwicklung:** je Team, nicht je Maschine. Je Maschine gibt es nur den Verschleiß. Karosserie wirkt auf Schaden und
+  Energie, nicht auf das Gewicht. Eine Setup-Wahl vor dem Rennen gibt es noch nicht.
+- **Sponsoren:** jedes Rennen bringt ein festes Sponsorengeld. Ohne das lief ein schwacher Start in eine Sackgasse
+  ohne Tickets.
+- **Gegner:** fünf Stärkeklassen je Liga, damit es ein Mittelfeld gibt, an dem man vorbeikommt.
+- **Werkstatt:** senkt nur den Verschleiß, nicht die Preise.
+- **Tipps:** werden im Manager gesetzt und beim Verbuchen des Replays abgerechnet, nicht auf einer Karte im Spiel.
+- **Zuschauen oder überspringen:** Zuschauen ist das Rennen im Spiel, Überspringen die Ersatzrechnung.
+- **Menüseite, sichtbares Stadion, Tipps als Zuschauer:** nicht gebaut.
+
+Alle Zahlen stehen in einer Datei (`include/manager/balance.h`) und sind erste Vorschläge.
 
 ## Ungeprüft
 
+- Im echten Spiel ist bisher nichts davon gelaufen. Geprüft ist, dass der Compiler des Spiels die Modusdatei nimmt
+  und dass der Interpreter des Spiels damit die geplanten Werte setzt.
 - Ob Bot-Rennen mit leicht verschiedenen Werten abwechslungsreich ausgehen.
+- Ob das Replay eines Practice-Rennens das Ergebnis enthält. Der Code des Spiels schreibt es, eine solche Datei lag
+  nicht vor.
 - Ein ganzes Rennen mit vom Computer gefahrenem Spielersitz am echten Programm.
 - Tickets außerhalb der Siegerehrung des Spiels gutschreiben. Der Shop bucht über eine Funktion des Spiels ab; ob
   derselbe Weg für Gutschriften nach Online-Rennen taugt, ist nicht ausprobiert.
