@@ -37,7 +37,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch release-3.4.10 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
           SDL_INC="$RUNNER_TEMP/SDL/include" port/native/app/vectors/input/check.sh
-      - name: team manager (port/native/manager: its rules, and a race's mode file on the core's mode interpreter)
+      - name: team manager (port/native/manager, its rules and a race's mode file on the core's mode interpreter)
         run: |
           sudo apt-get install -y liblzma-dev
           port/native/manager/tests/run.sh
