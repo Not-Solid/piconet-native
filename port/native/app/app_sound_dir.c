@@ -27,12 +27,10 @@
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "app_core.h"
-#include "app_mirror.h"
 #include "app_rt.h"
 #include "sim_arena.h"   /* sim_on_worker */
 #include "sim_image.h"   /* SIM_BSS */
@@ -249,40 +247,6 @@ static int views_now(void)
     return *app_g(st + 0x49);
 }
 
-/* MIRROR MODE (app_mirror.h): a placed voice heard from the mirrored side. Its direction across negated (spatial audio), and on the
- * main pair its left and right swapped as the renderer reads them: the PB's mixer pairs (nax.h NAX_PB_MIXER: main L, R; aux A L,
- * R; aux B L, R: (volume, delta) words 9-20), their enable bits in the mixer control (word 6: 0x1 0x2, 0x10 0x20, 0x200 0x400) and
- * the words' written bits (mask). The record's own copy only: the game's PBs and the console's mix are not touched. */
-static void swap16(uint16_t *a, uint16_t *b) { const uint16_t t = *a; *a = *b, *b = t; }
-static void swap_bits16(uint16_t *w, uint16_t x, uint16_t y)
-{
-    const int hx = (*w & x) != 0, hy = (*w & y) != 0;
-    *w = (uint16_t)((*w & (uint16_t)~(x | y)) | (hx ? y : 0u) | (hy ? x : 0u));
-}
-static void swap_mask(uint32_t mask[4], int a, int b)
-{
-    const int ha = (mask[a >> 5] >> (a & 31)) & 1, hb = (mask[b >> 5] >> (b & 31)) & 1;
-    mask[a >> 5] = (mask[a >> 5] & ~(1u << (a & 31))) | ((uint32_t)hb << (a & 31));
-    mask[b >> 5] = (mask[b >> 5] & ~(1u << (b & 31))) | ((uint32_t)ha << (b & 31));
-}
-static void mirror_pair(nax_rnd_voice_in *e)
-{
-    static const int pairs[3][2] = {{9, 11}, {13, 15}, {17, 19}};   /* the left (volume, delta) and its right's */
-    for (int p = 0; p < 3; p++)
-        for (int k = 0; k < 2; k++) {
-            swap16(&e->pb[pairs[p][0] + k], &e->pb[pairs[p][1] + k]);
-            swap_mask(e->mask, pairs[p][0] + k, pairs[p][1] + k);
-        }
-    swap_bits16(&e->pb[6], 0x0001u, 0x0002u);
-    swap_bits16(&e->pb[6], 0x0010u, 0x0020u);
-    swap_bits16(&e->pb[6], 0x0200u, 0x0400u);
-}
-static void mirror_voice(nax_rnd_voice_in *e)
-{
-    e->az = (int16_t)(e->az == INT16_MIN ? INT16_MIN : -e->az);   /* (+-0x8000, straight behind, is its own mirror) */
-    mirror_pair(e);
-}
-
 void snd_dir_fill(nax_rnd_list *l)
 {
     s_d.lists++;
@@ -294,19 +258,16 @@ void snd_dir_fill(nax_rnd_list *l)
     if (!st)
         return;
     const int views = views_now();
-    const int mirrored = app_mirror_on();
     if (views > 1) {
         s_d.lists_views++;
         if (!s_d.views_said) {
             s_d.views_said = 1;
             app_say("sound: spatial audio: %d views are drawn: the game mixes them into one stereo, so every voice stays "
-                    "placeless (plain stereo on the front pair) while they are%s", views,
-                    mirrored ? "; Mirror mode: each placed voice's left and right swapped" : "");
+                    "placeless (plain stereo on the front pair) while they are", views);
         }
-        if (!mirrored)
-            return;   /* (mirrored: the placed voices found below have their left and right swapped, and stay placeless) */
-    } else
-        s_d.views_said = 0;
+        return;
+    }
+    s_d.views_said = 0;
     int8_t drv[64]; /* AX voice -> driver voice */
     memset(drv, -1, sizeof drv);
     for (int d = 0; d < 64; d++) {
@@ -348,13 +309,7 @@ void snd_dir_fill(nax_rnd_list *l)
         }
         if (!kind)
             continue;
-        if (views > 1) {   /* (a split screen, mirrored: every view is, so the game's pan of a placed voice is swapped; no place) */
-            mirror_pair(e);
-            continue;
-        }
         e->placed = (uint8_t)kind, e->az = dd.az, e->el = dd.el, e->dist = dd.dist, e->src = dd.src;
-        if (mirrored)
-            mirror_voice(e);
         eng += kind == 1, one += kind == 2;
         if (s_d.last_n < 8 && (e->pb[7] == 1)) {   /* (running: word 7, as the renderer reads it) */
             s_d.last[s_d.last_n].voice = e->voice, s_d.last[s_d.last_n].kind = (uint8_t)kind;

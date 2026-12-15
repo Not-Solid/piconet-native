@@ -144,8 +144,6 @@ typedef struct app_settings {
     int skip_course_intro;   /* "skipCourseIntro" (native's own, on by default): Options' "Skip course intro": a race
                               * of the menu's starts at its countdown, the game's own skip of the course intro taken
                               * for the player (app_direct.c app_intro_skip); a race of the lobby always skips it */
-    int mirror_mode;         /* "mirrorMode" (native's own, off by default): Options' GAME "Mirror mode": every course raced
-                              * left and right swapped, picture and steering, the race itself untouched (app_mirror.h) */
     int storage_advanced;    /* "storageAdvanced" (native's own, off by default): Options' STORAGE "Advanced": every
                               * folder's row shown, not only Game disc, Your files and Replays (menu/menu_storage.h) */
     int record_replays;      /* "recordReplays" (on by default): online races recorded */
