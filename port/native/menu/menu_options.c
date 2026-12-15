@@ -136,8 +136,6 @@ static const opt_row s_game[] = {
      "On: the game opens on the main menu. Off: the title screen and PRESS START first. From the next start."},
     {MENU_OPT_SKIP_COURSE_INTRO, "Skip course intro",
      "On: races start at the countdown. Off: the view of the course first, as in the original game. Online races always skip it."},
-    {MENU_OPT_MIRROR_MODE, "Mirror mode",
-     "Every course left and right swapped, as in a mirror: you see it and steer it mirrored. Online you race anyone, mirrored or not."},
     {MENU_OPT_AUTO_UPDATE, "Update automatically",
      "New versions download while you play and install when you close the game."},
     {MENU_OPT_UPDATE_CHECK, "Check for updates", 0},
@@ -250,7 +248,6 @@ const char *opt_item_key(int item)
         [MENU_OPT_CONSOLE_SOUND] = "console_sound",
         [MENU_OPT_SPATIAL_AUDIO] = "spatial_audio",
         [MENU_OPT_ACOUSTICS] = "acoustics",
-        [MENU_OPT_MIRROR_MODE] = "mirror_mode",
     };
     static char k[MENU_OPTS][24];
     if (item >= MENU_OPT_CONTROL0 && item < MENU_OPT_CONTROL0 + MENU_OPT_CONTROLS)

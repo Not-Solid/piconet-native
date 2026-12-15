@@ -1526,28 +1526,6 @@ every dot turned about the square's middle, at 0.86 of the size, eased over 0.2 
 taken from a jump across the map). The owner: "the minimap should turn with the way driven, up always ahead". Every
 race of the program; drawing only, no step reads it.
 
-## Mirror mode (mirror-1, 2026-12-13)
-
-- **What it is**: Options > GAME "Mirror mode" (settings.json `mirrorMode`, off: app/OPTIONS.md): every course left and right
-  swapped as the player sees and steers it. The race is the game's own and untouched: no site row, no word a step reads.
-  `app_mirror.c/.h` holds the setting (`app_mirror_set` from app_menu.c apply_now) and its one answer, `app_mirror_on`
-  (the setting, with an Aurora that has `AURORA_FEATURE_MIRROR`; without one the row is hidden and nothing is mirrored).
-- **The picture**: gfx's view hook tells `app_mirror.c` each of the shown race's views (their viewports' widths); at the
-  shown frame's post point gfx asks the columns (0 none, 1 the whole picture, 2 two views side by side) and the race's
-  GX_AURORA_POST carries them (handbook/gfx.md "Mirror mode"). The Garage's own post never does.
-- **The steering**: `app_pad.c` `app_pad_status`, a driven race only (`RACE_DRIVEN`, the layout's read): stick X negated
-  (-128 as 127), L and R swapped, buttons and triggers. The record the race, replays and online inputs carry is the
-  unmirrored course's steering: mirrored and unmirrored racers race together, replays play anywhere. Menus, pauses
-  and a replay's controls read the pad as it is.
-- **What follows it**: the name tags' anchors (`app_tags.c` `to_screen`: x about the view's middle; walls still hide
-  them, Aurora mirrors the depth buffer with the picture), the course map (`app_minimap.inc`: the road read from its right
-  edge, the dots across), the placed sounds (`app_sound_dir.c` `mirror_voice`: az negated, the record's main and aux
-  L/R pairs, their enable bits and written bits swapped; the game's PBs untouched; in split screen, where nothing is
-  placed, `mirror_pair` swaps the pairs alone), the menu's course cards (`menu_trackmap.c` via `menu_mirrored`).
-- **Not mirrored**: the TV screen (`app_tv_on`: `app_mirror_on` answers 0 there), the Garage, menus, pauses.
-- **Logs**: `mirror: Mirror mode on|off`, `mirror: the first mirrored picture: N views, C columns`, at the end
-  `mirror: N pictures mirrored`; Aurora's `aurora: mirror: drawn N times ...`.
-
 ## Menu and app boundary
 
 The menu is `port/native/menu`; `app_menu.c` joins it to the demo race (`--menu FONTDIR`, `--menu-script`) and sets
@@ -1559,7 +1537,6 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 |---|---|
 | `app_main.c` | `main`, the words, a player's start, `game_main`, `app_frame`, fault/trap hooks, `--dump` |
 | `app_start.c/.h` | a start's output, the own log, the build line, `app_last_resort` and its box |
-| `app_mirror.c/.h` | Mirror mode: the setting, the views seen and the columns given to gfx ("Mirror mode") |
 | `app_crash.c/.h` | a crash: the reporter's last call, the thread's line, the minidump (Windows), the last resort, `APP_TEST_CRASH` |
 | `entry_cpu.c/.h` | before any x86-64-v3 code: the processor check, `app_start_is_player`, the box's rule (`app_start_no_box`, `app_start_wsl_desktop`), the build's commit, the box (Linux: the desktop's helpers) |
 | `app_version.h`, `piconet-native.manifest`, `piconet-native.rc`, `piconet.ico` | the name "Piconet", the version, the engine word; the Windows manifest; the program's icon (the launcher's app.ico, icon group 1, llvm-rc's .res in both Windows links) |
@@ -1644,11 +1621,6 @@ the menu's hooks (modes, replays, races). Details and the hook list: `menu.md`.
 
 ## Known open
 
-- Mirror mode (unverified on the real program: written without a disc or GPU; the C compiles, the shader compiles,
-  the input vectors and race gates pass): the game's own HUD parts placed at a machine's or a place's screen point (if
-  any) are not mirrored; the acoustics' reflections keep the course's own directions; the course-switch fades' held
-  pictures are unmirrored; text in the world (signs, liveries) reads backwards; with two views side by side the columns
-  assume equal widths of the display copy; the depth's mirror is one copy region a pixel column (cost unmeasured).
 - The lobby's B held to leave (menu_online.c `mo_leave_hold`) fills on B held whatever began it: B that closes a
   sheet over the lobby and stays held would fill it (not tried; the lobby pages are another worker's: fix-2, 2026-12-09).
 - presence-test.sh: its tour, option and away cases fail on native/dev dd5f29ed (and alike with the link's waits of

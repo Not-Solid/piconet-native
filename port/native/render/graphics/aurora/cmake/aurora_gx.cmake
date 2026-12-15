@@ -112,7 +112,7 @@ target_sources(aurora_gx PRIVATE lib/vk/device.cpp lib/vk/lost.cpp lib/vk/lifech
 # (render1-vk8) the present's pace (lib/vk/pace.hpp). (render1-vk94: the HDR HUD limit, gx/hdr_hud_vk, deleted)
 target_sources(aurora_gx PRIVATE lib/vk/present.cpp lib/vk/output.cpp lib/vk/frame_tail.cpp lib/vk/pace.cpp)
 # (render1-vk4) the post / scene passes on Vulkan (lib/gx/*_vk.cpp: images in, an image out)
-target_sources(aurora_gx PRIVATE lib/gx/post_vk.cpp lib/gx/mblur_vk.cpp lib/gx/sload_vk.cpp lib/gx/gbuffer_vk.cpp lib/gx/overlay_vk.cpp lib/gx/copy_vk.cpp lib/gx/copy_pass_vk.cpp lib/gx/mirror_vk.cpp)
+target_sources(aurora_gx PRIVATE lib/gx/post_vk.cpp lib/gx/mblur_vk.cpp lib/gx/sload_vk.cpp lib/gx/gbuffer_vk.cpp lib/gx/overlay_vk.cpp lib/gx/copy_vk.cpp lib/gx/copy_pass_vk.cpp)
 # (render1-vk39) the preparing ring's own pass (lib/vk/ring.cpp, in place of Dear ImGui's): its words' glyphs by FreeType
 target_sources(aurora_gx PRIVATE lib/vk/ring.cpp)
 target_link_libraries(aurora_gx PRIVATE Freetype::Freetype)
