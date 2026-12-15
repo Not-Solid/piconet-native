@@ -2046,7 +2046,7 @@ upstream's texture replacement with Dolphin's names); native only says where (`g
   its mirrored place (vkCmdCopyImage, MSAA alike), so what tests depth after the post (the name tags) meets the world
   where it is shown; for that every depth target (`vk.cpp` `target_for`) has TRANSFER_DST. Motion and stencil stay as
   drawn. A format or MSAA change retires the old pipeline (`vk::retire`).
-- Test: unverified on a GPU (the depth copies included); the fragment stage compiles (glslang, Vulkan 1.3). A check: a race with the row on, a
+- Test: unverified on a GPU (the depth copies included); the fragment stage compiles (glslang, Vulkan 1.3). A check: a race while a mode says MIRROR (Party mode's "Mirror world"; there is no row any more), a
   shot (`wincheck.sh --shots`) against the same frame off, flipped (`piccmp.py`), the HUD's area excepted.
 
 ## Invariants
