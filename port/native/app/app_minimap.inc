@@ -44,7 +44,6 @@ APP_PROGRAM_ABI uint32_t menu_gx_efb_height(void);
 APP_PROGRAM_ABI float app_picture_shape(void);      // app_main.c: the picture's shape (the screen option)
 APP_PROGRAM_ABI int app_frames_on_clock(void);      // app_main.c: frames on the host's clock (not lockstep, --no-pace)
 APP_PROGRAM_ABI float app_hud_opacity(void);       // app_hud.c: the game's HUD's opacity (a scene load's fade): the map is the HUD's
-APP_PROGRAM_ABI int app_mirror_on(void);           // app_mirror.h: Mirror mode (the map swapped left and right with the world)
 // menu_2d.h (menu_garage_ui.c): the menu's flat drawing in 1080ths, for a map_char's character
 APP_PROGRAM_ABI float m2_frame(float aspect, uint32_t picture_width);
 APP_PROGRAM_ABI void m2_tx(float x, float y, int face, const char* s, float size, int align, uint32_t rgba);
@@ -532,9 +531,6 @@ int Draw(int ask_only)
   const int w = static_cast<int>(std::lround(side * s.fx)), h = static_cast<int>(std::lround(side * s.fy));
   RoadFor(course, w, h);
   menu_gx_2d();
-  // Mirror mode (app_mirror.h): the course as the player sees it, left and right swapped: the road's picture read from its right
-  // edge, each dot across the square's middle
-  const bool mirrored = app_mirror_on() != 0;
   // The turn: your dot's way since the drawing before, as the map shows it, is up. Eased (0.2 s), held while the dot
   // stands, never taken from a jump across the map (a restore). The whole map is drawn about the square's middle,
   // TURNED of its size so that its corners stay near the square.
@@ -547,7 +543,7 @@ int Draw(int ask_only)
         continue;
       if (s_d.you_seen)
       {
-        const float dx = (mirrored ? -1.0f : 1.0f) * (d.x - s_d.you_x), dy = d.y - s_d.you_y, len = std::sqrt(dx * dx + dy * dy);
+        const float dx = d.x - s_d.you_x, dy = d.y - s_d.you_y, len = std::sqrt(dx * dx + dy * dy);
         if (len > 0.0008f && len < 0.15f)
           s_d.turn_to = std::atan2(dx, dy);
       }
@@ -573,10 +569,9 @@ int Draw(int ask_only)
   {
     const float hs = side / 2;
     const u32 rgba = Rgba(0xFFFFFF, alpha);
-    const float u0 = mirrored ? 1.0f : 0.0f, u1 = mirrored ? 0.0f : 1.0f;
     const P2 c0 = turned(-hs, -hs), c1 = turned(hs, -hs), c2 = turned(hs, hs), c3 = turned(-hs, hs);
-    const menu_gx_vert quad[4] = {{c0.x * s.ex, c0.y * s.ey, -0.5f, rgba, u0, 0}, {c1.x * s.ex, c1.y * s.ey, -0.5f, rgba, u1, 0},
-                                  {c2.x * s.ex, c2.y * s.ey, -0.5f, rgba, u1, 1}, {c3.x * s.ex, c3.y * s.ey, -0.5f, rgba, u0, 1}};
+    const menu_gx_vert quad[4] = {{c0.x * s.ex, c0.y * s.ey, -0.5f, rgba, 0, 0}, {c1.x * s.ex, c1.y * s.ey, -0.5f, rgba, 1, 0},
+                                  {c2.x * s.ex, c2.y * s.ey, -0.5f, rgba, 1, 1}, {c3.x * s.ex, c3.y * s.ey, -0.5f, rgba, 0, 1}};
     menu_gx_draw(MENU_GX_QUADS, quad, 4, s_d.road.id);
   }
   // the dots, in the core's order (the last on top), placed at the road's fit
@@ -599,7 +594,7 @@ int Draw(int ask_only)
   {
     const fzgx::MinimapDot& d = show.dots[i];
     const float x = d.x, y = d.y;
-    const P2 at = turned((mirrored ? -x : x) * half, -y * half);
+    const P2 at = turned(x * half, -y * half);
     const float px = at.x, py = at.y;
     const bool you = d.role == fzgx::MinimapDot::You;
     if (d.symbol != 0 && (d.symbol == fzgx::MinimapDot::SYMBOL_CROWN || (d.symbol >= 0x21 && d.symbol < 0x7F)))

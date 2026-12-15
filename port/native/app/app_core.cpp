@@ -1601,7 +1601,6 @@ app_settings SettingsOf(const picojson::object& o)
   s.reduced_motion = MemberFlag(o, "reducedMotion", false);
   s.skip_title = MemberFlag(o, "skipTitle", true);
   s.skip_course_intro = MemberFlag(o, "skipCourseIntro", true);
-  s.mirror_mode = MemberFlag(o, "mirrorMode", false);   // (native's own: Mirror mode, off by default; app_mirror.h)
 #ifdef __ANDROID__
   s.touch_pad = MemberFlag(o, "touchPad", true);   // (native's own: the on-screen pad, app_input_touch.h)
 #else
@@ -1944,7 +1943,6 @@ extern "C" int app_settings_put(const app_settings* s)
   flag("reducedMotion", s->reduced_motion);
   flag("skipTitle", s->skip_title);
   flag("skipCourseIntro", s->skip_course_intro);
-  flag("mirrorMode", s->mirror_mode);
   flag("touchPad", s->touch_pad);
   flag("tiltSteering", s->tilt_steering);
   whole("tiltRange", s->tilt_range);

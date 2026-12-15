@@ -512,9 +512,6 @@ AURORA_PRESENT_API volatile uint64_t* aurora_present_given_held(void);
 // takes): a change makes the scene's pipelines again, ahead, as a change of MSAA (the shader's source and its parse are shared; its
 // form for the GPU is made once for each set of targets, and the shipped blobs hold both: backends/aurora/seed/README.md).
 #define AURORA_FEATURE_MBLUR 65536u
-// Mirror mode (lib/gx/mirror_vk.hpp): GX_AURORA_POST's flags carry GX_AURORA_POST_MIRROR (GXAurora.h), the world's columns drawn
-// left and right swapped after the motion blur and before the HUD. A host neither sends the bits nor mirrors its steering without it.
-#define AURORA_FEATURE_MIRROR 32u
 // GX_AURORA_SET_DRAW_IDENT is read and wanted: AURORA_GBUF=1, the rays on (AURORA_RT=1) or AURORA_IDENT=1 (a host sends none
 // without it, so with all of them off the stream is the one before)
 #define AURORA_FEATURE_DRAW_IDENT 8u

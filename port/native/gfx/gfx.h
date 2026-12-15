@@ -518,12 +518,6 @@ int gfx_motion_blur_shutter_step(int ms, int step);   /* the list's next (step 1
 void gfx_post_point(void);
 void gfx_run_post_point(void);
 void gfx_set_post_owner(int (*overlay_posts)(void));
-/* Mirror mode (app/app_mirror.h; Aurora's lib/gx/mirror_vk.hpp): `seen` is told each of the shown race's views as it is set up
- * (gfx_run_view_hook's 0), `columns` is asked once a shown frame at its post point (0 none, 1 the whole picture, 2 its halves apart:
- * views side by side) and the race's post carries the answer (GX_AURORA_POST's flags): the world drawn left and right swapped, after
- * the motion blur and before the HUD. Nothing is sent to an Aurora without it (gfx_aurora_has_mirror). Picture only. */
-void gfx_set_mirror(void (*seen)(uint32_t viewport), uint32_t (*columns)(void));
-int gfx_aurora_has_mirror(void);
 /* The scene load (Aurora's lib/gx/sload.cpp; app/app_sceneload.c, ~/projects/scene-load/README.md section 3 "The contract"):
  * `source` is asked once a frame at the post point of the shown race (never a background race's) for the frame's numbers
  * (the bytes and their size, NULL: none this frame); gfx_post_point puts them in the stream right before GX_AURORA_POST
