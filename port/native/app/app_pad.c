@@ -26,7 +26,6 @@
 #include "app_rt.h"
 #include "app_races.h"
 #include "app_input.h"
-#include "app_mirror.h"
 #include "app_pad_words.h"
 #include "sim_image.h"
 #include "sim_arena.h"   /* sim_on_worker */
@@ -273,16 +272,6 @@ void app_pad_status(int port, uint8_t out[12])
     }
     if (!route.cstick)
         cx = 0, cy = 0;   /* (the rewind's, or another owner's: the game reads it centred) */
-    if (layout && app_mirror_on()) {
-        /* MIRROR MODE (app_mirror.h): a driven race's steering is the mirrored course's, so the record the race, its replays and
-         * the online inputs carry is what the course as it is needs: the stick across negated (-128 as 127: the game's clamp is
-         * symmetric), L and R swapped, their triggers too. The menus, a pause and a replay's controls read the pad as it is. */
-        sx = sx == -128 ? (int8_t)127 : (int8_t)-sx;
-        const uint16_t l = button & APP_PAD_L, r = button & APP_PAD_R;
-        button = (uint16_t)((button & (uint16_t)~(APP_PAD_L | APP_PAD_R)) | (l ? APP_PAD_R : 0u) | (r ? APP_PAD_L : 0u));
-        const uint8_t t = tl;
-        tl = tr, tr = t;
-    }
     out[0] = (uint8_t)(button >> 8), out[1] = (uint8_t)button;
     out[2] = (uint8_t)sx, out[3] = (uint8_t)sy, out[4] = (uint8_t)cx, out[5] = (uint8_t)cy;
     out[6] = tl, out[7] = tr, out[8] = aa, out[9] = ab;
