@@ -1605,7 +1605,6 @@ app_settings SettingsOf(const picojson::object& o)
   s.reduced_motion = MemberFlag(o, "reducedMotion", false);
   s.skip_title = MemberFlag(o, "skipTitle", true);
   s.skip_course_intro = MemberFlag(o, "skipCourseIntro", true);
-  s.mirror_mode = MemberFlag(o, "mirrorMode", false);   // (native's own: Mirror mode, off by default; app_mirror.h)
   s.display = std::max(0, Member(o, "display", 0));
   s.window_mode = MemberWord(o, "displayMode", DISPLAY_MODES, 2, 0);
   if (const picojson::value* w = Find(o, "windowPlace"); w && w->is<picojson::object>())
@@ -1940,7 +1939,6 @@ extern "C" int app_settings_put(const app_settings* s)
   flag("reducedMotion", s->reduced_motion);
   flag("skipTitle", s->skip_title);
   flag("skipCourseIntro", s->skip_course_intro);
-  flag("mirrorMode", s->mirror_mode);
   if (s->display > 0)
     whole("display", s->display);
   else

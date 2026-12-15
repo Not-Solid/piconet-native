@@ -899,7 +899,6 @@ void (*menu_demo_chosen)(uint32_t course, const char *music, int switch_now);   
 double (*menu_screenshot_age)(int *on_way);       /* menu.h */
 double (*menu_music_told)(int *on);                /* menu.h */
 int (*menu_race_overlay)(int draw);   /* menu.h */
-int (*menu_mirrored)(void);   /* menu.h */
 int (*menu_chat_key)(int ready);      /* menu.h */
 int (*menu_race_go)(void);            /* menu.h */
 float (*menu_hud_clear)(float half_across, float height, float from);   /* menu.h */

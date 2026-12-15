@@ -1,4 +1,4 @@
-/* app_mirror.c: Mirror mode (app_mirror.h says what it is and where each part lives).
+/* app_mirror.c: a game mode's mirror and its other words (app_mirror.h says what they are and where each part lives).
  * SPDX-License-Identifier: MPL-2.0
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -16,28 +16,17 @@
 
 uint32_t menu_gx_efb_width(void);  /* menu_internal.h */
 
-static int s_on;                   /* the setting (written on the game thread, read by the sound's records too) */
 static int s_invert;               /* a game mode's inverted steering: the viewed racer's TEXT reads INVERT (party.fzmode; game thread) */
-static int s_mode;                 /* a game mode's mirror: the viewed racer's TEXT reads MIRROR (party.fzmode; game thread) */
+static int s_mode;                 /* a game mode's mirror: the viewed racer's TEXT reads MIRROR (party.fzmode; written on the
+                                    * game thread, read by the sound's records too) */
 static uint32_t s_views, s_narrow; /* the shown race's views this frame, and those of them side by side */
 static uint64_t s_frames, s_said;
 
-void app_mirror_set(int on)
-{
-    const int was = __atomic_exchange_n(&s_on, on != 0, __ATOMIC_RELAXED);
-    if (was != (on != 0))
-        app_say("mirror: Mirror mode %s%s", on ? "on" : "off", app_mirror_available() ? "" : " (this renderer has none: nothing mirrored)");
-}
 int app_mirror_available(void) { return gfx_aurora_has_mirror(); }
-/* (Piconet TV, app_tv.h: the program is an observer whose picture others watch: never mirrored) */
-int app_mirror_setting_on(void) { return __atomic_load_n(&s_on, __ATOMIC_RELAXED) && !app_tv_on() && app_mirror_available(); }
-/* A mode's mirror turns the picture over from what the setting gives: a racer who races mirrored sees the course as it is
- * while the mode says MIRROR, as everyone else sees it mirrored. */
-int app_mirror_on(void)
-{
-    const int on = __atomic_load_n(&s_on, __ATOMIC_RELAXED) != __atomic_load_n(&s_mode, __ATOMIC_RELAXED);
-    return on && !app_tv_on() && app_mirror_available();
-}
+/* Mirrored while the mode says MIRROR, and only then: there is no setting (the fork's owner, 2026-12-15: the mirror "should
+ * exist only in Party mode, as an effect").
+ * (Piconet TV, app_tv.h: the program is an observer whose picture others watch: never mirrored) */
+int app_mirror_on(void) { return __atomic_load_n(&s_mode, __ATOMIC_RELAXED) && !app_tv_on() && app_mirror_available(); }
 
 /* A GAME MODE'S MIRROR (app_mirror.h): the mode HUD pass's word for the image, the viewed racer's TEXT (mode_hud.h
  * WINDOW_TEXT: the address of one of the package's texts in the window, 0 when none is shown), read as the text MIRROR.
@@ -127,7 +116,7 @@ int app_mirror_mode_boost(void)   /* the seconds until a mode gives the boost (i
     static const char label[] = "BOOST IN";
     return mode_score_under(label, sizeof label);
 }
-/* the steering swapped as the pad is read (app_pad.c): Mirror mode's, turned over by a mode's INVERT (inverted
+/* the steering swapped as the pad is read (app_pad.c): the mode's mirror's, turned over by a mode's INVERT (inverted
  * controls: the steering alone, the picture as it is) */
 int app_mirror_steer(void)
 {
