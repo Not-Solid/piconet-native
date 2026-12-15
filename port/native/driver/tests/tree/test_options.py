@@ -18,7 +18,7 @@ ROWS = {
     'controllers': [],
     'online': ['name', 'avatar', 'show_emblems', 'hide_swear_words', 'race_chat', 'discord', 'server'],
     'replays': ['record_races', 'record_practice', 'replay_folder'],
-    'game': ['follow_progression', 'reduced_motion', 'skip_title', 'skip_course_intro', 'mirror_mode'],
+    'game': ['follow_progression', 'reduced_motion', 'skip_title', 'skip_course_intro'],
     'storage': ['st_disc', 'st_user'],
     'about': [],
 }

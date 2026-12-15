@@ -144,8 +144,6 @@ typedef struct app_settings {
     int skip_course_intro;   /* "skipCourseIntro" (native's own, on by default): Options' "Skip course intro": a race
                               * of the menu's starts at its countdown, the game's own skip of the course intro taken
                               * for the player (app_direct.c app_intro_skip); a race of the lobby always skips it */
-    int mirror_mode;         /* "mirrorMode" (native's own, off by default): Options' GAME "Mirror mode": every course raced
-                              * left and right swapped, picture and steering, the race itself untouched (app_mirror.h) */
     int touch_pad;           /* "touchPad" (native's own, on by default on Android, off elsewhere): Options' GAME "Touch
                               * pad": the on-screen pad, a virtual gamepad "Piconet Touch" (app_input_touch.h) */
     int tilt_steering;       /* "tiltSteering" (native's own, off by default): Options' GAME "Tilt steering": the
