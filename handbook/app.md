@@ -1772,6 +1772,49 @@ it as their own mode file. Unverified in the real program (no disc here): the ef
   the block's BOOST_OFF_SEATS (no seat's) while the mode's labels read, and `hud_move.cpp Flush` moves the part's
   packets by it.
 
+**Ninth round, 2026-12-15 (party-3; the owner's eight new effects; the mode alone changed, none of it driven in the
+game by its writer):**
+
+- **Room first.** The mode stood at 65472 of 65536 operations a step, so three parts were made cheaper:
+  the draw (the bag and the kinds were a global and a sub's question for each effect, a fifth of the budget; they are
+  numbers of binary places now, an effect `i` the place `2^(i-1)`: `ENERGY_SET`, `SPEED_SET`, `CHAOS_SET`,
+  `VISION_SET`, `bag`, the subs `switched_on`, `open_count`, `draw`); the race's end (one rule with two `wait`s, which
+  the compiler counts twice, is the rules "Time" and "Results", the second counting the steps since the first
+  itself: the same steps, a tenth of the budget less); and a wreck's test (the rule "Wrecks", first in the file, sets
+  `seat.wreck` once a step for every rule after it, in place of four machine reads at each asking). A ghost's "no
+  machine near" is 20 m along the course now (`gap_to`), no longer in a straight line. With 26 effects the mode
+  stands at 64963.
+- **19 Speed lock** (speed): every driving machine keeps the speed it had in the effect's first step (`seat.lock`,
+  `seat.speed` written each step by the rule "Speeds"), 200 km/h at the least (`LOCK_LEAST`); a machine wrecked under
+  it is free for the rest.
+- **20 Magnet** (chaos): the driving machines in the order of their metres round the lap, each with the next and the
+  last with the first (the rule "Neighbours"; every pair of 30 is past the budget). Two neighbours within 200 m are
+  each pushed towards the other, 8 km/h a step at the most and less by the distance, nothing under 12 m (`MAGNET`,
+  `MAGNET_FAR`, `MAGNET_NEAR`).
+- **21 Hot potato** (energy): the leader carries a bomb (`carrier`, a red machine and a red dot on the course map; no
+  word over it, the mode's eight texts are taken) and hands it to the first machine it touches, never sooner than 1 s
+  after it took it; the carrier at the effect's end loses half its energy. Its own sign is the speed bomb's (the fuse's
+  digit, the laugh, the blast): the seconds left for a second when the bomb comes and through the last five.
+- **22 Tailwind** (speed): in the same order of neighbours, a machine less than 150 m behind the next has 150 % of its
+  top speed and 200 % of its acceleration (`TAIL_FAR`, `TAIL_SPEED`, `TAIL_ACCEL`), written each step.
+- **23 Energy drain** (energy): of two machines that begin to touch, the one that side-attacks or spins, else the
+  faster, draws 0.1 energy a step from the other for 5 s (`DRAIN`, `DRAIN_TIME`), never under 1 and never over its
+  own full energy; a drawing machine is green. One new contact a step is looked at (`seat.hits` against `seat.seen`).
+  **Not built: the beam between the two machines, its animation and its sound** (the owner asked for them): they are
+  the program's to draw and are not in this round.
+- **24 Autopilot** (chaos): every player's seat is the CPU's for the effect (`hand_to_cpu`, `pads_back` at its end;
+  the CPU's level is the mode's, Master unless the settings say otherwise) and every machine is held at 2000 km/h.
+- **25 Rubber band** (speed): top speed and acceleration 3 % more for each place behind the first, by the metres'
+  places (`BAND`; the 30th has 187 %), written each step.
+- **26 Chain reaction** (chaos): a machine whose boost begins fires the game's own boost (`boost s`, by the game's
+  rules and at its price) of every driving machine within 80 m along the course (`CHAIN_FAR`); a boost fired so fires
+  on in the next step. One spark a step (the rule "Spark", `event boost`).
+- **The test** is `port/native/app/modes/tests/party_sim.sh`: the mode on the core's own interpreter over a fake race
+  of 30 machines (`party_sim.cpp`, after `port/core/tests/mode_bench.cpp`), twelve races of 5 and 10 minutes with every
+  kind, each kind alone and none. It checks the draw, each new effect's writes against what the positions and
+  contacts ask for, that nothing is held, pushed, boosted or given energy outside its effect, and that no step runs
+  into a mode error; it says nothing of how an effect feels in the game.
+
 ## Menu and app boundary
 
 The menu is `port/native/menu`; `app_menu.c` joins it to the demo race (`--menu FONTDIR`, `--menu-script`) and sets
