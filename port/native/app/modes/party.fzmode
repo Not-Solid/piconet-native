@@ -12,7 +12,9 @@
 // by the OBJECTS part's words, which no player sees (the part is never shown): `show_objects seat, n, of` with of 84
 // and a sum of 1, n is the seat's speed for WARP SPEED's lines (20 km/h a point); 2, the `say` line names the effect
 // to come (the program writes NEXT: before it and sounds its heads-up); 4, the seat's speed bomb counts down (the
-// program plays a laugh). So an effect's name is one text, said once when it is drawn (a mode may hold 32 texts);
+// program plays a laugh); 8, the seat is a wreck. An of 16 less (68 and the sum) says the seat draws energy from
+// the seat n - 1: the program draws the energy drain's beam between the two (app_tags.c), for every seat and in
+// every view, and sounds it for the two. So an effect's name is one text, said once when it is drawn (a mode may hold 32 texts);
 // after a `|` each it carries the one or two short lines the program draws under the name while the effect runs.
 // The round's seconds left are the SCORE part's number under the label TIME LEFT: the program reads them for its
 // notice at 30 s and its count through the last 10, so blind flight moves that part off the screen and never turns
@@ -602,6 +604,9 @@ rule "Signs" {
     // (8: a wreck, until it drives again: the program cuts to black with a notice and mutes every sound. The owner,
     // 2026-12-13)
     if (seat.wreck == 1) { bits += 8; }   // (the rule "Wrecks" finds it)
+    // (an energy drain's drawer: 16 less, and n names the machine it draws from, its seat's number + 1; the program
+    // draws the beam between the two. Neither the speed lines nor a fuse stands with it: those are other effects')
+    if (seat.prey != none) { n = seat.prey.index + 1; bits -= 16; }
     if (bits == 0) { show_objects seat off; } else { show_objects seat, n, 84 + bits; }
   }
 }
@@ -741,7 +746,9 @@ rule "Potato" {
 // bumps another draws DRAIN of its energy a step for DRAIN_TIME, never below DRAIN_LEAST and never over its own full
 // energy. Who bumped: of the two machines that begin to touch, the one that side-attacks or spins; neither or both,
 // the faster. A machine draws from one other at a time (a new bump takes the place of the old), and may itself be
-// drawn from meanwhile. A drawing machine is green.
+// drawn from meanwhile. A drawing machine is green, and the program draws a thin beam of light from the machine
+// drawn from to it (the rule "Signs" tells it who draws from whom; the owner: "a visible thin beam of energy between
+// the two ... with animation and sound").
 // One new contact a step is looked at (a seat's count of contact hits against the count seen; asking every seat for
 // the seats it touches is a quarter of the step's budget): the others' turns come in the steps after, while they
 // still touch. (So are the contacts counted before the effect, in its first half second: a machine that touches

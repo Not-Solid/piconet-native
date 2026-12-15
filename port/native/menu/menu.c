@@ -911,6 +911,7 @@ int (*menu_mode_next)(void);                /* menu.h */
 int (*menu_mode_left)(void);                /* menu.h */
 int (*menu_mode_board)(menu_board_row *rows, int cap);   /* menu.h */
 int (*menu_mode_bomb)(void);                /* menu.h */
+int (*menu_mode_drain)(void);               /* menu.h */
 int (*menu_mode_boost)(void);               /* menu.h */
 int (*menu_mode_dead)(void);                /* menu.h */
 uint8_t *(*menu_app_icon)(int size);        /* menu.h */
@@ -7227,6 +7228,7 @@ static void draw_mode_board(void)
                                             * of his face. He does not smile in it: a smile is in the films alone,
                                             * and the program decodes no film's picture */
 #define T_END_NOTE 3.0   /* the 30 seconds' notice stays this long */
+#define T_DRAIN_BEAT 1.0 /* an energy drain's beat sounds this often while its beam holds the followed racer */
 static struct {
     double at;     /* the clock at the frame before (s_rs_now) */
     float shut;    /* the eyelids: 0 open to 1 shut */
@@ -7247,6 +7249,8 @@ static struct {
     double ready;  /* when it was given; 0 none */
     menu_gx_image face;   /* Blood Falcon's picture (FACE_FILE), once read */
     int face_tried;
+    int drain;     /* the followed racer's beams at the frame before (menu.h menu_mode_drain) */
+    double drained;   /* when the drain's sound last sounded */
 } s_mlook = {.left = -1, .bomb = -1, .boost = -1};
 static int mode_look_frame(double now)
 {
@@ -7310,6 +7314,18 @@ static int mode_look_frame(double now)
     }
     if (s_mlook.blast > 0 && now - s_mlook.blast > T_FACE)
         s_mlook.blast = 0;
+    /* the energy drain's sound (menu.h menu_mode_drain): a beam's own cue as it takes hold, then the beat while it holds */
+    const int drain = menu_mode_drain ? menu_mode_drain() : 0;
+    if (drain & ~s_mlook.drain) {
+        if (menu_mode_cue)
+            menu_mode_cue((drain & ~s_mlook.drain & 2) ? 10 : 9);
+        s_mlook.drained = now;
+    } else if (drain && now - s_mlook.drained >= T_DRAIN_BEAT) {
+        if (menu_mode_cue)
+            menu_mode_cue(11);
+        s_mlook.drained = now;
+    }
+    s_mlook.drain = drain;
     return s_mlook.shut > 0.002f || s_mlook.tunnel > 0.002f || s_mlook.rush > 0.002f || s_mlook.note > 0 ||
            (left >= 1 && left <= 10) || bomb > 0 || s_mlook.blast > 0 || (boost >= 1 && boost <= 5) || s_mlook.ready > 0 || s_mlook.dead;
 }

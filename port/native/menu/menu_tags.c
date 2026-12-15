@@ -21,14 +21,18 @@
 #include "app_tags.h"
 
 __attribute__((weak)) int app_tags_frame(app_tag *out, int most);   /* (weak: a menu built without the program) */
+__attribute__((weak)) int app_beams_frame(app_beam *out, int most);
 
 static app_tag s_tags[APP_TAGS_MOST];
 static int s_n;
+static app_beam s_beams[APP_BEAMS_MOST];   /* a game mode's beams (app_tags.h: who, where and every number of the look) */
+static int s_nb;
 
 int mtg_take(void)
 {
     s_n = app_tags_frame ? app_tags_frame(s_tags, APP_TAGS_MOST) : 0;
-    return s_n;
+    s_nb = app_beams_frame ? app_beams_frame(s_beams, APP_BEAMS_MOST) : 0;
+    return s_n + s_nb;
 }
 
 static uint32_t rgba(uint32_t rgb, float a)
@@ -92,13 +96,57 @@ static void probe(const app_tag *t, float W, float ew, float eh)
     }
 }
 
+/* A GAME MODE'S BEAMS (app_tags.h BEAM_*): each piece a soft wide line under a thin bright one, tested against the scene at the
+ * piece's own depth; then the points of light, each at the depth of the piece it is on, running from the machine drawn from
+ * (t 0) to the drawer (t 1). Under the tags: a name or a mode's word over a beam stays readable. No flat slot: the pictures
+ * between show a beam where the true picture had it. */
+static void beams(float W, float ew, float eh)
+{
+    const float kx = W / ew, ky = 1080.0f / eh;
+    menu_gx_flat_slot(0);
+    for (int i = 0; i < s_nb; i++) {
+        const app_beam *b = &s_beams[i];
+        m2_group(0, 1, b->alpha);
+        for (int k = 0; k < b->n; k++) {
+            const float x0 = b->piece[k].x0 * kx, y0 = b->piece[k].y0 * ky, x1 = b->piece[k].x1 * kx, y1 = b->piece[k].y1 * ky;
+            menu_gx_2d_at(b->piece[k].zdepth);
+            m2_line(x0, y0, x1, y1, b->piece[k].width * BEAM_GLOW, rgba(BEAM_COLOUR, BEAM_GLOW_A));
+            m2_line(x0, y0, x1, y1, b->piece[k].width, rgba(BEAM_CORE, 0.95f));
+        }
+        for (int j = 0; j < BEAM_PULSES; j++) {
+            float t = b->phase + (float)j / BEAM_PULSES;
+            t -= floorf(t);
+            for (int k = 0; k < b->n; k++) {
+                const float t0 = b->piece[k].t0, t1 = b->piece[k].t1;
+                if (!(t >= t0 && t < t1) || !(t1 > t0))
+                    continue;
+                const float a = (t - t0) / (t1 - t0);
+                const float x = (b->piece[k].x0 + (b->piece[k].x1 - b->piece[k].x0) * a) * kx;
+                const float y = (b->piece[k].y0 + (b->piece[k].y1 - b->piece[k].y0) * a) * ky;
+                /* (a point comes in at the machine drawn from and goes out at the drawer: no pop at either end) */
+                const float ends = fminf(1.0f, fminf(t, 1.0f - t) * 8.0f), r = b->piece[k].width * BEAM_PULSE;
+                menu_gx_2d_at(b->piece[k].zdepth);
+                m2_disc(x, y, r * 1.6f, rgba(BEAM_COLOUR, 0.35f * ends));
+                m2_disc(x, y, r * 0.8f, rgba(BEAM_CORE, 0.95f * ends));
+                break;
+            }
+        }
+    }
+    menu_gx_2d();
+    m2_group(0, 1, 1);
+}
+
 void mtg_draw(float aspect, uint32_t picture_width)
 {
-    if (s_n <= 0)
+    if (s_n <= 0 && s_nb <= 0)
         return;
     const float W = m2_frame(aspect, picture_width);
     const float ew = (float)menu_gx_efb_width(), eh = (float)menu_gx_efb_height();
     if (!(ew > 0) || !(eh > 0))
+        return;
+    if (s_nb > 0 && !(s_n > 0 && s_tags[0].test == 4))
+        beams(W, ew, eh);
+    if (s_n <= 0)
         return;
     if (s_tags[0].test == 4) {   /* (APP_TEST_TAGS=cover: one square over the whole picture) */
         m2_group(0, 1, 1);

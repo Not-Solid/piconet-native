@@ -361,6 +361,138 @@ static void view_tags(uint32_t v, uint64_t f)
     }
 }
 
+/* ---- A GAME MODE'S BEAMS (app_tags.h): made view by view at the view's end, as the tags ---- */
+#define STORY_AT (7u * 0x1000u + 0xF10u)   /* mode_hud.h STORY: a seat's story record in the mode's block, STORY_RECORD bytes */
+#define STORY_RECORD 8u
+#define STORY_FLAGS 4u                     /* +4 the flags, +6 show_objects's n, +7 its of */
+#define STORY_OBJECTS 2u
+#define BEAM_OF_FIRST 68u                  /* party.fzmode's sign: of 68 to 83, n the seat drawn from + 1 */
+#define BEAM_OF_LAST 83u
+typedef struct {
+    float fade;
+    int from;   /* the seat it draws (or last drew) from */
+} beam_state;
+static beam_state s_beam_state[APP_TAGS_VIEWS][APP_TAGS_MOST];
+static app_beam s_beams[APP_BEAMS_MOST];
+static int s_beams_n, s_beams_own;
+static uint64_t s_beams_frame;
+static unsigned long long s_beams_drawn;
+
+/* the part a0..a1 of a segment (0..1 along it) inside the box, or 0: none of it (Liang and Barsky's) */
+static int cut_to_box(float x0, float y0, float x1, float y1, const float box[4], float *a0, float *a1)
+{
+    const float p[4] = {-(x1 - x0), x1 - x0, -(y1 - y0), y1 - y0};
+    const float q[4] = {x0 - box[0], box[0] + box[2] - x0, y0 - box[1], box[1] + box[3] - y0};
+    float lo = 0.0f, hi = 1.0f;
+    for (int i = 0; i < 4; i++) {
+        if (p[i] == 0.0f) {
+            if (q[i] < 0.0f)
+                return 0;
+            continue;
+        }
+        const float r = q[i] / p[i];
+        if (p[i] < 0.0f)
+            lo = r > lo ? r : lo;
+        else
+            hi = r < hi ? r : hi;
+    }
+    if (!(lo < hi))
+        return 0;
+    *a0 = lo, *a1 = hi;
+    return 1;
+}
+
+static void view_beams(uint32_t v, uint64_t f)
+{
+    beam_state *B = s_beam_state[v];
+    const view_t *w = &s_view[v];
+    if (s_beams_frame != f)
+        s_beams_frame = f, s_beams_n = 0, s_beams_own = 0;
+    const uint32_t block = sim_img_race_on() ? sim_img_modes() : 0u;
+    const uint32_t n = sim_img_machine_n() < APP_TAGS_MOST ? sim_img_machine_n() : APP_TAGS_MOST;
+    if (block < 0x80000000u || block + STORY_AT + APP_TAGS_MOST * STORY_RECORD > 0x81800000u || w->frame != f || !w->persp || n < 2u) {
+        memset(B, 0, sizeof s_beam_state[0]);
+        return;
+    }
+    const int followed = v == 0 ? sim_seat_view() : (int)v;
+    const int shown = shown_now();
+    const float phase = (float)(sim_img_control(124) % (uint32_t)BEAM_PERIOD) / (float)BEAM_PERIOD;
+    for (uint32_t s = 0; s < n; s++) {
+        beam_state *st = &B[s];
+        const uint32_t rec = block + STORY_AT + s * STORY_RECORD;
+        const uint32_t of = (sim_g8(rec + STORY_FLAGS) & STORY_OBJECTS) ? sim_g8(rec + 7u) : 0u, drawn_from = sim_g8(rec + 6u);
+        if (of >= BEAM_OF_FIRST && of <= BEAM_OF_LAST && drawn_from >= 1u && drawn_from <= n && drawn_from - 1u != s) {
+            st->from = (int)drawn_from - 1;
+            st->fade += 1.0f / BEAM_FADE_IN;
+            if (v == 0 && followed >= 0)
+                s_beams_own |= ((int)s == followed ? 1 : 0) | (st->from == followed ? 2 : 0);
+        } else
+            st->fade -= 1.0f / BEAM_FADE_OUT;
+        st->fade = st->fade < 0 ? 0 : st->fade > 1 ? 1 : st->fade;
+        if (!shown || !(st->fade > 0.004f) || st->from < 0 || (uint32_t)st->from >= n || s_beams_n >= APP_BEAMS_MOST)
+            continue;
+        /* the two ends in the view's space: BEAM_HEIGHT over each machine's drawn place along its own up (the tags' anchor's
+         * way), from the machine drawn from (e[0]) to the drawer (e[1]) */
+        float e[2][3];
+        for (int k = 0; k < 2; k++) {
+            const uint32_t m = sim_img_machine(k == 0 ? (uint32_t)st->from : s);
+            const float at[3] = {gf(m + SIM_IMG_MACHINE_DRAWN_X) + gf(m + SIM_IMG_MACHINE_UP_X) * BEAM_HEIGHT,
+                                 gf(m + SIM_IMG_MACHINE_DRAWN_Y) + gf(m + SIM_IMG_MACHINE_UP_X + 4u) * BEAM_HEIGHT,
+                                 gf(m + SIM_IMG_MACHINE_DRAWN_Z) + gf(m + SIM_IMG_MACHINE_UP_X + 8u) * BEAM_HEIGHT};
+            apply34(w->view, at, e[k]);
+        }
+        /* cut at BEAM_NEAREST before the camera (the part behind it has no place on the picture) */
+        const float d0 = -e[0][2], d1 = -e[1][2];
+        float c0 = 0.0f, c1 = 1.0f;
+        if (!(d0 >= BEAM_NEAREST) && !(d1 >= BEAM_NEAREST))
+            continue;
+        if (d0 < BEAM_NEAREST)
+            c0 = (BEAM_NEAREST - d0) / (d1 - d0);
+        if (d1 < BEAM_NEAREST)
+            c1 = (BEAM_NEAREST - d0) / (d1 - d0);
+        if (!(c0 < c1))
+            continue;
+        app_beam *o = &s_beams[s_beams_n];
+        memset(o, 0, sizeof *o);
+        o->view = (int32_t)v, o->to = (int32_t)s, o->from = st->from, o->alpha = ease(st->fade), o->phase = phase;
+        for (int i = 0; i < BEAM_PIECES; i++) {
+            const float t0 = c0 + (c1 - c0) * (float)i / BEAM_PIECES, t1 = c0 + (c1 - c0) * (float)(i + 1) / BEAM_PIECES;
+            float p0[3], p1[3], x0, y0, x1, y1, u, vv, a0, a1;
+            for (int r = 0; r < 3; r++)
+                p0[r] = e[0][r] + (e[1][r] - e[0][r]) * t0, p1[r] = e[0][r] + (e[1][r] - e[0][r]) * t1;
+            if (!to_screen(w->proj, w->vp, p0, &x0, &y0, &u, &vv) || !to_screen(w->proj, w->vp, p1, &x1, &y1, &u, &vv) ||
+                !cut_to_box(x0, y0, x1, y1, w->vp, &a0, &a1))
+                continue;
+            const float depth = -0.5f * (p0[2] + p1[2]);   /* (its middle's, at least BEAM_NEAREST: both ends are) */
+            const float thick = BEAM_THICK * w->proj[2] * 540.0f / depth;   /* (P11: half the picture's height a metre at depth 1) */
+            o->piece[o->n].x0 = x0 + (x1 - x0) * a0, o->piece[o->n].y0 = y0 + (y1 - y0) * a0;
+            o->piece[o->n].x1 = x0 + (x1 - x0) * a1, o->piece[o->n].y1 = y0 + (y1 - y0) * a1;
+            o->piece[o->n].t0 = t0 + (t1 - t0) * a0, o->piece[o->n].t1 = t0 + (t1 - t0) * a1;
+            o->piece[o->n].width = thick < BEAM_LEAST ? BEAM_LEAST : thick > BEAM_MOST ? BEAM_MOST : thick;
+            o->piece[o->n].zdepth = scene_depth(w->proj, w->vp, depth);
+            o->n++;
+        }
+        if (o->n > 0)
+            s_beams_n++;
+    }
+}
+
+int app_beams_frame(app_beam *out, int most)
+{
+    if (s_beams_frame != app_frame_number() || s_beams_n <= 0 || most <= 0)
+        return 0;
+    const int n = s_beams_n < most ? s_beams_n : most;
+    memcpy(out, s_beams, (size_t)n * sizeof *out);
+    s_beams_drawn += (unsigned long long)n;
+    return n;
+}
+/* (the last frame's that made beams: the frame's own while its views are drawn, so the menu's frame after them reads it whole) */
+int app_beams_own(void)
+{
+    const uint64_t f = app_frame_number();
+    return s_beams_frame == f || s_beams_frame + 1u == f ? s_beams_own : 0;
+}
+
 void app_tags_view(uint32_t viewport, int when)
 {
     if (gfx_background || gfx_layer || viewport >= APP_TAGS_VIEWS)
@@ -368,8 +500,10 @@ void app_tags_view(uint32_t viewport, int when)
     const uint64_t f = app_frame_number();
     if (when == 0)
         view_take(viewport, f);
-    else if (when == 1)
+    else if (when == 1) {
         view_tags(viewport, f);
+        view_beams(viewport, f);
+    }
 }
 
 uint32_t app_tags_slots_held(void) { return s_given_frame == app_frame_number() ? s_given_n : 0u; }
@@ -533,6 +667,20 @@ void app_tags_said(adp_out *o)
     }
     ao_raw(o, "]}");
     ao_raw(o, ",\"requests\":"), ao_int(o, (long long)s_requests);
+    ao_raw(o, ",\"beams\":[");   /* (a game mode's beams: each one's seats, its fade and its ends on the picture) */
+    if (s_beams_frame + 1u >= f)
+        for (int i = 0; i < s_beams_n; i++) {
+            const app_beam *b = &s_beams[i];
+            ao_raw(o, i ? ",{\"to\":" : "{\"to\":"), ao_int(o, b->to);
+            ao_raw(o, ",\"from\":"), ao_int(o, b->from);
+            ao_raw(o, ",\"view\":"), ao_int(o, b->view);
+            ao_raw(o, ",\"alpha\":"), ao_num(o, round(b->alpha * 1000.0) / 1000.0);
+            ao_raw(o, ",\"pieces\":"), ao_int(o, b->n);
+            ao_raw(o, ",\"x0\":"), ao_num(o, r2(b->piece[0].x0)), ao_raw(o, ",\"y0\":"), ao_num(o, r2(b->piece[0].y0));
+            ao_raw(o, ",\"x1\":"), ao_num(o, r2(b->piece[b->n - 1].x1)), ao_raw(o, ",\"y1\":"), ao_num(o, r2(b->piece[b->n - 1].y1));
+            ao_raw(o, "}");
+        }
+    ao_raw(o, "]");
 }
 
 void app_tags_say(void)
@@ -543,4 +691,6 @@ void app_tags_say(void)
             test_word() == TEST_NONE ? " (APP_TEST_TAGS=0: none)" : test_word() == TEST_ALL ? " (APP_TEST_TAGS=all: every seat)"
             : test_word() == TEST_PROBE ? " (APP_TEST_TAGS=probe: the walls' probes)" : test_word() == TEST_COVER
             ? " (APP_TEST_TAGS=cover: one square over the picture)" : "");
+    if (s_beams_drawn)
+        fprintf(stderr, "tags: a game mode's beams: %llu drawn\n", s_beams_drawn);
 }

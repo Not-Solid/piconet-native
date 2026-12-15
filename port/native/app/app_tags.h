@@ -101,6 +101,52 @@ extern "C" {
 #define TAGS_LOOK_POINTER 0.30f      /* the small point under the backing toward the machine, in the text's size (0: none) */
 #define TAGS_LOOK_LIFT 0.10f         /* the point's tip above the anchor, in the text's size */
 
+/* ---- A GAME MODE'S BEAMS (party-3, 2026-12-15: the fork's party.fzmode, its energy drain: "wer rempelt erzeugt einen
+ * sichtbaren duennen energiestrahl zwischen sich und dem gerempelten ... mit animation und sound") ----
+ * A thin beam of light between two machines, the one that draws energy and the one it draws from, in every view that shows
+ * them, from the same place in the frame as the tags and by the same view's matrix, projection and viewport.
+ * WHO: the mode's sign, words no player sees (app_mirror.h, the OBJECTS part's, never shown): a seat whose `of` is 68 to 83
+ * (the other signs' 84 + bits, 16 less) draws from the seat n - 1. Read from the mode's block for EVERY seat (the story
+ * record of a seat, mode_hud.h STORY: the window holds the viewed racer's alone), so the block's like the rest: every game
+ * in the race and the replay show the same beams at the same step.
+ * WHERE: from BEAM_HEIGHT over the one's drawn place to that over the other's, cut at BEAM_NEAREST before the camera and at
+ * the view's own edges (a split screen's views keep their beams), in BEAM_PIECES pieces, each tested against the scene at its
+ * own middle's depth (a wall, a hill or a machine in front hides that piece; never written).
+ * HOW: a soft wide line under a thin bright one, as thick as BEAM_THICK metres are at the piece's depth (held between
+ * BEAM_LEAST and BEAM_MOST), and BEAM_PULSES points of light that run from the machine drawn from to the drawer, once every
+ * BEAM_PERIOD steps of the race (the race's own step: a replay and a paused race show it as it was); in over BEAM_FADE_IN
+ * frames, out over BEAM_FADE_OUT.
+ * The pictures between (high refresh) show a beam where the true picture had it: a beam has no flat slot. */
+#define BEAM_HEIGHT 0.6f             /* the beam's ends over the machines' drawn places, along their own up (metres) */
+#define BEAM_NEAREST 1.0f            /* cut this far before the camera */
+#define BEAM_PIECES 8                /* pieces a beam, each with its own depth */
+#define BEAM_THICK 0.09f             /* the bright line's thickness in the world (metres) */
+#define BEAM_LEAST 1.6f              /* and at least, at most (1080ths of the picture's height) */
+#define BEAM_MOST 7.0f
+#define BEAM_GLOW 3.4f               /* the soft line's width, in the bright one's */
+#define BEAM_GLOW_A 0.30f            /* its strength */
+#define BEAM_PULSES 3                /* points of light on a beam at a time */
+#define BEAM_PULSE 2.6f              /* a point's radius, in the bright line's width */
+#define BEAM_PERIOD 36               /* steps for a point to run the whole beam */
+#define BEAM_FADE_IN 8               /* frames */
+#define BEAM_FADE_OUT 12
+#define BEAM_COLOUR 0x30FF60u        /* the soft line and the points: the drawer's green (party.fzmode's seat.colour) */
+#define BEAM_CORE 0xE8FFF0u          /* the bright line */
+#define APP_BEAMS_MOST 30            /* beams a frame at most (a seat draws from one machine; every view's count) */
+typedef struct {
+    int32_t view;                    /* the view (split screen: 0 to 3) */
+    int32_t to, from;                /* the drawer's seat, and the seat it draws from */
+    float alpha;                     /* 0..1: its fade */
+    float phase;                     /* 0..1: where the first point of light is on its run, from the race's step */
+    int32_t n;                       /* its pieces */
+    struct {
+        float x0, y0, x1, y1;        /* EFB pixels (menu_gx's 2D space), from the machine drawn from toward the drawer */
+        float t0, t1;                /* the ends' places on the whole beam: 0 at the machine drawn from, 1 at the drawer */
+        float width;                 /* the bright line's, 1080ths of the picture's height */
+        float zdepth;                /* the depth it is tested at (as app_tag's) */
+    } piece[BEAM_PIECES];
+} app_beam;
+
 /* ---- the program's side ---- */
 #define APP_TAGS_MOST 30             /* tags a frame at most (every seat) */
 #define APP_TAGS_VIEWS 4
@@ -133,6 +179,11 @@ APP_TAGS_ABI void app_tags_view(uint32_t viewport, int when);
  * later in the frame (app_flat.c, which leaves the tags' to them: app_tags_slots_held) */
 APP_TAGS_ABI int app_tags_frame(app_tag *out, int most);
 APP_TAGS_ABI uint32_t app_tags_slots_held(void);   /* the slots the tags hold this frame, at the top (app_flat.c) */
+/* the HUD piece's ask after the tags (menu_tags.c): this frame's beams to draw, `most` at most; 0 none */
+APP_TAGS_ABI int app_beams_frame(app_beam *out, int most);
+/* the racer the first view follows and a beam, at the last frame drawn: 1 it draws, 2 it is drawn from (3 both), 0 neither
+ * (menu.h menu_mode_drain: the sound) */
+APP_TAGS_ABI int app_beams_own(void);
 /* app_core.cpp's request for a copy's pictures between (`request`: gfx.h's gfx_redraw, app_core.cpp's app_redraw: the same
  * layout): the tags' slots' corrections (4x4, row-major, column vectors, in the menu's 2D space: a shift in EFB pixels and, for
  * an ordinary tag, its depth row's move to the anchor's depth there) at each picture, into told[picture][slot] at the top slots,

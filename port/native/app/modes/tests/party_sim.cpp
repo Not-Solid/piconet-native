@@ -43,6 +43,7 @@
 #include "fzgx/guest.h"
 #include "fzgx/host.h"
 #include "mode.h"
+#include "mode_hud.h"
 #include "picojson.h"
 #include "rollback.h"
 
@@ -227,6 +228,7 @@ int main(int argc, char** argv)
   u32 carrier_prev = 0xFFFFFFFFu, passes = 0, bad_passes = 0, potato_ends = 0, potato_halved = 0, last_pass_step = 0, first_not_leader = 0, potatoes = 0;
   // drain
   double drained = 0, gained = 0; u32 drain_steps = 0; double drain_max = 0;
+  u32 beam_steps = 0, beam_begun = 0, beam_missing = 0, beam_prev[SEATS] = {};
   // autopilot, band, wind, chain
   u32 auto_checks = 0, auto_handed_steps = 0, band_checks = 0, wind_checks = 0, wind_on = 0, chain_sparks = 0, chain_fired = 0, chain_checks = 0;
   float energy_before[SEATS];
@@ -340,6 +342,32 @@ int main(int argc, char** argv)
     {
       for (u32 s = 0; s < SEATS; ++s)
         if (Energy(g, s) != energy_before[s] && placed_before == 0) fail("energy written outside the energy effects", step, s, Energy(g, s), energy_before[s]);
+    }
+    // ---- the drain's sign to the program (its beam): a drawer's OBJECTS words read of 68 to 83 (the other signs' 84 +
+    // bits less 16) with n the seat it draws from + 1, only under the drain; a machine that loses energy to a drain is
+    // named by one (the sign is a step behind the drain's start: the rule "Signs" runs before it)
+    {
+      u32 named = 0;
+      for (u32 s = 0; s < SEATS; ++s)
+      {
+        const u32 st = BLOCK + mode::hud::STORY + s * mode::hud::STORY_RECORD;
+        const bool fed = (g.Read8(st + mode::hud::STORY_FLAGS) & mode::hud::STORY_OBJECTS) != 0;
+        const u32 of = fed ? g.Read8(st + mode::hud::STORY_OF) : 0, n = fed ? g.Read8(st + mode::hud::STORY_SHOWN) : 0;
+        if (fed && (of < 68 || of > 99 || of == 84)) fail("signs: of", step, s, of, 84);
+        const bool beam = fed && of <= 83;
+        if (beam)
+        {
+          ++beam_steps;
+          if (fx != 23 && fx_prev != 23) fail("beam sign outside the drain", step, s, fx, n);
+          if (n < 1 || n > SEATS || n - 1 == s) fail("beam sign: the seat drawn from", step, s, n, of);
+          else named |= 1u << (n - 1);
+        }
+        if (beam && n != beam_prev[s]) ++beam_begun;
+        beam_prev[s] = beam ? n : 0;
+      }
+      if (fx == 23 && t > 0)
+        for (u32 s = 0; s < SEATS; ++s)
+          if (Energy(g, s) - energy_before[s] < -1e-6 && !(named >> s & 1)) ++beam_missing;
     }
     // ---- rubber band: the stats by the place; tailwind: by the gap to the next ahead
     if (fx == 25 && t > 1)
@@ -464,6 +492,8 @@ int main(int argc, char** argv)
   std::printf("magnet: %u steps with pushes, %u pushes, %u as worked from the positions, strongest %.2f km/h a step\n", push_steps, pushes, toward, push_max);
   std::printf("hot potato: %u effects, %u passes (%u bad), %u ends with the carrier's energy halved (or a wreck's left) of %u\n", potatoes, passes, bad_passes, potato_halved, potato_ends);
   std::printf("energy drain: %u seat-steps drawn from, %.2f energy taken, %.2f arrived, most in a step %.4f\n", drain_steps, drained, gained, drain_max);
+  std::printf("drain's beam sign: %u seat-steps, %u begun, %u drawn-from seat-steps with no sign (each beam's first step has none)\n", beam_steps, beam_begun, beam_missing);
+  if (beam_missing > beam_begun) { std::printf("FAIL: drained machines without a beam sign: %u, more than the beams begun (%u)\n", beam_missing, beam_begun); ++fails; }
   std::printf("autopilot: %u seat-steps held at 2000 km/h, the player's seat the CPU's in %u steps\n", auto_checks, auto_handed_steps);
   std::printf("rubber band: %u seat-steps checked; tailwind: %u seat-steps checked, %u in the wind\n", band_checks, wind_checks, wind_on);
   std::printf("chain reaction: %u sparks, %u machines fired of %u looked at\n", chain_sparks, chain_fired, chain_checks);
